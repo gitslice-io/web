@@ -1,0 +1,10 @@
+node_modules/
+dist/
+public/vendor/
+.output/
+.tanstack/
+.wrangler/
+*.tsbuildinfo
+
+# clerk configuration (can include secrets)
+/.clerk/
