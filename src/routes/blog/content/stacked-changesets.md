@@ -1,8 +1,8 @@
 ---
 title: "Stacked changesets without branches: server-side restacking, instant reorders, and zero wasted CI"
-dek: Break large features into small, reviewable changesets that stack natively on the server — with
-  one-command reorders, guided bottom-up conflict resolution, automatic child promotion as layers
-  land, and cryptographic check reuse so pure restacks never re-run passing CI.
+dek: Stack changes without Git branches or force-pushes — break large features into small,
+  reviewable changesets with server-side restacking, one-command reorders, guided conflict
+  resolution, and cryptographic CI check reuse.
 date: 2026-11-29
 readingMinutes: 6
 category: Workflows
@@ -12,7 +12,9 @@ tags:
   - agents
 keywords:
   - Gitslice
+  - stack change
   - stacked changesets
+  - stacked changes without Git branches
   - stacked diffs
   - stacked PRs
   - branchless workflow

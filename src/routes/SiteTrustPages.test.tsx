@@ -108,6 +108,13 @@ describe("Institutional trust & legal pages", () => {
   it("renders AboutPage, PrivacyPage, and TermsPage with clear headings", () => {
     render(<AboutPage />);
     expect(screen.getByRole("heading", { level: 1, name: "Source infrastructure built for parallel work" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Documentation & quickstart" })).toHaveAttribute("href", "/doc");
+    expect(screen.getByRole("link", { name: "Gitslice vs. Git worktrees" })).toHaveAttribute(
+      "href",
+      "/doc/vs-worktrees"
+    );
+    expect(screen.getByRole("link", { name: "Engineering blog & benchmarks" })).toHaveAttribute("href", "/blogs");
+    expect(screen.getByRole("link", { name: "Release changelog" })).toHaveAttribute("href", "/changelog");
     cleanup();
 
     render(<PrivacyPage />);

@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
+import { AnalyticsEvents, AnalyticsProps } from "../analytics/events";
+import { capture } from "../analytics/posthog";
 import {
   CONTACT_EMAIL,
   GITHUB_ISSUES_URL,
@@ -64,6 +66,77 @@ export function AboutPage() {
           <li>
             <strong>Transparent benchmarks:</strong> Every performance claim on our homepage is
             tied to reproducible benchmark suites published alongside our source code.
+          </li>
+        </ul>
+      </SiteSection>
+
+      <SiteSection id="explore" title="Explore & get started">
+        <p>
+          Ready to test Gitslice with your repository or coding agents? Start with our quickstart
+          guides and reproducible benchmarks:
+        </p>
+        <ul className="list-disc space-y-1.5 pl-5">
+          <li>
+            <Link
+              className="font-medium text-sky-700 underline underline-offset-4 dark:text-sky-300"
+              onClick={() =>
+                capture(AnalyticsEvents.docCtaClicked, {
+                  [AnalyticsProps.source]: "about_page",
+                  [AnalyticsProps.target]: "/doc"
+                })
+              }
+              to="/doc"
+            >
+              Documentation &amp; quickstart
+            </Link>{" "}
+            — install the <code className="font-mono text-xs">gs</code> CLI, initialize a slice, and
+            configure coding-agent skills.
+          </li>
+          <li>
+            <Link
+              className="font-medium text-sky-700 underline underline-offset-4 dark:text-sky-300"
+              onClick={() =>
+                capture(AnalyticsEvents.docCtaClicked, {
+                  [AnalyticsProps.source]: "about_page",
+                  [AnalyticsProps.target]: "/doc/vs-worktrees"
+                })
+              }
+              params={{ section: "vs-worktrees" }}
+              to="/doc/$section"
+            >
+              Gitslice vs. Git worktrees
+            </Link>{" "}
+            — honest trade-offs on disk footprint, checkout latency, and concurrent landings.
+          </li>
+          <li>
+            <Link
+              className="font-medium text-sky-700 underline underline-offset-4 dark:text-sky-300"
+              onClick={() =>
+                capture(AnalyticsEvents.docCtaClicked, {
+                  [AnalyticsProps.source]: "about_page",
+                  [AnalyticsProps.target]: "/blogs"
+                })
+              }
+              to="/blogs"
+            >
+              Engineering blog &amp; benchmarks
+            </Link>{" "}
+            — deep dives on copy-on-write workspaces, 48-language AST merge, and the runner daemon.
+          </li>
+          <li>
+            <Link
+              className="font-medium text-sky-700 underline underline-offset-4 dark:text-sky-300"
+              onClick={() =>
+                capture(AnalyticsEvents.docCtaClicked, {
+                  [AnalyticsProps.source]: "about_page",
+                  [AnalyticsProps.target]: "/changelog"
+                })
+              }
+              to="/changelog"
+            >
+              Release changelog
+            </Link>{" "}
+            — recent milestones and CLI releases.
           </li>
         </ul>
       </SiteSection>

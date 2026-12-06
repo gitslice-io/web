@@ -1,6 +1,6 @@
 ---
 title: "100 Agent Workspaces on One Laptop Without FUSE (or a 4 TB SSD Upgrade)"
-dek: "Ten coding agent worktrees should not trigger macOS's 'startup disk is almost full' panic modal. APFS clonefile & Linux reflinks cut disk up to 98% and spin up 97k files in 12s — zero FUSE."
+dek: "CitC / ABFS-style shared-storage workspaces for Git — without macFUSE or a 4 TB SSD. APFS clonefile & Linux reflinks cut disk up to 98% and spin up 97k files in 12s."
 date: 2026-12-03
 category: Performance
 tags:
@@ -9,6 +9,9 @@ tags:
   - Benchmarks
 keywords:
   - copy-on-write workspaces
+  - shared-storage workspaces
+  - CitC ABFS alternative
+  - Google ABFS
   - APFS clonefile benchmark
   - macOS Apple Silicon M3 Pro APFS
   - Linux FICLONE reflink
