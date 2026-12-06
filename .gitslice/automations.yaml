@@ -54,3 +54,16 @@ automations:
         checkout: folder
         env: {OP: rollback-web}
         script: ops/deploy-web.sh
+
+  auto-submit-release-notes:
+    description: Auto-submit automated CLI release-notes changesets once all required CI checks pass
+    on: [check_run.completed]
+    paths: [src/routes/cliReleases.json]
+    required: false
+    secrets: [GS_RELEASE_BOT_TOKEN]
+    network: [api.gitslice.io]
+    concurrency_group: cli-release-notes-submit
+    concurrency: serial
+    timeout: 2m
+    action:
+      worker: ops/auto-submit-release-notes.js
