@@ -15,6 +15,7 @@ keywords:
 imageAlt: "Disjoint Slices, Real Boundaries — enforcing compile-time, permission, and deploy boundaries without polyrepo overhead"
 highlights:
   - 10 Standalone Go Modules
+  - 1M Files · 2.98 ms Slice Listing
   - Public OSS + Private Ops in One Graph
   - Atomic Cross-Layer Landings
 ---
@@ -177,14 +178,40 @@ Teams often ask whether `git sparse-checkout` or `git submodule` achieves the sa
 - **`git sparse-checkout` is purely a client-side working-tree filter.** It does not enforce server-side visibility or RBAC (you still cannot keep `/gitslice/ops` private inside a public Git repo), it does not give you per-folder secret isolation, and every checkout still operates against the same repo-wide permissions and mirror boundary.
 - **`git submodule` / `git subtree` give you repo isolation at the cost of atomicity.** Changing a shared contract requires landing and tagging the upstream repo, bumping a commit pointer in each downstream repo, and living with version skew between them.
 
-In Gitslice, **directories are the unit of policy and compilation, while slices are composable views over those directories**. You can give a frontend agent `gitslice:web`, give a backend agent `gitslice:server`, mirror `gitslice:gitslice` publicly to GitHub, lock `gitslice:ops` to private maintainer access, and still land a single atomic changeset across all of them from `gitslice:home` whenever a system-wide refactor calls for it.
+In Gitslice, **directories are the unit of policy and compilation, while slices are composable views over those directories**. You can give a frontend agent [`gitslice:web`](/slices/gitslice/web), give a backend agent [`gitslice:server`](/slices/gitslice/server), mirror each public slice to its own standalone GitHub repository (`gitslice-io/{gitslice,web,workers,plugins,deploy,cli,server,automations}`), lock `gitslice:ops` to private maintainer access, and still land a single atomic changeset across all of them from `gitslice:home` whenever a system-wide refactor calls for it.
+
+---
+
+## 4. Does One Account Graph Actually Scale?
+
+There is an obvious objection to putting an entire organization's services, web apps, workers, and docs inside one account graph and carving out slices: *won't a single account hit a scaling wall once it reaches hundreds of thousands or millions of files?*
+
+To test that directly, we ran our customer-shape load suite (`TestLoadCustomerShape100kTo1MScale`) on a single 4-vCPU, 3.8 GiB RAM Linux VM with PostgreSQL 16 and our packed object store, scaling one account from **100,000 → 500,000 → 1,000,000 files** (1,000 to 10,000 service directories) and measuring spread `ReadFile` latency, 1,000-file slice-scoped `ListFiles`, and 24 concurrent end-to-end disjoint landings:
+
+| Single-Account Size | Directories | Batch Seed | `ReadFile` p50 / p95 | 1,000-File Slice `ListFiles` | 24 Concurrent Landings | Landing p50 / p95 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **100,000 files** | 1,000 | 14.66 s | **1.01 ms** / 2.28 ms | **2.45 ms** | **44.6 /s** (0.54 s) | 150 ms / 218 ms |
+| **500,000 files** | 5,000 | 65.78 s | **0.94 ms** / 3.10 ms | **1.94 ms** | **19.0 /s** (1.27 s) | 251 ms / 779 ms |
+| **1,000,000 files** | 10,000 | 112.51 s | **1.70 ms** / 5.52 ms | **2.98 ms** | **11.4 /s** (2.11 s) | 409 ms / 1,394 ms |
+
+Across a **10× jump in total files per account**, point reads (`1.01 ms → 1.70 ms` p50) and 1,000-file slice listings (`2.45 ms → 2.98 ms`) stay in **single-digit milliseconds**. A slice checkout or listing pays for the size of the *slice*, not the size of the whole account, because lookups traverse only the touched path's Merkle tree spine (`O(depth)`).
+
+Four storage and execution optimizations make a single large-scale account practical in production:
+
+1. **Chunked Prolly-tree directories (`gitslice.tree.v2`).** Any directory exceeding 1,024 entries automatically switches from a flat node to history-independent, content-defined B-tree chunks (256–1,024 entries per chunk, ~25–60 KiB before zstd compression). Adding or deleting a file in a massive directory rewrites only the affected chunk spine (`O(log N)`) instead of re-serializing every sibling.
+2. **Per-account main refs (`refs/accounts/<account>/main`) & lock-free tree publishing.** Each account maintains its own ref, `path_heads`, `pending_publish` queue, and outbox, while the 3-stage asynchronous publisher drains up to 16 refs in parallel and holds zero database locks during Merkle tree construction.
+3. **Stateless sharded code search with Merkle subtree pruning.** Source files pack into deterministic content-addressed search shards stored directly in object storage—validated at **114K files / 1.0 GiB across 250 shards** (`32.9 ms` rare-literal search reading `3.5 KB`, `21.9 ms` symbol lookup with `0` blob reads, and `659 ms` 1-file incremental compaction reusing 249 of 250 shards), with zero-delta subtree pruning so unrelated commits do zero work.
+4. **Lightweight workspaces on the client.** Even when a slice itself is huge—like the 97,390-file Linux kernel—copy-on-write `gs init` uses **58.2 MiB per workspace** (**5.68 GiB** for 100 workspaces vs. **238.9 GiB** for `git worktree`), and `gs init --lazy` mounts a **100 GiB** monorepo in **203 ms** on **~3 MiB** of disk with **29 ms `gs status`** ([self-hosting benchmarks](/blogs/self-hosting-agent-scale) · [CoW workspace benchmarks](/blogs/cow-shared-storage-workspaces)).
+
+That means you do not have to split your codebase across separate accounts—or separate Git repositories—just to stay fast. One account can comfortably hold a million files across dozens of disjoint slices while every narrow slice behaves like a tiny, sub-3 ms repo.
 
 ---
 
 ## Explore It Yourself
 
-Every pattern in this post is live on Gitslice's own public configuration and documentation:
+Every pattern in this post is live on Gitslice's own public slices and documentation:
 
+- Browse our disjoint public slices directly: [`gitslice:gitslice`](/slices/gitslice/gitslice), [`gitslice:cli`](/slices/gitslice/cli), [`gitslice:server`](/slices/gitslice/server), [`gitslice:web`](/slices/gitslice/web), [`gitslice:workers`](/slices/gitslice/workers), [`gitslice:plugins`](/slices/gitslice/plugins), [`gitslice:deploy`](/slices/gitslice/deploy), and [`gitslice:automations`](/slices/gitslice/automations).
 - Read the [Concepts](/doc/concepts) guide for how slices, changesets, and folder ownership work together.
 - Browse the auto-generated [Config Reference](/doc/config) for `.gitslice/{owners,automations,merge,hooks,agent}.yaml` syntax.
-- See [Git Mirrors](/doc/mirrors) and [Automations](/doc/automations) to connect public slices to GitHub while keeping private ops isolated.
+- See [Git Mirrors](/doc/mirrors) and [Automations](/doc/automations) to mirror public slices to separate GitHub repositories while keeping private ops isolated.
