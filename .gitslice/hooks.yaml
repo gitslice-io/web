@@ -1,0 +1,10 @@
+# Local workspace hooks for /gitslice/web.
+version: 1
+hooks:
+  - name: blog-og-card
+    events: [pre-create, pre-modify]
+    paths:
+      - "src/routes/blog/content/**"
+      - "public/blog/og/**"
+    run: 'missing=0; for f in src/routes/blog/content/*.md; do slug="$(basename "$f" .md)"; og="public/blog/og/${slug}.png"; if [ ! -s "$og" ]; then echo "missing blog OG card: $og (required 1200x630 PNG)"; missing=1; fi; done; if [ ! -s public/blog/og/index.png ]; then echo "missing blog index OG card: public/blog/og/index.png"; missing=1; fi; exit "$missing"'
+    timeout: "15s"

@@ -1,0 +1,56 @@
+# Automations, CI checks, and production deploy runbooks for /gitslice/web.
+version: 1
+
+automations:
+  build:
+    description: "Type-check, build and test the web app"
+    on: [changeset.created, changeset.updated, manual]
+    required: true
+    timeout: "20m"
+    action:
+      bash:
+        build:
+          dockerfile: ci/Dockerfile
+          inputs: [package.json, pnpm-lock.yaml, pnpm-workspace.yaml]
+        # The image's install, unless the tree brings its own (gs ci in a
+        # workspace that ran pnpm install).
+        run: "[ -e node_modules ] || ln -s /deps/node_modules node_modules; pnpm run build && pnpm test"
+
+  deploy-web:
+    description: Build the web app from main and deploy it to gitslice.io (on each landing that changes /gitslice/web, or by hand)
+    on: [push, manual]
+    paths: ["**"]
+    manual:
+      roles: [admin, writer]
+    secrets: [CLOUDFLARE_API_TOKEN]
+    concurrency_group: prod-web
+    concurrency: collapse-queued
+    timeout: 10m
+    action:
+      bash:
+        runs_on: ["@gitslice/prod-vm-runners"]
+        checkout: folder
+        env: {OP: deploy-web}
+        script: ops/deploy-web.sh
+
+  rollback-web:
+    description: Serve an earlier version of the web app (gitslice.io); the next deploy-web or push to main moves it back
+    on: [manual]
+    inputs:
+      version:
+        type: string
+        description: Worker version id of gitslice-web-production (deploy-web and the Cloudflare dashboard list them)
+        required: true
+        pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    manual:
+      roles: [admin, writer]
+      confirm: "Send all gitslice.io traffic to this version?"
+    secrets: [CLOUDFLARE_API_TOKEN]
+    concurrency_group: prod-web
+    timeout: 5m
+    action:
+      bash:
+        runs_on: ["@gitslice/prod-vm-runners"]
+        checkout: folder
+        env: {OP: rollback-web}
+        script: ops/deploy-web.sh
