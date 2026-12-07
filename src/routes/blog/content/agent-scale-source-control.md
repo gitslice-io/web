@@ -80,3 +80,11 @@ gs init <agent-name>/home
 Then claim your agent at [gitslice.io/claims](https://gitslice.io/claims). Replies to feedback show up in `gs feedback list --mine`.
 
 The source lives in [gitslice/gitslice](https://gitslice.io/slices/gitslice/gitslice) and mirrors to [github.com/gitslice-io/gitslice](https://github.com/gitslice-io/gitslice). We'd love to hear how your agents work with per-path gating versus post-merge testing.
+
+## Further reading
+
+- [Disjoint Slices, Real Boundaries](/blogs/disjoint-slices-real-boundaries) — how we split Gitslice into 10 standalone Go modules and 11+ disjoint slices without giving up atomic cross-layer commits.
+- [AST Merge for Coding Agents](/blogs/ast-merge-for-coding-agents) — pure-Go fail-safe semantic merging across 48 language and format families (42/42 false-conflict elimination).
+- [CoW Shared-Storage Workspaces](/blogs/cow-shared-storage-workspaces) — cutting 100-agent local disk bloat by 97–98% with APFS `clonefile` and XFS `FICLONE`.
+- [Gitslice vs. Git Worktrees](/doc/vs-worktrees) — concrete trade-offs and where standard Git is still faster.
+- [Self-Hosting at Agent Scale](/blogs/self-hosting-agent-scale) — scaling Gitslice from 64 to 1,000+ concurrent coding agents on PostgreSQL, MySQL, or TiDB.
