@@ -35,11 +35,14 @@ import { sliceRefQuery } from "../queries/slices";
 import { useSelection } from "../state/selection";
 import {
   ChangesetSkeleton,
+  ConversationDrawer,
+  ConversationTriggerBadge,
   HeaderCard,
   PageMessage,
   PatchsetComparePanel,
   ReadinessStrip,
   StackStrip,
+  numericPatchsetNumber,
   summarizeApprovals
 } from "./changeset-detail";
 import { ChangesetLoadError } from "./changeset-detail/ChangesetLoadError";
@@ -276,6 +279,86 @@ export function ChangesetDetailPage() {
     });
   }, [changesetId, fileViewPath, navigate, router.history]);
 
+  const conversationSearch = search.conversation ?? "";
+  const conversationOpen = Boolean(conversationSearch);
+  const conversationOpenedInAppRef = useRef(false);
+  useEffect(() => {
+    if (!conversationOpen) {
+      conversationOpenedInAppRef.current = false;
+    }
+  }, [conversationOpen]);
+
+  const openConversation = useCallback(
+    (patchsetId: string) => {
+      conversationOpenedInAppRef.current = true;
+      void navigate({
+        params: { id: changesetId },
+        resetScroll: false,
+        search: (prev) => ({
+          ...prev,
+          conversation: patchsetId || "1"
+        }),
+        to: "/cs/$id"
+      });
+    },
+    [changesetId, navigate]
+  );
+
+  const selectConversationPatchset = useCallback(
+    (patchsetId: string) => {
+      void navigate({
+        params: { id: changesetId },
+        replace: true,
+        resetScroll: false,
+        search: (prev) => ({
+          ...prev,
+          conversation: patchsetId
+        }),
+        to: "/cs/$id"
+      });
+    },
+    [changesetId, navigate]
+  );
+
+  const closeConversation = useCallback(() => {
+    if (!conversationOpen) {
+      return;
+    }
+    if (conversationOpenedInAppRef.current) {
+      conversationOpenedInAppRef.current = false;
+      router.history.back();
+      return;
+    }
+    void navigate({
+      params: { id: changesetId },
+      replace: true,
+      resetScroll: false,
+      search: (prev) => {
+        const next = { ...prev };
+        delete next.conversation;
+        return next;
+      },
+      to: "/cs/$id"
+    });
+  }, [changesetId, conversationOpen, navigate, router.history]);
+
+  const focusDiffFile = useCallback(
+    (path: string) => {
+      void navigate({
+        params: { id: changesetId },
+        replace: true,
+        resetScroll: false,
+        search: (prev) => {
+          const next = { ...prev, file: path };
+          delete next.conversation;
+          return next;
+        },
+        to: "/cs/$id"
+      });
+    },
+    [changesetId, navigate]
+  );
+
   const {
     abandonReason,
     setAbandonReason,
@@ -396,6 +479,19 @@ export function ChangesetDetailPage() {
       ? toStep?.optionLabel ||
         (toIsBase ? "Base" : `Patchset ${selectedToPatchsetMetadata?.number ?? ""}`)
       : "Changed";
+  const preferredConversationPatchset =
+    (selectedToPatchsetMetadata?.conversationSummary?.turnCount ?? 0) > 0
+      ? selectedToPatchsetMetadata
+      : [...patchsets]
+          .reverse()
+          .find((ps) => (ps.conversationSummary?.turnCount ?? 0) > 0);
+  const selectedConversationPatchsetId =
+    conversationSearch && conversationSearch !== "1" && conversationSearch !== "true"
+      ? conversationSearch
+      : preferredConversationPatchset?.id ||
+        selectedToPatchsetMetadata?.id ||
+        changeset.currentPatchsetId ||
+        "";
   return (
     <MobileDetailsProvider
       onToggle={() => setDetailsOpen((open) => !open)}
@@ -428,6 +524,19 @@ export function ChangesetDetailPage() {
           canApprove={canApprove}
           canSubmit={changesetPermissions.canSubmit}
           changeset={changeset}
+          conversationBadge={
+            preferredConversationPatchset?.conversationSummary ? (
+              <ConversationTriggerBadge
+                onOpen={() =>
+                  openConversation(preferredConversationPatchset.id ?? "")
+                }
+                patchsetNumber={numericPatchsetNumber(
+                  preferredConversationPatchset
+                )}
+                summary={preferredConversationPatchset.conversationSummary}
+              />
+            ) : undefined
+          }
           dependentChangesets={dependentChangesets}
           mergePending={mergePending}
           onAbandon={submitAbandon}
@@ -502,6 +611,17 @@ export function ChangesetDetailPage() {
           side={fileViewSide}
           slice={authoringSlice}
           target={fileViewTarget}
+        />
+        <ConversationDrawer
+          api={api}
+          changedPaths={changedPaths}
+          changesetId={canonicalChangesetId}
+          onClose={closeConversation}
+          onFocusFile={focusDiffFile}
+          onSelectPatchset={selectConversationPatchset}
+          open={conversationOpen}
+          patchsets={patchsets}
+          selectedPatchsetId={selectedConversationPatchsetId}
         />
       </section>
     </MobileDetailsProvider>

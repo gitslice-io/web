@@ -149,8 +149,12 @@ export const commandGroups: CommandGroup[] = [
         "Remove a workspace from this machine (unmounting a lazy one). Refuses if uncaptured edits exist unless --force is passed."
       ],
       [
-        "gs workspace agent-setup [--harness claude|codex|agy|opencode|pi|all] [--dry-run]",
-        "Project .gitslice/agent.yaml ignore rules into .claude/settings.json (preserving existing user settings) and symlink configured skills into selected coding agent harness directories."
+        "gs workspace agent-setup [--harness claude|codex|agy|opencode|pi|all] [--conversation-hooks] [--dry-run]",
+        "Project .gitslice/agent.yaml ignore rules into .claude/settings.json (preserving existing user settings) and symlink configured skills into selected coding agent harness directories; add --conversation-hooks to install lightweight cursor-tracking hooks for Claude Code, Codex CLI, and Cursor."
+      ],
+      [
+        "gs workspace agent-hook <harness> <event>",
+        "Record a coding-agent lifecycle hook event (stdin JSON) into .gs/transcript_cursor.json so attached conversations stay strictly scoped to the active changeset."
       ],
       ["gs mount <dir>", "Re-mount a lazy workspace after gs unmount or a reboot, preserving local edits (--ensure succeeds as a no-op if already mounted; --redirect <path> redirects build outputs onto native local disk)."],
       ["gs unmount <dir>", "Unmount a lazy workspace while keeping its edits."],
@@ -198,6 +202,10 @@ export const commandGroups: CommandGroup[] = [
         "Validate and publish the active changeset and any unsubmitted base changesets along its path to refs/global/main, reusing passing checks on tree-identical restacks (--wait-all waits for non-required checks too; --watch-timeout sets the wait budget)."
       ],
       ["gs cs list | show | status | link", "List slice changesets, inspect details, or print a verified web link."],
+      [
+        "gs cs attach-conversation [changeset] [--patchset n|id] [--harness claude|codex|cursor|opencode|agy] [--transcript path] [--mode messages|full] [--dry-run]",
+        "Extract strictly the coding-agent conversation slice that generated a patchset (with harness version and per-reply model metadata), redact common secrets, and attach it for review. Also available inline via --attach-conversation on gs create / gs modify or by default via gs config set attach_conversation true."
+      ],
       ["gs cs approve | abandon | handoff", "Approve a patchset, abandon a draft, or hand off authorship."],
       ["gs cs collaborators [list|add|rm]", "Inspect or manage collaborators on an open changeset."],
       [

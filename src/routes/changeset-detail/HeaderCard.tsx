@@ -32,6 +32,7 @@ export function HeaderCard({
   canApprove = false,
   canSubmit,
   changeset,
+  conversationBadge,
   dependentChangesets,
   canUseReviewActions = false,
   mergePending,
@@ -58,6 +59,7 @@ export function HeaderCard({
   canApprove?: boolean;
   canSubmit?: boolean;
   changeset: Changeset;
+  conversationBadge?: ReactNode;
   dependentChangesets: { id: string; title: string }[];
   canUseReviewActions?: boolean;
   mergePending: boolean;
@@ -177,6 +179,7 @@ export function HeaderCard({
                 {changesetLabel(changeset)}
               </span>
               <StatusBadge status={changeset.status} />
+              {conversationBadge}
               {changeset.externalPr && (changeset.externalPr.number || changeset.externalPr.url) ? (
                 changeset.externalPr.url ? (
                   <a

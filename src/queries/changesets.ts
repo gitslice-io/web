@@ -21,6 +21,8 @@ export const changesetFileDiffKey = (
   toPatchset: string,
   path: string
 ) => ["changesetFileDiff", changesetId, fromPatchset, toPatchset, path] as const;
+export const patchsetConversationKey = (changesetId: string, patchsetId: string) =>
+  ["patchsetConversation", changesetId, patchsetId] as const;
 
 export function changesetQuery(api: Pick<ApiClient, "getChangeset">, changesetId: string) {
   return queryOptions({
@@ -74,6 +76,24 @@ export function changesetDiffStatsQuery(
         fromPatchset: fromPatchset || undefined,
         statsOnly: true,
         toPatchset: toPatchset || undefined
+      }),
+    staleTime: Infinity
+  });
+}
+
+// Scoped coding-agent conversation slice attached to a single patchset.
+// Lazy-fetched when the reviewer opens the Agent Context drawer.
+export function patchsetConversationQuery(
+  api: Pick<ApiClient, "getPatchsetConversation">,
+  changesetId: string,
+  patchsetId: string
+) {
+  return queryOptions({
+    queryKey: patchsetConversationKey(changesetId, patchsetId),
+    queryFn: () =>
+      api.getPatchsetConversation({
+        changesetId,
+        patchsetId: patchsetId || undefined
       }),
     staleTime: Infinity
   });

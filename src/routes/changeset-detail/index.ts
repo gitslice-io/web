@@ -5,6 +5,13 @@ export { StackStrip } from "./StackStrip";
 export { buildStackViewModel, type StackViewModel, type StackViewRow } from "./stackTree";
 export { summarizeApprovals, type ApprovalSummary } from "./approvalSummary";
 export { AutomationsChecksPanel } from "./AutomationsChecksPanel";
+export {
+  ConversationDrawer,
+  ConversationTriggerBadge,
+  formatHarnessTitle,
+  formatTokenCount,
+  harnessVisual
+} from "./ConversationDrawer";
 export { CopyLinkButton } from "./CopyLinkButton";
 export { ErrorBox } from "./ErrorBox";
 export { PageMessage } from "./PageMessage";

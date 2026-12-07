@@ -84,6 +84,8 @@ export interface ChangesetDetailSearch {
   side?: DiffSide;
   // The diff's mode; unified is the default and stays out of the address.
   diff?: "split";
+  // Attached agent conversation drawer: patchset id/number, or "1" for current.
+  conversation?: string;
 }
 
 export function validateChangesetDetailSearch(search: Record<string, unknown>): ChangesetDetailSearch {
@@ -92,13 +94,15 @@ export function validateChangesetDetailSearch(search: Record<string, unknown>): 
   const file = text(search.file);
   const view = text(search.view);
   const side = search.side === "original" || search.side === "changed" ? search.side : undefined;
+  const conversation = typedText(search.conversation);
   return {
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
     ...(file ? { file } : {}),
     ...(view ? { view } : {}),
     ...(side ? { side } : {}),
-    ...(search.diff === "split" ? { diff: "split" as const } : {})
+    ...(search.diff === "split" ? { diff: "split" as const } : {}),
+    ...(conversation ? { conversation } : {})
   };
 }
 
