@@ -102,6 +102,10 @@ function apiOriginPreconnect(apiBaseUrl: string) {
 }
 
 export const rootRoute = createRootRouteWithContext<RouterContext>()({
+  // Root document metadata (runtime config, clerkUi, SSR session snapshot) is
+  // fixed for the lifetime of the loaded document; never re-run on client-side
+  // navigations or search-param updates so RootDocument does not re-render.
+  shouldReload: false,
   // Whether this document asks Clerk for its UI script (lib/clerkUi), plus any
   // active agent web session metadata (never the bearer token). The server
   // decides from the address and the cookies; the browser keeps to what the

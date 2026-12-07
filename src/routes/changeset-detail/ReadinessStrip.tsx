@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { RpcError, isDefiniteClientError, isUnauthenticatedError } from "../../api/rpcError";
 import type { CheckRun, AutomationRun, PatchsetCIApprovalStatus } from "../../api/types";
@@ -126,6 +126,7 @@ export function ReadinessStrip({
   const checksQuery = useQuery({
     ...checkQueryOpts,
     enabled: Boolean(changesetId && patchsetId) && !signedOut,
+    placeholderData: keepPreviousData,
     retry: (failures, error) => !isUnauthenticatedError(error) && failures < 3,
     refetchInterval: (query) =>
       query.state.data?.some((run) => !isTerminalCheckStatus(run.status)) ? POLL_MS : false

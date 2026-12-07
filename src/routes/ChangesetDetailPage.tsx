@@ -50,7 +50,7 @@ import {
   type FileVersionSide,
   type FileVersionTarget
 } from "./changeset-detail/FileVersionDrawer";
-import { sortedPatchsets } from "../lib/patchsets";
+import { resolveEffectiveFromStepId, sortedPatchsets } from "../lib/patchsets";
 import {
   changesetBreadcrumbItems,
   changesetSliceSearch,
@@ -144,14 +144,16 @@ export function ChangesetDetailPage() {
 
   const {
     patchsets,
+    timeline,
     fromPatchset,
+    fromIsBase,
+    toIsBase,
     selectedToPatchset,
     selectedFromPatchset,
     selectedToPatchsetMetadata,
     changedPaths,
     fileMetadataByPath,
     usesLazyFileDiffs,
-    comparisonKey,
     diffQuery,
     fileStates,
     requestFileDiff,
@@ -170,6 +172,7 @@ export function ChangesetDetailPage() {
       void navigate({
         params: { id: changesetId },
         replace: true,
+        resetScroll: false,
         search: (prev) => {
           const merged = { ...prev, ...next };
           for (const key of ["from", "to"] as const) {
@@ -183,14 +186,6 @@ export function ChangesetDetailPage() {
       });
     },
     [changesetId, navigate]
-  );
-  const handleFromPatchsetChange = useCallback(
-    (value: string) => updateCompareSearch({ from: value }),
-    [updateCompareSearch]
-  );
-  const handleToPatchsetChange = useCallback(
-    (value: string) => updateCompareSearch({ to: value }),
-    [updateCompareSearch]
   );
 
   const [viewedFile, setViewedFile] = useState<FileVersionTarget>();
@@ -236,6 +231,7 @@ export function ChangesetDetailPage() {
       void navigate({
         params: { id: changesetId },
         replace: true,
+        resetScroll: false,
         search: (prev) => ({ ...prev, side }),
         to: "/cs/$id"
       });
@@ -248,6 +244,7 @@ export function ChangesetDetailPage() {
       void navigate({
         params: { id: changesetId },
         replace: true,
+        resetScroll: false,
         search: (prev) => ({
           ...prev,
           diff: mode === "split" ? ("split" as const) : undefined
@@ -364,6 +361,41 @@ export function ChangesetDetailPage() {
   const showApproveStack =
     approvableStackIds.length > 1 ||
     (approvableStackIds.length === 1 && approvableStackIds[0] !== canonicalChangesetId);
+  const isDiffRefreshing =
+    !usesLazyFileDiffs && diffQuery.isFetching && diffQuery.isPlaceholderData;
+  const readinessPatchsetId =
+    (!toIsBase ? selectedToPatchsetMetadata?.id : undefined) ||
+    changeset.currentPatchsetId ||
+    selectedToPatchsetMetadata?.id ||
+    "";
+  const effectiveFromStepId = resolveEffectiveFromStepId(
+    timeline,
+    fromPatchset,
+    selectedToPatchset
+  );
+  const fromStep = timeline.steps.find((step) => step.id === effectiveFromStepId);
+  const toStep = timeline.steps.find((step) => step.id === selectedToPatchset);
+  const originalTreeId = fromPatchset
+    ? fromIsBase
+      ? selectedFromPatchset?.baseTreeId
+      : selectedFromPatchset?.resultTreeId
+    : toIsBase
+      ? patchsets[0]?.baseTreeId
+      : selectedToPatchsetMetadata?.baseTreeId;
+  const changedTreeId = toIsBase
+    ? selectedToPatchsetMetadata?.baseTreeId
+    : selectedToPatchsetMetadata?.resultTreeId;
+  const originalLabel = fromPatchset
+    ? fromStep?.optionLabel ||
+      (fromIsBase ? "Base" : `Patchset ${selectedFromPatchset?.number ?? ""}`)
+    : toIsBase
+      ? fromStep?.optionLabel || "Base"
+      : "Original";
+  const changedLabel =
+    fromPatchset || toIsBase
+      ? toStep?.optionLabel ||
+        (toIsBase ? "Base" : `Patchset ${selectedToPatchsetMetadata?.number ?? ""}`)
+      : "Changed";
   return (
     <MobileDetailsProvider
       onToggle={() => setDetailsOpen((open) => !open)}
@@ -412,8 +444,8 @@ export function ChangesetDetailPage() {
             <PatchsetComparePanel
               currentPatchsetId={changeset.currentPatchsetId}
               fromPatchset={fromPatchset}
-              onFromPatchsetChange={handleFromPatchsetChange}
-              onToPatchsetChange={handleToPatchsetChange}
+              isRefreshing={isDiffRefreshing}
+              onCompareChange={updateCompareSearch}
               patchsets={patchsets}
               toPatchset={selectedToPatchset}
             />
@@ -424,7 +456,7 @@ export function ChangesetDetailPage() {
               canApproveCI={changesetPermissions.canReview && !terminal}
               changesetId={canonicalChangesetId}
               ciApprovalStatus={changeset.ciApprovalStatus}
-              patchsetId={selectedToPatchset}
+              patchsetId={readinessPatchsetId}
               pathPrefix={pathPrefix}
               signedOut={viewerSignedOut}
               terminal={terminal}
@@ -448,8 +480,9 @@ export function ChangesetDetailPage() {
           fileStates={fileStates}
           focusFilePath={search.file}
           isError={diffQuery.isError}
-          isLoading={!usesLazyFileDiffs && diffQuery.isPending}
-          key={comparisonKey}
+          isLoading={!usesLazyFileDiffs && diffQuery.isPending && !diffQuery.data}
+          isRefreshing={isDiffRefreshing}
+          key={canonicalChangesetId}
           onFileNeeded={requestFileDiff}
           onFileRetry={retryFileDiff}
           onViewFile={openFileView}
@@ -460,14 +493,12 @@ export function ChangesetDetailPage() {
         />
         <FileVersionDrawer
           api={api}
-          changedLabel={selectedFromPatchset ? `Patchset ${selectedToPatchsetMetadata?.number ?? ""}` : "Changed"}
-          changedTreeId={selectedToPatchsetMetadata?.resultTreeId}
+          changedLabel={changedLabel}
+          changedTreeId={changedTreeId}
           onClose={closeFileView}
           onSideChange={setFileViewSide}
-          originalLabel={selectedFromPatchset ? `Patchset ${selectedFromPatchset.number ?? ""}` : "Original"}
-          originalTreeId={
-            selectedFromPatchset ? selectedFromPatchset.resultTreeId : selectedToPatchsetMetadata?.baseTreeId
-          }
+          originalLabel={originalLabel}
+          originalTreeId={originalTreeId}
           side={fileViewSide}
           slice={authoringSlice}
           target={fileViewTarget}

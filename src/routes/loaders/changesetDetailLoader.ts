@@ -18,6 +18,7 @@ import { isTerminalCheckStatus } from "../../lib/checkStatus";
 import {
   changedPathsForDiff,
   FULL_DIFF_PATH_LIMIT,
+  parseDiffEndpointSelector,
   sortedPatchsets
 } from "../../lib/patchsets";
 import { lookupOrNotFound } from "../layouts";
@@ -73,11 +74,17 @@ export async function prefetchChangesetDetailSSR({
       .map((patchset) => patchset.id)
       .filter((id): id is string => Boolean(id))
   );
-  const fromPatchset = from && ids.has(from) ? from : "";
+  const parsedFrom = parseDiffEndpointSelector(from, ids);
+  const fromPatchset = parsedFrom?.raw ?? "";
+  const parsedTo = parseDiffEndpointSelector(to, ids);
   const toPatchset =
-    to && ids.has(to)
-      ? to
-      : changeset.currentPatchsetId || patchsets[patchsets.length - 1]?.id || "";
+    parsedTo?.raw ??
+    (changeset.currentPatchsetId || patchsets[patchsets.length - 1]?.id || "");
+  const checkRunsPatchsetId =
+    (parsedTo && !parsedTo.isBase ? parsedTo.patchsetId : undefined) ||
+    changeset.currentPatchsetId ||
+    patchsets[patchsets.length - 1]?.id ||
+    "";
   const authoringSlice = changeset.authoringSlice;
 
   const panels: Promise<unknown>[] = [
@@ -86,8 +93,8 @@ export async function prefetchChangesetDetailSSR({
   if (changeset.stackId && typeof api.getStack === "function") {
     panels.push(queryClient.prefetchQuery(stackQuery(api, changeset.stackId)));
   }
-  if (signedIn && toPatchset) {
-    const checkRuns = checkRunsQuery(api, canonicalChangesetId, toPatchset);
+  if (signedIn && checkRunsPatchsetId) {
+    const checkRuns = checkRunsQuery(api, canonicalChangesetId, checkRunsPatchsetId);
     const queryKey = checkRuns.queryKey;
     panels.push(
       queryClient.prefetchQuery(checkRuns).then(() => {
@@ -101,8 +108,14 @@ export async function prefetchChangesetDetailSSR({
     );
   }
 
-  const selectedFromPatchset = patchsets.find((patchset) => patchset.id === fromPatchset);
-  const selectedToPatchset = patchsets.find((patchset) => patchset.id === toPatchset);
+  const selectedFromPatchset = parsedFrom
+    ? patchsets.find((patchset) => patchset.id === parsedFrom.patchsetId)
+    : parsedTo?.isBase
+      ? patchsets[0]
+      : undefined;
+  const selectedToPatchset = patchsets.find(
+    (patchset) => patchset.id === (parsedTo?.patchsetId ?? toPatchset)
+  );
   const usesLazyFileDiffs =
     changedPathsForDiff(selectedFromPatchset, selectedToPatchset).length > FULL_DIFF_PATH_LIMIT;
 
@@ -128,10 +141,12 @@ export async function prefetchChangesetDetailSSR({
 export async function loadChangesetDetail({
   context,
   deps,
+  location,
   params
 }: {
   context: { queryClient: QueryClient };
-  deps: { from?: string; to?: string };
+  deps?: { from?: string; to?: string };
+  location?: { search?: { from?: string; to?: string } };
   params: { id: string };
 }): Promise<{ social: ChangesetSocial | undefined }> {
   let social: ChangesetSocial | undefined;
@@ -149,13 +164,15 @@ export async function loadChangesetDetail({
         createServerApiClient(),
         isServerSignedIn()
       ]);
+      const from = deps?.from ?? location?.search?.from;
+      const to = deps?.to ?? location?.search?.to;
       social = await prefetchChangesetDetailSSR({
         queryClient: context.queryClient,
         api,
         signedIn,
         changesetId: params.id,
-        from: deps.from,
-        to: deps.to,
+        from,
+        to,
         origin: getRequestUrl().origin
       });
     } catch (error) {

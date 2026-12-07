@@ -294,7 +294,11 @@ const changesetShortRoute = createRoute({
   getParentRoute: () => publicAppRoute,
   path: "cs/$id",
   validateSearch: validateChangesetDetailSearch,
-  loaderDeps: ({ search }) => ({ from: search.from, to: search.to }),
+  // Client-side patchset / diff search changes (?from=&to=&diff=&view=) are
+  // handled reactively via TanStack Query inside ChangesetDetailPage; keep the
+  // route loader SSR-only (and per-$id) so switching patchsets never triggers
+  // a route reload or full-page refresh.
+  shouldReload: false,
   loader: loadChangesetDetail,
   notFoundComponent: ChangesetNotFound,
   head: ({ loaderData, params }) =>

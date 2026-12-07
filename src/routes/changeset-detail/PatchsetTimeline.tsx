@@ -1,77 +1,145 @@
-import { useMemo, type KeyboardEvent } from "react";
+import { useMemo, useState, type KeyboardEvent, type MouseEvent } from "react";
 
 import type { Patchset } from "../../api/types";
 import { cn } from "../../lib/cn";
 import {
-  TimelineStep,
+  buildPatchsetTimeline,
   clamp,
-  patchsetDotLabel,
-  patchsetKey,
+  isBaseSelector,
+  isMatchingTargetBase,
   patchsetOptionLabel,
-  timelineIndexForValue
+  resolveEffectiveFromStepId,
+  timelineIndexForValue,
+  type TimelineHandle,
+  type TimelineStep
 } from "../../lib/patchsets";
+
+export interface PatchsetCompareChange {
+  from?: string;
+  to?: string;
+}
 
 export function PatchsetTimeline({
   currentPatchsetId,
   fromPatchset,
-  onFromPatchsetChange,
-  onToPatchsetChange,
+  onCompareChange,
   patchsets,
   toPatchset
 }: {
   currentPatchsetId?: string;
   fromPatchset: string;
-  onFromPatchsetChange(value: string): void;
-  onToPatchsetChange(value: string): void;
+  onCompareChange(next: PatchsetCompareChange): void;
   patchsets: Patchset[];
   toPatchset: string;
 }) {
-  const selectablePatchsets = patchsets.filter((patchset) => patchset.id);
-  const steps = useMemo<TimelineStep[]>(
-    () => [
-      { id: "", label: "Base", patchset: undefined },
-      ...selectablePatchsets.map((patchset) => ({
-        id: patchset.id || "",
-        label: patchsetDotLabel(patchset),
-        patchset
-      }))
-    ],
-    [selectablePatchsets]
+  const [pickHandle, setPickHandle] = useState<TimelineHandle>("to");
+  const timeline = useMemo(() => buildPatchsetTimeline(patchsets), [patchsets]);
+  const { steps, rebaseCount } = timeline;
+  const selectablePatchsets = useMemo(
+    () => patchsets.filter((patchset) => Boolean(patchset.id)),
+    [patchsets]
   );
-  const fromIndex = timelineIndexForValue(steps, fromPatchset, 0);
-  const toIndex = Math.max(1, timelineIndexForValue(steps, toPatchset, steps.length - 1));
+  const defaultToPatchset =
+    currentPatchsetId || selectablePatchsets[selectablePatchsets.length - 1]?.id || "";
+  const effectiveToId = toPatchset || defaultToPatchset;
+  const effectiveFromId = resolveEffectiveFromStepId(
+    timeline,
+    fromPatchset,
+    effectiveToId
+  );
+
+  const fromIndex = timelineIndexForValue(steps, effectiveFromId, 0);
+  const toIndex = timelineIndexForValue(
+    steps,
+    effectiveToId,
+    Math.max(0, steps.length - 1)
+  );
   const maxIndex = Math.max(0, steps.length - 1);
-  // Keep adjacent snapshots a fixed distance apart instead of stretching the
-  // track to 100% width — most changesets only have two snapshots, and an
-  // edge-to-edge selector for two dots looks broken. The track only grows to
-  // fill the container once there are enough patchsets to need the room.
-  const STEP_GAP_PX = 104;
-  const trackWidth = maxIndex > 0 ? `${maxIndex * STEP_GAP_PX}px` : undefined;
+  const rangeStart = Math.min(fromIndex, toIndex);
+  const rangeEnd = Math.max(fromIndex, toIndex);
+  const spansRebase = steps.some(
+    (step, idx) =>
+      step.stepKind === "rebase-base" &&
+      ((idx > rangeStart && idx <= rangeEnd) || idx === fromIndex || idx === toIndex)
+  );
+
+  const isCustomRange =
+    Boolean(fromPatchset) ||
+    (Boolean(toPatchset) && toPatchset !== defaultToPatchset);
+
+  const STEP_GAP_PX = 96;
+  const trackWidth = maxIndex > 0 ? `${Math.max(maxIndex * STEP_GAP_PX, 220)}px` : undefined;
   const pct = (index: number) => (maxIndex <= 0 ? 0 : (index / maxIndex) * 100);
 
-  // No drag handles: clicking a dot moves whichever endpoint is nearer, which
-  // keeps from <= to and lets the colorized range communicate the selection
-  // without the two stacked slider rows eating vertical space.
-  const selectIndex = (index: number) => {
-    if (!steps.length) {
+  const applyFromStep = (nextFromId: string) => {
+    if (!nextFromId || isMatchingTargetBase(timeline, nextFromId, effectiveToId)) {
+      onCompareChange({ from: "" });
+      return;
+    }
+    onCompareChange({ from: nextFromId });
+  };
+
+  const applyToStep = (nextToId: string) => {
+    if (!nextToId) {
+      return;
+    }
+    const normalizedTo = nextToId === defaultToPatchset ? "" : nextToId;
+    if (!fromPatchset) {
+      // Keep auto-matched base behavior when `from` was not explicitly pinned.
+      onCompareChange({ from: "", to: normalizedTo });
+      return;
+    }
+    if (isMatchingTargetBase(timeline, effectiveFromId, nextToId)) {
+      onCompareChange({ from: "", to: normalizedTo });
+      return;
+    }
+    onCompareChange({ to: normalizedTo });
+  };
+
+  const selectStep = (index: number, shiftKey = false) => {
+    const step = steps[clamp(index, 0, maxIndex)];
+    if (!step) {
+      return;
+    }
+    const isStepBase = step.stepKind === "base" || step.stepKind === "rebase-base";
+    const explicitStartMode = shiftKey || pickHandle === "from";
+
+    if (explicitStartMode) {
+      applyFromStep(step.id);
       return;
     }
 
-    const distFrom = Math.abs(index - fromIndex);
-    const distTo = Math.abs(index - toIndex);
-    const moveTo =
-      index >= toIndex || (index > fromIndex && distTo <= distFrom);
-
-    if (moveTo) {
-      const step = steps[clamp(index, Math.min(1, maxIndex), maxIndex)];
-      if (step?.id) {
-        onToPatchsetChange(step.id);
+    // In default "End" mode, clicking a base/rebase checkpoint sets `From`
+    // (unless it sits at or after the current `To`, in which case it moves `To`
+    // so users can also diff Base 1 -> Rebase Base directly).
+    if (isStepBase) {
+      if (index < toIndex || !isBaseSelector(effectiveToId)) {
+        applyFromStep(step.id);
+      } else {
+        applyToStep(step.id);
       }
       return;
     }
 
-    const step = steps[clamp(index, 0, maxIndex)];
-    onFromPatchsetChange(step?.id || "");
+    // Clicking a patchset in default "End" mode switches `To`. If `From` was
+    // following the previous target's own base, it automatically follows the
+    // newly clicked patchset's base; if `From` was explicitly pinned to an
+    // earlier step, preserve that start point.
+    if (!fromPatchset || index <= fromIndex) {
+      onCompareChange({
+        from: "",
+        to: step.id === defaultToPatchset ? "" : step.id
+      });
+      return;
+    }
+    applyToStep(step.id);
+  };
+
+  const handleStepClick = (
+    index: number,
+    event: MouseEvent<HTMLButtonElement>
+  ) => {
+    selectStep(index, event.shiftKey);
   };
 
   const handleKeyDown = (
@@ -80,122 +148,346 @@ export function PatchsetTimeline({
   ) => {
     if (event.key === "ArrowLeft" || event.key === "ArrowDown") {
       event.preventDefault();
-      selectIndex(clamp(index - 1, 0, maxIndex));
+      selectStep(clamp(index - 1, 0, maxIndex), event.shiftKey);
     } else if (event.key === "ArrowRight" || event.key === "ArrowUp") {
       event.preventDefault();
-      selectIndex(clamp(index + 1, 0, maxIndex));
+      selectStep(clamp(index + 1, 0, maxIndex), event.shiftKey);
     }
   };
 
   if (!selectablePatchsets.length) {
     return (
-      <p className="mt-2 rounded-md bg-slate-50 dark:bg-zinc-950 px-3 py-2 text-sm text-slate-600 dark:text-zinc-400">
+      <p className="mt-2 rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-600 dark:bg-zinc-950 dark:text-zinc-400">
         No patchsets returned.
       </p>
     );
   }
 
   return (
-    <div className="mt-2">
-      <div className="sr-only">
-        <label>
-          Diff base
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="flex min-w-[9.5rem] flex-1 flex-col gap-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+          <span>From (start)</span>
           <select
             aria-label="Diff base"
-            onChange={(event) => onFromPatchsetChange(event.target.value)}
-            value={fromPatchset}
+            className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs font-medium text-zinc-900 shadow-xs transition focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            onChange={(event) => applyFromStep(event.target.value)}
+            value={effectiveFromId}
           >
-            <option value="">Recorded base</option>
-            {selectablePatchsets.map((patchset) => (
-              <option key={`from-${patchsetKey(patchset)}`} value={patchset.id}>
-                {patchsetOptionLabel(patchset)}
+            {steps.map((step) => (
+              <option key={`from-${step.id}`} value={step.id}>
+                {formatOptionLabel(step, currentPatchsetId)}
               </option>
             ))}
           </select>
         </label>
-        <label>
-          Target patchset
+
+        <span
+          aria-hidden="true"
+          className="mb-1.5 shrink-0 text-xs font-medium text-slate-400 dark:text-zinc-500"
+        >
+          →
+        </span>
+
+        <label className="flex min-w-[9.5rem] flex-1 flex-col gap-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+          <span>To (end)</span>
           <select
             aria-label="Target patchset"
-            onChange={(event) => onToPatchsetChange(event.target.value)}
-            value={toPatchset}
+            className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs font-medium text-zinc-900 shadow-xs transition focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            onChange={(event) => applyToStep(event.target.value)}
+            value={effectiveToId}
           >
-            {selectablePatchsets.map((patchset) => (
-              <option key={`to-${patchsetKey(patchset)}`} value={patchset.id}>
-                {patchsetOptionLabel(patchset)}
+            {steps.map((step) => (
+              <option key={`to-${step.id}`} value={step.id}>
+                {formatOptionLabel(step, currentPatchsetId)}
               </option>
             ))}
           </select>
         </label>
+
+        {isCustomRange ? (
+          <button
+            className="h-8 shrink-0 rounded-md border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-100 hover:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300 dark:hover:border-zinc-600 dark:hover:text-zinc-50"
+            onClick={() => onCompareChange({ from: "", to: "" })}
+            type="button"
+          >
+            Reset
+          </button>
+        ) : null}
       </div>
 
-      <div className="relative h-10 px-4 md:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-zinc-400">
         <div
-          className="relative mx-auto h-full"
-          style={{ maxWidth: "100%", width: trackWidth }}
+          aria-label="Timeline click target"
+          className="inline-flex items-center gap-1"
+          role="group"
         >
-          <div className="absolute inset-x-0 top-[7px] h-0.5 -translate-y-1/2 rounded-full bg-slate-200 dark:bg-zinc-700" />
+          <span>Timeline click sets:</span>
+          <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-950">
+            {(
+              [
+                { id: "from", label: "From" },
+                { id: "to", label: "To" }
+              ] as const
+            ).map((item) => (
+              <button
+                aria-pressed={pickHandle === item.id}
+                className={cn(
+                  "rounded px-2 py-0.5 text-[11px] font-medium transition",
+                  pickHandle === item.id
+                    ? "bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-zinc-50"
+                    : "text-slate-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                )}
+                key={item.id}
+                onClick={() => setPickHandle(item.id)}
+                type="button"
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 text-[10px] text-slate-500 dark:text-zinc-400">
+          <span className="inline-flex items-center gap-1">
+            <span
+              aria-hidden="true"
+              className="inline-block h-2 w-2 rounded-[2px] border border-slate-400 bg-white dark:border-zinc-500 dark:bg-zinc-900"
+            />
+            Base
+          </span>
+          {rebaseCount > 0 ? (
+            <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
+              <span
+                aria-hidden="true"
+                className="inline-block h-2 w-2 rotate-45 rounded-[1px] border border-amber-500 bg-amber-100 dark:border-amber-400 dark:bg-amber-950"
+              />
+              Rebase checkpoint
+            </span>
+          ) : null}
+          <span className="inline-flex items-center gap-1">
+            <span
+              aria-hidden="true"
+              className="inline-block h-2 w-2 rounded-full border border-slate-400 bg-white dark:border-zinc-500 dark:bg-zinc-900"
+            />
+            Patchset
+          </span>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto pb-1">
+        <div className="relative min-h-[4.25rem] px-6 md:px-7">
           <div
-            aria-hidden="true"
-            className="absolute top-[7px] h-0.5 -translate-y-1/2 rounded-full bg-zinc-900"
-            style={{
-              left: `${pct(fromIndex)}%`,
-              width: `${pct(toIndex) - pct(fromIndex)}%`
-            }}
-          />
-          <div className="absolute inset-x-0 top-0 flex items-start justify-between">
-            {steps.map((step, index) => {
-              const isFrom = index === fromIndex;
-              const isTo = index === toIndex;
-              const isEndpoint = isFrom || isTo;
-              const inRange = index > fromIndex && index < toIndex;
-              const isCurrent =
-                Boolean(currentPatchsetId) && step.id === currentPatchsetId;
-              return (
-                <button
-                  aria-current={isTo ? "true" : undefined}
-                  aria-label={
-                    index === 0
-                      ? "Use recorded base as diff base"
-                      : `Compare ${patchsetOptionLabel(step.patchset)}`
-                  }
-                  className="group flex min-w-7 flex-col items-center gap-1 text-[10px] font-medium md:min-w-8"
-                  key={step.id || "base"}
-                  onClick={() => selectIndex(index)}
-                  onKeyDown={(event) => handleKeyDown(index, event)}
-                  type="button"
-                >
-                  <span
+            className="relative mx-auto min-h-[4.25rem]"
+            style={{ minWidth: trackWidth, width: trackWidth }}
+          >
+            {/* Base track line */}
+            <div className="absolute inset-x-0 top-[25px] h-0.5 -translate-y-1/2 rounded-full bg-slate-200 dark:bg-zinc-700" />
+            {/* Active range track */}
+            <div
+              aria-hidden="true"
+              className={cn(
+                "absolute top-[25px] h-0.5 -translate-y-1/2 rounded-full transition-all duration-150",
+                spansRebase
+                  ? "bg-amber-500 dark:bg-amber-400"
+                  : "bg-zinc-900 dark:bg-zinc-100"
+              )}
+              style={{
+                left: `${pct(rangeStart)}%`,
+                width: `${pct(rangeEnd) - pct(rangeStart)}%`
+              }}
+            />
+
+            <div className="relative flex items-start justify-between">
+              {steps.map((step, index) => {
+                const isFrom = index === fromIndex;
+                const isTo = index === toIndex;
+                const isEndpoint = isFrom || isTo;
+                const inRange = index > rangeStart && index < rangeEnd;
+                const isCurrent =
+                  Boolean(currentPatchsetId) &&
+                  step.stepKind !== "base" &&
+                  step.stepKind !== "rebase-base" &&
+                  step.id === currentPatchsetId;
+                const isRebaseBase = step.stepKind === "rebase-base";
+                const isInitialBase = step.stepKind === "base";
+                const isRebasePs = step.stepKind === "rebase-patchset";
+
+                const endpointTag =
+                  isFrom && isTo ? "Same" : isFrom ? "From" : isTo ? "To" : null;
+
+                return (
+                  <button
+                    aria-current={isTo ? "true" : undefined}
+                    aria-label={stepAriaLabel(step)}
                     className={cn(
-                      "rounded-full border-2 transition group-hover:border-zinc-950",
-                      isEndpoint
-                        ? "h-3.5 w-3.5 border-zinc-950 bg-zinc-950"
-                        : inRange
-                          ? "h-3 w-3 border-zinc-900 bg-zinc-900"
-                          : "h-2.5 w-2.5 border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900",
-                      isCurrent &&
-                        !isEndpoint &&
-                        !inRange &&
-                        "border-emerald-500 ring-2 ring-emerald-100"
+                      "group relative flex min-w-[3.5rem] flex-col items-center text-[10px] font-medium focus:outline-none",
+                      isRebaseBase && "px-1"
                     )}
-                    title={isCurrent ? "Current patchset" : undefined}
-                  />
-                  <span
-                    className={cn(
-                      isEndpoint || inRange
-                        ? "text-zinc-950 dark:text-zinc-50"
-                        : "text-slate-500 dark:text-zinc-400",
-                      isCurrent && !isEndpoint && !inRange && "text-emerald-700 dark:text-emerald-300"
-                    )}
+                    data-step-kind={step.stepKind}
+                    key={step.id}
+                    onClick={(event) => handleStepClick(index, event)}
+                    onKeyDown={(event) => handleKeyDown(index, event)}
+                    title={stepTooltip(step, isCurrent)}
+                    type="button"
                   >
-                    {step.label}
-                  </span>
-                </button>
-              );
-            })}
+                    {/* Subtle vertical dashed divider for rebase checkpoints */}
+                    {isRebaseBase ? (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-y-3 left-1/2 -z-0 -translate-x-1/2 border-l border-dashed border-amber-400/60 dark:border-amber-500/40"
+                      />
+                    ) : null}
+
+                    {/* From / To pill lane */}
+                    <span className="mb-1 flex h-4 items-center justify-center">
+                      {endpointTag ? (
+                        <span
+                          className={cn(
+                            "rounded px-1.5 py-px text-[9px] font-semibold uppercase tracking-wide",
+                            isRebaseBase
+                              ? "bg-amber-100 text-amber-800 dark:bg-amber-950/90 dark:text-amber-200"
+                              : "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
+                          )}
+                        >
+                          {endpointTag}
+                        </span>
+                      ) : null}
+                    </span>
+
+                    {/* Node glyph */}
+                    <span className="relative z-10 flex h-4 w-4 items-center justify-center">
+                      {isRebaseBase ? (
+                        <span
+                          className={cn(
+                            "block rotate-45 rounded-[2px] border-2 transition group-focus-visible:ring-2 group-focus-visible:ring-sky-500",
+                            isEndpoint
+                              ? "h-3 w-3 border-amber-600 bg-amber-500 dark:border-amber-300 dark:bg-amber-400"
+                              : inRange
+                                ? "h-2.5 w-2.5 border-amber-500 bg-amber-400 dark:border-amber-400 dark:bg-amber-500"
+                                : "h-2.5 w-2.5 border-amber-500 bg-amber-50 group-hover:border-amber-700 dark:border-amber-400 dark:bg-amber-950 dark:group-hover:border-amber-200"
+                          )}
+                        />
+                      ) : isInitialBase ? (
+                        <span
+                          className={cn(
+                            "block rounded-[3px] border-2 transition group-focus-visible:ring-2 group-focus-visible:ring-sky-500",
+                            isEndpoint
+                              ? "h-3.5 w-3.5 border-zinc-950 bg-zinc-950 dark:border-zinc-100 dark:bg-zinc-100"
+                              : inRange
+                                ? "h-3 w-3 border-zinc-800 bg-zinc-800 dark:border-zinc-200 dark:bg-zinc-200"
+                                : "h-2.5 w-2.5 border-slate-400 bg-white group-hover:border-zinc-950 dark:border-zinc-600 dark:bg-zinc-900 dark:group-hover:border-zinc-200"
+                          )}
+                        />
+                      ) : isRebasePs ? (
+                        <span
+                          className={cn(
+                            "block rounded-full border-2 transition group-focus-visible:ring-2 group-focus-visible:ring-sky-500",
+                            isEndpoint
+                              ? "h-3.5 w-3.5 border-amber-600 bg-zinc-950 ring-2 ring-amber-200 dark:border-amber-400 dark:bg-zinc-100 dark:ring-amber-900/70"
+                              : inRange
+                                ? "h-3 w-3 border-amber-500 bg-amber-500/80 dark:border-amber-400 dark:bg-amber-400/80"
+                                : "h-2.5 w-2.5 border-amber-500/80 bg-white group-hover:border-amber-700 dark:border-amber-400/80 dark:bg-zinc-900 dark:group-hover:border-amber-200",
+                            isCurrent &&
+                              !isEndpoint &&
+                              !inRange &&
+                              "ring-2 ring-emerald-200 dark:ring-emerald-900/60"
+                          )}
+                        />
+                      ) : (
+                        <span
+                          className={cn(
+                            "block rounded-full border-2 transition group-focus-visible:ring-2 group-focus-visible:ring-sky-500",
+                            isEndpoint
+                              ? "h-3.5 w-3.5 border-zinc-950 bg-zinc-950 dark:border-zinc-100 dark:bg-zinc-100"
+                              : inRange
+                                ? "h-3 w-3 border-zinc-900 bg-zinc-900 dark:border-zinc-200 dark:bg-zinc-200"
+                                : "h-2.5 w-2.5 border-slate-300 bg-white group-hover:border-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:group-hover:border-zinc-200",
+                            isCurrent &&
+                              !isEndpoint &&
+                              !inRange &&
+                              "border-emerald-500 ring-2 ring-emerald-100 dark:ring-emerald-900/60"
+                          )}
+                        />
+                      )}
+                    </span>
+
+                    {/* Primary label */}
+                    <span
+                      className={cn(
+                        "mt-1 leading-tight",
+                        isRebaseBase
+                          ? "font-semibold text-amber-700 dark:text-amber-300"
+                          : isEndpoint || inRange
+                            ? "text-zinc-950 dark:text-zinc-50"
+                            : "text-slate-600 dark:text-zinc-400",
+                        isCurrent &&
+                          !isEndpoint &&
+                          !inRange &&
+                          "text-emerald-700 dark:text-emerald-300"
+                      )}
+                    >
+                      {step.label}
+                    </span>
+
+                    {/* Secondary metadata (commit hash or rebase kind) */}
+                    {step.shortMeta ? (
+                      <span
+                        className={cn(
+                          "mt-0.5 max-w-[4.5rem] truncate text-[9px] leading-tight",
+                          isInitialBase || isRebaseBase
+                            ? "font-mono text-slate-500 dark:text-zinc-400"
+                            : "text-amber-700/90 dark:text-amber-300/90"
+                        )}
+                      >
+                        {step.shortMeta}
+                      </span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>
     </div>
   );
+}
+
+function formatOptionLabel(step: TimelineStep, currentPatchsetId?: string): string {
+  if (
+    currentPatchsetId &&
+    step.stepKind !== "base" &&
+    step.stepKind !== "rebase-base" &&
+    step.id === currentPatchsetId
+  ) {
+    return `${step.optionLabel} · latest`;
+  }
+  return step.optionLabel;
+}
+
+function stepAriaLabel(step: TimelineStep): string {
+  switch (step.stepKind) {
+    case "base":
+      return `Select ${step.optionLabel}`;
+    case "rebase-base":
+      return `Select rebase checkpoint ${step.optionLabel}`;
+    case "rebase-patchset":
+      return `Compare ${step.optionLabel}`;
+    default:
+      return `Compare ${patchsetOptionLabel(step.patchset) || step.label}`;
+  }
+}
+
+function stepTooltip(step: TimelineStep, isCurrent: boolean): string {
+  const parts = [step.optionLabel];
+  if (step.stepKind === "rebase-base" && step.patchset?.baseCommitId) {
+    parts.push(`base ${step.patchset.baseCommitId}`);
+  } else if (step.stepKind === "base" && step.patchset?.baseCommitId) {
+    parts.push(`base ${step.patchset.baseCommitId}`);
+  }
+  if (isCurrent) {
+    parts.push("current patchset");
+  }
+  return parts.join(" · ");
 }

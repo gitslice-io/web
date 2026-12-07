@@ -316,6 +316,50 @@ describe("prefetchChangesetDetailSSR", () => {
       toPatchset: "ps_1"
     });
   });
+
+  it("prefetches diffs across base:<patchsetId> checkpoints", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const mockCs: Changeset = {
+      id: "cs_rebased",
+      title: "Rebased",
+      patchsets: [
+        { id: "ps_1", number: "1", baseCommitId: "sha256:1111111" },
+        { id: "ps_2", number: "2", baseCommitId: "sha256:2222222", kind: "restack" }
+      ],
+      currentPatchsetId: "ps_2",
+      authoringSlice: { account: "acct", slice: "sl" }
+    };
+    const mockApi = {
+      getChangeset: vi.fn().mockResolvedValue(mockCs),
+      diffChangeset: vi.fn().mockResolvedValue({ diff: "diff --git a/x b/x" }),
+      listAutomationRuns: vi.fn().mockResolvedValue({ runs: [] }),
+      listCheckRuns: vi.fn().mockResolvedValue({ runs: [] }),
+      resolveSlice: vi.fn().mockResolvedValue({ ref: { account: "acct", slice: "sl" } }),
+      listChangesets: vi.fn().mockResolvedValue({ changesets: [] })
+    } as unknown as ApiClient;
+
+    await prefetchChangesetDetailSSR({
+      queryClient,
+      api: mockApi,
+      signedIn: true,
+      changesetId: "cs_rebased",
+      from: "base:ps_1",
+      to: "base:ps_2",
+      origin: "https://example.com",
+      lookup: async (fn) => fn()
+    });
+
+    expect(mockApi.diffChangeset).toHaveBeenCalledWith({
+      changesetId: "cs_rebased",
+      fromPatchset: "base:ps_1",
+      toPatchset: "base:ps_2"
+    });
+    // Check runs still target a real patchset ID, never a base: selector.
+    expect(mockApi.listCheckRuns).toHaveBeenCalledWith({
+      changesetId: "cs_rebased",
+      patchsetId: "ps_2"
+    });
+  });
 });
 
 describe("prefetchReaderSSR", () => {

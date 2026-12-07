@@ -21,6 +21,7 @@ interface DiffViewerProps {
   error: unknown;
   isError: boolean;
   isLoading: boolean;
+  isRefreshing?: boolean;
   focusFilePath?: string;
   fileStates?: DiffViewerFileState[];
   onFileNeeded?(path: string): void;
@@ -59,6 +60,7 @@ export function DiffViewer({
   error,
   isError,
   isLoading,
+  isRefreshing = false,
   focusFilePath,
   fileStates,
   onFileNeeded,
@@ -158,6 +160,18 @@ export function DiffViewer({
                 <span className="text-xs text-slate-500 dark:text-zinc-400">
                   {isLoading ? "Loading…" : `${changedCount} changed`}
                 </span>
+                {isRefreshing ? (
+                  <span
+                    aria-live="polite"
+                    className="inline-flex items-center gap-1 text-xs text-sky-700 dark:text-sky-300"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-sky-500"
+                    />
+                    Updating…
+                  </span>
+                ) : null}
                 {!isLoading && statsKnownCount > 0 ? (
                   <span
                     className="flex items-baseline gap-1.5 font-mono text-xs tabular-nums"
@@ -216,7 +230,13 @@ export function DiffViewer({
         ) : isError ? (
           <DiffErrorBox message={getErrorMessage(error, "Request failed.")} />
         ) : hasTextualDiff ? (
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-[19rem_minmax(0,1fr)] lg:gap-4">
+          <div
+            aria-busy={isRefreshing || undefined}
+            className={cn(
+              "grid grid-cols-1 gap-3 transition-opacity duration-150 lg:grid-cols-[19rem_minmax(0,1fr)] lg:gap-4",
+              isRefreshing && "opacity-65"
+            )}
+          >
             <aside className="hidden lg:sticky lg:top-20 lg:block lg:self-start">
               <ChangedFilesTree
                 activeId={activeId}

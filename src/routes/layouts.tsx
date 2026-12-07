@@ -60,6 +60,9 @@ export const appRoute = createRoute({
 export const publicAppRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "publicApp",
+  // VisitorBanner already tracks auth, pathname, and dismissal reactively;
+  // avoid re-running this layout loader on search-param updates.
+  shouldReload: false,
   // Whether to offer a visitor with no session an introduction: from the
   // cookies, which the server render and the browser both see.
   loader: async () => {

@@ -1,4 +1,4 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 
 import type { Changeset, Patchset } from "../../api/types";
@@ -15,7 +15,12 @@ import {
   diffFileForResponse,
   fileMetadataForPath
 } from "./diffFiles";
-import { FULL_DIFF_PATH_LIMIT, sortedPatchsets } from "../../lib/patchsets";
+import {
+  buildPatchsetTimeline,
+  FULL_DIFF_PATH_LIMIT,
+  parseDiffEndpointSelector,
+  sortedPatchsets
+} from "../../lib/patchsets";
 
 export { FULL_DIFF_PATH_LIMIT };
 export const EAGER_FILE_DIFF_COUNT = 10;
@@ -48,20 +53,31 @@ export function usePatchsetDiffComparison({
     [patchsets]
   );
 
+  const timeline = useMemo(() => buildPatchsetTimeline(patchsets), [patchsets]);
   const defaultToPatchset =
     changeset?.currentPatchsetId || patchsets[patchsets.length - 1]?.id || "";
-  const fromPatchset =
-    fromSearch && patchsetIds.has(fromSearch) ? fromSearch : "";
-  const selectedToPatchset =
-    toSearch && patchsetIds.has(toSearch) ? toSearch : defaultToPatchset;
+  const parsedFrom = parseDiffEndpointSelector(fromSearch, patchsetIds);
+  const parsedTo = parseDiffEndpointSelector(toSearch, patchsetIds);
+  const fromPatchset = parsedFrom?.raw ?? "";
+  const selectedToPatchset = parsedTo?.raw ?? defaultToPatchset;
+  const fromIsBase = Boolean(parsedFrom?.isBase);
+  const toIsBase = Boolean(parsedTo?.isBase);
 
   const selectedFromPatchset = useMemo(
-    () => patchsets.find((patchset) => patchset.id === fromPatchset),
-    [fromPatchset, patchsets]
+    () =>
+      parsedFrom
+        ? patchsets.find((patchset) => patchset.id === parsedFrom.patchsetId)
+        : toIsBase
+          ? patchsets[0]
+          : undefined,
+    [parsedFrom, patchsets, toIsBase]
   );
   const selectedToPatchsetMetadata = useMemo(
-    () => patchsets.find((patchset) => patchset.id === selectedToPatchset),
-    [patchsets, selectedToPatchset]
+    () =>
+      patchsets.find(
+        (patchset) => patchset.id === (parsedTo?.patchsetId ?? defaultToPatchset)
+      ),
+    [defaultToPatchset, parsedTo, patchsets]
   );
 
   const changedPaths = useMemo(
@@ -117,11 +133,13 @@ export function usePatchsetDiffComparison({
 
   const diffQuery = useQuery({
     enabled: Boolean(changeset && canonicalChangesetId && !usesLazyFileDiffs),
+    placeholderData: keepPreviousData,
     ...changesetDiffQuery(api, canonicalChangesetId, fromPatchset, selectedToPatchset)
   });
 
   const diffStatsQuery = useQuery({
     enabled: Boolean(changeset && canonicalChangesetId && usesLazyFileDiffs),
+    placeholderData: keepPreviousData,
     retry: false,
     ...changesetDiffStatsQuery(api, canonicalChangesetId, fromPatchset, selectedToPatchset)
   });
@@ -248,7 +266,11 @@ export function usePatchsetDiffComparison({
 
   return {
     patchsets,
+    timeline,
+    defaultToPatchset,
     fromPatchset,
+    fromIsBase,
+    toIsBase,
     selectedToPatchset,
     selectedFromPatchset,
     selectedToPatchsetMetadata,

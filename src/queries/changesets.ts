@@ -37,7 +37,8 @@ export function stackQuery(api: Pick<ApiClient, "getStack">, stackId: string) {
 }
 
 // One comparison of a changeset's patchsets (from the recorded base when
-// fromPatchset is empty), as the unified diff text.
+// fromPatchset is empty), as the unified diff text. Patchset snapshots and
+// their recorded bases are immutable, so fetched diffs stay fresh indefinitely.
 export function changesetDiffQuery(
   api: Pick<ApiClient, "diffChangeset">,
   changesetId: string,
@@ -51,7 +52,8 @@ export function changesetDiffQuery(
         changesetId,
         fromPatchset: fromPatchset || undefined,
         toPatchset: toPatchset || undefined
-      })
+      }),
+    staleTime: Infinity
   });
 }
 
