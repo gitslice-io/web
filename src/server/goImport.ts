@@ -57,8 +57,9 @@ function gitsliceSliceModule(slice: string, nestedSubpath = ""): GoModule {
 }
 
 // Stage 2 of design/21_self_hosting.md: Gitslice serves its own modules.
-// Standalone library slices (such as gitslice:core) point at their own slice
-// Git projection (`gitslice/<slice>.git`) with subdir `gitslice/<slice>`.
+// Standalone library slices (gitslice:core, gitslice:vfs, gitslice:client)
+// point at their own slice Git projection (`gitslice/<slice>.git`) with subdir
+// `gitslice/<subpath>`.
 //
 // Each nested module needs its own go-import entry whose importPrefix equals
 // the nested module path: Go 1.25's cmd/go/internal/modfetch/coderepo.go joins
@@ -67,11 +68,11 @@ function gitsliceSliceModule(slice: string, nestedSubpath = ""): GoModule {
 // nested module path directly keeps codeDir == "" so Go resolves
 // gitslice/<subpath>/vX.Y.Z cleanly.
 export const goModules: GoModule[] = [
-  gitsliceModule("client/fusefs"),
-  gitsliceModule("client/nfsfs"),
-  gitsliceModule("client"),
+  gitsliceSliceModule("client", "fusefs"),
+  gitsliceSliceModule("client", "nfsfs"),
+  gitsliceSliceModule("client"),
   gitsliceSliceModule("core"),
-  gitsliceModule("vfs"),
+  gitsliceSliceModule("vfs"),
   gitsliceModule()
 ];
 

@@ -22,12 +22,12 @@ describe("goImportResponse", () => {
     const cases: Array<{ path: string; prefix: string; slice: string; subdir: string }> = [
       { path: "/gitslice/core", prefix: "gitslice.io/gitslice/core", slice: "core", subdir: "gitslice/core" },
       { path: "/gitslice/core/treestore", prefix: "gitslice.io/gitslice/core", slice: "core", subdir: "gitslice/core" },
-      { path: "/gitslice/vfs", prefix: "gitslice.io/gitslice/vfs", slice: "gitslice", subdir: "gitslice/vfs" },
-      { path: "/gitslice/vfs/blame", prefix: "gitslice.io/gitslice/vfs", slice: "gitslice", subdir: "gitslice/vfs" },
-      { path: "/gitslice/client", prefix: "gitslice.io/gitslice/client", slice: "gitslice", subdir: "gitslice/client" },
-      { path: "/gitslice/client/workspace", prefix: "gitslice.io/gitslice/client", slice: "gitslice", subdir: "gitslice/client" },
-      { path: "/gitslice/client/fusefs", prefix: "gitslice.io/gitslice/client/fusefs", slice: "gitslice", subdir: "gitslice/client/fusefs" },
-      { path: "/gitslice/client/nfsfs", prefix: "gitslice.io/gitslice/client/nfsfs", slice: "gitslice", subdir: "gitslice/client/nfsfs" }
+      { path: "/gitslice/vfs", prefix: "gitslice.io/gitslice/vfs", slice: "vfs", subdir: "gitslice/vfs" },
+      { path: "/gitslice/vfs/blame", prefix: "gitslice.io/gitslice/vfs", slice: "vfs", subdir: "gitslice/vfs" },
+      { path: "/gitslice/client", prefix: "gitslice.io/gitslice/client", slice: "client", subdir: "gitslice/client" },
+      { path: "/gitslice/client/workspace", prefix: "gitslice.io/gitslice/client", slice: "client", subdir: "gitslice/client" },
+      { path: "/gitslice/client/fusefs", prefix: "gitslice.io/gitslice/client/fusefs", slice: "client", subdir: "gitslice/client/fusefs" },
+      { path: "/gitslice/client/nfsfs", prefix: "gitslice.io/gitslice/client/nfsfs", slice: "client", subdir: "gitslice/client/nfsfs" }
     ];
     for (const tc of cases) {
       const response = goImportResponse(new Request(`https://gitslice.io${tc.path}?go-get=1`));
