@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "tag": "v0.4.44",
+      "date": "2026-12-07",
+      "commit": "82af3b9db391",
+      "summary": "Automated CLI release including 10 changes since v0.4.43.",
+      "items": [
+        "Decouple contracts and server from client and vfs (82af3b9db391)",
+        "docs: daily consistency sync (2026-12-07) (7c2a6ba6f300)",
+        "cli: extract changeset, stack, and workspace commands into isolated packages (8bbcf16bf06c)",
+        "cli: expand internal/worktree engine and extract Wave 3a domains (intent, context, cache, hooks, checkpoint, history) (bb0c98c43a37)",
+        "cli: extract Wave 2 domains (runner, auto, mount) into internal/cmd (39accc7a7c21)",
+        "ci: simplify dependency-boundaries forbid rules to canonical repo paths (46c14acf970b)",
+        "ci: dogfood /gitslice/automations/forbid-deps dependency boundary Worker gate (54127f1e0100)",
+        "cli: separate executables from internal/cmd, extract shared engines and Wave 1 domains (6be255e38834)",
+        "vfs: dogfood gitslice/vfs in server for blame, 3-way merge, tree reads, and SQL TxStore (85fd311fb519)",
+        "runner: add Windows shell/Job Object cleanup, --once ephemeral mode, and expand cross-OS CI (85bb3f371510)"
+      ]
+    },
+    {
       "tag": "v0.4.41",
       "date": "2026-12-06",
       "commit": "8be548137c8f",
