@@ -65,9 +65,14 @@ export function AgentLoginPage() {
     }
     startedRef.current = true;
     setHandledFragment(true);
-    // Strip the credential from the address bar and session history immediately.
+    // Strip the credential from the address bar and session history immediately
+    // without wiping TanStack Router's history state or triggering a route reload.
     const cleanUrl = `${window.location.pathname}${window.location.search}`;
-    window.history.replaceState(null, "", cleanUrl);
+    if (typeof History !== "undefined" && typeof History.prototype.replaceState === "function") {
+      History.prototype.replaceState.call(window.history, window.history.state, "", cleanUrl);
+    } else {
+      window.history.replaceState(window.history.state, "", cleanUrl);
+    }
 
     setExchanging(true);
     setError(null);

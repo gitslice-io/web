@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { SliceRef } from "../../api/types";
 import { cn } from "../../lib/cn";
@@ -66,6 +66,23 @@ function readSelectedLineFromHash(maxLines: number): number | null {
   return parsed >= 1 && parsed <= maxLines ? parsed : null;
 }
 
+// Update the address bar hash while preserving TanStack Router's history state
+// (__TSR_index / __TSR_key) and bypassing its monkey-patched
+// window.history.replaceState, which would otherwise trigger a full router.load()
+// document-shell re-render and scroll restoration jump.
+function replaceHashSilently(nextUrl: string) {
+  if (typeof window === "undefined") {
+    return;
+  }
+  const nativeReplaceState =
+    typeof History !== "undefined" ? History.prototype.replaceState : undefined;
+  if (typeof nativeReplaceState === "function") {
+    nativeReplaceState.call(window.history, window.history.state, "", nextUrl);
+    return;
+  }
+  window.history.replaceState(window.history.state, "", nextUrl);
+}
+
 export function SourceCodeViewer({
   blame: blameControl,
   code,
@@ -80,6 +97,7 @@ export function SourceCodeViewer({
   const numberedLineCount = useMemo(() => codeLineCount(code), [code]);
   const [viewMode, setViewMode] = useState<ViewMode>("preview");
   const [selectedLine, setSelectedLine] = useState<number | null>(null);
+  const shouldScrollToSelectedRef = useRef(false);
   // Blame shows each line with who last changed it. It reads the file through
   // a slice, so only a file viewed in one has it; viewing it needs the raw
   // lines, not a preview.
@@ -99,6 +117,7 @@ export function SourceCodeViewer({
 
   useEffect(() => {
     const hashLine = readSelectedLineFromHash(numberedLineCount);
+    shouldScrollToSelectedRef.current = hashLine !== null;
     setSelectedLine(hashLine);
     if (hashLine !== null && previewKind) {
       setViewMode("raw");
@@ -106,9 +125,15 @@ export function SourceCodeViewer({
   }, [path, numberedLineCount, previewKind]);
 
   useEffect(() => {
-    if (selectedLine === null || !shouldRenderRaw || typeof document === "undefined") {
+    if (
+      !shouldScrollToSelectedRef.current ||
+      selectedLine === null ||
+      !shouldRenderRaw ||
+      typeof document === "undefined"
+    ) {
       return;
     }
+    shouldScrollToSelectedRef.current = false;
     const el = document.getElementById(`L${selectedLine}`);
     if (el && typeof el.scrollIntoView === "function") {
       el.scrollIntoView({ block: "center" });
@@ -117,12 +142,13 @@ export function SourceCodeViewer({
 
   function selectLine(lineNumber: number) {
     const next = selectedLine === lineNumber ? null : lineNumber;
+    shouldScrollToSelectedRef.current = false;
     setSelectedLine(next);
     if (typeof window !== "undefined") {
       const nextUrl = next
         ? `${window.location.pathname}${window.location.search}#L${next}`
         : `${window.location.pathname}${window.location.search}`;
-      window.history.replaceState(null, "", nextUrl);
+      replaceHashSilently(nextUrl);
     }
   }
 

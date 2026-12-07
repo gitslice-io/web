@@ -4,6 +4,17 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { aliasUser, identifyUser, resetUser } from "../analytics/posthog";
 import { getPublicRuntimeConfig } from "../lib/runtimeConfig";
 
+const CLERK_APPEARANCE = {
+  variables: {
+    colorBackground: "var(--clerk-color-background)",
+    colorForeground: "var(--clerk-color-text)",
+    colorInput: "var(--clerk-color-input-background)",
+    colorInputForeground: "var(--clerk-color-text)",
+    colorMutedForeground: "var(--clerk-color-text-secondary)",
+    colorNeutral: "var(--clerk-color-neutral)"
+  }
+} as const;
+
 interface ClerkAuthProviderProps {
   children: ReactNode;
   // False where this document shows none of Clerk's own components
@@ -42,16 +53,7 @@ export function ClerkAuthProvider({ children, ui = true }: ClerkAuthProviderProp
       afterSignOutUrl="/login"
       signInUrl="/login"
       signUpUrl="/signup"
-      appearance={{
-        variables: {
-          colorBackground: "var(--clerk-color-background)",
-          colorForeground: "var(--clerk-color-text)",
-          colorInput: "var(--clerk-color-input-background)",
-          colorInputForeground: "var(--clerk-color-text)",
-          colorMutedForeground: "var(--clerk-color-text-secondary)",
-          colorNeutral: "var(--clerk-color-neutral)"
-        }
-      }}
+      appearance={CLERK_APPEARANCE}
       // Only ever false or unset: unset is Clerk's default, which loads it.
       prefetchUI={ui ? undefined : false}
       publishableKey={publishableKey}
