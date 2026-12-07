@@ -32,7 +32,13 @@ export function CliReferenceDoc() {
           (amd64 or arm64), verifies its SHA-256 checksum, and installs to{" "}
           <InlineCode>~/.local/bin</InlineCode> (override with{" "}
           <InlineCode>GS_INSTALL_DIR</InlineCode>; set <InlineCode>GS_FROM_SOURCE=1</InlineCode> to
-          build with Go instead). Standalone Windows and other archives are on the{" "}
+          build with Go instead). In interactive terminals, the script prompts to install the Agent
+          Skill (<InlineCode>gs skill install</InlineCode>) and start the local runner service (
+          <InlineCode>gs runner install</InlineCode>); override with{" "}
+          <InlineCode>GS_INSTALL_SKILL=1|0</InlineCode>,{" "}
+          <InlineCode>GS_INSTALL_RUNNER=1|0</InlineCode>, or{" "}
+          <InlineCode>GS_NON_INTERACTIVE=1</InlineCode>. Standalone Windows and other archives are
+          on the{" "}
           <a
             className={docTextLinkClass}
             href="https://gitslice.io/releases/latest"
