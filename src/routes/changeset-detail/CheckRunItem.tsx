@@ -6,8 +6,10 @@ import { CheckRunLogTail, AutomationCheckDetails } from "./CheckRunLogTail";
 import {
   checkStatusClass,
   checkStatusDotClass,
+  formatProvenanceLabel,
   humanizeCheckStatus,
   isTerminalCheckStatus,
+  isUserUploadedProvenance,
   normalizeCheckStatus,
   normalizeProvenance,
   safeDetailsUrl,
@@ -34,6 +36,7 @@ export function CheckRunItem({
   selected
 }: CheckRunItemProps) {
   const runId = run.id ?? "";
+  const isUserUploaded = isUserUploadedProvenance(run.provenance);
   const canRerun = Boolean(runId && isTerminalCheckStatus(run.status));
   const offlineDaemonMessage = queuedOfflineDaemonMessage(run);
   const detailsHref = safeDetailsUrl(run.detailsUrl);
@@ -119,7 +122,7 @@ export function CheckRunItem({
               onClick={() => onRerun(runId)}
               type="button"
             >
-              {rerunning ? "Rerunning" : "Rerun"}
+              {rerunning ? (isUserUploaded ? "Queuing" : "Rerunning") : isUserUploaded ? "Run on Hosted CI" : "Rerun"}
             </button>
           ) : null}
         </div>
@@ -153,12 +156,22 @@ export function CheckStatusBadge({ status }: { status?: string }) {
 
 export function ProvenanceTag({ provenance }: { provenance?: string }) {
   const normalized = normalizeProvenance(provenance);
+  const userUploaded = isUserUploadedProvenance(provenance);
   return (
     <span
-      className="rounded-md border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-normal text-slate-600 dark:text-zinc-400 md:py-1 md:text-xs"
-      title={`provenance: ${normalized}`}
+      className={cn(
+        "rounded-md border px-2 py-0.5 text-[11px] font-semibold tracking-normal md:py-1 md:text-xs",
+        userUploaded
+          ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+          : "border-slate-200 bg-white text-slate-600 uppercase dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400"
+      )}
+      title={
+        userUploaded
+          ? "User-uploaded local container run (ran locally via .gitslice/Dockerfile)"
+          : `provenance: ${normalized}`
+      }
     >
-      {normalized}
+      {formatProvenanceLabel(provenance)}
     </span>
   );
 }

@@ -54,6 +54,24 @@ export function normalizeProvenance(provenance?: string) {
   return normalized || "unknown";
 }
 
+export function isUserUploadedProvenance(provenance?: string) {
+  return normalizeProvenance(provenance) === "self";
+}
+
+export function formatProvenanceLabel(provenance?: string) {
+  const normalized = normalizeProvenance(provenance);
+  switch (normalized) {
+    case "self":
+      return "User-uploaded";
+    case "ci":
+      return "Hosted CI";
+    case "automation":
+      return "Automation";
+    default:
+      return normalized;
+  }
+}
+
 export function humanizeCheckStatus(status: string) {
   return status.charAt(0).toUpperCase() + status.slice(1);
 }

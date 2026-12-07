@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { RpcError, isDefiniteClientError, isUnauthenticatedError } from "../../api/rpcError";
-import type { PatchsetCIApprovalStatus } from "../../api/types";
+import type { CheckRun, PatchsetCIApprovalStatus } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { cn } from "../../lib/cn";
 import { changesetKey, changesetKeyPrefix } from "../../queries/changesets";
@@ -16,7 +16,7 @@ import { notificationsKeyPrefix } from "../../queries/notifications";
 import { Button } from "../../components/ui/Button";
 import { groupAutomationsAndChecks } from "./automationGrouping";
 import { CheckRunItem } from "./CheckRunItem";
-import { isTerminalCheckStatus } from "../../lib/checkStatus";
+import { isTerminalCheckStatus, isUserUploadedProvenance } from "../../lib/checkStatus";
 import { errorMessage } from "./status";
 import { isFinalAutomationStatus } from "../../components/automations/AutomationRunLog";
 import { AutomationGroupRow } from "./AutomationGroupRow";
@@ -128,6 +128,11 @@ export function AutomationsChecksPanel({
     onSuccess: refreshAll
   });
 
+  const runAllHostedMutation = useMutation({
+    mutationFn: (runIds: string[]) => Promise.all(runIds.map((runId) => api.rerunCheck({ runId }))),
+    onSuccess: refreshAll
+  });
+
   const rerunAutomationMutation = useMutation({
     mutationFn: (runId: string) => api.rerunAutomationRun({ runId }),
     onSuccess: refreshAll
@@ -146,8 +151,39 @@ export function AutomationsChecksPanel({
     [automationRuns, checkRuns, patchsetId]
   );
 
+  const userUploadedCheckRuns = useMemo(() => {
+    const latestByCheck = new Map<string, CheckRun>();
+    for (const run of checkRuns) {
+      const key = run.checkName || run.id || "";
+      if (!key) continue;
+      const prev = latestByCheck.get(key);
+      if (!prev) {
+        latestByCheck.set(key, run);
+        continue;
+      }
+      const prevAttempt = prev.attempt ?? 0;
+      const nextAttempt = run.attempt ?? 0;
+      if (nextAttempt > prevAttempt) {
+        latestByCheck.set(key, run);
+      } else if (
+        nextAttempt === prevAttempt &&
+        isUserUploadedProvenance(prev.provenance) &&
+        !isUserUploadedProvenance(run.provenance)
+      ) {
+        latestByCheck.set(key, run);
+      }
+    }
+    return [...latestByCheck.values()].filter(
+      (run) =>
+        Boolean(run.id) &&
+        isUserUploadedProvenance(run.provenance) &&
+        isTerminalCheckStatus(run.status)
+    );
+  }, [checkRuns]);
+
   const { reset: resetApproveCI } = approveCIMutation;
   const { reset: resetRerunCheck } = rerunCheckMutation;
+  const { reset: resetRunAllHosted } = runAllHostedMutation;
   const { reset: resetRerunAutomation } = rerunAutomationMutation;
   const { reset: resetCancelAutomation } = cancelAutomationMutation;
 
@@ -157,9 +193,18 @@ export function AutomationsChecksPanel({
     setShowSkipped(false);
     resetApproveCI();
     resetRerunCheck();
+    resetRunAllHosted();
     resetRerunAutomation();
     resetCancelAutomation();
-  }, [changesetId, patchsetId, resetApproveCI, resetRerunCheck, resetRerunAutomation, resetCancelAutomation]);
+  }, [
+    changesetId,
+    patchsetId,
+    resetApproveCI,
+    resetRerunCheck,
+    resetRunAllHosted,
+    resetRerunAutomation,
+    resetCancelAutomation
+  ]);
 
   useEffect(() => {
     if (openCheckId && !checkRuns.some((run) => run.id === openCheckId)) {
@@ -238,6 +283,7 @@ export function AutomationsChecksPanel({
   const actionError =
     approveCIMutation.error ??
     rerunCheckMutation.error ??
+    runAllHostedMutation.error ??
     rerunAutomationMutation.error ??
     cancelAutomationMutation.error;
   const hasAutomations = totalAutomations > 0;
@@ -311,6 +357,37 @@ export function AutomationsChecksPanel({
     </div>
   ) : null;
 
+  const userUploadedBanner =
+    userUploadedCheckRuns.length > 0 && !terminal ? (
+      <div
+        className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200/70 bg-amber-50/70 px-3 py-2.5 text-xs text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/25 dark:text-amber-100 md:px-5"
+        data-testid="user-uploaded-checks-banner"
+      >
+        <div className="min-w-0 space-y-0.5">
+          <p className="font-semibold">
+            {userUploadedCheckRuns.length === 1
+              ? "1 check result was uploaded from a local container."
+              : `${userUploadedCheckRuns.length} check results were uploaded from a local container.`}
+          </p>
+          <p className="text-amber-900/85 dark:text-amber-200/85">
+            Inspect the uploaded logs and approve to merge, or re-verify on Hosted CI.
+          </p>
+        </div>
+        <Button
+          className="shrink-0"
+          disabled={runAllHostedMutation.isPending}
+          onClick={() =>
+            runAllHostedMutation.mutate(
+              userUploadedCheckRuns.map((run) => run.id ?? "").filter(Boolean)
+            )
+          }
+          variant="secondary"
+        >
+          {runAllHostedMutation.isPending ? "Queuing Hosted CI..." : "Run all on Hosted CI"}
+        </Button>
+      </div>
+    ) : null;
+
   const panelBody = (
     <>
       {!embedded ? (
@@ -340,6 +417,7 @@ export function AutomationsChecksPanel({
       ) : null}
 
       {ciApprovalBanner}
+      {userUploadedBanner}
 
       {actionError ? (
         <p

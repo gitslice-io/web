@@ -41,16 +41,26 @@ export function groupAutomationsAndChecks(
   const automationIds = new Set(
     relevantAutomations.map((run) => run.id ?? "").filter(Boolean)
   );
+  const automationByName = new Map<string, string>();
+  for (const run of relevantAutomations) {
+    if (run.automationId && run.id && !automationByName.has(run.automationId)) {
+      automationByName.set(run.automationId, run.id);
+    }
+  }
 
   const checksByAutomation = new Map<string, CheckRun[]>();
   const standaloneChecks: CheckRun[] = [];
 
   for (const check of checkRuns) {
     const parentId = check.automationRunId ?? "";
-    if (parentId && automationIds.has(parentId)) {
-      const bucket = checksByAutomation.get(parentId) ?? [];
+    const matchedByName =
+      !parentId && check.checkName ? (automationByName.get(check.checkName) ?? "") : "";
+    const targetAutomationId =
+      parentId && automationIds.has(parentId) ? parentId : matchedByName;
+    if (targetAutomationId) {
+      const bucket = checksByAutomation.get(targetAutomationId) ?? [];
       bucket.push(check);
-      checksByAutomation.set(parentId, bucket);
+      checksByAutomation.set(targetAutomationId, bucket);
     } else {
       standaloneChecks.push(check);
     }

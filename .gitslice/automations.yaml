@@ -10,7 +10,7 @@ automations:
     action:
       bash:
         build:
-          dockerfile: ci/Dockerfile
+          dockerfile: .gitslice/Dockerfile
           inputs: [package.json, pnpm-lock.yaml, pnpm-workspace.yaml]
         # The image's install, unless the tree brings its own (gs ci in a
         # workspace that ran pnpm install).

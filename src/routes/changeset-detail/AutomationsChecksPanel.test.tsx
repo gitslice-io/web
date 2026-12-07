@@ -250,4 +250,86 @@ describe("AutomationsChecksPanel", () => {
     );
     expect(screen.queryByRole("button", { name: "Approve & run CI" })).not.toBeInTheDocument();
   });
+
+  it("highlights user-uploaded local container checks and allows running one or all on Hosted CI", async () => {
+    const rerunCheck = vi.fn().mockResolvedValue({ id: "chk_hosted" });
+    apiMock.current = {
+      listAutomationRuns: vi.fn().mockResolvedValue({
+        runs: [
+          {
+            id: "arun_test",
+            automationId: "src/test",
+            status: "succeeded",
+            eventKind: "changeset.updated",
+            action: "bash",
+            patchsetId: "ps_1"
+          }
+        ]
+      }),
+      listCheckRuns: vi.fn().mockResolvedValue({
+        runs: [
+          {
+            id: "chk_local_test",
+            checkName: "src/test",
+            status: "passed",
+            provenance: "self",
+            attempt: 1,
+            exitCode: 0
+          },
+          {
+            id: "chk_local_lint",
+            checkName: "src/lint",
+            status: "passed",
+            provenance: "self",
+            attempt: 1,
+            exitCode: 0
+          },
+          {
+            id: "chk_hosted_build",
+            checkName: "src/build",
+            status: "passed",
+            provenance: "ci",
+            attempt: 2,
+            exitCode: 0
+          },
+          {
+            id: "chk_old_local_build",
+            checkName: "src/build",
+            status: "passed",
+            provenance: "self",
+            attempt: 1,
+            exitCode: 0
+          }
+        ]
+      }),
+      rerunCheck,
+      streamCheckRun: vi.fn(async function* () {
+        yield { seq: "1", chunk: "ok\tpkg/foo\n" };
+      })
+    };
+
+    renderWithQuery(<AutomationsChecksPanel changesetId="cs_local" patchsetId="ps_1" />);
+
+    const banner = await screen.findByTestId("user-uploaded-checks-banner");
+    expect(banner).toHaveTextContent("2 check results were uploaded from a local container.");
+    expect(screen.getAllByText("User-uploaded").length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText("Hosted CI")).toBeInTheDocument();
+
+    // Unlinked self check matching automationId is nested under its automation without duplication.
+    expect(screen.getAllByText("src/test")).toHaveLength(2);
+
+    // Individual rerun button is clearly labeled "Run on Hosted CI".
+    const runSingleButtons = screen.getAllByRole("button", { name: "Run on Hosted CI" });
+    fireEvent.click(runSingleButtons[0]);
+    await waitFor(() => expect(rerunCheck).toHaveBeenCalledTimes(1));
+
+    rerunCheck.mockClear();
+
+    // "Run all on Hosted CI" triggers rerunCheck only for the 2 checks whose latest attempt is self.
+    fireEvent.click(screen.getByRole("button", { name: "Run all on Hosted CI" }));
+    await waitFor(() => expect(rerunCheck).toHaveBeenCalledTimes(2));
+    expect(rerunCheck).toHaveBeenCalledWith({ runId: "chk_local_test" });
+    expect(rerunCheck).toHaveBeenCalledWith({ runId: "chk_local_lint" });
+    expect(rerunCheck).not.toHaveBeenCalledWith({ runId: "chk_old_local_build" });
+  });
 });
