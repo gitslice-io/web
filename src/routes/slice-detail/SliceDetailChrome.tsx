@@ -71,15 +71,41 @@ export function SliceHeaderActions({
 }
 
 const INSTALL_CLI_COMMAND = "curl -fsSL https://gitslice.io/install.sh | sh";
+const QUICKSTART_DISMISSED_KEY = "gs_slice_quickstart_dismissed";
+
+export function buildSliceQuickstartCommand(sliceLabel: string): string {
+  const trimmed = sliceLabel.trim();
+  return trimmed ? `${INSTALL_CLI_COMMAND} && gs init ${trimmed}` : INSTALL_CLI_COMMAND;
+}
+
+function readQuickstartDismissed(): boolean {
+  try {
+    return typeof window !== "undefined" && window.sessionStorage.getItem(QUICKSTART_DISMISSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 // Compact quickstart strip shown to signed-out visitors landing on a public
-// slice root so they can copy the CLI install command or jump straight to docs.
-export function SignedOutQuickstartBanner({ sliceLabel }: { sliceLabel: string }) {
+// slice so they can copy the slice-specific CLI quickstart or jump to docs.
+export function SignedOutQuickstartBanner({
+  sliceLabel,
+  hideOnMobile = false
+}: {
+  sliceLabel: string;
+  hideOnMobile?: boolean;
+}) {
   const [copied, setCopied] = useState(false);
+  const [dismissed, setDismissed] = useState(readQuickstartDismissed);
+  const quickstartCommand = buildSliceQuickstartCommand(sliceLabel);
+
+  if (dismissed) {
+    return null;
+  }
 
   async function copyInstallCommand() {
     try {
-      await navigator.clipboard.writeText(INSTALL_CLI_COMMAND);
+      await navigator.clipboard.writeText(quickstartCommand);
       capture(AnalyticsEvents.installCmdCopied, {
         [AnalyticsProps.source]: "slice_quickstart_banner",
         [AnalyticsProps.sliceId]: sliceLabel
@@ -91,10 +117,19 @@ export function SignedOutQuickstartBanner({ sliceLabel }: { sliceLabel: string }
     }
   }
 
+  function dismissBanner() {
+    setDismissed(true);
+    try {
+      window.sessionStorage.setItem(QUICKSTART_DISMISSED_KEY, "1");
+    } catch {
+      // Ignore storage failures in restricted environments.
+    }
+  }
+
   return (
     <div
       aria-label="Gitslice quickstart"
-      className="mb-3 flex flex-col gap-2.5 rounded-lg border border-slate-200 bg-slate-50/90 px-3.5 py-2.5 text-sm text-slate-700 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
+      className={`mb-3 ${hideOnMobile ? "hidden lg:flex" : "flex"} flex-col gap-2.5 rounded-lg border border-slate-200 bg-slate-50/90 px-3.5 py-2.5 text-sm text-slate-700 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-300 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between`}
       role="region"
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
@@ -110,7 +145,7 @@ export function SignedOutQuickstartBanner({ sliceLabel }: { sliceLabel: string }
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex min-w-0 max-w-full items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100">
-          <code className="truncate">{INSTALL_CLI_COMMAND}</code>
+          <code className="truncate" title={quickstartCommand}>{quickstartCommand}</code>
           <button
             aria-label="Copy install command"
             className="shrink-0 rounded px-1.5 py-0.5 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
@@ -149,6 +184,15 @@ export function SignedOutQuickstartBanner({ sliceLabel }: { sliceLabel: string }
         >
           vs. Git
         </Link>
+        <button
+          aria-label="Dismiss quickstart banner"
+          className="shrink-0 rounded px-1.5 py-0.5 text-xs text-slate-500 transition hover:bg-slate-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+          onClick={dismissBanner}
+          title="Dismiss"
+          type="button"
+        >
+          ×
+        </button>
       </div>
     </div>
   );

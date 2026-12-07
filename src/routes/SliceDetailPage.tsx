@@ -281,8 +281,11 @@ export function SliceDetailPage() {
             onBack={() => selectPath("")}
           />
         ) : null}
-        {isLoaded && !isSignedIn && !selectedPath ? (
-          <SignedOutQuickstartBanner sliceLabel={sliceLabel} />
+        {isLoaded && !isSignedIn ? (
+          <SignedOutQuickstartBanner
+            hideOnMobile={Boolean(selectedPath)}
+            sliceLabel={sliceLabel}
+          />
         ) : null}
         {at ? (
           <PinnedCommitBanner
