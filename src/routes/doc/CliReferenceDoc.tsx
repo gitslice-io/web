@@ -33,9 +33,11 @@ export function CliReferenceDoc() {
           <InlineCode>~/.local/bin</InlineCode> (override with{" "}
           <InlineCode>GS_INSTALL_DIR</InlineCode>; set <InlineCode>GS_FROM_SOURCE=1</InlineCode> to
           build with Go instead). In interactive terminals, the script prompts to install the Agent
-          Skill (<InlineCode>gs skill install</InlineCode>) and start the local runner service (
-          <InlineCode>gs runner install</InlineCode>); override with{" "}
+          Skill (<InlineCode>gs skill install</InlineCode>), enable automatic scoped coding-agent
+          conversation attachment (defaulting to <InlineCode>messages</InlineCode>-only mode), and
+          start the local runner service (<InlineCode>gs runner install</InlineCode>); override with{" "}
           <InlineCode>GS_INSTALL_SKILL=1|0</InlineCode>,{" "}
+          <InlineCode>GS_ATTACH_CONVERSATION=messages|full|0</InlineCode>,{" "}
           <InlineCode>GS_INSTALL_RUNNER=1|0</InlineCode>, or{" "}
           <InlineCode>GS_NON_INTERACTIVE=1</InlineCode>. Standalone Windows and other archives are
           on the{" "}

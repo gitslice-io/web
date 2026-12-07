@@ -9,13 +9,14 @@
 # instead: go install gitslice.io/gitslice/cmd/gs@<version>.
 #
 # Environment:
-#   GS_INSTALL_DIR      where to put gs (default: $HOME/.local/bin)
-#   GS_VERSION          a release tag such as v0.4.3 (default: latest)
-#   GS_FROM_SOURCE      1 to build from source with go install instead
-#   GS_INSTALL_SKILL    1 to run 'gs skill install' for detected coding agents (0 to skip)
-#   GS_INSTALL_RUNNER   1 to install and start the local runner service ('gs runner install', 0 to skip)
-#   GS_NON_INTERACTIVE  1 to skip interactive prompts (also skipped when CI is set or no TTY)
-#   GS_DOWNLOAD_BASE    alternative download base URL (mirrors, testing)
+#   GS_INSTALL_DIR         where to put gs (default: $HOME/.local/bin)
+#   GS_VERSION             a release tag such as v0.4.3 (default: latest)
+#   GS_FROM_SOURCE         1 to build from source with go install instead
+#   GS_INSTALL_SKILL       1 to run 'gs skill install' for detected coding agents (0 to skip)
+#   GS_INSTALL_RUNNER      1 to install and start the local runner service ('gs runner install', 0 to skip)
+#   GS_ATTACH_CONVERSATION messages (or 1), full, or 0/no to configure automatic scoped agent conversation attachment
+#   GS_NON_INTERACTIVE     1 to skip interactive prompts (also skipped when CI is set or no TTY)
+#   GS_DOWNLOAD_BASE       alternative download base URL (mirrors, testing)
 set -eu
 
 releases="https://gitslice.io/releases"
@@ -24,6 +25,7 @@ install_dir="${GS_INSTALL_DIR:-$HOME/.local/bin}"
 version="${GS_VERSION:-latest}"
 install_skill="${GS_INSTALL_SKILL:-}"
 install_runner="${GS_INSTALL_RUNNER:-}"
+attach_conversation="${GS_ATTACH_CONVERSATION:-}"
 non_interactive="${GS_NON_INTERACTIVE:-0}"
 
 for arg in "$@"; do
@@ -32,6 +34,9 @@ for arg in "$@"; do
     --no-skill) install_skill=0 ;;
     --with-runner) install_runner=1 ;;
     --no-runner) install_runner=0 ;;
+    --attach-conversation | --attach-conversation=messages) attach_conversation=messages ;;
+    --attach-conversation=full) attach_conversation=full ;;
+    --no-attach-conversation) attach_conversation=off ;;
     --non-interactive) non_interactive=1 ;;
   esac
 done
@@ -40,6 +45,17 @@ fail() {
   echo "gs install: $*" >&2
   exit 1
 }
+
+normalize_attach_conversation() {
+  case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+    "") printf '' ;;
+    1 | y | yes | true | m | message | messages) printf 'messages' ;;
+    f | full) printf 'full' ;;
+    0 | n | no | false | off | none) printf 'off' ;;
+    *) fail "invalid GS_ATTACH_CONVERSATION value '$1' (expected messages, full, or off)" ;;
+  esac
+}
+attach_conversation="$(normalize_attach_conversation "$attach_conversation")"
 
 prompt_dev=""
 can_prompt() {
@@ -84,6 +100,18 @@ prompt_yn() {
   esac
 }
 
+prompt_conversation_mode() {
+  printf "%s " "Attach scoped agent conversations to changeset patchsets? [M]essages (default) / [f]ull / [n]o:" >&2
+  answer=""
+  IFS= read -r answer <&3 || answer=""
+  case "$(printf '%s' "$answer" | tr '[:upper:]' '[:lower:]')" in
+    "" | m | message | messages | y | yes | 1) printf 'messages' ;;
+    f | full | 2) printf 'full' ;;
+    n | no | off | none | 0 | 3) printf 'off' ;;
+    *) printf 'off' ;;
+  esac
+}
+
 finish() {
   bin="$1"
   echo "Installed $("$bin" version | head -n 1) to $bin"
@@ -93,7 +121,7 @@ finish() {
   esac
 
   prompted=0
-  if { [ -z "$install_skill" ] || [ -z "$install_runner" ]; } && can_prompt; then
+  if { [ -z "$install_skill" ] || [ -z "$attach_conversation" ] || [ -z "$install_runner" ]; } && can_prompt; then
     prompted=1
     if [ -n "$prompt_dev" ]; then
       exec 3<"$prompt_dev"
@@ -106,6 +134,9 @@ finish() {
       else
         install_skill=0
       fi
+    fi
+    if [ -z "$attach_conversation" ]; then
+      attach_conversation="$(prompt_conversation_mode)"
     fi
     if [ -z "$install_runner" ]; then
       if prompt_yn "Install and start the local Gitslice runner service (gs runner install)?" n; then
@@ -120,14 +151,29 @@ finish() {
   if [ "$install_skill" = 1 ]; then
     "$bin" skill install || echo "warning: gs skill install failed; run it manually later." >&2
   fi
+  if [ "$attach_conversation" = messages ] || [ "$attach_conversation" = full ]; then
+    if "$bin" config set attach_conversation true >/dev/null 2>&1 && "$bin" config set conversation_mode "$attach_conversation" >/dev/null 2>&1; then
+      echo "Enabled scoped agent conversation attachment (mode: $attach_conversation; change anytime with 'gs config set conversation_mode messages|full' or 'gs config set attach_conversation false')."
+    else
+      echo "warning: could not enable attach_conversation in gs config; run 'gs config set attach_conversation true && gs config set conversation_mode $attach_conversation' manually later." >&2
+    fi
+  fi
   if [ "$install_runner" = 1 ]; then
     "$bin" runner install || echo "warning: gs runner install failed; run 'gs runner install' (or 'gs runner start') manually later." >&2
   fi
 
-  if [ "$prompted" = 0 ] && { [ "$install_skill" != 1 ] || [ "$install_runner" != 1 ]; }; then
+  conv_enabled=0
+  if [ "$attach_conversation" = messages ] || [ "$attach_conversation" = full ]; then
+    conv_enabled=1
+  fi
+
+  if [ "$prompted" = 0 ] && { [ "$install_skill" != 1 ] || [ "$conv_enabled" != 1 ] || [ "$install_runner" != 1 ]; }; then
     echo "Optional setup (agents: ask the user whether to run these):"
     if [ "$install_skill" != 1 ]; then
       echo "  - Install Agent Skill: gs skill install  (or https://gitslice.io/SKILL.md)"
+    fi
+    if [ "$conv_enabled" != 1 ]; then
+      echo "  - Attach scoped agent conversations: gs config set attach_conversation true && gs config set conversation_mode messages"
     fi
     if [ "$install_runner" != 1 ]; then
       echo "  - Start local runner:  gs runner install  (or gs runner start; connects once signed in)"
@@ -139,6 +185,9 @@ finish() {
   echo "  or (humans):    gs auth login"
   if [ "$prompted" = 1 ] && [ "$install_skill" != 1 ]; then
     echo "Agent skill: gs skill install  (or https://gitslice.io/SKILL.md)"
+  fi
+  if [ "$prompted" = 1 ] && [ "$conv_enabled" != 1 ]; then
+    echo "Agent conversations: gs config set attach_conversation true  (mode: messages or full)"
   fi
   if [ "$prompted" = 1 ] && [ "$install_runner" != 1 ]; then
     echo "Local runner: gs runner install  (or gs runner start)"
