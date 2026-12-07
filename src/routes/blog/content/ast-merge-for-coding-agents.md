@@ -409,7 +409,7 @@ Want to verify every number in this post on your own hardware? The entire 66-sce
 go test -count=1 ./tests/bench/merge_eval/...
 
 # Run in-process Go microbenchmarks
-go test -bench=. -benchmem ./internal/merge
+(cd contracts && go test -bench=. -benchmem ./merge)
 
 # Re-run the full comparative benchmark against Mergiraf and Weave
 go run ./tests/bench/merge_eval \

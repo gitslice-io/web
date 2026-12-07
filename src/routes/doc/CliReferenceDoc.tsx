@@ -53,12 +53,12 @@ export function CliReferenceDoc() {
 
         <p>
           To inspect and verify the install script before running it: each release ships its own
-          checksummed copy matching the public Git mirror at that release tag.
+          checksummed copy matching <InlineCode>gitslice/web/public/install.sh</InlineCode> in the
+          public <InlineCode>gitslice/web</InlineCode> Git mirror.
         </p>
         <CommandBlock label="verify install script commands" lang="bash">{`curl -fsSLO https://gitslice.io/releases/latest/download/install.sh
 curl -fsSL https://gitslice.io/releases/latest/download/checksums.txt | grep ' install.sh$' | sha256sum -c -
-tag=$(curl -fsSI https://gitslice.io/releases/latest | sed -n 's#^[Ll]ocation: .*/tag/##p' | tr -d '\\r')
-git clone -q --depth 1 --branch "$tag" https://gitslice.io/git/gitslice/gitslice.git gs-src && cmp gs-src/gitslice/web/public/install.sh install.sh
+git clone -q --depth 1 https://gitslice.io/git/gitslice/web.git gs-web && cmp gs-web/gitslice/web/public/install.sh install.sh
 less install.sh && sh install.sh`}</CommandBlock>
 
         <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
@@ -74,7 +74,7 @@ less install.sh && sh install.sh`}</CommandBlock>
           Option C: Build from source
         </h3>
         <CommandBlock label="build from source commands" lang="bash">{`git clone https://gitslice.io/git/gitslice/gitslice.git gitslice-src
-cd gitslice-src/gitslice
+cd gitslice-src/gitslice/src
 make install   # builds gs (and gitslice-server) into your Go bin`}</CommandBlock>
         <p>
           Gitslice hosts its own source in the public slice{" "}
@@ -82,7 +82,7 @@ make install   # builds gs (and gitslice-server) into your Go bin`}</CommandBloc
             gitslice/gitslice
           </a>
           . Clones preserve the account-rooted layout, so the Go module sits under{" "}
-          <InlineCode>gitslice/</InlineCode>.
+          <InlineCode>gitslice/src/</InlineCode>.
         </p>
 
         <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">

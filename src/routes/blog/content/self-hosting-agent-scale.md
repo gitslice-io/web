@@ -159,7 +159,7 @@ Install the `gs` CLI from the [Getting Started guide](/doc/start) (full command 
 
 ```bash
 gs init gitslice/gitslice ./gitslice-src
-cd gitslice-src/gitslice/deploy/docker-compose
+cd gitslice-src/gitslice/src/deploy/docker-compose
 cp .env.example .env
 docker compose up -d
 ```
@@ -167,7 +167,7 @@ docker compose up -d
 Or deploy multi-replica HA on Kubernetes with Helm:
 
 ```bash
-helm upgrade --install gitslice ./gitslice-src/gitslice/deploy/helm/gitslice \
+helm upgrade --install gitslice ./gitslice-src/gitslice/src/deploy/helm/gitslice \
   --namespace gitslice --create-namespace \
   -f your-values.yaml
 ```
@@ -197,7 +197,7 @@ gs mcp
 - [Fail-Safe AST Merge Across 48 Languages for Parallel Coding Agents](/blogs/ast-merge-for-coding-agents) — pure-Go (`CGO_ENABLED=0`) semistructured merge on server and CLI, 66-scenario benchmark vs. Mergiraf and Weave (42/42 clean, 0 false negatives), and `.gitslice/merge.yaml`.
 - [Coding Agents in Large Codebases: Building the Harness Into Source Control](/blogs/agent-harnesses-in-large-codebases) — ancestor `AGENTS.md` / `CLAUDE.md` inheritance, `.gitslice/agent.yaml`, commit-exact MCP code search, and `protect_agent_harness` review gates.
 - [Gitslice vs. Git Worktrees](/doc/vs-worktrees) — side-by-side disk, checkout, lockfile contention, and macOS lazy-mount comparison (including when plain `git worktree` is simpler).
-- [Config Reference (`/doc/config`)](/doc/config) — complete YAML schema reference for `.gitslice/merge.yaml`, `checks.yaml`, `owners.yaml`, `hooks.yaml`, `agent.yaml`, and `automations.yaml`.
+- [Config Reference (`/doc/config`)](/doc/config) — complete YAML schema reference for `.gitslice/merge.yaml`, `owners.yaml`, `hooks.yaml`, `agent.yaml`, and `automations.yaml`.
 
 **We'd love for you to try it — and push it to its limits.** Spin up the Docker Compose stack or Helm chart on your largest repo, point your coding agents at it, and let us know what works or what you'd like to see next:
 

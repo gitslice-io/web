@@ -214,7 +214,7 @@ gs validate .gitslice/automations.yaml`}</CommandBlock>
         <p>
           When updating any schema in <InlineCode>proto/config/v1/*.proto</InlineCode>, regenerate
           Go stubs and this reference page together with <InlineCode>make proto</InlineCode> (or{" "}
-          <InlineCode>go generate ./internal/configvalidate</InlineCode>).
+          <InlineCode>cd contracts &amp;&amp; go generate ./configvalidate</InlineCode>).
         </p>
       </DocSectionCard>
 

@@ -8,7 +8,7 @@ Scoped rules and commands for the Gitslice TanStack Start / Vite / Nitro SSR web
 - `src/routes/` — routed pages; `src/routes/doc/` holds docs pages + `docData.ts` + `cliReferenceData.ts`; `src/routes/changeset-detail/` holds changeset detail panels; `src/routes/blog/content/` holds blog markdown posts.
 - `src/components/` — shared UI components.
 - `src/api/types.ts` — re-exports domain API types from `src/api/types/*.ts`.
-- `src/gen/` — generated Connect/Protobuf-ES v2 stubs from `proto/core/v1/*.proto` (never edit by hand; regenerate via `make proto` from repo root — see `.agents/skills/proto-change/SKILL.md`).
+- `src/gen/` — generated Connect/Protobuf-ES v2 stubs from `gitslice/src/proto/core/v1/*.proto` (never edit by hand; regenerate via `make proto` from the sibling `gitslice/src/` slice — see `gitslice/src/.agents/skills/proto-change/SKILL.md`).
 - `public/vendor/` & `.output/` — copied vendor assets (`scripts/copy-vendor.mjs` via `predev`/`prebuild`) and Nitro build output; do not hand-edit or search inside them.
 
 ## Scoped Build & Test Commands
@@ -55,4 +55,4 @@ E2E_BASE_URL=http://localhost:8080 E2E_SERVER_ADDR=localhost:8080 E2E_TARGET=sel
 pnpm run test:smoke:prod
 ```
 
-For full Docker Compose + browser E2E setup, load `.agents/skills/selfhost-e2e/SKILL.md`.
+For full Docker Compose + browser E2E setup, load `gitslice/src/.agents/skills/selfhost-e2e/SKILL.md`.
