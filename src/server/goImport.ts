@@ -40,9 +40,25 @@ function gitsliceModule(subpath = ""): GoModule {
   };
 }
 
+function gitsliceSliceModule(slice: string, nestedSubpath = ""): GoModule {
+  const subpath = nestedSubpath ? `${slice}/${nestedSubpath}` : slice;
+  const sliceURL = `https://gitslice.io/slices/gitslice/${slice}`;
+  return {
+    importPrefix: `gitslice.io/gitslice/${subpath}`,
+    vcs: "git",
+    repoURL: `https://gitslice.io/git/gitslice/${slice}.git`,
+    subdir: `gitslice/${subpath}`,
+    source: {
+      home: sliceURL,
+      directory: `${sliceURL}?path={/dir}`,
+      file: `${sliceURL}?path={/dir}/{file}#L{line}`
+    }
+  };
+}
+
 // Stage 2 of design/21_self_hosting.md: Gitslice serves its own modules.
-// The slice's included path is /gitslice, so the root module lives in the
-// gitslice subdirectory and each nested module lives in gitslice/<subpath>.
+// Standalone library slices (such as gitslice:core) point at their own slice
+// Git projection (`gitslice/<slice>.git`) with subdir `gitslice/<slice>`.
 //
 // Each nested module needs its own go-import entry whose importPrefix equals
 // the nested module path: Go 1.25's cmd/go/internal/modfetch/coderepo.go joins
@@ -54,7 +70,7 @@ export const goModules: GoModule[] = [
   gitsliceModule("client/fusefs"),
   gitsliceModule("client/nfsfs"),
   gitsliceModule("client"),
-  gitsliceModule("core"),
+  gitsliceSliceModule("core"),
   gitsliceModule("vfs"),
   gitsliceModule()
 ];
