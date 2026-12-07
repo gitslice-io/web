@@ -92,6 +92,70 @@ export function formatTokenCount(raw?: number | string): string {
   return n.toLocaleString("en-US");
 }
 
+export type ConversationTurnGroup =
+  | {
+      kind: "turn";
+      index: number;
+      turn: ConversationTurn;
+    }
+  | {
+      kind: "tool-batch";
+      startIndex: number;
+      endIndex: number;
+      turns: Array<{ index: number; turn: ConversationTurn }>;
+    };
+
+/**
+ * Reports whether a turn is an assistant step containing only tool calls
+ * (no visible assistant message text).
+ */
+export function isPureToolCallTurn(turn: ConversationTurn): boolean {
+  const role = (turn.role ?? "assistant").trim().toLowerCase();
+  if (role !== "assistant") {
+    return false;
+  }
+  const hasContent = (turn.content ?? "").trim().length > 0;
+  const toolCalls = turn.toolCalls ?? [];
+  return !hasContent && toolCalls.length > 0;
+}
+
+/**
+ * Groups runs of 2+ consecutive pure tool-call assistant turns into collapsible
+ * batches while leaving user prompts, assistant replies with text, and isolated
+ * single tool-call turns ungrouped.
+ */
+export function groupConversationTurns(
+  turns: ConversationTurn[]
+): ConversationTurnGroup[] {
+  const groups: ConversationTurnGroup[] = [];
+  let i = 0;
+  while (i < turns.length) {
+    const turn = turns[i]!;
+    if (!isPureToolCallTurn(turn)) {
+      groups.push({ kind: "turn", index: i, turn });
+      i++;
+      continue;
+    }
+    const start = i;
+    const batch: Array<{ index: number; turn: ConversationTurn }> = [];
+    while (i < turns.length && isPureToolCallTurn(turns[i]!)) {
+      batch.push({ index: i, turn: turns[i]! });
+      i++;
+    }
+    if (batch.length === 1) {
+      groups.push({ kind: "turn", index: start, turn: batch[0]!.turn });
+    } else {
+      groups.push({
+        kind: "tool-batch",
+        startIndex: start,
+        endIndex: i - 1,
+        turns: batch
+      });
+    }
+  }
+  return groups;
+}
+
 function normalizeComparablePath(path: string): string {
   return path.trim().replace(/^\/+/, "");
 }
@@ -236,6 +300,7 @@ export function ConversationDrawer({
   const conversation = conversationQuery.data?.conversation;
   const summary = conversation?.summary ?? activePatchset?.conversationSummary;
   const turns = conversation?.turns ?? [];
+  const turnGroups = useMemo(() => groupConversationTurns(turns), [turns]);
   const visual = harnessVisual(summary?.harness);
   const harnessTitle = summary
     ? formatHarnessTitle(summary.harness, summary.harnessVersion)
@@ -416,26 +481,151 @@ export function ConversationDrawer({
           <SliceNotice title="This attached conversation has no turns." />
         ) : (
           <ol className="space-y-4">
-            {turns.map((turn, idx) => (
-              <ConversationTurnCard
-                changedPaths={changedPaths}
-                index={idx}
-                key={`${turn.sourceEventId || idx}-${turn.role || "turn"}`}
-                onFocusFile={
-                  onFocusFile
-                    ? (path) => {
-                        onClose();
-                        onFocusFile(path);
-                      }
-                    : undefined
-                }
-                turn={turn}
-              />
-            ))}
+            {turnGroups.map((group) => {
+              const handleFocusFile = onFocusFile
+                ? (path: string) => {
+                    onClose();
+                    onFocusFile(path);
+                  }
+                : undefined;
+
+              if (group.kind === "tool-batch") {
+                return (
+                  <CollapsedToolTurnsGroup
+                    changedPaths={changedPaths}
+                    group={group}
+                    key={`tool-batch-${group.startIndex}-${group.endIndex}`}
+                    onFocusFile={handleFocusFile}
+                  />
+                );
+              }
+              return (
+                <ConversationTurnCard
+                  changedPaths={changedPaths}
+                  index={group.index}
+                  key={`${group.turn.sourceEventId || group.index}-${group.turn.role || "turn"}`}
+                  onFocusFile={handleFocusFile}
+                  turn={group.turn}
+                />
+              );
+            })}
           </ol>
         )}
       </div>
     </Drawer>
+  );
+}
+
+function CollapsedToolTurnsGroup({
+  changedPaths,
+  group,
+  onFocusFile
+}: {
+  changedPaths: string[];
+  group: Extract<ConversationTurnGroup, { kind: "tool-batch" }>;
+  onFocusFile?(path: string): void;
+}) {
+  const toolCounts = new Map<string, number>();
+  let totalCalls = 0;
+  let errorCount = 0;
+  let totalIn = 0;
+  let totalOut = 0;
+
+  for (const item of group.turns) {
+    totalIn += Number(item.turn.inputTokens ?? 0);
+    totalOut += Number(item.turn.outputTokens ?? 0);
+    for (const call of item.turn.toolCalls ?? []) {
+      totalCalls++;
+      if (call.isError) {
+        errorCount++;
+      }
+      const toolName = (call.name ?? "").trim() || "tool";
+      toolCounts.set(toolName, (toolCounts.get(toolName) ?? 0) + 1);
+    }
+  }
+
+  const sortedTools = Array.from(toolCounts.entries()).sort(
+    (a, b) => b[1] - a[1] || a[0].localeCompare(b[0])
+  );
+  const shownTools = sortedTools.slice(0, 4);
+  const extraToolKinds = sortedTools.length - shownTools.length;
+  const hasTokens = totalIn > 0 || totalOut > 0;
+
+  return (
+    <li className="min-w-0">
+      <details className="group rounded-lg border border-slate-200/90 bg-slate-50/70 transition dark:border-zinc-800 dark:bg-zinc-900/60">
+        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs select-none hover:bg-slate-100/70 dark:hover:bg-zinc-800/50 [&::-webkit-details-marker]:hidden">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <svg
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-slate-400 transition-transform group-open:rotate-90 dark:text-zinc-500"
+              fill="none"
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              viewBox="0 0 24 24"
+            >
+              <path d="M9 18l6-6-6-6" />
+            </svg>
+            <span className="inline-flex items-center rounded bg-slate-200/80 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
+              Tool calls
+            </span>
+            <span className="font-medium text-slate-700 dark:text-zinc-200">
+              {group.turns.length} consecutive tool turns · {totalCalls}{" "}
+              {totalCalls === 1 ? "call" : "calls"}
+            </span>
+            {errorCount > 0 ? (
+              <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[11px] font-medium text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300">
+                {errorCount} {errorCount === 1 ? "error" : "errors"}
+              </span>
+            ) : null}
+            {shownTools.length > 0 ? (
+              <span className="flex flex-wrap items-center gap-1 font-mono text-[11px] text-slate-500 dark:text-zinc-400">
+                {shownTools.map(([name, count]) => (
+                  <span
+                    className="rounded border border-slate-200/80 bg-white/80 px-1.5 py-0.5 dark:border-zinc-700/80 dark:bg-zinc-900/80"
+                    key={name}
+                  >
+                    {name} ×{count}
+                  </span>
+                ))}
+                {extraToolKinds > 0 ? (
+                  <span className="px-0.5 text-slate-400 dark:text-zinc-500">
+                    +{extraToolKinds} more
+                  </span>
+                ) : null}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2 font-mono text-[11px] text-slate-500 dark:text-zinc-400">
+            {hasTokens ? (
+              <span>
+                {formatTokenCount(totalIn)} in · {formatTokenCount(totalOut)} out
+              </span>
+            ) : null}
+            <span className="opacity-70">
+              #{group.startIndex + 1}–#{group.endIndex + 1}
+            </span>
+          </div>
+        </summary>
+
+        <div className="border-t border-slate-200/80 px-3 py-3 dark:border-zinc-800/80">
+          <ol className="space-y-3">
+            {group.turns.map(({ index, turn }) => (
+              <ConversationTurnCard
+                changedPaths={changedPaths}
+                index={index}
+                key={`${turn.sourceEventId || index}-${turn.role || "turn"}`}
+                onFocusFile={onFocusFile}
+                turn={turn}
+              />
+            ))}
+          </ol>
+        </div>
+      </details>
+    </li>
   );
 }
 

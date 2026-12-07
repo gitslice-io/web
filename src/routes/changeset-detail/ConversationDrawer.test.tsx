@@ -16,7 +16,9 @@ import {
   ConversationDrawer,
   ConversationTriggerBadge,
   formatHarnessTitle,
-  formatTokenCount
+  formatTokenCount,
+  groupConversationTurns,
+  isPureToolCallTurn
 } from "./ConversationDrawer";
 
 function makePatchsets(): Patchset[] {
@@ -202,5 +204,115 @@ describe("ConversationDrawer", () => {
     const getPatchsetConversation = vi.fn();
     renderDrawer({ open: false }, getPatchsetConversation);
     expect(getPatchsetConversation).not.toHaveBeenCalled();
+  });
+
+  it("groups runs of 2+ consecutive pure tool-call assistant turns while keeping single tool turns and text turns ungrouped", () => {
+    const turns = [
+      { index: 0, role: "user", content: "Audit local CI" },
+      {
+        index: 1,
+        role: "assistant",
+        content: "",
+        toolCalls: [{ name: "read_file", path: "a.go" }]
+      },
+      {
+        index: 2,
+        role: "assistant",
+        content: "   ",
+        toolCalls: [
+          { name: "read_file", path: "b.go" },
+          { name: "run_command", summary: "grep foo" }
+        ]
+      },
+      {
+        index: 3,
+        role: "assistant",
+        content: "Found the root cause.",
+        toolCalls: [{ name: "edit_file", path: "a.go" }]
+      },
+      {
+        index: 4,
+        role: "assistant",
+        content: "",
+        toolCalls: [{ name: "run_command", summary: "go test ./..." }]
+      },
+      { index: 5, role: "assistant", content: "All tests pass." }
+    ];
+
+    expect(isPureToolCallTurn(turns[0]!)).toBe(false);
+    expect(isPureToolCallTurn(turns[1]!)).toBe(true);
+    expect(isPureToolCallTurn(turns[2]!)).toBe(true);
+    expect(isPureToolCallTurn(turns[3]!)).toBe(false);
+    expect(isPureToolCallTurn(turns[4]!)).toBe(true);
+
+    const groups = groupConversationTurns(turns);
+    expect(groups).toHaveLength(5);
+    expect(groups[0]).toMatchObject({ kind: "turn", index: 0 });
+    expect(groups[1]).toMatchObject({ kind: "tool-batch", startIndex: 1, endIndex: 2 });
+    if (groups[1]?.kind === "tool-batch") {
+      expect(groups[1].turns).toHaveLength(2);
+    }
+    expect(groups[2]).toMatchObject({ kind: "turn", index: 3 });
+    // Single isolated pure tool-call turn stays ungrouped.
+    expect(groups[3]).toMatchObject({ kind: "turn", index: 4 });
+    expect(groups[4]).toMatchObject({ kind: "turn", index: 5 });
+  });
+
+  it("renders consecutive pure tool-call turns collapsed by default and expands on click", async () => {
+    const getPatchsetConversation = vi.fn().mockResolvedValue({
+      conversation: {
+        summary: makePatchsets()[0]!.conversationSummary,
+        turns: [
+          { index: 0, role: "user", content: "Fix stale base handling", sourceEventId: "u1" },
+          {
+            index: 1,
+            role: "assistant",
+            model: "gemini-4-neon-high",
+            content: "",
+            sourceEventId: "a1",
+            toolCalls: [{ name: "read_file", path: "acme/app/handler.go" }]
+          },
+          {
+            index: 2,
+            role: "assistant",
+            model: "gemini-4-neon-high",
+            content: "",
+            sourceEventId: "a2",
+            toolCalls: [
+              { name: "read_file", path: "acme/app/other.go" },
+              { name: "run_command", summary: "go test ./...", isError: true }
+            ]
+          },
+          {
+            index: 3,
+            role: "assistant",
+            model: "gemini-4-neon-high",
+            content: "Implemented the fix and verified tests.",
+            sourceEventId: "a3"
+          }
+        ]
+      }
+    });
+
+    const { onClose, onFocusFile } = renderDrawer({}, getPatchsetConversation);
+
+    expect(await screen.findByText("Fix stale base handling")).toBeInTheDocument();
+    expect(screen.getByText("Implemented the fix and verified tests.")).toBeInTheDocument();
+
+    const summaryText = screen.getByText("2 consecutive tool turns · 3 calls");
+    const details = summaryText.closest("details");
+    expect(details).not.toBeNull();
+    expect(details).not.toHaveAttribute("open");
+    expect(screen.getByText("read_file ×2")).toBeInTheDocument();
+    expect(screen.getByText("run_command ×1")).toBeInTheDocument();
+    expect(screen.getByText("1 error")).toBeInTheDocument();
+    expect(screen.getByText("#2–#3")).toBeInTheDocument();
+
+    // Expanding reveals the inner tool-call turn cards with clickable diff links.
+    fireEvent.click(summaryText);
+    expect(details).toHaveAttribute("open");
+    fireEvent.click(screen.getByRole("button", { name: "acme/app/handler.go" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onFocusFile).toHaveBeenCalledWith("/acme/app/handler.go");
   });
 });
