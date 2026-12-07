@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "tag": "v0.4.45",
+      "date": "2026-12-07",
+      "commit": "0e1c7f453752",
+      "summary": "Automated CLI release including 14 changes since v0.4.44.",
+      "items": [
+        "Drop legacy BYOA conversation tables and clean up orphaned records (0e1c7f453752)",
+        "refactor(boundaries): decouple contracts/merge from contracts/workspace and restore objectstore driver checks (2026-12-07) (1d762f2b76da)",
+        "server: archive completed check and automation logs to object storage and clean up SQL log tables (793fdae7fff5)",
+        "ci: remove legacy ci/Dockerfile after moving to .gitslice/Dockerfile (5cb9062c85d5)",
+        "ci,server,cli: standardize .gitslice/Dockerfile and review-gated local container CI (3d74c460daf3)",
+        "Prompt to enable scoped agent conversation attachment in install.sh (default messages) (7233bec21fa5)",
+        "Attach strictly scoped coding-agent conversations to changeset patchsets (ad2a1893ece7)",
+        "server: fall back to slice mirror token on 403 and unify AllowPatchsetSecrets with CI approval (7ed56bf5fbf2)",
+        "server,cli: add account-admin override for required checks (25a388cd2e0f)",
+        "Support base:<patchset> selectors in DiffChangeset for cross-rebase diffing (3f4d13911253)",
+        "postgres: propagate publisher row iteration errors (bb1ff5afee66)",
+        "Enforce full Go module DAG, replace rules, and proto/CLI/server boundaries (06841774219f)",
+        "Remove extracted /gitslice/src/{core,vfs,client} copies (a455a843e908)",
+        "Consume released core, vfs, and client modules and remove in-src copies (0db16397d633)"
+      ]
+    },
+    {
       "tag": "v0.4.44",
       "date": "2026-12-07",
       "commit": "82af3b9db391",
