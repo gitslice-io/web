@@ -315,7 +315,7 @@ When you want arbitrary compilers, shells, and coding agents to browse that `laz
 
 ## 5. Keep the $5, Grab the Modules
 
-All four modules are open-source under the Apache-2.0 license:
+All four modules are open-source under the Apache-2.0 license, developed and independently released from their own standalone public slices ([`gitslice:core`](/slices/gitslice/core), [`gitslice:vfs`](/slices/gitslice/vfs), and [`gitslice:client`](/slices/gitslice/client)):
 
 ```bash
 go get gitslice.io/gitslice/core@latest
