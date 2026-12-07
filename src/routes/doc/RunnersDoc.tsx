@@ -185,8 +185,16 @@ automations:
         <p>
           Start your runner with <InlineCode>--account &lt;account&gt;</InlineCode> to poll{" "}
           <InlineCode>runs_on</InlineCode> jobs alongside containerized CI checks in the same
-          process. For minimal deploy-only VMs without Docker or Podman, you can run the lightweight
-          HTTP-only poller directly via{" "}
+          process. For disposable VMs or autoscaled containers (including macOS or Windows VMs
+          managed externally), pass <InlineCode>--once</InlineCode> so the runner executes a single
+          check batch or <InlineCode>runs_on</InlineCode> job, waits for server acknowledgement,
+          and exits cleanly. On Windows hosts without POSIX <InlineCode>sh</InlineCode>/
+          <InlineCode>bash</InlineCode>, host-mode jobs automatically fall back to{" "}
+          <InlineCode>pwsh</InlineCode>, <InlineCode>powershell.exe</InlineCode>, or{" "}
+          <InlineCode>cmd.exe</InlineCode> (override with{" "}
+          <InlineCode>GITSLICE_HOST_SHELL</InlineCode>) and clean up child process trees with a
+          Windows Job Object. For minimal deploy-only VMs without Docker or Podman, you can run the
+          lightweight HTTP-only poller directly via{" "}
           <InlineCode>gs runner poll --account &lt;account&gt;</InlineCode>.
         </p>
       </DocSectionCard>
