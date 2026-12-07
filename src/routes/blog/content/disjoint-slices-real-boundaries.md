@@ -85,7 +85,9 @@ flowchart TB
 
     subgraph Src["/gitslice/src (Go Core + Self-Host Deploy)"]
       Proto["proto/ (go.mod)"]
-      Core["core/ · vfs/ · client/ (go.mod)"]
+      Core["core/ (go.mod)"]
+      VFS["vfs/ (go.mod)"]
+      Client["client/ (go.mod)"]
       Contracts["contracts/ (go.mod)"]
       Server["server/ (go.mod + server/internal/*)"]
       CLI["cli/ (go.mod + cli/internal/*)"]
@@ -97,9 +99,12 @@ flowchart TB
   OSS -. "public Git mirror" .-> Src
   Contracts --> Proto
   Contracts --> Core
+  VFS --> Core
+  Client --> Core
   Server --> Contracts
+  Server --> VFS
   CLI --> Contracts
-  CLI --> Core
+  CLI --> Client
 ```
 
 ### Step 1: Untangle leaks and enforce Go module walls
@@ -110,8 +115,8 @@ Before moving a single directory out of `src/`, we cleaned up the Go dependency 
 - **Split `internal/` into four new Go modules alongside `core/`, `vfs/`, and `client/`:**
   - `proto/` (`gitslice.io/gitslice/proto`) — canonical protobuf API & `.gitslice/*.yaml` config schemas. Zero internal deps.
   - `contracts/` (`gitslice.io/gitslice/contracts`) — pure YAML config parsers, `configvalidate`, `model`, `mcpserver`, `qoswire`, `servicetoken`, and shared domain primitives. Zero database, HTTP server, or CLI framework deps.
-  - `server/` (`gitslice.io/gitslice/server`) — backend server wiring, `server/service/`, storage/Postgres drivers, standalone `server/cmd/{gitslice-server,gitslice-admin}`, and **30 server-only packages locked inside `server/internal/`**.
-  - `cli/` (`gitslice.io/gitslice/cli`) — Cobra commands, `cli/mountd/`, standalone `cli/cmd/gs`, and local daemon packages locked inside `cli/internal/`. Zero imports of `server`, `pgx`, or cloud storage SDKs—not even in unit tests (the 19 in-memory CLI↔Server integration tests moved to the umbrella `tests/climem/` suite).
+  - `server/` (`gitslice.io/gitslice/server`) — backend server wiring, `server/service/`, storage/Postgres drivers (implementing `vfs.MetaStore` and `vfs.TxStore` so tree reads, transactional direct commits, 3-way merges, and blame run directly on `gitslice.io/gitslice/vfs`), standalone `server/cmd/{gitslice-server,gitslice-admin}`, and **30 server-only packages locked inside `server/internal/`**.
+  - `cli/` (`gitslice.io/gitslice/cli`) — Cobra commands, `cli/mountd/`, standalone `cli/cmd/gs`, and local daemon packages locked inside `cli/internal/`. Zero imports of `server`, `vfs`, `pgx`, or cloud storage SDKs—not even in unit tests (the 19 in-memory CLI↔Server integration tests moved to the umbrella `tests/climem/` suite).
 - **Wired a root `go.work` plus thin `cmd/` shims.** Full-stack developers get seamless cross-module editing via `go.work` and external users keep `go install gitslice.io/gitslice/cmd/gs@latest`, while CI runs `GOWORK=off go test ./...` inside every module individually to guarantee standalone builds never silently regress.
 
 ### Step 2: Lift independent runtimes out of `/gitslice/src`
@@ -135,18 +140,18 @@ paths:
   - /gitslice/src/proto
   - /gitslice/src/contracts
   - /gitslice/src/core
-  - /gitslice/src/vfs
   - /gitslice/src/client
   - /gitslice/src/cli
 ```
 
 ```yaml title=/gitslice/.gitslice/slices/server.yaml
 version: 1
-description: Gitslice backend server, storage drivers, and shared contracts
+description: Gitslice backend server, VFS engine, storage drivers, and shared contracts
 paths:
   - /gitslice/src/proto
   - /gitslice/src/contracts
   - /gitslice/src/core
+  - /gitslice/src/vfs
   - /gitslice/src/client
   - /gitslice/src/server
 ```

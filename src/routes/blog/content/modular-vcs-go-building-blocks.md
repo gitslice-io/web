@@ -62,7 +62,7 @@ We split Gitslice's kernel along three functional layers plus an optional FUSE a
 ```mermaid
 flowchart TB
   Product["Your VCS / Agent Platform (or Gitslice)"]
-  VFS["gitslice.io/gitslice/vfs\nCommits · Parallel Landing · Views · Log · Blame"]
+  VFS["gitslice.io/gitslice/vfs\nio/fs.FS · TxStore · MergeFile · Views · Log · Blame"]
   Client["gitslice.io/gitslice/client\nRemote · Cache · Fetcher · Workspace · LazyFS"]
   Fuse["gitslice.io/gitslice/client/fusefs\nOptional FUSE Mount Adapter"]
   Core["gitslice.io/gitslice/core\nobjectid · paths · diffutil · objectstore · treestore"]
@@ -77,7 +77,7 @@ flowchart TB
 
 Two intentional boundaries keep your `go.mod` skinny:
 
-- **`vfs` and `client` do not import each other.** Embedding `vfs` inside a backend server never pulls in workspace or FUSE code. Using `client` in a CLI or agent runner against a Rust, Python, or custom HTTP backend never pulls in `vfs`.
+- **`vfs` and `client` do not import each other.** Gitslice's own production server embeds `vfs` over SQL without pulling in workspace or FUSE code. Using `client` in a CLI (including `gs`) or agent runner against a Rust, Python, or custom HTTP backend never pulls in `vfs`.
 - **`client/fusefs` lives in its own module.** Any pure-Go tool using `client/workspace`, `client/cache`, or `client/lazyfs` in-process (including cross-platform sandboxes) avoids FUSE dependencies entirely unless it opts in.
 
 ```compare
@@ -85,7 +85,7 @@ title: Pick Your Layer (Skip the Rest)
 columns: [Module, What You Do Not Have to Vibe-Code, External Dependencies, Best Fit]
 rows:
   - ["gitslice.io/gitslice/core", "Content IDs, path algebra, Myers diff & 3-way merge, objectstore (+ zstd packfiles), immutable Merkle treestore", "x/sync, golang-lru, zstd", "Custom storage engines, snapshot trees, diff/merge services"]
-  - ["gitslice.io/gitslice/vfs", "Refs, immutable commits, optimistic parallel landing, path-scoped Views, move-aware Log, line-level Blame, in-memory store", "core + x/sync", "Custom VCS servers, versioned artifact/config stores, embedded sandboxes"]
+  - ["gitslice.io/gitslice/vfs", "Refs, immutable commits, io/fs.FS snapshots, transactional TxStore, optimistic parallel landing + pluggable MergeFile, path-scoped Views, move-aware Log, indexed/prefetched Blame, in-memory store", "core + x/sync", "Custom VCS servers (including Gitslice's own server), versioned artifact/config stores, embedded sandboxes"]
   - ["gitslice.io/gitslice/client", "4-method Remote interface, shared disk object cache, sibling-batched fetcher, materialized Workspace, FUSE-free lazyfs", "core + x/sync + x/sys", "VCS CLIs, IDE plugins, multi-agent local workspace runners"]
   - ["gitslice.io/gitslice/client/fusefs", "FUSE filesystem server over client/lazyfs with on-demand blob fetching", "client + go-fuse/v2", "Instant lazy mounts of multi-gigabyte repositories"]
 ```
@@ -157,12 +157,13 @@ If you squint at Scion, Pando, and every *"we built our own VCS in week one"* ar
 
 That is also the exact point where a $5 token budget quietly mutates into $500 and a minor existential crisis.
 
-`gitslice.io/gitslice/vfs` packages that entire middle layer behind plain Go structs:
+`gitslice.io/gitslice/vfs` is the exact versioned filesystem engine powering Gitslice's own server (backed by PostgreSQL/MySQL/TiDB via `vfs.MetaStore` and `vfs.TxStore`), packaged behind plain Go structs with zero database or RPC dependencies:
 
-- **Disjoint concurrent edits** automatically rebase onto the latest head and land with zero retries.
-- **Same-file concurrent edits** run `diffutil.Merge3` when `AutoMerge: true` is set — clean merges land automatically, and genuine line collisions return a typed `*vfs.ConflictError` containing base, ours, theirs, and conflict markers.
+- **Standard Go filesystem reads & bounded tree walks:** Call `fs.Snapshot(ctx, rev)` or `view.Snapshot(ctx, rev)` to get an `io/fs.FS` (`ReadFileFS`, `ReadDirFS`, `StatFS`) over any revision or slice, or use `ReadSubtree` and `WalkTree` for bounded, cache-friendly tree traversal.
+- **Transactional multi-file & multi-directory commits:** Back `vfs` with `vfs.TxStore` (`WithTx` + `MetaTx`) to land edits across multiple files and directories (`Edit.Mkdir`, upserts, deletes, moves) inside one atomic database transaction — with optional `BeforeCommitTx`/`OnCommitTx` hooks for secondary indexes.
+- **Optimistic parallel landing & pluggable 3-way merge:** Disjoint concurrent edits automatically rebase onto the latest head. Same-file concurrent edits run `vfs.MergeFile` (`diffutil.Merge3WithHunks` plus optional `MergeHooks` for AST/JSON/YAML or per-path policy merges) — clean merges land automatically, and genuine collisions return a typed `*vfs.ConflictError` with base, ours, theirs, conflict markers, and structured hunks.
 - **Path-scoped `View` slices** strictly confine reads, diffs, history, blame, and writes to allowed path prefixes.
-- **Move-aware `Log` and `Blame`** follow file renames backwards and preserve original author attribution line by line.
+- **Move-aware `Log` and `Blame`** (`vfs/blame`) follow file renames backwards and preserve original author attribution line by line — supporting both simple parent-walking (`Engine`) and paged, history-indexed, concurrent-prefetched walks (`Walker`).
 
 ```go title=examples/vfs_demo.go
 package main
@@ -244,8 +245,8 @@ func main() {
 
 ```callout
 type: tip
-title: Bring your own database in 9 methods total
-body: "`vfs.Open(objects, meta)` needs just **3 methods** on `objectstore.Store` (`Put`, `Get`, `Delete`) and **6 methods** on `vfs.MetaStore` (`GetRef`, `CompareAndSwapRef`, `PutCommit`, `GetCommit`, `GetCommits`, `FileChanges`). Implement the optional `BlameSnapshotStore` interface on your metadata store to cache blame snapshots across commits. Spend the rest of the afternoon drinking that coffee."
+title: Bring your own transactional database in 10 methods total
+body: "`vfs.Open(objects, meta)` needs just **3 methods** on `objectstore.Store` (`Put`, `Get`, `Delete`) and **6 methods** on `vfs.MetaStore` (`GetRef`, `CompareAndSwapRef`, `PutCommit`, `GetCommit`, `GetCommits`, `FileChanges`). Add **1 method** (`WithTx` on `vfs.TxStore`) to run multi-file and multi-directory commits plus your own secondary-table updates inside one SQL transaction — the exact pattern Gitslice's own server uses on PostgreSQL and MySQL — and optionally implement `BlameSnapshotStore` or `vfs/blame.PagedHistoryReader` for indexed blame. Spend the rest of the afternoon drinking that coffee."
 ```
 
 ## 4. Example 3: Local Workspaces Without Negotiating With a Haunted FUSE Mount (`client` + `client/fusefs`)
