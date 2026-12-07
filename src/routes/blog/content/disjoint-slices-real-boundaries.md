@@ -159,7 +159,7 @@ And because **policies attach to directories, not slices**, `owners.yaml`, `auto
 
 ## 3. How This Compares to the Git Model
 
-```comparison
+```compare
 title: Git Monorepo vs. Git Polyrepos vs. Gitslice Disjoint Slices
 columns: [Dimension, Git Monorepo, Git Polyrepos, Gitslice Disjoint Slices]
 rows:

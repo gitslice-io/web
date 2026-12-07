@@ -158,7 +158,7 @@ export function BlogPostPage() {
   }
 
   return (
-    <section className="mx-auto w-full max-w-3xl pb-16">
+    <section className="mx-auto w-full min-w-0 max-w-3xl pb-16">
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[0.8125rem] font-medium text-slate-500 dark:text-zinc-400">
         <Link className="transition hover:text-zinc-950 dark:hover:text-zinc-50" to="/blogs">
           ← All posts
@@ -169,7 +169,7 @@ export function BlogPostPage() {
         <span className="text-slate-600 dark:text-zinc-300">{post.category}</span>
       </nav>
 
-      <article className="mt-8">
+      <article className="mt-8 min-w-0">
         <header>
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[0.8125rem] font-medium text-slate-500 dark:text-zinc-400">
             <time className="tabular-nums" dateTime={post.date}>
@@ -198,7 +198,7 @@ export function BlogPostPage() {
         </header>
 
         <div
-          className="mt-10 border-t border-slate-200 pt-8 dark:border-zinc-800"
+          className="mt-10 min-w-0 border-t border-slate-200 pt-8 dark:border-zinc-800"
           onClick={onArticleClick}
           ref={container}
         >

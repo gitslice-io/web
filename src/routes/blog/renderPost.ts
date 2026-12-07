@@ -121,6 +121,26 @@ export function renderPost(markdown: string): RenderedPost {
           `${external ? ' target="_blank" rel="noopener noreferrer"' : ""}>${inner}</a>`
         );
       },
+      table(token: Tokens.Table) {
+        const alignAttr = (align: "center" | "left" | "right" | null) =>
+          align ? ` style="text-align:${align}"` : "";
+        const headCells = token.header
+          .map((cell, i) => `<th${alignAttr(token.align[i] ?? null)}>${this.parser.parseInline(cell.tokens)}</th>`)
+          .join("");
+        const bodyRows = token.rows
+          .map((row) => {
+            const cells = row
+              .map((cell, i) => `<td${alignAttr(token.align[i] ?? null)}>${this.parser.parseInline(cell.tokens)}</td>`)
+              .join("");
+            return `<tr>${cells}</tr>`;
+          })
+          .join("");
+        return (
+          `<div class="blog-table-scroll" tabindex="0" role="region" aria-label="Scrollable table">` +
+          `<table><thead><tr>${headCells}</tr></thead><tbody>${bodyRows}</tbody></table>` +
+          `</div>\n`
+        );
+      },
     },
   });
   const html = marked.parse(markdown, { async: false });

@@ -83,14 +83,28 @@ describe("renderPost", () => {
     );
   });
 
+  it("wraps Markdown tables in a horizontally scrollable region with alignments", () => {
+    const { html } = renderPost(
+      "| Metric | Value |\n| :--- | ---: |\n| **Files** | `1,000,000` |",
+    );
+    expect(html).toContain('<div class="blog-table-scroll" tabindex="0" role="region" aria-label="Scrollable table"><table>');
+    expect(html).toContain('<th style="text-align:left">Metric</th>');
+    expect(html).toContain('<th style="text-align:right">Value</th>');
+    expect(html).toContain('<td style="text-align:right"><code>1,000,000</code></td>');
+  });
+
   it("renders every published post", async () => {
     for (const post of blogPostIndex) {
       const markdown = await loadPostMarkdown(post.slug);
       expect(markdown, post.slug).toBeTruthy();
-      expect(
-        renderPost(markdown ?? "").headings.length,
-        post.slug,
-      ).toBeGreaterThan(0);
+      const rendered = renderPost(markdown ?? "");
+      expect(rendered.headings.length, post.slug).toBeGreaterThan(0);
+      // Every rendered table must live inside a scrollable wrapper so mobile viewports never scroll horizontally.
+      const tableCount = (rendered.html.match(/<table\b/g) ?? []).length;
+      const wrappedCount = (
+        rendered.html.match(/class="blog-(?:table|compare)-scroll"[^>]*><table\b/g) ?? []
+      ).length;
+      expect(wrappedCount, `${post.slug} has unwrapped <table>`).toBe(tableCount);
     }
   });
 
