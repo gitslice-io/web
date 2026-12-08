@@ -17,6 +17,10 @@ import {
   normalizeReviewPath,
   type DiffReviewProps
 } from "./InlineReviewWidgets";
+import {
+  InteractiveDiffCodeLine,
+  type DiffSymbolSelection
+} from "./DiffCodeLine";
 import { type DiffFile, type DiffLine, type DiffRow } from "./parseDiff";
 
 function lineKey(side: "new" | "old", line: number) {
@@ -26,11 +30,13 @@ function lineKey(side: "new" | "old", line: number) {
 export function SplitDiff({
   file,
   onExpand,
+  onSymbolClick,
   revealed,
   review
 }: {
   file: DiffFile;
   onExpand: ExpandFn;
+  onSymbolClick?(selection: DiffSymbolSelection): void;
   revealed: Record<string, RevealState>;
   review?: DiffReviewProps;
 }) {
@@ -140,9 +146,12 @@ export function SplitDiff({
                   <Fragment key={index}>
                     <SplitRow
                       canComment={canComment}
+                      newPath={file.path}
+                      oldPath={file.oldPath ?? file.path}
                       onStartComment={(side, line, defaultCode) =>
                         setComposer({ side, line, defaultCode })
                       }
+                      onSymbolClick={onSymbolClick}
                       row={row}
                     />
                     {rowAnnotations.length > 0 || rowThreads.length > 0 || composerHere ? (
@@ -196,11 +205,17 @@ export function SplitDiff({
 
 function SplitRow({
   canComment,
+  newPath,
+  oldPath,
   onStartComment,
+  onSymbolClick,
   row
 }: {
   canComment: boolean;
+  newPath: string;
+  oldPath: string;
   onStartComment(side: "new" | "old", line: number, defaultCode: string): void;
+  onSymbolClick?(selection: DiffSymbolSelection): void;
   row: DiffRow;
 }) {
   if (row.kind === "hunk" || row.kind === "meta") {
@@ -224,6 +239,8 @@ function SplitRow({
         canComment={canComment}
         line={row.left}
         onStartComment={onStartComment}
+        onSymbolClick={onSymbolClick}
+        path={oldPath}
         side="old"
         tone={row.kind === "del" || row.kind === "replace" ? "del" : "context"}
       />
@@ -231,6 +248,8 @@ function SplitRow({
         canComment={canComment}
         line={row.right}
         onStartComment={onStartComment}
+        onSymbolClick={onSymbolClick}
+        path={newPath}
         side="new"
         tone={row.kind === "add" || row.kind === "replace" ? "add" : "context"}
       />
@@ -242,12 +261,16 @@ function SplitCell({
   canComment,
   line,
   onStartComment,
+  onSymbolClick,
+  path,
   side,
   tone
 }: {
   canComment: boolean;
   line?: DiffLine;
   onStartComment(side: "new" | "old", line: number, defaultCode: string): void;
+  onSymbolClick?(selection: DiffSymbolSelection): void;
+  path: string;
   side: "new" | "old";
   tone: "add" | "context" | "del";
 }) {
@@ -294,7 +317,17 @@ function SplitCell({
           toneClass
         )}
       >
-        {line.content || " "}
+        {onSymbolClick && lineNumber ? (
+          <InteractiveDiffCodeLine
+            content={line.content}
+            lineNumber={lineNumber}
+            onSymbolClick={onSymbolClick}
+            path={path}
+            side={side}
+          />
+        ) : (
+          line.content || " "
+        )}
       </span>
     </>
   );

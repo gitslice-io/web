@@ -124,7 +124,7 @@ export function SliceDetailPage() {
       openPolicy,
       closePolicy
     },
-    actions: { selectPath, setBlame, openLandedPath }
+    actions: { selectLocation, selectPath, setBlame, openLandedPath }
   } = explorer;
 
   // The banner names the tags on the pinned commit.
@@ -257,6 +257,7 @@ export function SliceDetailPage() {
       onOpenHistory={openHistory}
       onOpenPolicy={openPolicy}
       onOpenReader={openReaderPath}
+      onSelectLocation={selectLocation}
       onSelectPath={selectPath}
       onStageEdit={canEdit ? stagePendingEdit : undefined}
       pathError={pathQuery.error}

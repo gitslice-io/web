@@ -18,6 +18,7 @@ import {
   stripPathPrefix
 } from "./diffViewShared";
 import { ChangeKindBadge } from "./ChangeKindBadge";
+import { type DiffSymbolSelection } from "./DiffCodeLine";
 import { normalizeReviewPath, type DiffReviewProps } from "./InlineReviewWidgets";
 import { UnifiedDiff } from "./UnifiedDiff";
 import { SplitDiff } from "./SplitDiff";
@@ -30,6 +31,7 @@ export function DiffFilePanel({
   isBodyMounted,
   onExpand,
   onRetry,
+  onSymbolClick,
   onToggleCollapsed,
   onToggleViewed,
   onViewFile,
@@ -49,6 +51,7 @@ export function DiffFilePanel({
   isBodyMounted: boolean;
   onExpand: ExpandFn;
   onRetry?(path: string): void;
+  onSymbolClick?(selection: DiffSymbolSelection): void;
   onToggleCollapsed?(): void;
   onToggleViewed?(): void;
   onViewFile?(file: DiffFile): void;
@@ -216,6 +219,7 @@ export function DiffFilePanel({
           <DiffFileBody
             file={file}
             onExpand={onExpand}
+            onSymbolClick={onSymbolClick}
             revealed={revealed}
             review={review}
             viewMode={viewMode}
@@ -287,20 +291,34 @@ function LargeDiffGuard({
 function DiffFileBody({
   file,
   onExpand,
+  onSymbolClick,
   revealed,
   review,
   viewMode
 }: {
   file: DiffFile;
   onExpand: ExpandFn;
+  onSymbolClick?(selection: DiffSymbolSelection): void;
   revealed: Record<string, RevealState>;
   review?: DiffReviewProps;
   viewMode: ViewMode;
 }) {
   return viewMode === "unified" ? (
-    <UnifiedDiff file={file} onExpand={onExpand} revealed={revealed} review={review} />
+    <UnifiedDiff
+      file={file}
+      onExpand={onExpand}
+      onSymbolClick={onSymbolClick}
+      revealed={revealed}
+      review={review}
+    />
   ) : (
-    <SplitDiff file={file} onExpand={onExpand} revealed={revealed} review={review} />
+    <SplitDiff
+      file={file}
+      onExpand={onExpand}
+      onSymbolClick={onSymbolClick}
+      revealed={revealed}
+      review={review}
+    />
   );
 }
 

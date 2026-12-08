@@ -18,6 +18,10 @@ import {
   normalizeReviewPath,
   type DiffReviewProps
 } from "./InlineReviewWidgets";
+import {
+  InteractiveDiffCodeLine,
+  type DiffSymbolSelection
+} from "./DiffCodeLine";
 import { type DiffFile, type DiffLine, type DiffLineKind } from "./parseDiff";
 
 function lineKey(side: "new" | "old", line: number) {
@@ -43,11 +47,13 @@ function anchorForUnifiedLine(line: DiffLine): { line: number; side: "new" | "ol
 export function UnifiedDiff({
   file,
   onExpand,
+  onSymbolClick,
   revealed,
   review
 }: {
   file: DiffFile;
   onExpand: ExpandFn;
+  onSymbolClick?(selection: DiffSymbolSelection): void;
   revealed: Record<string, RevealState>;
   review?: DiffReviewProps;
 }) {
@@ -176,7 +182,22 @@ export function UnifiedDiff({
                           <span>{line.newNumber ?? (line.kind === "del" ? "" : "")}</span>
                         </span>
                         <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
-                          {line.text || " "}
+                          {onSymbolClick && anchor ? (
+                            <InteractiveDiffCodeLine
+                              content={line.content}
+                              lineNumber={anchor.line}
+                              onSymbolClick={onSymbolClick}
+                              path={anchor.side === "old" && file.oldPath ? file.oldPath : file.path}
+                              prefix={
+                                line.text.length >= line.content.length
+                                  ? line.text.slice(0, line.text.length - line.content.length)
+                                  : ""
+                              }
+                              side={anchor.side}
+                            />
+                          ) : (
+                            line.text || " "
+                          )}
                         </span>
                       </span>
 

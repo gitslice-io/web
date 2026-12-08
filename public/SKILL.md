@@ -195,9 +195,19 @@ checking out a workspace:
 - **Local stdio MCP:** `gs mcp --slice <account>/<slice>`.
 
 Available MCP tools: `read_file`, `list_directory`, `codebase_map`, `search_code`,
-`find_symbols`, `find_references`, `search`, `history`, `blame`, `create_changeset`,
-`update_changeset`, `validate_changeset`, `get_changeset`, `submit_changeset`,
-`get_stack`, `restack`, `submit_stack`.
+`find_symbols`, `go_to_definition`, `symbol_hover`, `find_references`, `search`,
+`history`, `blame`, `create_changeset`, `update_changeset`, `validate_changeset`,
+`get_changeset`, `submit_changeset`, `get_stack`, `restack`, `submit_stack`.
+
+Semantic code intelligence CLI (3-tier: exact SCIP, ancestor diff-mapped SCIP for
+drafts, and zero-config import-aware fallback):
+
+```sh
+gs codeintel upload index.scip --slice <account>/<slice> [--commit <id>] [--path-prefix <prefix>]
+gs codeintel list --slice <account>/<slice> [--commit <id>] [--limit 50]
+gs codeintel delete <index-id>
+gs codeintel resolve <path>:<line>:<col> --slice <account>/<slice> [--changeset <id>] [--patchset <id>]
+```
 
 - **Partial edits (`op: "patch"`):** Both `create_changeset` and `update_changeset` accept
   `{"op": "patch", "path": "...", "replacements": [{"old_text": "...", "new_text": "...", "replace_all": false}]}`

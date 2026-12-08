@@ -269,6 +269,65 @@ automations:
         </ul>
       </DocSectionCard>
 
+      <DocSectionCard id="code-intelligence" title="Code intelligence (SCIP uploads)">
+        <p>
+          Gitslice provides interactive symbol hover, go-to-definition, implementations, and
+          find-references in the web file viewer, changeset diffs, CLI (
+          <InlineCode>gs codeintel resolve</InlineCode>), and MCP (
+          <InlineCode>go_to_definition</InlineCode>, <InlineCode>symbol_hover</InlineCode>,{" "}
+          <InlineCode>find_references</InlineCode>). Out of the box, an import- and scope-aware
+          heuristic works with zero configuration; uploading a compiler-generated{" "}
+          <span className="font-semibold text-zinc-950 dark:text-zinc-50">SCIP index</span>{" "}
+          upgrades navigation to exact compiler precision on indexed commits and automatically
+          diff-maps line numbers across open draft changesets.
+        </p>
+        <p>
+          <span className="font-semibold text-zinc-950 dark:text-zinc-50">
+            No specialized Gitslice base image is required:
+          </span>{" "}
+          any standard language container (<InlineCode>golang</InlineCode>,{" "}
+          <InlineCode>node</InlineCode>, <InlineCode>python</InlineCode>,{" "}
+          <InlineCode>rust</InlineCode>) or external CI pipeline can run a standard SCIP indexer (
+          <InlineCode>scip-go</InlineCode>, <InlineCode>scip-typescript</InlineCode>,{" "}
+          <InlineCode>scip-python</InlineCode>, <InlineCode>rust-analyzer scip</InlineCode>) and
+          upload the resulting <InlineCode>.scip</InlineCode> file with{" "}
+          <InlineCode>gs codeintel upload</InlineCode>. The CLI automatically gzips uncompressed
+          indexes and defaults <InlineCode>--commit</InlineCode> to{" "}
+          <InlineCode>GITSLICE_COMMIT</InlineCode> (or slice head).
+        </p>
+        <CommandBlock
+          label="SCIP code intelligence automation example"
+          lang="yaml"
+          title=".gitslice/automations.yaml"
+        >{`version: 1
+automations:
+  index-scip:
+    description: Upload compiler-grade SCIP code intelligence on every push to main
+    on: [push]
+    refs: [main]
+    paths: ["**/*.go"]
+    secrets: [GS_CODEINTEL_TOKEN]
+    network: [api.gitslice.io, proxy.golang.org, sum.golang.org]
+    action:
+      bash:
+        image: golang:1.24
+        run: |
+          go install github.com/sourcegraph/scip-go/cmd/scip-go@latest
+          scip-go --output index.scip
+          # Works in any CI container: install gs (if not preinstalled) and upload
+          curl -fsSL https://gitslice.io/install.sh | sh
+          GS_TOKEN="$GS_CODEINTEL_TOKEN" ~/.local/bin/gs codeintel upload index.scip \\
+            --slice acme/payments --commit "$GITSLICE_COMMIT"`}</CommandBlock>
+        <CommandBlock label="manage SCIP code intelligence indexes" lang="bash">{`# List uploaded SCIP indexes for a slice or commit
+gs codeintel list --slice acme/payments --limit 20
+
+# Resolve a symbol (1-based path:line:col) from the terminal
+gs codeintel resolve /acme/payments/server.go:42:10 --slice acme/payments
+
+# Remove an uploaded index by ID
+gs codeintel delete <index-id>`}</CommandBlock>
+      </DocSectionCard>
+
       <DocSectionCard id="worker-scripts" title="Worker scripts">
         <p>
           A worker automation is a standard JavaScript ES module stored under{" "}

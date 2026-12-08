@@ -101,7 +101,7 @@ describe("DocPage", () => {
     expect(screen.getByText(/gs intent/)).toBeInTheDocument();
   });
 
-  it("documents Agents: self-signup, delegated creation with --agent revoke, web sign-in, capability leases, and all 17 MCP tools", async () => {
+  it("documents Agents: self-signup, delegated creation with --agent revoke, web sign-in, capability leases, and all 19 MCP tools", async () => {
     params.current = { section: "agents" };
     render(<DocPage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Agents" })).toBeInTheDocument();
@@ -110,7 +110,9 @@ describe("DocPage", () => {
     expect(screen.getByText(/gs auth keys revoke <key-id> --agent triage-bot/)).toBeInTheDocument();
     expect(screen.getByText(/gs auth web-login --expires 2h --slice acme\/payments --role reader --open/)).toBeInTheDocument();
     expect(screen.getByText(/gs mcp --slice acme\/payments/)).toBeInTheDocument();
-    expect(screen.getByText(/17 commit-exact tools/)).toBeInTheDocument();
+    expect(screen.getByText(/19 commit-exact tools/)).toBeInTheDocument();
+    expect(screen.getByText(/go_to_definition/)).toBeInTheDocument();
+    expect(screen.getByText(/symbol_hover/)).toBeInTheDocument();
     expect(screen.getByText(/find_references/)).toBeInTheDocument();
     expect(screen.getByText(/get_stack, restack, and submit_stack/)).toBeInTheDocument();
     expect(screen.getByText(/gs auto allow <changeset>/)).toBeInTheDocument();
@@ -145,6 +147,7 @@ describe("DocPage", () => {
     render(<DocPage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Automations & CI" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "CI checks, Dockerfile builds & services" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Code intelligence (SCIP uploads)" })).toBeInTheDocument();
     expect(screen.getAllByText("Secrets").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/gs auto allow \[changeset\]/).length).toBeGreaterThan(0);
     expect(screen.getByText(/not valid under/i)).toBeInTheDocument();
@@ -171,6 +174,7 @@ describe("DocPage", () => {
     expect(screen.getByRole("cell", { name: "required" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "defaults / services" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "CI checks, Dockerfile builds & services" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Code intelligence (SCIP uploads)" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "gs.revealSecret(name)" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "gs.runToken()" })).toBeInTheDocument();
     expect(screen.getAllByText(/sha256=<hex>/).length).toBeGreaterThan(0);
@@ -187,7 +191,7 @@ describe("DocPage", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Can I use a slice as a Go module?" })).toBeInTheDocument();
   });
 
-  it("lists accurate global flags (without --server) and setup, sync, MCP, intent, and create --submit in the CLI reference", async () => {
+  it("lists accurate global flags (without --server) and setup, sync, MCP, intent, codeintel, and create --submit in the CLI reference", async () => {
     params.current = { section: "cli" };
     render(<DocPage />);
     expect(await screen.findByText("gs doctor [account/slice]")).toBeInTheDocument();
@@ -203,6 +207,10 @@ describe("DocPage", () => {
     expect(screen.getByText("gs sync")).toBeInTheDocument();
     expect(screen.getByText("gs mcp [--slice <account>/<slice>]")).toBeInTheDocument();
     expect(screen.getByText("gs intent <glob> --for 2h -m <note>")).toBeInTheDocument();
+    expect(screen.getByText(/gs codeintel upload <file\.scip>/)).toBeInTheDocument();
+    expect(screen.getByText(/gs codeintel list/)).toBeInTheDocument();
+    expect(screen.getByText("gs codeintel delete <index-id>")).toBeInTheDocument();
+    expect(screen.getByText(/gs codeintel resolve <path>:<line>:<col>/)).toBeInTheDocument();
   });
 
   it("documents lazy workspaces: fetching, edits, checkpoints, --yes discard, and requirements", async () => {

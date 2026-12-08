@@ -1,9 +1,19 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { QueryClientContext, useQuery } from "@tanstack/react-query";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
-import type { DiffChangesetResponse } from "../../api/types";
+import type { CodeIntelLocation, DiffChangesetResponse } from "../../api/types";
+import { useApi } from "../../api/useApi";
+import { AppAuthContext } from "../../auth/AppAuthProvider";
 import { cn } from "../../lib/cn";
 import { getErrorMessage } from "../../lib/errors";
+import { normalizeRepositoryPath } from "../../lib/repoPaths";
+import { resolveSymbolQuery } from "../../queries/codeintel";
+import { SymbolPopover } from "../source/SymbolPopover";
 import { ChangedFilesTree } from "./ChangedFilesTree";
+import {
+  type DiffCodeIntelConfig,
+  type DiffSymbolSelection
+} from "./DiffCodeLine";
 import { DiffErrorBox, DiffFilePanel, DiffSkeleton } from "./DiffFilePanel";
 import { type DiffReviewProps } from "./InlineReviewWidgets";
 import { type ViewMode } from "./diffViewShared";
@@ -17,7 +27,10 @@ import {
 import { isGeneratedFile } from "./reviewState";
 import { useDiffViewportController } from "./useDiffViewportController";
 
+export type { DiffCodeIntelConfig };
+
 interface DiffViewerProps {
+  codeIntel?: DiffCodeIntelConfig;
   diffResponse?: DiffChangesetResponse;
   error: unknown;
   isError: boolean;
@@ -58,6 +71,7 @@ export interface DiffViewerFileState {
 }
 
 export function DiffViewer({
+  codeIntel,
   diffResponse,
   error,
   isError,
@@ -74,6 +88,31 @@ export function DiffViewer({
   viewMode: viewModeProp,
   onViewModeChange
 }: DiffViewerProps) {
+  const queryClient = useContext(QueryClientContext);
+  const auth = useContext(AppAuthContext);
+  const canUseCodeIntel = Boolean(
+    queryClient &&
+      auth &&
+      codeIntel?.slice?.account &&
+      codeIntel?.slice?.slice
+  );
+  const [activeSymbol, setActiveSymbol] = useState<DiffSymbolSelection | null>(null);
+  const directJumpRef = useRef<((selection: DiffSymbolSelection) => void) | null>(null);
+
+  const handleSymbolClick = useCallback(
+    (selection: DiffSymbolSelection) => {
+      if (!canUseCodeIntel) {
+        return;
+      }
+      if (selection.metaKey && directJumpRef.current) {
+        directJumpRef.current(selection);
+        return;
+      }
+      setActiveSymbol(selection);
+    },
+    [canUseCodeIntel]
+  );
+
   const parsedFiles = useMemo(
     () =>
       parseDiff(diffResponse?.diff ?? "", diffResponse?.changedPaths ?? []),
@@ -260,6 +299,7 @@ export function DiffViewer({
                   key={file.id}
                   onExpand={expandGap}
                   onRetry={onFileRetry}
+                  onSymbolClick={canUseCodeIntel ? handleSymbolClick : undefined}
                   onToggleCollapsed={() => toggleCollapsed(file)}
                   onToggleViewed={() => toggleViewed(file)}
                   onViewFile={onViewFile}
@@ -295,7 +335,118 @@ export function DiffViewer({
           viewedIds={viewedIds}
         />
       ) : null}
+
+      {canUseCodeIntel && codeIntel ? (
+        <DiffCodeIntelController
+          activeSymbol={activeSymbol}
+          codeIntel={codeIntel}
+          directJumpRef={directJumpRef}
+          onClose={() => setActiveSymbol(null)}
+          onOpenPopover={setActiveSymbol}
+          pathPrefix={pathPrefix}
+        />
+      ) : null}
     </>
+  );
+}
+
+function DiffCodeIntelController({
+  activeSymbol,
+  codeIntel,
+  directJumpRef,
+  onClose,
+  onOpenPopover,
+  pathPrefix
+}: {
+  activeSymbol: DiffSymbolSelection | null;
+  codeIntel: DiffCodeIntelConfig;
+  directJumpRef: React.MutableRefObject<((selection: DiffSymbolSelection) => void) | null>;
+  onClose(): void;
+  onOpenPopover(selection: DiffSymbolSelection): void;
+  pathPrefix?: string;
+}) {
+  const api = useApi();
+  const auth = useContext(AppAuthContext);
+  const queryClient = useContext(QueryClientContext);
+  const isLoaded = Boolean(auth?.isLoaded);
+
+  const buildRequest = useCallback(
+    (selection: DiffSymbolSelection) => ({
+      changesetId: selection.side === "new" ? codeIntel.changesetId : undefined,
+      col: selection.col,
+      commitId: codeIntel.commitId,
+      line: selection.line,
+      patchsetId: selection.side === "new" ? codeIntel.patchsetId : undefined,
+      path: normalizeRepositoryPath(selection.path),
+      rootTreeId:
+        selection.side === "new" ? codeIntel.changedTreeId : codeIntel.originalTreeId,
+      slice: codeIntel.slice,
+      symbolHint: selection.symbolHint
+    }),
+    [codeIntel]
+  );
+
+  const symbolQuery = useQuery({
+    ...resolveSymbolQuery(
+      api,
+      activeSymbol
+        ? buildRequest(activeSymbol)
+        : { col: 1, line: 1, path: "", slice: codeIntel.slice }
+    ),
+    enabled: Boolean(activeSymbol && typeof window !== "undefined" && isLoaded)
+  });
+
+  const handleJump = useCallback(
+    (location: CodeIntelLocation) => {
+      codeIntel.onOpenLocation?.(location);
+    },
+    [codeIntel]
+  );
+
+  useEffect(() => {
+    directJumpRef.current = (selection: DiffSymbolSelection) => {
+      if (!queryClient || !isLoaded || !codeIntel.onOpenLocation) {
+        onOpenPopover(selection);
+        return;
+      }
+      void queryClient
+        .fetchQuery(resolveSymbolQuery(api, buildRequest(selection)))
+        .then((result) => {
+          const primary = result?.definitions?.[0];
+          if (primary?.path) {
+            handleJump(primary);
+            return;
+          }
+          onOpenPopover(selection);
+        })
+        .catch(() => {
+          onOpenPopover(selection);
+        });
+    };
+    return () => {
+      directJumpRef.current = null;
+    };
+  }, [api, buildRequest, codeIntel.onOpenLocation, directJumpRef, handleJump, isLoaded, onOpenPopover, queryClient]);
+
+  return (
+    <SymbolPopover
+      anchor={
+        activeSymbol
+          ? {
+              col: activeSymbol.col,
+              line: activeSymbol.line,
+              rect: activeSymbol.rect,
+              symbolHint: activeSymbol.symbolHint
+            }
+          : null
+      }
+      data={symbolQuery.data}
+      error={symbolQuery.error}
+      isLoading={symbolQuery.isPending}
+      onClose={onClose}
+      onJumpToLocation={handleJump}
+      pathPrefix={pathPrefix}
+    />
   );
 }
 

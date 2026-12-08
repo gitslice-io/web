@@ -32,6 +32,7 @@ interface SliceSourceWorkspaceProps {
   onOpenHistory(): void;
   onOpenPolicy?(): void;
   onOpenReader?(path: string): void;
+  onSelectLocation?(target: { commitId?: string; line: number; path: string }): void;
   onSelectPath(path: string): void;
   onStageEdit?: (edit: PendingEdit) => void;
   pathError: Error | null;
@@ -68,6 +69,7 @@ export function SliceSourceWorkspace({
   onOpenHistory,
   onOpenPolicy,
   onOpenReader,
+  onSelectLocation,
   onSelectPath,
   onStageEdit,
   pathError,
@@ -210,6 +212,7 @@ export function SliceSourceWorkspace({
         onOpenHistory={onOpenHistory}
         onOpenPolicy={onOpenPolicy}
         onOpenReader={onOpenReader ? () => onOpenReader(filePath) : undefined}
+        onSelectLocation={onSelectLocation}
         onSelectPath={onSelectPath}
         onStageEdit={onStageEdit}
         pendingEdits={pendingEdits}

@@ -248,6 +248,22 @@ export const commandGroups: CommandGroup[] = [
         "gs search <query>",
         "Search source code across the workspace slice, --account, or --all accessible accounts (--glob, --regex, --path, --case-sensitive, --json)."
       ],
+      [
+        "gs codeintel upload <file.scip> [--slice <account/slice>] [--commit <id>] [--indexer <name>] [--indexer-version <ver>] [--path-prefix <prefix>] [--no-compress]",
+        "Upload a SCIP index (auto-gzipped; --commit defaults to GITSLICE_COMMIT or slice head) for compiler-grade go-to-definition, hover, implementations, and references."
+      ],
+      [
+        "gs codeintel list [--slice <account/slice>] [--commit <id>] [--limit <n>]",
+        "List uploaded SCIP code-intelligence indexes for a slice (optionally filtered to a single commit; default limit 50)."
+      ],
+      [
+        "gs codeintel delete <index-id>",
+        "Delete an uploaded SCIP code-intelligence index by ID."
+      ],
+      [
+        "gs codeintel resolve <path>:<line>:<col> [--slice <account/slice>] [--commit <id>] [--changeset <id>] [--patchset <id>] [--symbol-hint <name>] [--limit <n>]",
+        "Resolve definitions, implementations, references, and hover docs at a 1-based line and column (3-tier: exact SCIP, ancestor diff-mapped SCIP, or import-aware heuristic)."
+      ],
       ["gs show <commit|changeset>", "Inspect an accepted native commit or a changeset by ID or handle."],
       ["gs browse [--print] [path|slice]", "Open or print a verified web URL for a slice or file (warns if private)."],
       ["gs import <source> --mount <path>", "Import an existing Git repository into Gitslice (--mode shallow|deep)."],

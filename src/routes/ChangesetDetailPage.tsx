@@ -23,7 +23,7 @@ import {
   type DiffReviewProps
 } from "../components/diff/InlineReviewWidgets";
 import { type DiffFile } from "../components/diff/parseDiff";
-import type { CheckAnnotation, ReviewThread } from "../api/types";
+import type { CheckAnnotation, CodeIntelLocation, ReviewThread } from "../api/types";
 import { MobileDetailsProvider } from "../components/MobileDetails";
 import { PageHeader } from "../components/PageHeader";
 import { cn } from "../lib/cn";
@@ -632,6 +632,38 @@ export function ChangesetDetailPage() {
         selectedToPatchsetMetadata?.id ||
         changeset.currentPatchsetId ||
         "";
+  const codeIntelCommitId =
+    selectedToPatchsetMetadata?.baseCommitId || changeset.baseCommitId || "";
+  const codeIntelPatchsetId =
+    (!toIsBase ? selectedToPatchsetMetadata?.id : undefined) ||
+    changeset.currentPatchsetId ||
+    undefined;
+
+  const openSymbolLocation = (target: {
+    commitId?: string;
+    line?: number;
+    path?: string;
+    startLine?: number;
+  }) => {
+    if (!authoringSlice?.account || !authoringSlice?.slice || !target.path) {
+      return;
+    }
+    const line = target.line ?? target.startLine ?? 1;
+    const targetCommitId = target.commitId || codeIntelCommitId;
+    void navigate({
+      params: {
+        account: authoringSlice.account,
+        slice: authoringSlice.slice
+      },
+      search: {
+        path: target.path,
+        ...(targetCommitId ? { at: targetCommitId } : {})
+      },
+      hash: line > 0 ? `L${line}` : undefined,
+      to: "/slices/$account/$slice"
+    });
+  };
+
   return (
     <MobileDetailsProvider
       onToggle={() => setDetailsOpen((open) => !open)}
@@ -749,6 +781,19 @@ export function ChangesetDetailPage() {
         />
 
         <DiffViewer
+          codeIntel={
+            authoringSlice?.account && authoringSlice?.slice
+              ? {
+                  changedTreeId,
+                  changesetId: canonicalChangesetId,
+                  commitId: codeIntelCommitId,
+                  onOpenLocation: (loc: CodeIntelLocation) => openSymbolLocation(loc),
+                  originalTreeId,
+                  patchsetId: codeIntelPatchsetId,
+                  slice: authoringSlice
+                }
+              : undefined
+          }
           diffResponse={diffQuery.data}
           error={diffQuery.error}
           fileStates={fileStates}
@@ -779,10 +824,14 @@ export function ChangesetDetailPage() {
           api={api}
           changedLabel={changedLabel}
           changedTreeId={changedTreeId}
+          changesetId={canonicalChangesetId}
+          commitId={codeIntelCommitId}
           onClose={closeFileView}
+          onOpenLocation={openSymbolLocation}
           onSideChange={setFileViewSide}
           originalLabel={originalLabel}
           originalTreeId={originalTreeId}
+          patchsetId={codeIntelPatchsetId}
           side={fileViewSide}
           slice={authoringSlice}
           target={fileViewTarget}

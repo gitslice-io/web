@@ -3,6 +3,7 @@ import type * as AuthProto from "../gen/proto/core/v1/auth_pb";
 import type * as BlobProto from "../gen/proto/core/v1/blob_pb";
 import type * as ChangesetProto from "../gen/proto/core/v1/changeset_pb";
 import type * as CheckProto from "../gen/proto/core/v1/check_pb";
+import type * as CodeIntelProto from "../gen/proto/core/v1/codeintel_pb";
 import type * as CommonProto from "../gen/proto/core/v1/common_pb";
 import type * as IssueProto from "../gen/proto/core/v1/issue_pb";
 import type * as NotificationProto from "../gen/proto/core/v1/notification_pb";
@@ -251,3 +252,17 @@ export type ListAutomationRunLogsRequest = NormalizedRequest<AutomationProto.Lis
 export type ListAutomationRunLogsResponse = NormalizedMessage<AutomationProto.ListAutomationRunLogsResponse>;
 export type InspectAutomationTemplateRequest = NormalizedRequest<AutomationProto.InspectAutomationTemplateRequest>;
 export type InspectAutomationTemplateResponse = NormalizedMessage<AutomationProto.InspectAutomationTemplateResponse>;
+
+// Code intelligence
+export type CodeIntelPrecision = "precise" | "precise_mapped" | "heuristic";
+export type CodeIntelIndex = NormalizedMessage<CodeIntelProto.CodeIntelIndex>;
+export type UploadCodeIntelIndexRequest = NormalizedRequest<CodeIntelProto.UploadCodeIntelIndexRequest>;
+export type ListCodeIntelIndexesRequest = NormalizedRequest<CodeIntelProto.ListCodeIntelIndexesRequest>;
+export type ListCodeIntelIndexesResponse = NormalizedMessage<CodeIntelProto.ListCodeIntelIndexesResponse>;
+export type DeleteCodeIntelIndexRequest = NormalizedRequest<CodeIntelProto.DeleteCodeIntelIndexRequest>;
+export type CodeIntelOccurrence = NormalizedMessage<CodeIntelProto.CodeIntelOccurrence>;
+export type GetFileCodeIntelRequest = NormalizedRequest<CodeIntelProto.GetFileCodeIntelRequest>;
+export type GetFileCodeIntelResponse = NormalizedMessage<CodeIntelProto.GetFileCodeIntelResponse>;
+export type CodeIntelLocation = NormalizedMessage<CodeIntelProto.CodeIntelLocation>;
+export type ResolveSymbolRequest = NormalizedRequest<CodeIntelProto.ResolveSymbolRequest>;
+export type ResolveSymbolResponse = NormalizedMessage<CodeIntelProto.ResolveSymbolResponse>;

@@ -72,6 +72,18 @@ export function isPermissionDeniedError(error: unknown): boolean {
   );
 }
 
+// isUnimplementedError says the server does not implement the requested RPC.
+export function isUnimplementedError(error: unknown): boolean {
+  return (
+    error instanceof RpcError &&
+    (error.status === 501 ||
+      error.code === 12 ||
+      error.code === "12" ||
+      error.code === "Unimplemented" ||
+      error.code === "unimplemented")
+  );
+}
+
 // isDefiniteClientError says retrying the exact same request will not change
 // the answer (invalid argument, unauthenticated, permission denied, not found).
 export function isDefiniteClientError(error: unknown): boolean {
@@ -86,7 +98,8 @@ export function isDefiniteClientError(error: unknown): boolean {
     error.code === "invalid_argument" ||
     isUnauthenticatedError(error) ||
     isPermissionDeniedError(error) ||
-    isNotFoundError(error)
+    isNotFoundError(error) ||
+    isUnimplementedError(error)
   );
 }
 

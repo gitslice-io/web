@@ -13,8 +13,8 @@ import {
 
 const mcpToolRows: Array<[string, string]> = [
   [
-    "Explore & search (9)",
-    "read_file, list_directory, codebase_map (directory summary with language counts and spotted AGENTS.md/CLAUDE.md/README.md/.gitslice/ guides), search_code (commit-exact literal/regex search with line, column, and scan stats), find_symbols (Go AST + multi-language definitions), find_references (cross-file symbol references), search (line regex, like grep -n), history, and blame."
+    "Explore & search (11)",
+    "read_file, list_directory, codebase_map (directory summary with language counts and spotted AGENTS.md/CLAUDE.md/README.md/.gitslice/ guides), search_code (commit-exact literal/regex search with line, column, and scan stats), find_symbols (Go AST + multi-language definitions), go_to_definition (3-tier SCIP / diff-mapped / import-aware definitions & implementations at path:line:col), symbol_hover (type signature, docstring, and reference count at path:line:col), find_references (semantic path:line:col or name-based cross-file references), search (line regex, like grep -n), history, and blame."
   ],
   [
     "Create, edit & validate (5)",
@@ -252,7 +252,7 @@ gs mcp --slice acme/payments
 
 # Optional: log every server and tool call as JSON lines
 GS_TRACE=/tmp/gs-mcp-trace.jsonl gs mcp --slice acme/payments`}</CommandBlock>
-        <p>The MCP server exposes 17 commit-exact tools across three groups:</p>
+        <p>The MCP server exposes 19 commit-exact tools across three groups:</p>
         <DocTable
           ariaLabel="MCP tools exposed by Gitslice"
           head={["Category", "Tools"]}

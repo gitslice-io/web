@@ -117,7 +117,7 @@ export const docNavGroups: DocNavGroup[] = [
         groupId: "workspaces-agents",
         groupTitle: "Workspaces & agents",
         title: "Agents",
-        description: "Agent Skill, single-use invites, capability leases, safe contributor roles, .gitslice/agent.yaml, and 17-tool MCP.",
+        description: "Agent Skill, single-use invites, capability leases, safe contributor roles, .gitslice/agent.yaml, and 19-tool MCP.",
         toc: [
           { id: "agent-skill", title: "Install the Agent Skill & Plugin" },
           { id: "agent-invites", title: "Option 1: Single-use invite" },
@@ -141,12 +141,13 @@ export const docNavGroups: DocNavGroup[] = [
         groupId: "delivery-security",
         groupTitle: "Delivery & security",
         title: "Automations & CI",
-        description: "Define CI checks, Dockerfile builds, sidecar services, bash containers, JS workers, webhooks, templates, and pipelines in .gitslice/automations.yaml.",
+        description: "Define CI checks, Dockerfile builds, sidecar services, bash containers, JS workers, webhooks, templates, pipelines, and SCIP code-intel uploads in .gitslice/automations.yaml.",
         toc: [
           { id: "how-automations-work", title: "How automations work" },
           { id: "automations-yaml", title: "Write an automations.yaml" },
           { id: "bash-containers", title: "Bash containers" },
           { id: "check-actions", title: "CI checks, builds & services" },
+          { id: "code-intelligence", title: "Code intelligence (SCIP uploads)" },
           { id: "worker-scripts", title: "Worker scripts" },
           { id: "reusable-templates", title: "Reusable templates" },
           { id: "official-templates", title: "Official catalog" },

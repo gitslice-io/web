@@ -30,11 +30,15 @@ interface FileVersionDrawerProps {
   changedLabel: string;
   /** The tree holding the changed file: the patchset's result. */
   changedTreeId?: string;
+  changesetId?: string;
+  commitId?: string;
   onClose(): void;
+  onOpenLocation?(target: { commitId?: string; line: number; path: string }): void;
   onSideChange(side: FileVersionSide): void;
   originalLabel: string;
   /** The tree holding the original file: what the patchset is based on. */
   originalTreeId?: string;
+  patchsetId?: string;
   side: FileVersionSide;
   slice?: SliceRef;
   target?: FileVersionTarget;
@@ -61,10 +65,14 @@ export function FileVersionDrawer({
   api,
   changedLabel,
   changedTreeId,
+  changesetId,
+  commitId,
   onClose,
+  onOpenLocation,
   onSideChange,
   originalLabel,
   originalTreeId,
+  patchsetId,
   side,
   slice,
   target
@@ -160,7 +168,24 @@ export function FileVersionDrawer({
         ) : binaryKind ? (
           <BinaryViewer data={data} kind={binaryKind} path={path} />
         ) : (
-          <SourceCodeViewer code={decodeBase64File(data)} path={path} />
+          <SourceCodeViewer
+            code={decodeBase64File(data)}
+            path={path}
+            repo={
+              slice?.account && slice.slice
+                ? {
+                    changesetId: shownSide === "changed" ? changesetId : undefined,
+                    commitId: commitId ?? "",
+                    onOpenLocation,
+                    onOpenPath: (targetPath) =>
+                      onOpenLocation?.({ commitId, line: 1, path: targetPath }),
+                    patchsetId: shownSide === "changed" ? patchsetId : undefined,
+                    rootTreeId: treeId,
+                    slice
+                  }
+                : undefined
+            }
+          />
         )}
       </div>
     </Drawer>

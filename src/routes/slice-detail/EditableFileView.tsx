@@ -48,6 +48,7 @@ interface EditableFileViewProps {
   onOpenHistory(): void;
   onOpenPolicy?(): void;
   onOpenReader?(): void;
+  onSelectLocation?(target: { commitId?: string; line: number; path: string }): void;
   onSelectPath?(path: string): void;
   onStageEdit?: (edit: PendingEdit) => void;
   pendingEdits: PendingEdit[];
@@ -65,6 +66,7 @@ export function EditableFileView({
   onOpenHistory,
   onOpenPolicy,
   onOpenReader,
+  onSelectLocation,
   onSelectPath,
   onStageEdit,
   pendingEdits,
@@ -363,7 +365,17 @@ export function EditableFileView({
             fill
             hidePath
             path={selectedPath}
-            repo={onSelectPath ? { commitId, includedPaths, onOpenPath: onSelectPath, slice: sliceRef } : undefined}
+            repo={
+              onSelectPath
+                ? {
+                    commitId,
+                    includedPaths,
+                    onOpenLocation: onSelectLocation,
+                    onOpenPath: onSelectPath,
+                    slice: sliceRef
+                  }
+                : undefined
+            }
           />
         )
       ) : null}

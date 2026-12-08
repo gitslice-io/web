@@ -1,16 +1,38 @@
-import { QueryClientContext } from "@tanstack/react-query";
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { QueryClientContext, useQuery } from "@tanstack/react-query";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode
+} from "react";
 
-import type { SliceRef } from "../../api/types";
+import type {
+  CodeIntelLocation,
+  GetFileCodeIntelResponse,
+  SliceRef
+} from "../../api/types";
 import { useApi } from "../../api/useApi";
+import { AppAuthContext } from "../../auth/AppAuthProvider";
 import { cn } from "../../lib/cn";
 import { projectRoot } from "../../lib/repoLinks";
+import { normalizeRepositoryPath } from "../../lib/repoPaths";
+import { fileCodeIntelQuery, resolveSymbolQuery } from "../../queries/codeintel";
 import { sliceBlameQuery } from "../../queries/slices";
 import { useMobileDetailsClass } from "../MobileDetails";
 import { languageFromPath, previewKindFromPath, type PreviewKind } from "./sourceUtils";
 import { highlightToHtml } from "./highlight";
 import { BlameView } from "./BlameView";
 import { codeLineCount } from "./blame";
+import {
+  annotateHighlightedHtmlWithOccurrences,
+  detectClickedSymbolInCode,
+  indexOccurrencesByLine,
+  type ClickedCodeSymbol
+} from "./codeIntelTokens";
 import { DiagramViewer } from "./DiagramViewer";
 import { JsonLinesViewer } from "./JsonLinesViewer";
 import { JsonViewer } from "./JsonViewer";
@@ -18,6 +40,7 @@ import { LogViewer } from "./LogViewer";
 import { MarkdownViewer } from "./MarkdownViewer";
 import { NotebookViewer } from "./NotebookViewer";
 import { StructuredViewer } from "./StructuredViewer";
+import { precisionBadgeMeta, SymbolPopover, type SymbolPopoverAnchor } from "./SymbolPopover";
 import { TableViewer } from "./TableViewer";
 import { useRepoImageLoader } from "./useRepoImageLoader";
 
@@ -32,6 +55,12 @@ export interface BlameControl {
   onChange(on: boolean, at: string): void;
 }
 
+export interface SourceCodeLocationTarget {
+  commitId?: string;
+  line: number;
+  path: string;
+}
+
 interface SourceCodeViewerProps {
   blame?: BlameControl;
   code: string;
@@ -40,11 +69,16 @@ interface SourceCodeViewerProps {
   hidePath?: boolean;
   path: string;
   // Where the file is in the repository, so a markdown file's relative links
-  // open inside the app and its relative images load from the repository.
+  // open inside the app, its relative images load from the repository, and
+  // semantic symbol navigation resolves against the right slice & commit.
   repo?: {
+    changesetId?: string;
     commitId: string;
     includedPaths?: string[];
+    patchsetId?: string;
+    rootTreeId?: string;
     slice?: SliceRef;
+    onOpenLocation?(target: SourceCodeLocationTarget): void;
     onOpenPath(path: string): void;
   };
 }
@@ -94,6 +128,8 @@ export function SourceCodeViewer({
   path,
   repo
 }: SourceCodeViewerProps) {
+  const queryClient = useContext(QueryClientContext);
+  const auth = useContext(AppAuthContext);
   const language = useMemo(() => languageFromPath(path), [path]);
   const previewKind = useMemo(() => previewKindFromPath(path), [path]);
   const lineCount = useMemo(() => (code ? code.split(/\r\n|\r|\n/).length : 0), [code]);
@@ -118,6 +154,39 @@ export function SourceCodeViewer({
   // stays; with nothing to switch, the bar goes too.
   const foldedOnPhone = useMobileDetailsClass();
 
+  const canUseCodeIntel = Boolean(
+    queryClient &&
+      auth &&
+      shouldRenderRaw &&
+      !blaming &&
+      path &&
+      code.length <= 512_000 &&
+      repo?.slice?.account &&
+      repo?.slice?.slice &&
+      (repo.commitId || repo.rootTreeId || repo.changesetId)
+  );
+  const [fileCodeIntel, setFileCodeIntel] = useState<GetFileCodeIntelResponse | null>(null);
+  const [popoverAnchor, setPopoverAnchor] = useState<SymbolPopoverAnchor | null>(null);
+  const directJumpRequestRef = useRef<((clicked: ClickedCodeSymbol) => void) | null>(null);
+
+  useEffect(() => {
+    setPopoverAnchor(null);
+    setFileCodeIntel(null);
+  }, [path, repo?.commitId, repo?.changesetId, repo?.patchsetId, repo?.rootTreeId]);
+
+  const occurrencesByLine = useMemo(
+    () => indexOccurrencesByLine(fileCodeIntel?.occurrences),
+    [fileCodeIntel?.occurrences]
+  );
+
+  const displayHtml = useMemo(
+    () =>
+      highlight.html && fileCodeIntel?.occurrences?.length
+        ? annotateHighlightedHtmlWithOccurrences(highlight.html, fileCodeIntel.occurrences)
+        : highlight.html,
+    [highlight.html, fileCodeIntel?.occurrences]
+  );
+
   useEffect(() => {
     const hashLine = readSelectedLineFromHash(numberedLineCount);
     shouldScrollToSelectedRef.current = hashLine !== null;
@@ -126,6 +195,24 @@ export function SourceCodeViewer({
       setViewMode("raw");
     }
   }, [path, numberedLineCount, previewKind]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    const onHashChange = () => {
+      const hashLine = readSelectedLineFromHash(numberedLineCount);
+      if (hashLine !== null) {
+        shouldScrollToSelectedRef.current = true;
+        setSelectedLine(hashLine);
+        if (previewKind) {
+          setViewMode("raw");
+        }
+      }
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, [numberedLineCount, previewKind]);
 
   useEffect(() => {
     if (
@@ -154,6 +241,75 @@ export function SourceCodeViewer({
       replaceHashSilently(nextUrl);
     }
   }
+
+  const jumpToLine = useCallback((lineNumber: number) => {
+    const clamped = Math.max(1, Math.min(numberedLineCount || lineNumber, lineNumber));
+    shouldScrollToSelectedRef.current = true;
+    setSelectedLine(clamped);
+    if (typeof window !== "undefined") {
+      const nextUrl = `${window.location.pathname}${window.location.search}#L${clamped}`;
+      replaceHashSilently(nextUrl);
+    }
+    if (typeof document !== "undefined") {
+      const el = document.getElementById(`L${clamped}`);
+      if (el && typeof el.scrollIntoView === "function") {
+        el.scrollIntoView({ block: "center" });
+      }
+    }
+  }, [numberedLineCount]);
+
+  const handleJumpToLocation = useCallback(
+    (location: CodeIntelLocation) => {
+      const targetLine = location.startLine ?? 1;
+      const targetPath = location.path ?? "";
+      if (!targetPath) {
+        return;
+      }
+      if (normalizeRepositoryPath(targetPath) === normalizeRepositoryPath(path)) {
+        jumpToLine(targetLine);
+        return;
+      }
+      if (repo?.onOpenLocation) {
+        repo.onOpenLocation({
+          commitId: location.commitId || repo.commitId,
+          line: targetLine,
+          path: targetPath
+        });
+        return;
+      }
+      repo?.onOpenPath(targetPath);
+    },
+    [jumpToLine, path, repo]
+  );
+
+  const handleCodeClick = useCallback(
+    (event: ReactMouseEvent<HTMLDivElement>) => {
+      if (!canUseCodeIntel || event.defaultPrevented || event.button !== 0 || event.altKey || event.shiftKey) {
+        return;
+      }
+      const clicked = detectClickedSymbolInCode(
+        {
+          clientX: event.clientX,
+          clientY: event.clientY,
+          target: event.target
+        },
+        code,
+        occurrencesByLine
+      );
+      if (!clicked) {
+        return;
+      }
+      if (event.metaKey || event.ctrlKey) {
+        event.preventDefault();
+        if (directJumpRequestRef.current) {
+          directJumpRequestRef.current(clicked);
+          return;
+        }
+      }
+      setPopoverAnchor(clicked);
+    },
+    [canUseCodeIntel, code, occurrencesByLine]
+  );
 
   useEffect(() => {
     let active = true;
@@ -188,10 +344,11 @@ export function SourceCodeViewer({
     };
   }, [code, language, shouldRenderRaw]);
 
-  const codeBody: ReactNode = highlight.html ? (
+  const codeBody: ReactNode = displayHtml ? (
     <div
       className="[&_code]:block [&_code]:min-w-max [&_code]:px-4 [&_code]:py-4 [&_pre]:m-0 [&_pre]:overflow-visible [&_pre]:!bg-white dark:bg-zinc-900 [&_pre]:text-sm [&_pre]:leading-6"
-      dangerouslySetInnerHTML={{ __html: highlight.html }}
+      dangerouslySetInnerHTML={{ __html: displayHtml }}
+      onClick={canUseCodeIntel ? handleCodeClick : undefined}
     />
   ) : (
     // Show the raw text immediately so file content never waits on the
@@ -245,6 +402,11 @@ export function SourceCodeViewer({
       codeBody
     );
 
+  const filePrecisionBadge =
+    fileCodeIntel?.precision === "precise" || fileCodeIntel?.precision === "precise_mapped"
+      ? precisionBadgeMeta(fileCodeIntel.precision)
+      : null;
+
   return (
     <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
       <div
@@ -266,6 +428,17 @@ export function SourceCodeViewer({
             <BlameToggle commitId={repo.commitId} onChange={setLocalBlame} path={path} slice={repo.slice} value={blaming} />
           ) : null}
           <div className={cn("flex items-center gap-3", foldedOnPhone)}>
+            {filePrecisionBadge ? (
+              <span
+                className={cn(
+                  "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold",
+                  filePrecisionBadge.className
+                )}
+                title={`${filePrecisionBadge.title} — click any symbol for hover & references, or Cmd/Ctrl+Click to jump`}
+              >
+                {filePrecisionBadge.label}
+              </span>
+            ) : null}
             {shouldRenderRaw && highlight.isLoading && code ? (
               <span className="text-slate-400 dark:text-zinc-500">highlighting…</span>
             ) : null}
@@ -298,7 +471,152 @@ export function SourceCodeViewer({
           Syntax highlighting unavailable: {highlight.error}
         </div>
       ) : null}
+      {canUseCodeIntel && repo?.slice ? (
+        <SourceCodeIntelController
+          anchor={popoverAnchor}
+          changesetId={repo.changesetId}
+          commitId={repo.commitId}
+          directJumpRef={directJumpRequestRef}
+          onClosePopover={() => setPopoverAnchor(null)}
+          onFileIntelChange={setFileCodeIntel}
+          onJumpToLocation={handleJumpToLocation}
+          onOpenPopover={setPopoverAnchor}
+          patchsetId={repo.patchsetId}
+          path={path}
+          rootTreeId={repo.rootTreeId}
+          slice={repo.slice}
+        />
+      ) : null}
     </div>
+  );
+}
+
+function SourceCodeIntelController({
+  anchor,
+  changesetId,
+  commitId,
+  directJumpRef,
+  onClosePopover,
+  onFileIntelChange,
+  onJumpToLocation,
+  onOpenPopover,
+  patchsetId,
+  path,
+  rootTreeId,
+  slice
+}: {
+  anchor: SymbolPopoverAnchor | null;
+  changesetId?: string;
+  commitId: string;
+  directJumpRef: React.MutableRefObject<((clicked: ClickedCodeSymbol) => void) | null>;
+  onClosePopover(): void;
+  onFileIntelChange(data: GetFileCodeIntelResponse | null): void;
+  onJumpToLocation(location: CodeIntelLocation): void;
+  onOpenPopover(anchor: SymbolPopoverAnchor): void;
+  patchsetId?: string;
+  path: string;
+  rootTreeId?: string;
+  slice: SliceRef;
+}) {
+  const api = useApi();
+  const auth = useContext(AppAuthContext);
+  const queryClient = useContext(QueryClientContext);
+  const isLoaded = Boolean(auth?.isLoaded);
+
+  const fileIntelQuery = useQuery({
+    ...fileCodeIntelQuery(api, {
+      changesetId,
+      commitId,
+      patchsetId,
+      path,
+      rootTreeId,
+      slice
+    }),
+    enabled: Boolean(typeof window !== "undefined" && isLoaded && path && slice.account && slice.slice)
+  });
+
+  useEffect(() => {
+    onFileIntelChange(fileIntelQuery.data ?? null);
+  }, [fileIntelQuery.data, onFileIntelChange]);
+
+  const symbolQuery = useQuery({
+    ...resolveSymbolQuery(api, {
+      changesetId,
+      col: anchor?.col ?? 1,
+      commitId,
+      line: anchor?.line ?? 1,
+      patchsetId,
+      path,
+      rootTreeId,
+      slice,
+      symbolHint: anchor?.symbolHint
+    }),
+    enabled: Boolean(anchor && typeof window !== "undefined" && isLoaded)
+  });
+
+  useEffect(() => {
+    directJumpRef.current = (clicked: ClickedCodeSymbol) => {
+      if (!queryClient || !isLoaded) {
+        onOpenPopover(clicked);
+        return;
+      }
+      void queryClient
+        .fetchQuery(
+          resolveSymbolQuery(api, {
+            changesetId,
+            col: clicked.col,
+            commitId,
+            line: clicked.line,
+            patchsetId,
+            path,
+            rootTreeId,
+            slice,
+            symbolHint: clicked.symbolHint
+          })
+        )
+        .then((result) => {
+          const primary = result?.definitions?.[0];
+          if (primary?.path) {
+            onJumpToLocation(primary);
+            return;
+          }
+          onOpenPopover(clicked);
+        })
+        .catch(() => {
+          onOpenPopover(clicked);
+        });
+    };
+    return () => {
+      directJumpRef.current = null;
+    };
+  }, [
+    api,
+    changesetId,
+    commitId,
+    directJumpRef,
+    isLoaded,
+    onJumpToLocation,
+    onOpenPopover,
+    patchsetId,
+    path,
+    queryClient,
+    rootTreeId,
+    slice
+  ]);
+
+  const pathPrefix =
+    slice.account && slice.slice ? `/${slice.account}/${slice.slice}/` : undefined;
+
+  return (
+    <SymbolPopover
+      anchor={anchor}
+      data={symbolQuery.data}
+      error={symbolQuery.error}
+      isLoading={symbolQuery.isPending}
+      onClose={onClosePopover}
+      onJumpToLocation={onJumpToLocation}
+      pathPrefix={pathPrefix}
+    />
   );
 }
 

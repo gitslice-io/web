@@ -231,6 +231,26 @@ export function useSlicePathExplorer({
     [navigate, pinned, sliceRouteParams]
   );
 
+  const selectLocation = useCallback(
+    (target: { commitId?: string; line: number; path: string }) => {
+      if (!sliceRouteParams) {
+        return;
+      }
+      const nextAt =
+        at || (target.commitId && target.commitId !== commitId ? target.commitId : "");
+      void navigate({
+        params: sliceRouteParams,
+        search: {
+          ...(target.path ? { path: target.path } : {}),
+          ...(nextAt ? { at: nextAt } : {})
+        },
+        hash: target.line > 0 ? `L${target.line}` : undefined,
+        to: "/slices/$account/$slice"
+      });
+    },
+    [at, commitId, navigate, sliceRouteParams]
+  );
+
   const setBlame = useCallback(
     (on: boolean, blameAt: string) => {
       if (!sliceRouteParams) {
@@ -441,6 +461,7 @@ export function useSlicePathExplorer({
       closePolicy
     },
     actions: {
+      selectLocation,
       selectPath,
       setBlame,
       openLandedPath
