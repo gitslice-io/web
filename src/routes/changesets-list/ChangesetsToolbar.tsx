@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { SliceNotice } from "../../components/slices/SlicePageParts";
 import { Input } from "../../components/ui/Input";
-import { Select } from "../../components/ui/Select";
-import { parseStatusTab, statusTabs, type StatusTab } from "../../lib/changesetFilters";
+import { SelectMenu } from "../../components/ui/SelectMenu";
+import { statusTabs, type StatusTab } from "../../lib/changesetFilters";
+
+const statusOptions = statusTabs.map((entry) => ({ value: entry.value, label: entry.label }));
 
 // ChangesetsToolbar picks which changesets to list: a status group, and text
 // to find in titles and ids or `author:name`. Typing updates the address after
@@ -36,18 +38,12 @@ export function ChangesetsToolbar({
 
   return (
     <div className="mb-3 flex items-center gap-2">
-      <Select
+      <SelectMenu
         aria-label="Status"
-        className="w-auto shrink-0 font-medium"
-        onChange={(event) => onTab(parseStatusTab(event.target.value))}
+        onChange={onTab}
+        options={statusOptions}
         value={tab}
-      >
-        {statusTabs.map((entry) => (
-          <option key={entry.value} value={entry.value}>
-            {entry.label}
-          </option>
-        ))}
-      </Select>
+      />
       <Input
         aria-label="Search changesets"
         className="min-w-0 flex-1 sm:max-w-sm"

@@ -68,6 +68,11 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+function chooseStatus(trigger: HTMLElement, label: string) {
+  fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole("option", { name: label }));
+}
+
 describe("changesets list", () => {
   it("names each changeset's author, linked to their profile, in the Author column and under the title on narrow screens", async () => {
     api.listChangesets.mockResolvedValue({
@@ -106,7 +111,7 @@ describe("changesets list", () => {
       limit: 50,
       statuses: openStatuses
     });
-    expect(screen.getByRole("combobox", { name: "Status" })).toHaveValue("open");
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveAttribute("data-value", "open");
     expect(screen.getByText("1 changeset so far")).toBeInTheDocument();
 
     // Header declutter: slice-scoped breadcrumb avoids repeating Changesets, while keeping accessible h1.
@@ -132,18 +137,11 @@ describe("changesets list", () => {
     await screen.findByText("one");
 
     const statusSelect = screen.getByRole("combobox", { name: "Status" });
-    fireEvent.change(statusSelect, { target: { value: "landed" } });
+    chooseStatus(statusSelect, "Landed");
     // Choosing a status adds a history entry, so Back returns to the one before.
     expect(navigatedSearch(0, false)).toEqual({ slice: "gitslice/gitslice", status: "landed", q: undefined });
-    fireEvent.change(statusSelect, { target: { value: "all" } });
+    chooseStatus(statusSelect, "All");
     expect(navigatedSearch(1, false)).toEqual({ slice: "gitslice/gitslice", status: "all", q: undefined });
-    // Open is the default, so it is not in the address.
-    fireEvent.change(statusSelect, { target: { value: "open" } });
-    expect(navigatedSearch(2, false, { slice: "gitslice/gitslice", status: "landed" })).toEqual({
-      slice: "gitslice/gitslice",
-      status: undefined,
-      q: undefined
-    });
 
     // Typing waits a moment, and then asks once.
     const box = screen.getByRole("searchbox", { name: "Search changesets" });
@@ -154,6 +152,19 @@ describe("changesets list", () => {
     await waitFor(() => expect(router.navigate).toHaveBeenCalledTimes(1));
     // Typing refines the entry you are on.
     expect(navigatedSearch(0, true)).toEqual({ slice: "gitslice/gitslice", status: undefined, q: "blame author:sunny" });
+
+    // Open is the default, so it is not in the address.
+    cleanup();
+    router.navigate.mockClear();
+    router.search = { slice: "gitslice/gitslice", status: "landed" };
+    renderPage();
+    await screen.findByText("one");
+    chooseStatus(screen.getByRole("combobox", { name: "Status" }), "Open");
+    expect(navigatedSearch(0, false)).toEqual({
+      slice: "gitslice/gitslice",
+      status: undefined,
+      q: undefined
+    });
   });
 
   it("lists what the address asks for, and offers every changeset when nothing matches", async () => {
@@ -170,7 +181,7 @@ describe("changesets list", () => {
       query: "fix",
       author: "sunny"
     });
-    expect(screen.getByRole("combobox", { name: "Status" })).toHaveValue("landed");
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveAttribute("data-value", "landed");
     expect(screen.getByRole("searchbox", { name: "Search changesets" })).toHaveValue("fix author:Sunny");
 
     fireEvent.click(screen.getByRole("button", { name: "Show all changesets" }));

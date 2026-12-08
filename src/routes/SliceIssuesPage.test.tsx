@@ -76,10 +76,14 @@ describe("SliceIssuesPage", () => {
     expect(within(breadcrumb).queryByText("Issues")).toBeNull();
     expect(screen.getByRole("heading", { level: 1, name: "gitslice:gitslice Issues" })).toBeInTheDocument();
 
-    // Inline status select replaces the Layer-2 tab bar next to Search.
+    // Inline status dropdown (custom listbox, not a native select) next to Search.
     const statusSelect = screen.getByRole("combobox", { name: "Issue status" });
-    expect(statusSelect).toHaveValue("open");
-    fireEvent.change(statusSelect, { target: { value: "closed" } });
+    expect(statusSelect.tagName).toBe("BUTTON");
+    expect(statusSelect).toHaveAttribute("data-value", "open");
+    fireEvent.click(statusSelect);
+    fireEvent.click(screen.getByRole("option", { name: /Closed/ }));
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(statusSelect).toHaveAttribute("data-value", "closed");
     await waitFor(() =>
       expect(api.listIssues).toHaveBeenCalledWith(
         expect.objectContaining({

@@ -16,7 +16,7 @@ import {
 } from "../components/slices/SlicePageParts";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
-import { Select } from "../components/ui/Select";
+import { SelectMenu } from "../components/ui/SelectMenu";
 import { cn } from "../lib/cn";
 import { useSlicePermissions } from "../lib/permissions";
 import { sliceBreadcrumbItems } from "../lib/sliceRoutes";
@@ -152,7 +152,7 @@ export function SliceIssuesPage() {
             ]}
           />
         }
-        className="mb-1.5 py-2.5"
+        layout="tabs"
         primaryAction={
           isSignedIn ? (
             <Button
@@ -241,21 +241,21 @@ export function SliceIssuesPage() {
       ) : null}
 
       <div className="mb-3 flex items-center gap-2">
-        <Select
+        <SelectMenu<"open" | "closed" | "all">
           aria-label="Issue status"
-          className="w-auto shrink-0 font-medium"
-          onChange={(e) => setStatus(e.target.value as "open" | "closed" | "all")}
+          onChange={setStatus}
+          options={[
+            { value: "open", label: "Open", count: openCount },
+            { value: "closed", label: "Closed", count: closedCount },
+            { value: "all", label: "All", count: openCount + closedCount }
+          ]}
           value={status}
-        >
-          <option value="open">Open ({openCount})</option>
-          <option value="closed">Closed ({closedCount})</option>
-          <option value="all">All ({openCount + closedCount})</option>
-        </Select>
+        />
         <Input
           aria-label="Search issues"
           className="min-w-0 flex-1 sm:max-w-sm"
           onChange={(e) => setSearchText(e.target.value)}
-          placeholder="Search issues by title, body, or #number"
+          placeholder="Search title, body, or #number"
           type="search"
           value={searchText}
         />

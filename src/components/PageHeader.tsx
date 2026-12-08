@@ -16,6 +16,12 @@ interface PageHeaderProps {
   menuLabel?: string;
   /** Extra classes, such as hiding the header on phones. */
   className?: string;
+  /**
+   * `tabs` keeps breadcrumb and actions on one fixed-height row at every
+   * breakpoint. Use it above a tab bar (e.g. SliceNavBar) so switching tabs
+   * never shifts the tabs vertically.
+   */
+  layout?: "default" | "tabs";
 }
 
 export function PageHeader({
@@ -24,7 +30,8 @@ export function PageHeader({
   primaryAction,
   actions,
   menuLabel = "Actions",
-  className
+  className,
+  layout = "default"
 }: PageHeaderProps) {
   const headerRef = useRef<HTMLElement>(null);
 
@@ -57,21 +64,34 @@ export function PageHeader({
   }, []);
 
   const hasActions = Boolean(primaryAction) || Boolean(actions && actions.length > 0);
+  const isTabs = layout === "tabs";
 
   return (
     <header
       className={cn(
-        "sticky top-0 z-30 mb-4 flex flex-col gap-2 border-b border-slate-200 dark:border-zinc-800 bg-slate-50/95 dark:bg-zinc-950/95 py-3 backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:gap-3",
+        "sticky top-0 z-30 flex border-b border-slate-200 dark:border-zinc-800 bg-slate-50/95 dark:bg-zinc-950/95 backdrop-blur",
+        isTabs
+          ? // One row at every breakpoint with a fixed minimum height, so the
+            // tab bar under it sits at the same offset whether or not the
+            // active tab contributes an action button.
+            "mb-1.5 min-h-[3.25rem] flex-row items-center justify-between gap-3 py-2.5"
+          : "mb-4 flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3",
         className
       )}
+      data-layout={layout}
       ref={headerRef}
     >
-      <div className="min-w-0 sm:flex-1">
+      <div className={cn("min-w-0", isTabs ? "flex-1 [&_ol]:flex-nowrap" : "sm:flex-1")}>
         {breadcrumb}
         {title ? <div className="mt-1 min-w-0">{title}</div> : null}
       </div>
       {hasActions ? (
-        <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap sm:shrink-0">
+        <div
+          className={cn(
+            "flex items-center gap-2",
+            isTabs ? "shrink-0 flex-nowrap" : "flex-wrap sm:flex-nowrap sm:shrink-0"
+          )}
+        >
           {primaryAction}
           {actions && actions.length > 0 ? (
             <ActionMenu items={actions} label={menuLabel} />

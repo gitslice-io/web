@@ -87,21 +87,17 @@ export function SliceSettingsPage() {
 
   return (
     <section className="mx-auto w-full max-w-[100rem]">
+      <h1 className="sr-only">{`Slice Settings: ${sliceLabel}`}</h1>
       <PageHeader
         breadcrumb={
           <Breadcrumb
             items={[
               { label: "Home", to: "/" },
-              ...(sliceCrumbs.length > 0 ? sliceCrumbs : [{ label: sliceLabel }]),
-              { label: "Settings" }
+              ...(sliceCrumbs.length > 0 ? sliceCrumbs : [{ label: sliceLabel }])
             ]}
           />
         }
-        title={
-          <h1 className="truncate text-base font-semibold tracking-normal text-zinc-950 dark:text-zinc-50 sm:text-lg">
-            {`Slice Settings: ${sliceLabel}`}
-          </h1>
-        }
+        layout="tabs"
       />
       {sliceRouteParams ? (
         <SliceNavBar
@@ -112,7 +108,7 @@ export function SliceSettingsPage() {
         />
       ) : null}
 
-      <div className="mt-6 space-y-8">
+      <div className="mt-1 space-y-8">
         <SliceVisibilityPanel
           canEdit={canManageAccountSettings}
           isReloading={sliceQuery.isFetching}

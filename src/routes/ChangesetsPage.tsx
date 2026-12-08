@@ -171,7 +171,7 @@ export function ChangesetsPage() {
       ) : null}
       <PageHeader
         breadcrumb={<Breadcrumb items={breadcrumbItems} />}
-        className={sliceRef ? "mb-1.5 py-2.5" : undefined}
+        layout={sliceRef ? "tabs" : "default"}
         title={
           sliceRef ? undefined : (
             <h1 className="truncate text-base font-semibold tracking-normal text-zinc-950 dark:text-zinc-50 sm:text-lg">

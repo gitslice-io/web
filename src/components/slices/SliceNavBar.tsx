@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 
 import { cn } from "../../lib/cn";
 
@@ -17,6 +18,24 @@ export function SliceNavBar({
   showSettings?: boolean;
   slice: string;
 }) {
+  const navRef = useRef<HTMLElement>(null);
+
+  // Each tab is its own route, so the bar remounts on every switch and its
+  // horizontal scroll resets. On narrow screens keep the active tab in view
+  // (without animating or scrolling the page vertically).
+  useEffect(() => {
+    const nav = navRef.current;
+    const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!nav || !current || nav.scrollWidth <= nav.clientWidth) {
+      return;
+    }
+    const navBox = nav.getBoundingClientRect();
+    const tabBox = current.getBoundingClientRect();
+    if (tabBox.left < navBox.left || tabBox.right > navBox.right) {
+      nav.scrollLeft += tabBox.left - navBox.left - (navBox.width - tabBox.width) / 2;
+    }
+  }, [active, showSettings]);
+
   if (!account || !slice) {
     return null;
   }
@@ -34,6 +53,7 @@ export function SliceNavBar({
   return (
     <nav
       aria-label="Slice navigation"
+      ref={navRef}
       className={cn(
         "mb-3 flex items-center gap-0.5 overflow-x-auto border-b border-slate-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-zinc-800 sm:gap-1",
         className

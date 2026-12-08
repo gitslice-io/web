@@ -169,7 +169,7 @@ export function SliceReleasesPage() {
             ]}
           />
         }
-        className="mb-1.5 py-2.5"
+        layout="tabs"
         primaryAction={
           canRelease ? (
             view === "releases" ? (

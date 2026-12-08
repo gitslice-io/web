@@ -305,10 +305,10 @@ export function SliceDetailPage() {
         ) : null}
         <PageHeader
           className={cn(
-            "mb-1.5 py-2.5",
             selectedPath && "max-lg:static",
             selectedPath && !detailsOpen && "max-lg:hidden"
           )}
+          layout="tabs"
           breadcrumb={
             <Breadcrumb
               items={[
