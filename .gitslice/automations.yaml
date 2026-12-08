@@ -1,6 +1,9 @@
 # Automations, CI checks, and production deploy runbooks for /gitslice/web.
 version: 1
 
+defaults:
+  local_ci: trusted
+
 automations:
   build:
     description: "Type-check, build and test the web app"
@@ -13,8 +16,16 @@ automations:
           dockerfile: .gitslice/Dockerfile
           inputs: [package.json, pnpm-lock.yaml, pnpm-workspace.yaml]
         # The image's install, unless the tree brings its own (gs ci in a
-        # workspace that ran pnpm install).
-        run: "[ -e node_modules ] || ln -s /deps/node_modules node_modules; pnpm run build && pnpm test"
+        # workspace that ran pnpm install). Clean up any symlink we created so
+        # local `gs ci` runs never leave a dirty node_modules symlink behind.
+        run: |
+          created_nm=0
+          if [ ! -e node_modules ]; then
+            ln -s /deps/node_modules node_modules
+            created_nm=1
+          fi
+          trap '[ "$created_nm" = 1 ] && rm -f node_modules' EXIT
+          pnpm run build && pnpm test
 
   deploy-web:
     description: Build the web app from main and deploy it to gitslice.io (on each landing that changes /gitslice/web, or by hand)
