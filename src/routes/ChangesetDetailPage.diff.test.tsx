@@ -116,11 +116,14 @@ describe("changeset detail diff controls and lazy fetching", () => {
     });
 
     await waitFor(() =>
-      expect(api.diffChangeset).toHaveBeenLastCalledWith({
-        changesetId: "cs_child",
-        fromPatchset: "ps_child_1",
-        toPatchset: "ps_child_2"
-      })
+      expect(api.diffChangeset).toHaveBeenLastCalledWith(
+        {
+          changesetId: "cs_child",
+          fromPatchset: "ps_child_1",
+          toPatchset: "ps_child_2"
+        },
+        expect.any(AbortSignal)
+      )
     );
     // The selection is captured in the URL so it is shareable / survives reload.
     expect(routerMock.navigate).toHaveBeenCalled();
@@ -184,11 +187,14 @@ describe("changeset detail diff controls and lazy fetching", () => {
     renderChangesetRoute(<ChangesetDetailPage />);
 
     await waitFor(() =>
-      expect(api.diffChangeset).toHaveBeenCalledWith({
-        changesetId: "cs_child",
-        fromPatchset: "ps_child_1",
-        toPatchset: "ps_child_2"
-      })
+      expect(api.diffChangeset).toHaveBeenCalledWith(
+        {
+          changesetId: "cs_child",
+          fromPatchset: "ps_child_1",
+          toPatchset: "ps_child_2"
+        },
+        expect.any(AbortSignal)
+      )
     );
   });
 
@@ -211,11 +217,14 @@ describe("changeset detail diff controls and lazy fetching", () => {
     renderChangesetRoute(<ChangesetDetailPage />);
 
     await waitFor(() => expect(api.diffChangeset).toHaveBeenCalledTimes(1));
-    expect(api.diffChangeset).toHaveBeenCalledWith({
-      changesetId: "cs_small",
-      fromPatchset: undefined,
-      toPatchset: detail.currentPatchsetId
-    });
+    expect(api.diffChangeset).toHaveBeenCalledWith(
+      {
+        changesetId: "cs_small",
+        fromPatchset: undefined,
+        toPatchset: detail.currentPatchsetId
+      },
+      expect.any(AbortSignal)
+    );
     expect(api.diffChangeset.mock.calls[0][0]).not.toHaveProperty("paths");
   });
 
@@ -240,16 +249,21 @@ describe("changeset detail diff controls and lazy fetching", () => {
         if (request.statsOnly) {
           return { changedPaths: paths, diff: "", fileStats: [] };
         }
-        const path = request.paths?.[0];
-        if (!path) {
+        const reqPaths = request.paths;
+        if (!reqPaths?.length) {
           throw new Error("full diff should not be requested");
         }
-        if (path === eleventhPath && eleventhAttempts++ === 0) {
+        if (reqPaths.includes(eleventhPath) && eleventhAttempts++ === 0) {
           throw new Error("temporary diff failure");
         }
         return {
           changedPaths: paths,
-          diff: `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-old\n+new\n`
+          diff: reqPaths
+            .map(
+              (path) =>
+                `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-old\n+new\n`
+            )
+            .join("")
         };
       }
     );
@@ -260,10 +274,10 @@ describe("changeset detail diff controls and lazy fetching", () => {
     const fileDiffCalls = () =>
       api.diffChangeset.mock.calls.filter(([request]) => !request.statsOnly);
 
-    await waitFor(() => expect(fileDiffCalls()).toHaveLength(10));
-    expect(fileDiffCalls().map(([request]) => request.paths)).toEqual(
-      paths.slice(0, 10).map((path) => [path])
-    );
+    await waitFor(() => expect(fileDiffCalls()).toHaveLength(1));
+    expect(fileDiffCalls().map(([request]) => request.paths)).toEqual([
+      paths.slice(0, 10)
+    ]);
     expect(
       fileDiffCalls().some(([request]) => !request.paths?.length)
     ).toBe(false);
@@ -278,7 +292,7 @@ describe("changeset detail diff controls and lazy fetching", () => {
         screen.getByRole("button", { name: `Retry ${eleventhPath}` })
       ).toBeInTheDocument()
     );
-    expect(fileDiffCalls()).toHaveLength(11);
+    expect(fileDiffCalls()).toHaveLength(2);
 
     fireEvent.click(
       screen.getByRole("button", { name: `Retry ${eleventhPath}` })
@@ -287,13 +301,16 @@ describe("changeset detail diff controls and lazy fetching", () => {
     await waitFor(() =>
       expect(screen.getByTestId("file-state-10")).toHaveTextContent("loaded")
     );
-    expect(fileDiffCalls()).toHaveLength(12);
-    expect(api.diffChangeset).toHaveBeenLastCalledWith({
-      changesetId: "cs_large",
-      fromPatchset: undefined,
-      paths: [eleventhPath],
-      toPatchset: detail.currentPatchsetId
-    });
+    expect(fileDiffCalls()).toHaveLength(3);
+    expect(api.diffChangeset).toHaveBeenLastCalledWith(
+      {
+        changesetId: "cs_large",
+        fromPatchset: undefined,
+        paths: [eleventhPath],
+        toPatchset: detail.currentPatchsetId
+      },
+      expect.any(AbortSignal)
+    );
   });
 
   it("shows pending glyph for files beyond eager window that have not loaded", async () => {
@@ -315,13 +332,18 @@ describe("changeset detail diff controls and lazy fetching", () => {
         if (request.statsOnly) {
           return { changedPaths: paths, diff: "", fileStats: [] };
         }
-        const path = request.paths?.[0];
-        if (!path) {
+        const reqPaths = request.paths;
+        if (!reqPaths?.length) {
           throw new Error("full diff should not be requested");
         }
         return {
           changedPaths: paths,
-          diff: `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-old\n+new\n`
+          diff: reqPaths
+            .map(
+              (path) =>
+                `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-old\n+new\n`
+            )
+            .join("")
         };
       }
     );
@@ -332,10 +354,10 @@ describe("changeset detail diff controls and lazy fetching", () => {
     await waitFor(() =>
       expect(
         api.diffChangeset.mock.calls.filter(([request]) => !request.statsOnly)
-      ).toHaveLength(10)
+      ).toHaveLength(1)
     );
     expect(
-      api.diffChangeset.mock.calls.some(([request]) => request.paths?.[0] === paths[10])
+      api.diffChangeset.mock.calls.some(([request]) => request.paths?.includes(paths[10]))
     ).toBe(false);
     expect(screen.getByTestId("file-state-10")).toHaveTextContent("kind=unknown");
     await waitFor(() =>
@@ -363,13 +385,18 @@ describe("changeset detail diff controls and lazy fetching", () => {
         if (request.statsOnly) {
           return { changedPaths: paths, diff: "", fileStats: [] };
         }
-        const path = request.paths?.[0];
-        if (!path) {
+        const reqPaths = request.paths;
+        if (!reqPaths?.length) {
           throw new Error("full diff should not be requested");
         }
         return {
           changedPaths: paths,
-          diff: `diff --git a/${path} b/${path}\nnew file mode 100644\n--- /dev/null\n+++ b/${path}\n@@ -0,0 +1 @@\n+new content\n`
+          diff: reqPaths
+            .map(
+              (path) =>
+                `diff --git a/${path} b/${path}\nnew file mode 100644\n--- /dev/null\n+++ b/${path}\n@@ -0,0 +1 @@\n+new content\n`
+            )
+            .join("")
         };
       }
     );
@@ -380,7 +407,7 @@ describe("changeset detail diff controls and lazy fetching", () => {
     await waitFor(() =>
       expect(
         api.diffChangeset.mock.calls.filter(([request]) => !request.statsOnly)
-      ).toHaveLength(10)
+      ).toHaveLength(1)
     );
 
     fireEvent.click(screen.getByRole("button", { name: `Need ${eleventhPath}` }));
@@ -392,13 +419,16 @@ describe("changeset detail diff controls and lazy fetching", () => {
     expect(screen.getByTestId("file-state-10")).toHaveTextContent("kind=added");
     expect(
       api.diffChangeset.mock.calls.filter(([request]) => !request.statsOnly)
-    ).toHaveLength(11);
-    expect(api.diffChangeset).toHaveBeenLastCalledWith({
-      changesetId: "cs_large",
-      fromPatchset: undefined,
-      paths: [eleventhPath],
-      toPatchset: detail.currentPatchsetId
-    });
+    ).toHaveLength(2);
+    expect(api.diffChangeset).toHaveBeenLastCalledWith(
+      {
+        changesetId: "cs_large",
+        fromPatchset: undefined,
+        paths: [eleventhPath],
+        toPatchset: detail.currentPatchsetId
+      },
+      expect.any(AbortSignal)
+    );
   });
 });
 

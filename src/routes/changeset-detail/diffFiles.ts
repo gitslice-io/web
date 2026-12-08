@@ -51,6 +51,35 @@ export function diffFileForResponse(
   diff: string | undefined
 ): DiffFile {
   const parsed = parseDiff(diff ?? "", [path])[0];
+  return normalizeParsedDiffFile(path, metadataKind, parsed);
+}
+
+export function diffFilesForResponse(
+  paths: readonly string[],
+  metadataByPath: ReadonlyMap<string, { changeKind?: FileChangeKind }>,
+  diff: string | undefined
+): Map<string, DiffFile> {
+  const parsedList = parseDiff(diff ?? "", [...paths]);
+  const parsedByNormPath = new Map<string, DiffFile>();
+  for (const file of parsedList) {
+    parsedByNormPath.set(file.path.replace(/^\/+/, ""), file);
+  }
+  const result = new Map<string, DiffFile>();
+  for (const path of paths) {
+    const parsed = parsedByNormPath.get(path.replace(/^\/+/, ""));
+    result.set(
+      path,
+      normalizeParsedDiffFile(path, metadataByPath.get(path)?.changeKind, parsed)
+    );
+  }
+  return result;
+}
+
+function normalizeParsedDiffFile(
+  path: string,
+  metadataKind: FileChangeKind | undefined,
+  parsed: DiffFile | undefined
+): DiffFile {
   if (!parsed) {
     return {
       additions: 0,

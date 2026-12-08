@@ -86,7 +86,10 @@ type RequestValue<V> = V extends bigint
 
 type ApiMethod<M> =
   M extends DescMethodUnary<infer I, infer O>
-    ? (request: NormalizedRequest<MessageShape<I>>) => Promise<NormalizedMessage<MessageShape<O>>>
+    ? (
+        request: NormalizedRequest<MessageShape<I>>,
+        signal?: AbortSignal
+      ) => Promise<NormalizedMessage<MessageShape<O>>>
     : M extends DescMethodServerStreaming<infer I, infer O>
       ? (
           request: NormalizedRequest<MessageShape<I>>,

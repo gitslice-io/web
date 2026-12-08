@@ -91,9 +91,9 @@ function clientMethod(client: Record<string, (...args: unknown[]) => unknown>, m
   const options = (signal?: AbortSignal) => (timeoutMs || signal ? { ...(timeoutMs ? { timeoutMs } : {}), ...(signal ? { signal } : {}) } : undefined);
   switch (method.methodKind) {
     case "unary":
-      return async (request) => {
+      return async (request, signal) => {
         try {
-          return decodeMessage(method.output, await invoke(encodeMessage(method.input, request), options()));
+          return decodeMessage(method.output, await invoke(encodeMessage(method.input, request), options(signal)));
         } catch (error) {
           throw rpcErrorFrom(error);
         }

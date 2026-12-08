@@ -86,7 +86,10 @@ describe("blame on a file", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Blame" }));
     const gutter = await screen.findByLabelText("Blame");
-    expect(api.blameFile).toHaveBeenCalledWith({ path: "/acme/app/notes.txt", slice });
+    expect(api.blameFile).toHaveBeenCalledWith(
+      { path: "/acme/app/notes.txt", slice },
+      expect.any(AbortSignal)
+    );
     expect(screen.getByRole("button", { name: "Blame" })).toHaveAttribute("aria-pressed", "true");
 
     const rows = within(gutter).getAllByRole("row");

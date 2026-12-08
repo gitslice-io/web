@@ -123,6 +123,30 @@ describe("createApiClient built from the service descriptors", () => {
     });
   });
 
+  it("forwards an AbortSignal on unary RPCs", async () => {
+    const controller = new AbortController();
+    let seenSignal: AbortSignal | null | undefined;
+    let abortedBefore = true;
+    let abortedAfter = false;
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (_input, init) => {
+      seenSignal = init?.signal;
+      abortedBefore = Boolean(seenSignal?.aborted);
+      controller.abort();
+      abortedAfter = Boolean(seenSignal?.aborted);
+      return new Response("{}", {
+        headers: { "Content-Type": "application/json" },
+        status: 200
+      });
+    });
+    const api = createApiClient(options(fetchMock));
+
+    await api.diffChangeset({ changesetId: "cs_1" }, controller.signal).catch(() => {});
+
+    expect(seenSignal).toBeDefined();
+    expect(abortedBefore).toBe(false);
+    expect(abortedAfter).toBe(true);
+  });
+
   it("derives exported API types from generated protobuf messages", () => {
     expectTypeOf<Awaited<ReturnType<ApiClient["getChangeset"]>>>().toEqualTypeOf<Changeset>();
     expectTypeOf<Awaited<ReturnType<ApiClient["getSlice"]>>>().toEqualTypeOf<Slice>();

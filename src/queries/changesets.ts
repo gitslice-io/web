@@ -21,6 +21,12 @@ export const changesetFileDiffKey = (
   toPatchset: string,
   path: string
 ) => ["changesetFileDiff", changesetId, fromPatchset, toPatchset, path] as const;
+export const changesetFileDiffBatchKey = (
+  changesetId: string,
+  fromPatchset: string,
+  toPatchset: string,
+  paths: readonly string[]
+) => ["changesetFileDiffBatch", changesetId, fromPatchset, toPatchset, ...paths] as const;
 export const patchsetConversationKey = (changesetId: string, patchsetId: string) =>
   ["patchsetConversation", changesetId, patchsetId] as const;
 
@@ -49,12 +55,15 @@ export function changesetDiffQuery(
 ) {
   return queryOptions({
     queryKey: ["changesetDiff", changesetId, fromPatchset, toPatchset] as const,
-    queryFn: () =>
-      api.diffChangeset({
-        changesetId,
-        fromPatchset: fromPatchset || undefined,
-        toPatchset: toPatchset || undefined
-      }),
+    queryFn: ({ signal }) =>
+      api.diffChangeset(
+        {
+          changesetId,
+          fromPatchset: fromPatchset || undefined,
+          toPatchset: toPatchset || undefined
+        },
+        signal
+      ),
     staleTime: Infinity
   });
 }
@@ -70,13 +79,16 @@ export function changesetDiffStatsQuery(
 ) {
   return queryOptions({
     queryKey: ["changesetDiffStats", changesetId, fromPatchset, toPatchset] as const,
-    queryFn: () =>
-      api.diffChangeset({
-        changesetId,
-        fromPatchset: fromPatchset || undefined,
-        statsOnly: true,
-        toPatchset: toPatchset || undefined
-      }),
+    queryFn: ({ signal }) =>
+      api.diffChangeset(
+        {
+          changesetId,
+          fromPatchset: fromPatchset || undefined,
+          statsOnly: true,
+          toPatchset: toPatchset || undefined
+        },
+        signal
+      ),
     staleTime: Infinity
   });
 }

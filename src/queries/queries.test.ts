@@ -128,11 +128,17 @@ describe("query options", () => {
     const diff = changesetDiffQuery(api, "cs_1", "", "ps_2");
     expect(diff.queryKey).toEqual(["changesetDiff", "cs_1", "", "ps_2"]);
     await run(diff);
-    expect(api.diffChangeset).toHaveBeenCalledWith({ changesetId: "cs_1", fromPatchset: undefined, toPatchset: "ps_2" });
+    expect(api.diffChangeset).toHaveBeenCalledWith(
+      { changesetId: "cs_1", fromPatchset: undefined, toPatchset: "ps_2" },
+      undefined
+    );
     await run(sliceRefQuery(api, "acme", "shop"));
     expect(api.resolveSlice).toHaveBeenCalledWith({ ref: { account: "acme", slice: "shop" } });
     await run(sliceBlameQuery(api, { account: "acme", slice: "shop" }, "c1", "/acme/shop/a.go"));
-    expect(api.blameFile).toHaveBeenCalledWith({ path: "/acme/shop/a.go", slice: { account: "acme", slice: "shop" } });
+    expect(api.blameFile).toHaveBeenCalledWith(
+      { path: "/acme/shop/a.go", slice: { account: "acme", slice: "shop" } },
+      undefined
+    );
     await expect(run(usernameAvailableQuery(api, "mira"))).resolves.toEqual({ available: true });
     await expect(run(pendingClaimsQuery(api))).resolves.toEqual({ claims: [] });
     await expect(run(sliceGitMirrorQuery(api, { account: "acme", slice: "shop" }))).resolves.toEqual({

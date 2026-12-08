@@ -269,11 +269,14 @@ describe("prefetchChangesetDetailSSR", () => {
 
     expect(social.title).toBe("Feature");
     expect(mockApi.getChangeset).toHaveBeenCalledWith({ changesetId: "cs_abc" });
-    expect(mockApi.diffChangeset).toHaveBeenCalledWith({
-      changesetId: "cs_abc",
-      fromPatchset: undefined,
-      toPatchset: "ps_1"
-    });
+    expect(mockApi.diffChangeset).toHaveBeenCalledWith(
+      {
+        changesetId: "cs_abc",
+        fromPatchset: undefined,
+        toPatchset: "ps_1"
+      },
+      expect.any(AbortSignal)
+    );
     // Non-terminal check runs are removed from SSR cache so browser polling handles moving timestamps.
     expect(queryClient.getQueryData(checkRunsQuery(mockApi, "cs_abc", "ps_1").queryKey)).toBeUndefined();
   });
@@ -309,12 +312,15 @@ describe("prefetchChangesetDetailSSR", () => {
       lookup: async (fn) => fn()
     });
 
-    expect(mockApi.diffChangeset).toHaveBeenCalledWith({
-      changesetId: "cs_large",
-      fromPatchset: undefined,
-      statsOnly: true,
-      toPatchset: "ps_1"
-    });
+    expect(mockApi.diffChangeset).toHaveBeenCalledWith(
+      {
+        changesetId: "cs_large",
+        fromPatchset: undefined,
+        statsOnly: true,
+        toPatchset: "ps_1"
+      },
+      expect.any(AbortSignal)
+    );
   });
 
   it("prefetches diffs across base:<patchsetId> checkpoints", async () => {
@@ -349,11 +355,14 @@ describe("prefetchChangesetDetailSSR", () => {
       lookup: async (fn) => fn()
     });
 
-    expect(mockApi.diffChangeset).toHaveBeenCalledWith({
-      changesetId: "cs_rebased",
-      fromPatchset: "base:ps_1",
-      toPatchset: "base:ps_2"
-    });
+    expect(mockApi.diffChangeset).toHaveBeenCalledWith(
+      {
+        changesetId: "cs_rebased",
+        fromPatchset: "base:ps_1",
+        toPatchset: "base:ps_2"
+      },
+      expect.any(AbortSignal)
+    );
     // Check runs still target a real patchset ID, never a base: selector.
     expect(mockApi.listCheckRuns).toHaveBeenCalledWith({
       changesetId: "cs_rebased",

@@ -215,11 +215,14 @@ describe("ChangesetDetailPage patchset switching without page refresh", () => {
     // While the new diff is pending, the previous diff stays visible (no skeleton)
     // and DiffViewer stays mounted in place.
     await waitFor(() =>
-      expect(diffChangeset).toHaveBeenLastCalledWith({
-        changesetId: "cs_9f876e4266d1f095",
-        fromPatchset: "base:ps_1",
-        toPatchset: "ps_2"
-      })
+      expect(diffChangeset).toHaveBeenLastCalledWith(
+        {
+          changesetId: "cs_9f876e4266d1f095",
+          fromPatchset: "base:ps_1",
+          toPatchset: "ps_2"
+        },
+        expect.any(AbortSignal)
+      )
     );
     expect(screen.getByTestId("diff-loading")).toHaveTextContent("ready");
     expect(screen.getByTestId("diff-refreshing")).toHaveTextContent("refreshing");

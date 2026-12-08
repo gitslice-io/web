@@ -162,7 +162,7 @@ export function sliceBlameQuery(
 ) {
   return queryOptions({
     queryKey: sliceBlameQueryKey(ref, commitId, path),
-    queryFn: () => api.blameFile({ path, slice: ref }),
+    queryFn: ({ signal }) => api.blameFile({ path, slice: ref }, signal),
     // Blame output is immutable for a given (slice, commitId, path), so keep
     // cached/prefetched results fresh until commitId changes.
     staleTime: Infinity

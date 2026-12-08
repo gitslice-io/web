@@ -170,10 +170,13 @@ describe("EditableFileView", () => {
       const item = screen.getByRole("menuitemcheckbox", { name: "Blame" });
       fireEvent.mouseEnter(item);
       expect(blameFileMock).toHaveBeenCalledTimes(1);
-      expect(blameFileMock).toHaveBeenCalledWith({
-        path: "/acme/app/main.go",
-        slice
-      });
+      expect(blameFileMock).toHaveBeenCalledWith(
+        {
+          path: "/acme/app/main.go",
+          slice
+        },
+        expect.any(AbortSignal)
+      );
 
       // Subsequent focus/hover while cached does not refetch.
       fireEvent.focus(item);

@@ -8,11 +8,13 @@ import type { FileChangeKind } from "../../components/diff/parseDiff";
 import {
   changesetDiffQuery,
   changesetDiffStatsQuery,
+  changesetFileDiffBatchKey,
   changesetFileDiffKey
 } from "../../queries/changesets";
 import {
   changedPathsForDiff,
   diffFileForResponse,
+  diffFilesForResponse,
   fileMetadataForPath
 } from "./diffFiles";
 import {
@@ -170,40 +172,79 @@ export function usePatchsetDiffComparison({
     return map;
   }, [diffStatsQuery.data?.fileStats]);
 
-  const fileDiffQueries = useQueries({
-    queries: usesLazyFileDiffs
-      ? changedPaths.map((path, index) => ({
-          enabled: Boolean(
-            canonicalChangesetId &&
-              (index < EAGER_FILE_DIFF_COUNT ||
-                demandedFilePaths?.has(path) ||
-                focusFilePath === path)
-          ),
-          queryKey: changesetFileDiffKey(
-            canonicalChangesetId,
-            fromPatchset,
-            selectedToPatchset,
-            path
-          ),
-          queryFn: async () => {
-            const response = await api.diffChangeset({
-              changesetId: canonicalChangesetId,
-              fromPatchset: fromPatchset || undefined,
-              paths: [path],
-              toPatchset: selectedToPatchset || undefined
-            });
-            return {
-              file: diffFileForResponse(
-                path,
-                fileMetadataByPath.get(path)?.changeKind,
-                response.diff
-              )
-            };
+  const eagerPaths = useMemo(
+    () => (usesLazyFileDiffs ? changedPaths.slice(0, EAGER_FILE_DIFF_COUNT) : []),
+    [changedPaths, usesLazyFileDiffs]
+  );
+  const eagerPathSet = useMemo(() => new Set(eagerPaths), [eagerPaths]);
+
+  const eagerBatchQuery = useQuery({
+    enabled: Boolean(
+      changeset && canonicalChangesetId && usesLazyFileDiffs && eagerPaths.length > 0
+    ),
+    queryKey: changesetFileDiffBatchKey(
+      canonicalChangesetId,
+      fromPatchset,
+      selectedToPatchset,
+      eagerPaths
+    ),
+    queryFn: async ({ signal }) => {
+      const response = await api.diffChangeset(
+        {
+          changesetId: canonicalChangesetId,
+          fromPatchset: fromPatchset || undefined,
+          paths: eagerPaths,
+          toPatchset: selectedToPatchset || undefined
+        },
+        signal
+      );
+      return diffFilesForResponse(eagerPaths, fileMetadataByPath, response.diff);
+    },
+    retry: false,
+    staleTime: Infinity
+  });
+
+  const onDemandPaths = useMemo(() => {
+    if (!usesLazyFileDiffs) {
+      return [];
+    }
+    return changedPaths.filter(
+      (path) =>
+        !eagerPathSet.has(path) &&
+        (demandedFilePaths?.has(path) || focusFilePath === path)
+    );
+  }, [changedPaths, demandedFilePaths, eagerPathSet, focusFilePath, usesLazyFileDiffs]);
+
+  const onDemandQueries = useQueries({
+    queries: onDemandPaths.map((path) => ({
+      enabled: Boolean(changeset && canonicalChangesetId),
+      queryKey: changesetFileDiffKey(
+        canonicalChangesetId,
+        fromPatchset,
+        selectedToPatchset,
+        path
+      ),
+      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        const response = await api.diffChangeset(
+          {
+            changesetId: canonicalChangesetId,
+            fromPatchset: fromPatchset || undefined,
+            paths: [path],
+            toPatchset: selectedToPatchset || undefined
           },
-          retry: false,
-          staleTime: Infinity
-        }))
-      : []
+          signal
+        );
+        return {
+          file: diffFileForResponse(
+            path,
+            fileMetadataByPath.get(path)?.changeKind,
+            response.diff
+          )
+        };
+      },
+      retry: false,
+      staleTime: Infinity
+    }))
   });
 
   const fileStates = useMemo<DiffViewerFileState[] | undefined>(() => {
@@ -211,8 +252,11 @@ export function usePatchsetDiffComparison({
       return undefined;
     }
 
-    return changedPaths.map((path, index) => {
-      const query = fileDiffQueries[index];
+    const onDemandIndexByPath = new Map(
+      onDemandPaths.map((path, index) => [path, index])
+    );
+
+    return changedPaths.map((path) => {
       const metadata = fileMetadataByPath.get(path) ?? {};
       const stat = statsByPath.get(path);
       const mergedMetadata = {
@@ -229,6 +273,33 @@ export function usePatchsetDiffComparison({
             }
           : {})
       };
+
+      if (eagerPathSet.has(path)) {
+        const batchFile = eagerBatchQuery.data?.get(path);
+        if (batchFile) {
+          return {
+            ...mergedMetadata,
+            file: batchFile,
+            path,
+            status: "loaded"
+          };
+        }
+        if (eagerBatchQuery.isError) {
+          return {
+            ...mergedMetadata,
+            error: eagerBatchQuery.error,
+            path,
+            status: "error"
+          };
+        }
+        if (eagerBatchQuery.isFetching) {
+          return { ...mergedMetadata, path, status: "loading" };
+        }
+        return { ...mergedMetadata, path, status: "pending" };
+      }
+
+      const onDemandIdx = onDemandIndexByPath.get(path);
+      const query = onDemandIdx !== undefined ? onDemandQueries[onDemandIdx] : undefined;
 
       if (query?.data) {
         return {
@@ -251,17 +322,33 @@ export function usePatchsetDiffComparison({
       }
       return { ...mergedMetadata, path, status: "pending" };
     });
-  }, [changedPaths, fileMetadataByPath, fileDiffQueries, statsByPath, usesLazyFileDiffs]);
+  }, [
+    changedPaths,
+    eagerBatchQuery.data,
+    eagerBatchQuery.error,
+    eagerBatchQuery.isError,
+    eagerBatchQuery.isFetching,
+    eagerPathSet,
+    fileMetadataByPath,
+    onDemandPaths,
+    onDemandQueries,
+    statsByPath,
+    usesLazyFileDiffs
+  ]);
 
   const retryFileDiff = useCallback(
     (path: string) => {
+      if (eagerPathSet.has(path)) {
+        void eagerBatchQuery.refetch();
+        return;
+      }
       requestFileDiff(path);
-      const index = changedPaths.indexOf(path);
+      const index = onDemandPaths.indexOf(path);
       if (index >= 0) {
-        void fileDiffQueries[index]?.refetch();
+        void onDemandQueries[index]?.refetch();
       }
     },
-    [changedPaths, fileDiffQueries, requestFileDiff]
+    [eagerBatchQuery, eagerPathSet, onDemandPaths, onDemandQueries, requestFileDiff]
   );
 
   return {

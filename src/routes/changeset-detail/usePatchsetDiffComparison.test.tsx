@@ -63,14 +63,17 @@ describe("usePatchsetDiffComparison", () => {
     expect(result.current.fileStates).toBeUndefined();
     await waitFor(() => expect(result.current.diffQuery.isSuccess).toBe(true));
     expect(api.diffChangeset).toHaveBeenCalledTimes(1);
-    expect(api.diffChangeset).toHaveBeenCalledWith({
-      changesetId: "cs_1",
-      fromPatchset: undefined,
-      toPatchset: "ps_1"
-    });
+    expect(api.diffChangeset).toHaveBeenCalledWith(
+      {
+        changesetId: "cs_1",
+        fromPatchset: undefined,
+        toPatchset: "ps_1"
+      },
+      expect.any(AbortSignal)
+    );
   });
 
-  it("switches to per-file lazy diff fan-out above FULL_DIFF_PATH_LIMIT, loads stats, and loads demanded paths", async () => {
+  it("batches initial eager diffs into one RPC above FULL_DIFF_PATH_LIMIT, loads stats, and loads demanded paths", async () => {
     const paths = Array.from(
       { length: FULL_DIFF_PATH_LIMIT + 3 },
       (_, idx) => `src/file_${String(idx).padStart(2, "0")}.ts`
@@ -92,7 +95,12 @@ describe("usePatchsetDiffComparison", () => {
             };
           }
           return {
-            diff: `diff --git a/${reqPaths?.[0]} b/${reqPaths?.[0]}\n--- a/${reqPaths?.[0]}\n+++ b/${reqPaths?.[0]}\n@@ -1 +1 @@\n-old\n+new\n`
+            diff: (reqPaths ?? [])
+              .map(
+                (p) =>
+                  `diff --git a/${p} b/${p}\n--- a/${p}\n+++ b/${p}\n@@ -1 +1 @@\n-old\n+new\n`
+              )
+              .join("")
           };
         }
       )
@@ -137,13 +145,26 @@ describe("usePatchsetDiffComparison", () => {
         deletions: 0
       })
     );
-    expect(api.diffChangeset).toHaveBeenCalledTimes(EAGER_FILE_DIFF_COUNT + 1);
-    expect(api.diffChangeset).toHaveBeenCalledWith({
-      changesetId: "cs_big",
-      fromPatchset: undefined,
-      statsOnly: true,
-      toPatchset: "ps_1"
-    });
+    // 1 statsOnly RPC + 1 batched eager RPC for the first EAGER_FILE_DIFF_COUNT paths.
+    expect(api.diffChangeset).toHaveBeenCalledTimes(2);
+    expect(api.diffChangeset).toHaveBeenCalledWith(
+      {
+        changesetId: "cs_big",
+        fromPatchset: undefined,
+        statsOnly: true,
+        toPatchset: "ps_1"
+      },
+      expect.any(AbortSignal)
+    );
+    expect(api.diffChangeset).toHaveBeenCalledWith(
+      {
+        changesetId: "cs_big",
+        fromPatchset: undefined,
+        paths: paths.slice(0, EAGER_FILE_DIFF_COUNT),
+        toPatchset: "ps_1"
+      },
+      expect.any(AbortSignal)
+    );
     const tailState = result.current.fileStates?.find((s) => s.path === tailPath);
     expect(tailState?.status).toBe("pending");
     expect(tailState?.changeKind).toBe("added");
@@ -157,6 +178,15 @@ describe("usePatchsetDiffComparison", () => {
         result.current.fileStates?.find((s) => s.path === tailPath)?.status
       ).toBe("loaded")
     );
-    expect(api.diffChangeset).toHaveBeenCalledTimes(EAGER_FILE_DIFF_COUNT + 2);
+    expect(api.diffChangeset).toHaveBeenCalledTimes(3);
+    expect(api.diffChangeset).toHaveBeenLastCalledWith(
+      {
+        changesetId: "cs_big",
+        fromPatchset: undefined,
+        paths: [tailPath],
+        toPatchset: "ps_1"
+      },
+      expect.any(AbortSignal)
+    );
   });
 });
