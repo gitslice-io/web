@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { ModalDialog } from "../../components/ui/ModalDialog";
 import { cn } from "../../lib/cn";
 import { dangerButtonClass } from "./status";
 import { MoreActionsMenu } from "./MoreActionsMenu";
@@ -16,6 +17,7 @@ export function ReviewActions({
   canApprove = false,
   canComment = false,
   canMerge,
+  canRequestChanges,
   canSubmit = true,
   mergePending,
   onAbandon,
@@ -37,6 +39,7 @@ export function ReviewActions({
   canApprove?: boolean;
   canComment?: boolean;
   canMerge: boolean;
+  canRequestChanges?: boolean;
   canSubmit?: boolean;
   mergePending: boolean;
   onAbandon(event: FormEvent<HTMLFormElement>): void;
@@ -48,13 +51,21 @@ export function ReviewActions({
   reviewPending?: boolean;
   terminal: boolean;
 }) {
+  const allowRequestChanges = canRequestChanges ?? canApprove;
+  const defaultVerdict: ReviewVerdict = allowRequestChanges
+    ? "changes_requested"
+    : canApprove
+      ? "approved"
+      : "commented";
   const [reviewOpen, setReviewOpen] = useState(false);
-  const [verdict, setVerdict] = useState<ReviewVerdict>(canApprove ? "changes_requested" : "commented");
+  const [verdict, setVerdict] = useState<ReviewVerdict>(defaultVerdict);
   const [reviewBody, setReviewBody] = useState("");
   const [reviewError, setReviewError] = useState("");
 
   const showApprove = Boolean(!terminal && canApprove && onApprove);
-  const showReviewMenu = Boolean(!terminal && (canApprove || canComment) && onSubmitReview);
+  const showReviewMenu = Boolean(
+    !terminal && (canApprove || allowRequestChanges || canComment) && onSubmitReview
+  );
   const showApproveStack = Boolean(!terminal && approveStackCount > 0 && onApproveStack);
   const showAbandon = !terminal && canAbandon;
   if (!canSubmit && !showApprove && !showReviewMenu && !showApproveStack && !showAbandon) {
@@ -92,150 +103,131 @@ export function ReviewActions({
       ) : null}
 
       {showReviewMenu ? (
-        <div className="relative">
+        <>
           <button
             aria-expanded={reviewOpen}
+            aria-haspopup="dialog"
             className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-zinc-950 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
             disabled={actionBusy || reviewPending}
             onClick={() => {
-              setVerdict(canApprove ? "changes_requested" : "commented");
+              setVerdict(defaultVerdict);
               setReviewError("");
-              setReviewOpen((prev) => !prev);
+              setReviewOpen(true);
             }}
             type="button"
           >
             <span>Review</span>
-            <svg
-              aria-hidden="true"
-              className="size-3 text-slate-400"
-              fill="none"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              viewBox="0 0 16 16"
-            >
-              <path d="m4 6 4 4 4-4" />
-            </svg>
           </button>
 
-          {reviewOpen ? (
-            <div className="absolute right-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white p-3.5 shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
-              <form className="space-y-2.5" onSubmit={(e) => void handleReviewSubmit(e)}>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-zinc-950 dark:text-zinc-50">
-                    Finish review
-                  </span>
-                  <button
-                    className="text-xs text-slate-400 hover:text-zinc-700 dark:hover:text-zinc-200"
-                    onClick={() => setReviewOpen(false)}
-                    type="button"
-                  >
-                    Close
-                  </button>
-                </div>
-                <textarea
-                  aria-label="Review summary"
-                  className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-zinc-950 outline-none focus:border-sky-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
-                  onChange={(e) => setReviewBody(e.target.value)}
-                  placeholder="Leave a review summary (Markdown supported)..."
-                  rows={3}
-                  value={reviewBody}
-                />
-                <div className="space-y-1.5 text-xs">
-                  {canApprove ? (
-                    <>
-                      <label className="flex cursor-pointer items-start gap-2 rounded-md border border-transparent px-1.5 py-1 hover:bg-slate-50 dark:hover:bg-zinc-800/60">
-                        <input
-                          checked={verdict === "approved"}
-                          className="mt-0.5 accent-emerald-600"
-                          name="review-verdict"
-                          onChange={() => setVerdict("approved")}
-                          type="radio"
-                        />
-                        <span>
-                          <span className="block font-medium text-emerald-800 dark:text-emerald-300">
-                            Approve
-                          </span>
-                          <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                            Approve current patchset for landing
-                          </span>
-                        </span>
-                      </label>
-                      <label className="flex cursor-pointer items-start gap-2 rounded-md border border-transparent px-1.5 py-1 hover:bg-slate-50 dark:hover:bg-zinc-800/60">
-                        <input
-                          checked={verdict === "changes_requested"}
-                          className="mt-0.5 accent-rose-600"
-                          name="review-verdict"
-                          onChange={() => setVerdict("changes_requested")}
-                          type="radio"
-                        />
-                        <span>
-                          <span className="block font-medium text-rose-800 dark:text-rose-300">
-                            Request changes
-                          </span>
-                          <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                            Flag required feedback and revoke your approval
-                          </span>
-                        </span>
-                      </label>
-                    </>
-                  ) : null}
-                  <label className="flex cursor-pointer items-start gap-2 rounded-md border border-transparent px-1.5 py-1 hover:bg-slate-50 dark:hover:bg-zinc-800/60">
+          <ModalDialog
+            closeLabel="Close"
+            maxWidthClassName="max-w-md"
+            onClose={() => setReviewOpen(false)}
+            open={reviewOpen}
+            title="Finish review"
+          >
+            <form className="space-y-3 p-4" onSubmit={(e) => void handleReviewSubmit(e)}>
+              <textarea
+                aria-label="Review summary"
+                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm text-zinc-950 outline-none focus:border-sky-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 sm:text-xs"
+                onChange={(e) => setReviewBody(e.target.value)}
+                placeholder="Leave a review summary (Markdown supported)..."
+                rows={4}
+                value={reviewBody}
+              />
+              <div className="space-y-1.5 text-xs">
+                {canApprove ? (
+                  <label className="flex cursor-pointer items-start gap-2 rounded-md border border-transparent px-1.5 py-1.5 hover:bg-slate-50 dark:hover:bg-zinc-800/60">
                     <input
-                      checked={verdict === "commented"}
-                      className="mt-0.5 accent-sky-600"
+                      checked={verdict === "approved"}
+                      className="mt-0.5 accent-emerald-600"
                       name="review-verdict"
-                      onChange={() => setVerdict("commented")}
+                      onChange={() => setVerdict("approved")}
                       type="radio"
                     />
                     <span>
-                      <span className="block font-medium text-zinc-900 dark:text-zinc-100">
-                        Comment
+                      <span className="block font-medium text-emerald-800 dark:text-emerald-300">
+                        Approve
                       </span>
                       <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                        General feedback without explicit approval
+                        Approve current patchset for landing
                       </span>
                     </span>
                   </label>
-                </div>
-                {reviewError ? (
-                  <p className="text-xs text-rose-700 dark:text-rose-300">{reviewError}</p>
                 ) : null}
-                <div className="flex justify-end gap-2 pt-1">
-                  <button
-                    className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-                    disabled={reviewPending}
-                    onClick={() => setReviewOpen(false)}
-                    type="button"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    className={cn(
-                      "rounded-md px-3 py-1 text-xs font-semibold text-white transition disabled:opacity-60",
-                      verdict === "changes_requested"
-                        ? "bg-rose-600 hover:bg-rose-700"
-                        : verdict === "approved"
-                          ? "bg-emerald-600 hover:bg-emerald-700"
-                          : "bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950"
-                    )}
-                    disabled={reviewPending}
-                    type="submit"
-                  >
-                    {reviewPending
-                      ? "Submitting..."
-                      : verdict === "changes_requested"
-                        ? "Request changes"
-                        : verdict === "approved"
-                          ? "Approve"
-                          : "Submit comment"}
-                  </button>
-                </div>
-              </form>
-            </div>
-          ) : null}
-        </div>
+                {allowRequestChanges ? (
+                  <label className="flex cursor-pointer items-start gap-2 rounded-md border border-transparent px-1.5 py-1.5 hover:bg-slate-50 dark:hover:bg-zinc-800/60">
+                    <input
+                      checked={verdict === "changes_requested"}
+                      className="mt-0.5 accent-rose-600"
+                      name="review-verdict"
+                      onChange={() => setVerdict("changes_requested")}
+                      type="radio"
+                    />
+                    <span>
+                      <span className="block font-medium text-rose-800 dark:text-rose-300">
+                        Request changes
+                      </span>
+                      <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                        Flag required feedback and revoke your approval
+                      </span>
+                    </span>
+                  </label>
+                ) : null}
+                <label className="flex cursor-pointer items-start gap-2 rounded-md border border-transparent px-1.5 py-1.5 hover:bg-slate-50 dark:hover:bg-zinc-800/60">
+                  <input
+                    checked={verdict === "commented"}
+                    className="mt-0.5 accent-sky-600"
+                    name="review-verdict"
+                    onChange={() => setVerdict("commented")}
+                    type="radio"
+                  />
+                  <span>
+                    <span className="block font-medium text-zinc-900 dark:text-zinc-100">
+                      Comment
+                    </span>
+                    <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                      General feedback without explicit approval
+                    </span>
+                  </span>
+                </label>
+              </div>
+              {reviewError ? (
+                <p className="text-xs text-rose-700 dark:text-rose-300">{reviewError}</p>
+              ) : null}
+              <div className="flex justify-end gap-2 border-t border-slate-200 pt-3 dark:border-zinc-800">
+                <button
+                  className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                  disabled={reviewPending}
+                  onClick={() => setReviewOpen(false)}
+                  type="button"
+                >
+                  Cancel
+                </button>
+                <button
+                  className={cn(
+                    "rounded-md px-3 py-1.5 text-xs font-semibold text-white transition disabled:opacity-60",
+                    verdict === "changes_requested"
+                      ? "bg-rose-600 hover:bg-rose-700"
+                      : verdict === "approved"
+                        ? "bg-emerald-600 hover:bg-emerald-700"
+                        : "bg-zinc-950 hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950"
+                  )}
+                  disabled={reviewPending}
+                  type="submit"
+                >
+                  {reviewPending
+                    ? "Submitting..."
+                    : verdict === "changes_requested"
+                      ? "Request changes"
+                      : verdict === "approved"
+                        ? "Approve"
+                        : "Submit comment"}
+                </button>
+              </div>
+            </form>
+          </ModalDialog>
+        </>
       ) : null}
 
       {showApproveStack ? (

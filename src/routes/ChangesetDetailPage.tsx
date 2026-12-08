@@ -663,6 +663,9 @@ export function ChangesetDetailPage() {
           canAbandon={changesetPermissions.canAbandon}
           canApprove={canApprove}
           canComment={Boolean(isSignedIn)}
+          canRequestChanges={
+            !terminal && changesetPermissions.canReview && !changesetPermissions.isAuthor
+          }
           canSubmit={changesetPermissions.canSubmit}
           changeset={changeset}
           conversationBadge={

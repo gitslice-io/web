@@ -31,6 +31,7 @@ export function HeaderCard({
   canAbandon,
   canApprove = false,
   canComment = false,
+  canRequestChanges,
   canSubmit,
   changeset,
   conversationBadge,
@@ -61,6 +62,7 @@ export function HeaderCard({
   canAbandon?: boolean;
   canApprove?: boolean;
   canComment?: boolean;
+  canRequestChanges?: boolean;
   canSubmit?: boolean;
   changeset: Changeset;
   conversationBadge?: ReactNode;
@@ -87,7 +89,7 @@ export function HeaderCard({
     !terminal &&
     (allowSubmit ||
       allowAbandon ||
-      Boolean((canApprove || canComment) && onSubmitReview) ||
+      Boolean((canApprove || canRequestChanges || canComment) && onSubmitReview) ||
       Boolean(canApprove && onApprove) ||
       Boolean(approveStackCount > 0 && onApproveStack));
   // On phones the page folds its details; outside such a page the card keeps
@@ -307,6 +309,7 @@ export function HeaderCard({
                 canAbandon={allowAbandon}
                 canApprove={canApprove}
                 canComment={canComment}
+                canRequestChanges={canRequestChanges}
                 canMerge={
                   Boolean(changeset.currentPatchsetId) &&
                   isMergeableStatus(changeset.status)
