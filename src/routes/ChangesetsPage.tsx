@@ -1,6 +1,6 @@
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
@@ -20,6 +20,12 @@ import {
   ChangesetsTable,
   type ChangesetsQueryKey
 } from "./changesets-list/ChangesetsTable";
+import {
+  evaluateListTriage,
+  matchesOpenTriageFilter,
+  type ListTriageInfo,
+  type OpenTriageFilter
+} from "./changesets-list/changesetListReadiness";
 import {
   ChangesetsToolbar,
   MissingSliceState
@@ -62,6 +68,61 @@ export function ChangesetsPage() {
     () => changesetsQuery.data?.pages.flatMap((page) => page.changesets ?? []) ?? [],
     [changesetsQuery.data?.pages]
   );
+  const [triageFilter, setTriageFilter] = useState<OpenTriageFilter>("all");
+  useEffect(() => {
+    setTriageFilter("all");
+  }, [account, slice, tab]);
+
+  const viewer = useMemo(
+    () => (viewerAccounts[0] ? { account: viewerAccounts[0] } : undefined),
+    [viewerAccounts]
+  );
+
+  const triageById = useMemo(() => {
+    const map = new Map<string, ListTriageInfo>();
+    for (const cs of changesets) {
+      if (cs.id) {
+        map.set(cs.id, evaluateListTriage(cs, viewer));
+      }
+    }
+    return map;
+  }, [changesets, viewer]);
+
+  const triageCounts = useMemo(() => {
+    let ready = 0;
+    let failing = 0;
+    let needsReview = 0;
+    let mine = 0;
+    for (const cs of changesets) {
+      const triage = (cs.id ? triageById.get(cs.id) : undefined) ?? evaluateListTriage(cs, viewer);
+      if (triage.isReadyToMerge) ready++;
+      if (triage.hasFailedCI) failing++;
+      if (triage.isNeedsReview) needsReview++;
+      if (matchesOpenTriageFilter(cs, triage, "mine", viewerAccounts)) mine++;
+    }
+    return { ready, failing, needsReview, mine };
+  }, [changesets, triageById, viewer, viewerAccounts]);
+
+  const activeTriageFilter: OpenTriageFilter = tab === "open" ? triageFilter : "all";
+  const visibleChangesets = useMemo(() => {
+    if (activeTriageFilter === "all") {
+      return changesets;
+    }
+    return changesets.filter((cs) => {
+      const triage = (cs.id ? triageById.get(cs.id) : undefined) ?? evaluateListTriage(cs, viewer);
+      return matchesOpenTriageFilter(cs, triage, activeTriageFilter, viewerAccounts);
+    });
+  }, [activeTriageFilter, changesets, triageById, viewer, viewerAccounts]);
+
+  const showTriageBar =
+    tab === "open" &&
+    changesets.length > 0 &&
+    (triageCounts.failing > 0 ||
+      triageCounts.needsReview > 0 ||
+      (triageCounts.ready > 0 && triageCounts.ready < changesets.length) ||
+      (triageCounts.mine > 0 && triageCounts.mine < changesets.length) ||
+      activeTriageFilter !== "all");
+
   const filtered = tab !== "open" || typed.trim() !== "";
   const queryError = changesetsQuery.error;
   const loadMoreFailed = changesetsQuery.isFetchNextPageError;
@@ -147,15 +208,80 @@ export function ChangesetsPage() {
               </SliceNotice>
             ) : (
               <div className={cn("transition-opacity", changesetsQuery.isPlaceholderData && "opacity-60")}>
-                <ChangesetsTable
-                  api={api}
-                  canManage={canManage}
-                  changesets={changesets}
-                  queryKey={queryKey}
-                />
+                {showTriageBar ? (
+                  <div
+                    aria-label="Quick triage filters"
+                    className="mb-2.5 flex flex-wrap items-center gap-1.5"
+                    role="group"
+                  >
+                    {(
+                      [
+                        { id: "all", label: "All open", count: changesets.length, show: true, tone: "neutral" },
+                        { id: "ready", label: "Ready to merge", count: triageCounts.ready, show: triageCounts.ready > 0 || activeTriageFilter === "ready", tone: "emerald" },
+                        { id: "failing", label: "Failing CI", count: triageCounts.failing, show: triageCounts.failing > 0 || activeTriageFilter === "failing", tone: "rose" },
+                        { id: "needs_review", label: "Needs approval", count: triageCounts.needsReview, show: triageCounts.needsReview > 0 || activeTriageFilter === "needs_review", tone: "amber" },
+                        { id: "mine", label: "Mine", count: triageCounts.mine, show: triageCounts.mine > 0 || activeTriageFilter === "mine", tone: "neutral" }
+                      ] as const
+                    )
+                      .filter((chip) => chip.show)
+                      .map((chip) => {
+                        const pressed = activeTriageFilter === chip.id;
+                        const activeClass =
+                          chip.tone === "rose"
+                            ? "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200"
+                            : chip.tone === "emerald"
+                              ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
+                              : chip.tone === "amber"
+                                ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
+                                : "border-slate-300 bg-slate-100 text-zinc-950 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50";
+                        return (
+                          <button
+                            aria-pressed={pressed}
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition",
+                              pressed
+                                ? activeClass
+                                : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
+                            )}
+                            key={chip.id}
+                            onClick={() => setTriageFilter(chip.id)}
+                            type="button"
+                          >
+                            <span>{chip.label}</span>
+                            <span className="rounded-full bg-black/5 px-1.5 text-[11px] tabular-nums dark:bg-white/10">
+                              {chip.count}
+                            </span>
+                          </button>
+                        );
+                      })}
+                  </div>
+                ) : null}
+                {visibleChangesets.length === 0 ? (
+                  <SliceNotice title="No open changesets match this filter.">
+                    <button
+                      className="font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
+                      onClick={() => setTriageFilter("all")}
+                      type="button"
+                    >
+                      Show all open changesets
+                    </button>
+                  </SliceNotice>
+                ) : (
+                  <ChangesetsTable
+                    api={api}
+                    canManage={canManage}
+                    changesets={visibleChangesets}
+                    queryKey={queryKey}
+                    tab={tab}
+                    triageById={triageById}
+                    viewer={viewer}
+                  />
+                )}
                 <div className="mt-3 flex items-center justify-between gap-3 text-sm text-slate-500 dark:text-zinc-400">
                   <span>
-                    {changesets.length} {changesets.length === 1 ? "changeset" : "changesets"}
+                    {activeTriageFilter !== "all"
+                      ? `${visibleChangesets.length} of ${changesets.length} ${changesets.length === 1 ? "changeset" : "changesets"}`
+                      : `${changesets.length} ${changesets.length === 1 ? "changeset" : "changesets"}`}
                     {changesetsQuery.hasNextPage ? " so far" : ""}
                   </span>
                   {changesetsQuery.hasNextPage ? (

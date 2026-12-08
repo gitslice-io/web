@@ -11,8 +11,10 @@ const router = vi.hoisted(() => ({
   search: { slice: "gitslice/gitslice" } as Record<string, unknown>
 }));
 
+const auth = vi.hoisted(() => ({ isLoaded: true, isSignedIn: false }));
+
 vi.mock("@clerk/tanstack-react-start", () => ({
-  useAuth: () => ({ isLoaded: true, isSignedIn: false })
+  useAuth: () => auth
 }));
 vi.mock("../api/useApi", () => ({ useApi: () => api }));
 vi.mock("../state/selection", () => ({ useSelection: () => ({ accounts: [] }) }));
@@ -56,6 +58,8 @@ function navigatedSearch(call: number, replace: boolean, from: Record<string, un
 }
 
 beforeEach(() => {
+  auth.isLoaded = true;
+  auth.isSignedIn = false;
   router.search = { slice: "gitslice/gitslice" };
 });
 
@@ -183,5 +187,77 @@ describe("changesets list", () => {
     fireEvent.click(screen.getByRole("button", { name: "Show more" }));
     expect(await screen.findByText("Could not load more changesets")).toBeInTheDocument();
     expect(screen.getByText("kept")).toBeInTheDocument();
+  });
+
+  it("shows CI/approval readiness, timestamps, touched area, truthful Merge, and quick triage filters", async () => {
+    auth.isSignedIn = true;
+    api.listChangesets.mockResolvedValue({
+      changesets: [
+        {
+          id: "cs_1111111111111111",
+          title: "treestore: propagate rename errors",
+          author: "jrepp",
+          status: "draft",
+          currentPatchsetNumber: 2,
+          authoringSlice: { account: "gitslice", slice: "gitslice" },
+          affectedPaths: [
+            "/gitslice/src/core/treestore/rename.go",
+            "/gitslice/src/core/treestore/rename_test.go"
+          ],
+          updatedAt: new Date(Date.now() - 10 * 60_000).toISOString(),
+          approvalStatus: {
+            satisfied: true,
+            requirements: [{ kind: "slice_approvals", satisfied: true, required: 1, current: 1 }]
+          },
+          checkSummary: { total: 4, passed: 4, requiredTotal: 4, requiredPassed: 4 }
+        },
+        {
+          id: "cs_2222222222222222",
+          title: "runner: fix timeout",
+          author: "alice",
+          status: "draft",
+          authoringSlice: { account: "gitslice", slice: "gitslice" },
+          affectedPaths: ["/gitslice/src/cli/internal/runnerd/run.go"],
+          updatedAt: new Date(Date.now() - 2 * 60 * 60_000).toISOString(),
+          approvalStatus: {
+            satisfied: false,
+            requirements: [{ kind: "slice_approvals", satisfied: false, required: 1, current: 0 }]
+          },
+          checkSummary: { total: 4, passed: 3, failed: 1, requiredTotal: 4, requiredPassed: 3, requiredFailed: 1 }
+        }
+      ]
+    });
+
+    renderPage();
+
+    const readyRow = (await screen.findByText("treestore: propagate rename errors")).closest("tr") as HTMLElement;
+    // Open tab omits the redundant Draft badge.
+    expect(within(readyRow).queryByText("Draft")).toBeNull();
+    expect(within(readyRow).getAllByText("4/4 CI").length).toBeGreaterThanOrEqual(1);
+    expect(within(readyRow).getAllByText("Approved 1/1").length).toBeGreaterThanOrEqual(1);
+    expect(within(readyRow).getAllByText("PS 2").length).toBeGreaterThanOrEqual(1);
+    expect(within(readyRow).getByText("core/treestore · 2 files")).toBeInTheDocument();
+    expect(within(readyRow).getAllByText("10m ago").length).toBeGreaterThanOrEqual(1);
+    const readyMergeButtons = within(readyRow).getAllByRole("button", { name: "Merge" });
+    expect(readyMergeButtons.every((btn) => !btn.hasAttribute("disabled"))).toBe(true);
+
+    const failingRow = screen.getByText("runner: fix timeout").closest("tr") as HTMLElement;
+    expect(within(failingRow).getAllByText("1/4 CI failed").length).toBeGreaterThanOrEqual(1);
+    expect(within(failingRow).getAllByText("Needs approval").length).toBeGreaterThanOrEqual(1);
+    // Only the desktop disabled Merge button renders when blocked; mobile hides it.
+    const failingMergeButtons = within(failingRow).getAllByRole("button", { name: "Merge" });
+    expect(failingMergeButtons).toHaveLength(1);
+    expect(failingMergeButtons[0]).toBeDisabled();
+
+    // Quick triage chips filter the open queue cleanly.
+    const triageGroup = screen.getByRole("group", { name: "Quick triage filters" });
+    fireEvent.click(within(triageGroup).getByRole("button", { name: /Failing CI/i }));
+    expect(screen.queryByText("treestore: propagate rename errors")).toBeNull();
+    expect(screen.getByText("runner: fix timeout")).toBeInTheDocument();
+    expect(screen.getByText("1 of 2 changesets")).toBeInTheDocument();
+
+    fireEvent.click(within(triageGroup).getByRole("button", { name: /Ready to merge/i }));
+    expect(screen.getByText("treestore: propagate rename errors")).toBeInTheDocument();
+    expect(screen.queryByText("runner: fix timeout")).toBeNull();
   });
 });
