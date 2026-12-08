@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import type { CheckRun, AutomationRun, AutomationRunLog } from "../api/types";
+import type { AutomationArtifact, CheckRun, AutomationRun, AutomationRunLog } from "../api/types";
 import type { ApiClient } from "../api/useApi";
 
 // Check runs and automation runs of a changeset, plus automation run logs. Written by
@@ -10,6 +10,7 @@ export const checkRunsAllKeyPrefix = ["checkRuns"] as const;
 export const checkRunsKeyPrefix = (changesetId: string) => ["checkRuns", changesetId] as const;
 export const automationRunsKey = (changesetId: string) => ["automationRuns", changesetId] as const;
 export const automationRunLogsKey = (runId: string) => ["automationRunLogs", runId] as const;
+export const automationRunArtifactsKey = (runId: string) => ["automationRunArtifacts", runId] as const;
 
 export function checkRunsQuery(api: Pick<ApiClient, "listCheckRuns">, changesetId: string, patchsetId: string) {
   return queryOptions({
@@ -29,5 +30,13 @@ export function automationRunLogsQuery(api: Pick<ApiClient, "listAutomationRunLo
   return queryOptions({
     queryKey: automationRunLogsKey(runId),
     queryFn: async (): Promise<AutomationRunLog[]> => (await api.listAutomationRunLogs({ runId, afterSeq: "0" })).logs ?? []
+  });
+}
+
+export function automationRunArtifactsQuery(api: Pick<ApiClient, "listAutomationRunArtifacts">, runId: string) {
+  return queryOptions({
+    queryKey: automationRunArtifactsKey(runId),
+    queryFn: async (): Promise<AutomationArtifact[]> =>
+      (await api.listAutomationRunArtifacts({ runId })).artifacts ?? []
   });
 }

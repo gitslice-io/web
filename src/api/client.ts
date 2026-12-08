@@ -11,7 +11,9 @@ import {
   ChangesetStackService
 } from "../gen/proto/core/v1/changeset_pb";
 import { FeedbackService } from "../gen/proto/core/v1/feedback_pb";
+import { IssueService } from "../gen/proto/core/v1/issue_pb";
 import { NotificationService } from "../gen/proto/core/v1/notification_pb";
+import { ReleaseService } from "../gen/proto/core/v1/release_pb";
 import { RepositoryService } from "../gen/proto/core/v1/repository_pb";
 import { SecretService } from "../gen/proto/core/v1/secret_pb";
 import { SliceService } from "../gen/proto/core/v1/slice_pb";
@@ -32,7 +34,9 @@ export const API_SERVICES: readonly DescService[] = [
   ChangesetService,
   ChangesetStackService,
   FeedbackService,
+  IssueService,
   NotificationService,
+  ReleaseService,
   RepositoryService,
   SecretService,
   SliceService,

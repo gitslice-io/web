@@ -16,7 +16,7 @@ import { ErrorBox } from "./ErrorBox";
 import { MarkdownViewer } from "../../components/source/MarkdownViewer";
 import { Button } from "../../components/ui/Button";
 import { InfoEditor } from "./InfoEditor";
-import { ReviewActions } from "./ReviewActions";
+import { ReviewActions, type ReviewVerdict } from "./ReviewActions";
 import { changesetLabel } from "./status";
 
 export function HeaderCard({
@@ -30,6 +30,7 @@ export function HeaderCard({
   approveStackPending = false,
   canAbandon,
   canApprove = false,
+  canComment = false,
   canSubmit,
   changeset,
   conversationBadge,
@@ -42,8 +43,10 @@ export function HeaderCard({
   onApproveStack,
   onMerge,
   onSaveInfo,
+  onSubmitReview,
   patchsetCompare,
   readiness,
+  reviewPending = false,
   stack,
   terminal
 }: {
@@ -57,6 +60,7 @@ export function HeaderCard({
   approveStackPending?: boolean;
   canAbandon?: boolean;
   canApprove?: boolean;
+  canComment?: boolean;
   canSubmit?: boolean;
   changeset: Changeset;
   conversationBadge?: ReactNode;
@@ -70,8 +74,10 @@ export function HeaderCard({
   onMerge(): void;
   // Present when the viewer may edit the title and description.
   onSaveInfo?(title: string, description: string): Promise<void>;
+  onSubmitReview?(input: { body: string; verdict: ReviewVerdict }): Promise<void>;
   patchsetCompare?: ReactNode;
   readiness?: ReactNode;
+  reviewPending?: boolean;
   stack?: ReactNode;
   terminal: boolean;
 }) {
@@ -81,6 +87,7 @@ export function HeaderCard({
     !terminal &&
     (allowSubmit ||
       allowAbandon ||
+      Boolean((canApprove || canComment) && onSubmitReview) ||
       Boolean(canApprove && onApprove) ||
       Boolean(approveStackCount > 0 && onApproveStack));
   // On phones the page folds its details; outside such a page the card keeps
@@ -299,6 +306,7 @@ export function HeaderCard({
                 approveStackPending={approveStackPending}
                 canAbandon={allowAbandon}
                 canApprove={canApprove}
+                canComment={canComment}
                 canMerge={
                   Boolean(changeset.currentPatchsetId) &&
                   isMergeableStatus(changeset.status)
@@ -310,6 +318,8 @@ export function HeaderCard({
                 onApprove={onApprove}
                 onApproveStack={onApproveStack}
                 onMerge={onMerge}
+                onSubmitReview={onSubmitReview}
+                reviewPending={reviewPending}
                 terminal={terminal}
               />
             </div>

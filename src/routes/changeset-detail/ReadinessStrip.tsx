@@ -96,21 +96,25 @@ export function summarizeChecksAndAutomations(
 export function ReadinessStrip({
   approvalSummary,
   canApproveCI = false,
+  changesRequestedCount = 0,
   changesetId,
   ciApprovalStatus,
   patchsetId,
   pathPrefix,
   signedOut = false,
-  terminal = false
+  terminal = false,
+  unresolvedThreadCount = 0
 }: {
   approvalSummary: ApprovalSummary;
   canApproveCI?: boolean;
+  changesRequestedCount?: number;
   changesetId: string;
   ciApprovalStatus?: PatchsetCIApprovalStatus;
   patchsetId: string;
   pathPrefix?: string;
   signedOut?: boolean;
   terminal?: boolean;
+  unresolvedThreadCount?: number;
 }) {
   const api = useApi();
 
@@ -182,7 +186,9 @@ export function ReadinessStrip({
       grouped.primaryAutomations.length > 0 ||
       grouped.skippedAutomations.length > 0);
 
-  if (!showApprovals && !showChecks) {
+  const showReviewFeedback =
+    !terminal && (changesRequestedCount > 0 || unresolvedThreadCount > 0);
+  if (!showApprovals && !showChecks && !showReviewFeedback) {
     return null;
   }
 
@@ -252,6 +258,40 @@ export function ReadinessStrip({
               />
               <span>{checksSummary.label}</span>
             </span>
+          ) : null}
+
+          {!terminal && changesRequestedCount > 0 ? (
+            <>
+              {(showApprovals || checksSummary) ? (
+                <span aria-hidden="true" className="text-slate-400 dark:text-zinc-600">
+                  ·
+                </span>
+              ) : null}
+              <span className="inline-flex items-center gap-1 font-medium text-rose-700 dark:text-rose-300">
+                <StatusGlyph tone="failed" />
+                <span>
+                  {changesRequestedCount === 1
+                    ? "Changes requested"
+                    : `${changesRequestedCount} requested changes`}
+                </span>
+              </span>
+            </>
+          ) : null}
+
+          {!terminal && unresolvedThreadCount > 0 ? (
+            <>
+              {(showApprovals || checksSummary || changesRequestedCount > 0) ? (
+                <span aria-hidden="true" className="text-slate-400 dark:text-zinc-600">
+                  ·
+                </span>
+              ) : null}
+              <span className="inline-flex items-center gap-1 font-medium text-amber-800 dark:text-amber-200">
+                <span>
+                  {unresolvedThreadCount} unresolved{" "}
+                  {unresolvedThreadCount === 1 ? "thread" : "threads"}
+                </span>
+              </span>
+            </>
           ) : null}
         </div>
       </summary>

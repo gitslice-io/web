@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 import type { CheckRun, CheckRunLog } from "../../api/types";
-import type { ApiClient } from "../../api/useApi";
+import { useApi, type ApiClient } from "../../api/useApi";
+import { useAppAuth } from "../../auth/AppAuthProvider";
 import { cn } from "../../lib/cn";
+import { downloadApiFile, formatFileSize } from "../../lib/downloads";
 import { useConnectStream } from "../../lib/useConnectStream";
 import { useStickToBottomScroll } from "../../lib/useStickToBottomScroll";
 import { isTerminalCheckStatus } from "../../lib/checkStatus";
+import { automationRunArtifactsQuery } from "../../queries/checks";
 import { errorMessage } from "./status";
 import { AutomationRunLog } from "../../components/automations/AutomationRunLog";
 
@@ -145,11 +149,12 @@ export function CheckRunLogTail({
 }
 
 // AutomationCheckDetails shows what an automation reported on a check: its
-// annotations and the log of the automation run that reported it.
+// downloadable artifacts, annotations, and automation run log.
 export function AutomationCheckDetails({ run }: { run: CheckRun }) {
   const annotations = run.annotations ?? [];
   return (
     <div className="border-t border-slate-100 dark:border-zinc-800">
+      {run.automationRunId ? <RunArtifactsStrip runId={run.automationRunId} /> : null}
       {annotations.length > 0 ? (
         <ul aria-label="Annotations" className="divide-y divide-slate-100 dark:divide-zinc-800 px-3 md:px-5">
           {annotations.map((a, i) => (
@@ -173,6 +178,60 @@ export function AutomationCheckDetails({ run }: { run: CheckRun }) {
         </ul>
       ) : null}
       <AutomationRunLog run={{ id: run.automationRunId, status: isTerminalCheckStatus(run.status) ? "succeeded" : "running" }} />
+    </div>
+  );
+}
+
+export function RunArtifactsStrip({ runId }: { runId: string }) {
+  const api = useApi();
+  const { getToken, isLoaded, isSignedIn } = useAppAuth();
+  const [downloadError, setDownloadError] = useState("");
+  const artifactsQuery = useQuery({
+    ...automationRunArtifactsQuery(api, runId),
+    enabled: Boolean(runId && api.listAutomationRunArtifacts)
+  });
+
+  const artifacts = artifactsQuery.data ?? [];
+  if (artifacts.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="border-b border-slate-100 bg-slate-50/70 px-3 py-2 dark:border-zinc-800 dark:bg-zinc-950/50 md:px-5">
+      <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
+        <span>Artifacts ({artifacts.length})</span>
+        {downloadError ? (
+          <span className="normal-case font-normal text-rose-700 dark:text-rose-300">
+            {downloadError}
+          </span>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {artifacts.map((art) => (
+          <button
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-800 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-600 dark:hover:bg-zinc-800"
+            key={art.name}
+            onClick={() => {
+              if (!art.downloadUrl || !art.name) return;
+              setDownloadError("");
+              void downloadApiFile(
+                art.downloadUrl,
+                art.name,
+                isLoaded && isSignedIn ? getToken : undefined
+              ).catch((err) =>
+                setDownloadError(err instanceof Error ? err.message : "Download failed")
+              );
+            }}
+            title={art.sha256 ? `SHA-256: ${art.sha256}` : art.name}
+            type="button"
+          >
+            <span className="font-mono">{art.name}</span>
+            <span className="text-[11px] text-slate-400 dark:text-zinc-500">
+              {formatFileSize(art.sizeBytes)}
+            </span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

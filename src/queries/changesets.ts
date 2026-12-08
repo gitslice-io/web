@@ -29,11 +29,29 @@ export const changesetFileDiffBatchKey = (
 ) => ["changesetFileDiffBatch", changesetId, fromPatchset, toPatchset, ...paths] as const;
 export const patchsetConversationKey = (changesetId: string, patchsetId: string) =>
   ["patchsetConversation", changesetId, patchsetId] as const;
+export const reviewThreadsKey = (changesetId: string) =>
+  ["changesetReviewThreads", changesetId] as const;
+export const changesetReviewsKey = (changesetId: string) =>
+  ["changesetReviews", changesetId] as const;
 
 export function changesetQuery(api: Pick<ApiClient, "getChangeset">, changesetId: string) {
   return queryOptions({
     queryKey: changesetKey(changesetId),
     queryFn: () => api.getChangeset({ changesetId })
+  });
+}
+
+export function reviewThreadsQuery(api: Pick<ApiClient, "listReviewThreads">, changesetId: string) {
+  return queryOptions({
+    queryKey: reviewThreadsKey(changesetId),
+    queryFn: async () => (await api.listReviewThreads({ changesetId })).threads ?? []
+  });
+}
+
+export function changesetReviewsQuery(api: Pick<ApiClient, "listChangesetReviews">, changesetId: string) {
+  return queryOptions({
+    queryKey: changesetReviewsKey(changesetId),
+    queryFn: async () => (await api.listChangesetReviews({ changesetId })).reviews ?? []
   });
 }
 

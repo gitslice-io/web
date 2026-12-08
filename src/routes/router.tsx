@@ -73,6 +73,9 @@ const lazyPages = {
   SignupPage: lazyRouteComponent(() => import("./SignupPage"), "SignupPage"),
   SliceCreatePage: lazyRouteComponent(() => import("./SliceCreatePage"), "SliceCreatePage"),
   SliceDetailPage: lazyRouteComponent(() => import("./SliceDetailPage"), "SliceDetailPage"),
+  SliceIssueDetailPage: lazyRouteComponent(() => import("./SliceIssueDetailPage"), "SliceIssueDetailPage"),
+  SliceIssuesPage: lazyRouteComponent(() => import("./SliceIssuesPage"), "SliceIssuesPage"),
+  SliceReleasesPage: lazyRouteComponent(() => import("./SliceReleasesPage"), "SliceReleasesPage"),
   SliceSettingsPage: lazyRouteComponent(() => import("./SliceSettingsPage"), "SliceSettingsPage"),
   StatusPage: lazyRouteComponent(() => import("./StatusPage"), "StatusPage"),
   TermsPage: lazyRouteComponent(() => import("./TermsPage"), "TermsPage")
@@ -252,6 +255,27 @@ const sliceDetailRoute = createRoute({
   component: lazyPages.SliceDetailPage
 });
 
+const sliceIssuesRoute = createRoute({
+  getParentRoute: () => publicAppRoute,
+  path: "slices/$account/$slice/issues",
+  head: ({ params }) => ({ meta: [{ title: `Issues · ${params.account}:${params.slice} · Gitslice` }] }),
+  component: lazyPages.SliceIssuesPage
+});
+
+const sliceIssueDetailRoute = createRoute({
+  getParentRoute: () => publicAppRoute,
+  path: "slices/$account/$slice/issues/$number",
+  head: ({ params }) => ({ meta: [{ title: `Issue #${params.number} · ${params.account}:${params.slice} · Gitslice` }] }),
+  component: lazyPages.SliceIssueDetailPage
+});
+
+const sliceReleasesRoute = createRoute({
+  getParentRoute: () => publicAppRoute,
+  path: "slices/$account/$slice/releases",
+  head: ({ params }) => ({ meta: [{ title: `Releases · ${params.account}:${params.slice} · Gitslice` }] }),
+  component: lazyPages.SliceReleasesPage
+});
+
 const sliceSettingsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "slices/$account/$slice/settings",
@@ -328,7 +352,7 @@ const routeTree = rootRoute.addChildren([
   publicAppRoute.addChildren([
     docRoute, docSectionRoute, blogsRoute, blogPostRoute,
     securityRoute, pricingRoute, changelogRoute, statusRoute, aboutRoute, privacyRoute, termsRoute,
-    accountRoute, sliceDetailRoute, changesetsRoute, changesetShortRoute, searchRoute
+    accountRoute, sliceDetailRoute, sliceIssuesRoute, sliceIssueDetailRoute, sliceReleasesRoute, changesetsRoute, changesetShortRoute, searchRoute
   ])
 ]);
 

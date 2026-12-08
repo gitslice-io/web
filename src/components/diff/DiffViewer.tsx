@@ -5,6 +5,7 @@ import { cn } from "../../lib/cn";
 import { getErrorMessage } from "../../lib/errors";
 import { ChangedFilesTree } from "./ChangedFilesTree";
 import { DiffErrorBox, DiffFilePanel, DiffSkeleton } from "./DiffFilePanel";
+import { type DiffReviewProps } from "./InlineReviewWidgets";
 import { type ViewMode } from "./diffViewShared";
 import { FilePickerSheet, MobileFileSwitcher } from "./FileSwitcher";
 import {
@@ -28,6 +29,7 @@ interface DiffViewerProps {
   onFileRetry?(path: string): void;
   onViewFile?(file: DiffFile): void;
   pathPrefix?: string;
+  review?: DiffReviewProps;
   viewedScope?: string;
   viewMode?: ViewMode;
   onViewModeChange?(mode: ViewMode): void;
@@ -67,6 +69,7 @@ export function DiffViewer({
   onFileRetry,
   onViewFile,
   pathPrefix,
+  review,
   viewedScope,
   viewMode: viewModeProp,
   onViewModeChange
@@ -265,6 +268,7 @@ export function DiffViewer({
                     setPanelRef(file.id, node);
                   }}
                   revealed={revealed}
+                  review={review}
                   viewed={viewedIds.has(file.id)}
                   viewMode={viewMode}
                 />

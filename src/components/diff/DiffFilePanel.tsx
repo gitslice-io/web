@@ -18,6 +18,7 @@ import {
   stripPathPrefix
 } from "./diffViewShared";
 import { ChangeKindBadge } from "./ChangeKindBadge";
+import { normalizeReviewPath, type DiffReviewProps } from "./InlineReviewWidgets";
 import { UnifiedDiff } from "./UnifiedDiff";
 import { SplitDiff } from "./SplitDiff";
 
@@ -35,6 +36,7 @@ export function DiffFilePanel({
   pathPrefix,
   refCallback,
   revealed,
+  review,
   viewed = false,
   viewMode
 }: {
@@ -53,6 +55,7 @@ export function DiffFilePanel({
   pathPrefix?: string;
   refCallback(node: HTMLElement | null): void;
   revealed: Record<string, RevealState>;
+  review?: DiffReviewProps;
   viewed?: boolean;
   viewMode: ViewMode;
 }) {
@@ -63,6 +66,11 @@ export function DiffFilePanel({
   const { dir, name } = splitDisplayPath(file.path, pathPrefix);
   const displayOldPath = file.oldPath ? stripPathPrefix(file.oldPath, pathPrefix) : undefined;
   const fullTitle = file.oldPath ? `${file.oldPath} -> ${file.path}` : file.path;
+  const canonicalPath = normalizeReviewPath(file.path);
+  const openThreadCount = (review?.threadsByPath?.get(canonicalPath) ?? []).filter(
+    (t) => t.status !== "resolved"
+  ).length;
+  const annotationCount = (review?.annotationsByPath?.get(canonicalPath) ?? []).length;
 
   useEffect(() => {
     setShowLargeDiff(false);
@@ -139,6 +147,16 @@ export function DiffFilePanel({
                 ) : null}
               </div>
             ) : null}
+            {openThreadCount > 0 ? (
+              <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/45 dark:text-amber-200">
+                {openThreadCount} {openThreadCount === 1 ? "comment" : "comments"}
+              </span>
+            ) : null}
+            {annotationCount > 0 ? (
+              <span className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/45 dark:text-rose-200">
+                {annotationCount} CI {annotationCount === 1 ? "finding" : "findings"}
+              </span>
+            ) : null}
             {generated ? (
               <span
                 className="rounded border border-slate-300/80 bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
@@ -199,6 +217,7 @@ export function DiffFilePanel({
             file={file}
             onExpand={onExpand}
             revealed={revealed}
+            review={review}
             viewMode={viewMode}
           />
         ) : (
@@ -269,17 +288,19 @@ function DiffFileBody({
   file,
   onExpand,
   revealed,
+  review,
   viewMode
 }: {
   file: DiffFile;
   onExpand: ExpandFn;
   revealed: Record<string, RevealState>;
+  review?: DiffReviewProps;
   viewMode: ViewMode;
 }) {
   return viewMode === "unified" ? (
-    <UnifiedDiff file={file} onExpand={onExpand} revealed={revealed} />
+    <UnifiedDiff file={file} onExpand={onExpand} revealed={revealed} review={review} />
   ) : (
-    <SplitDiff file={file} onExpand={onExpand} revealed={revealed} />
+    <SplitDiff file={file} onExpand={onExpand} revealed={revealed} review={review} />
   );
 }
 

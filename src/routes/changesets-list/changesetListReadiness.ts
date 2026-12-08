@@ -14,7 +14,7 @@ export interface ListChecksPill {
   tone: ListCheckTone;
 }
 
-export type ListApprovalTone = "met" | "needed" | "approved";
+export type ListApprovalTone = "met" | "needed" | "approved" | "changes_requested";
 
 export interface ListApprovalPill {
   blocksMerge: boolean;
@@ -147,6 +147,15 @@ export function summarizeListApproval(
 ): ListApprovalPill | null {
   if (isTerminalStatus(changeset.status)) {
     return null;
+  }
+  const changesRequested = changeset.changesRequestedCount ?? 0;
+  if (changesRequested > 0) {
+    return {
+      blocksMerge: true,
+      label: changesRequested === 1 ? "Changes requested" : `${changesRequested} requested changes`,
+      title: "A reviewer requested changes on the current patchset",
+      tone: "changes_requested"
+    };
   }
   const summary = summarizeApprovals(changeset, viewer);
   if (!summary.hasRequirements && summary.currentApprovals.length === 0) {

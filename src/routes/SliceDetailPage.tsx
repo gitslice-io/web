@@ -11,6 +11,7 @@ import { useAppAuth } from "../auth/AppAuthProvider";
 import { Breadcrumb } from "../components/Breadcrumb";
 import { MobileDetailsProvider } from "../components/MobileDetails";
 import { PageHeader } from "../components/PageHeader";
+import { SliceNavBar } from "../components/slices/SliceNavBar";
 import { SliceAccessNotice } from "../components/slices/SliceAccessNotice";
 import { SliceDescription } from "../components/slices/SliceDescriptionPanel";
 import {
@@ -328,6 +329,16 @@ export function SliceDetailPage() {
             />
           }
         />
+
+        {sliceRouteParams ? (
+          <SliceNavBar
+            account={sliceRouteParams.account}
+            active="code"
+            className={cn(selectedPath && "max-lg:hidden")}
+            showSettings={canConfigure}
+            slice={sliceRouteParams.slice}
+          />
+        ) : null}
 
         {slice.description ? (
           <SliceDescription

@@ -129,7 +129,9 @@ function ApprovalPill({ pill }: { pill: ListApprovalPill }) {
   const toneClass =
     pill.tone === "met" || pill.tone === "approved"
       ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/45 dark:text-emerald-300"
-      : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/45 dark:text-amber-200";
+      : pill.tone === "changes_requested"
+        ? "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800/70 dark:bg-rose-950/45 dark:text-rose-300"
+        : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/45 dark:text-amber-200";
 
   return (
     <span
@@ -139,7 +141,11 @@ function ApprovalPill({ pill }: { pill: ListApprovalPill }) {
       )}
       title={pill.title}
     >
-      {pill.tone === "met" || pill.tone === "approved" ? <span aria-hidden="true">✓</span> : null}
+      {pill.tone === "met" || pill.tone === "approved" ? (
+        <span aria-hidden="true">✓</span>
+      ) : pill.tone === "changes_requested" ? (
+        <span aria-hidden="true">✕</span>
+      ) : null}
       <span>{pill.label}</span>
     </span>
   );
@@ -149,13 +155,22 @@ function ContextChips({ changeset }: { changeset: Changeset }) {
   const patchsetNum = Number(changeset.currentPatchsetNumber ?? 0);
   const isStacked = Boolean(changeset.parentChangesetId) || Number(changeset.stackDepth ?? 0) > 0;
   const externalPr = changeset.externalPr;
+  const unresolvedThreads = changeset.unresolvedThreadCount ?? 0;
 
-  if (patchsetNum <= 1 && !isStacked && !externalPr?.number) {
+  if (patchsetNum <= 1 && !isStacked && !externalPr?.number && unresolvedThreads <= 0) {
     return null;
   }
 
   return (
     <>
+      {unresolvedThreads > 0 ? (
+        <span
+          className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium leading-4 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/45 dark:text-amber-200"
+          title={`${unresolvedThreads} unresolved review ${unresolvedThreads === 1 ? "thread" : "threads"}`}
+        >
+          {unresolvedThreads} {unresolvedThreads === 1 ? "comment" : "comments"}
+        </span>
+      ) : null}
       {patchsetNum > 1 ? (
         <span
           className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-medium leading-4 text-slate-600 dark:border-zinc-700 dark:bg-zinc-800/70 dark:text-zinc-300"

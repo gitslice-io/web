@@ -4,6 +4,7 @@ import { useParams } from "@tanstack/react-router";
 import { useApi } from "../api/useApi";
 import { Breadcrumb } from "../components/Breadcrumb";
 import { PageHeader } from "../components/PageHeader";
+import { SliceNavBar } from "../components/slices/SliceNavBar";
 import { SliceConfigFilesPanel } from "../components/slices/SliceConfigFilesPanel";
 import { SliceMembersPanel } from "../components/slices/SliceMembersPanel";
 import {
@@ -102,6 +103,14 @@ export function SliceSettingsPage() {
           </h1>
         }
       />
+      {sliceRouteParams ? (
+        <SliceNavBar
+          account={sliceRouteParams.account}
+          active="settings"
+          showSettings
+          slice={sliceRouteParams.slice}
+        />
+      ) : null}
 
       <div className="mt-6 space-y-8">
         <SliceVisibilityPanel

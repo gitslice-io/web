@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   useNavigate,
   useParams,
@@ -18,7 +18,12 @@ import { useAppAuth } from "../auth/AppAuthProvider";
 import { Breadcrumb } from "../components/Breadcrumb";
 import { type ViewMode } from "../components/diff/diffViewShared";
 import { DiffViewer } from "../components/diff/DiffViewer";
+import {
+  normalizeReviewPath,
+  type DiffReviewProps
+} from "../components/diff/InlineReviewWidgets";
 import { type DiffFile } from "../components/diff/parseDiff";
+import type { CheckAnnotation, ReviewThread } from "../api/types";
 import { MobileDetailsProvider } from "../components/MobileDetails";
 import { PageHeader } from "../components/PageHeader";
 import { cn } from "../lib/cn";
@@ -26,11 +31,17 @@ import { shortChangesetId } from "../lib/objectId";
 import { useChangesetPermissions } from "../lib/permissions";
 import { changesetPageTitle } from "../lib/socialMeta";
 import {
+  changesetKey,
   changesetQuery as changesetQuery_,
+  changesetReviewsKey,
+  changesetReviewsQuery,
   dependentChangesetsQuery,
+  reviewThreadsKey,
+  reviewThreadsQuery,
   stackQuery as stackQuery_,
   type DependentChangeset
 } from "../queries/changesets";
+import { checkRunsQuery } from "../queries/checks";
 import { sliceRefQuery } from "../queries/slices";
 import { useSelection } from "../state/selection";
 import {
@@ -46,6 +57,8 @@ import {
   summarizeApprovals
 } from "./changeset-detail";
 import { ChangesetLoadError } from "./changeset-detail/ChangesetLoadError";
+import { ReviewDiscussionPanel } from "./changeset-detail/ReviewDiscussionPanel";
+import type { ReviewVerdict } from "./changeset-detail/ReviewActions";
 import { samePath } from "./changeset-detail/diffFiles";
 import {
   FileVersionDrawer,
@@ -169,6 +182,133 @@ export function ChangesetDetailPage() {
     toSearch: search.to,
     focusFilePath: search.file
   });
+
+  const queryClient = useQueryClient();
+  const reviewThreadsQ = useQuery({
+    ...reviewThreadsQuery(api, canonicalChangesetId),
+    enabled: Boolean(isLoaded && canonicalChangesetId)
+  });
+  const changesetReviewsQ = useQuery({
+    ...changesetReviewsQuery(api, canonicalChangesetId),
+    enabled: Boolean(isLoaded && canonicalChangesetId)
+  });
+  const activeCheckPatchsetId =
+    changeset?.currentPatchsetId || selectedToPatchsetMetadata?.id || "";
+  const inlineCheckRunsQ = useQuery({
+    ...checkRunsQuery(api, canonicalChangesetId, activeCheckPatchsetId),
+    enabled: Boolean(isLoaded && isSignedIn && canonicalChangesetId && activeCheckPatchsetId)
+  });
+
+  const invalidateReviewState = useCallback(async () => {
+    if (!canonicalChangesetId) return;
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: reviewThreadsKey(canonicalChangesetId) }),
+      queryClient.invalidateQueries({ queryKey: changesetReviewsKey(canonicalChangesetId) }),
+      queryClient.invalidateQueries({ queryKey: changesetKey(canonicalChangesetId) }),
+      queryClient.invalidateQueries({ queryKey: changesetKey(changesetId) })
+    ]);
+  }, [canonicalChangesetId, changesetId, queryClient]);
+
+  const submitReviewMutation = useMutation({
+    mutationFn: async (input: { body: string; verdict: ReviewVerdict }) => {
+      await api.submitChangesetReview({
+        changesetId: canonicalChangesetId,
+        verdict: input.verdict,
+        body: input.body
+      });
+    },
+    onSuccess: invalidateReviewState
+  });
+
+  const reviewThreads = reviewThreadsQ.data ?? [];
+  const changesetReviews = changesetReviewsQ.data ?? [];
+
+  const threadsByPath = useMemo(() => {
+    const map = new Map<string, ReviewThread[]>();
+    for (const th of reviewThreads) {
+      const p = normalizeReviewPath(th.path);
+      if (!p) continue;
+      const list = map.get(p) ?? [];
+      list.push(th);
+      map.set(p, list);
+    }
+    return map;
+  }, [reviewThreads]);
+
+  const annotationsByPath = useMemo(() => {
+    const map = new Map<string, CheckAnnotation[]>();
+    for (const run of inlineCheckRunsQ.data ?? []) {
+      for (const ann of run.annotations ?? []) {
+        const p = normalizeReviewPath(ann.path);
+        if (!p) continue;
+        const list = map.get(p) ?? [];
+        list.push(ann);
+        map.set(p, list);
+      }
+    }
+    return map;
+  }, [inlineCheckRunsQ.data]);
+
+  const handleCreateReviewThread = useCallback(
+    async (input: {
+      body: string;
+      endLine: number;
+      path: string;
+      side: "new" | "old";
+      startLine: number;
+      suggestion?: string;
+    }) => {
+      await api.createReviewThread({
+        changesetId: canonicalChangesetId,
+        patchsetId: selectedToPatchsetMetadata?.id || changeset?.currentPatchsetId || undefined,
+        path: input.path,
+        side: input.side,
+        startLine: input.startLine,
+        endLine: input.endLine,
+        body: input.body,
+        suggestion: input.suggestion
+      });
+      await invalidateReviewState();
+    },
+    [api, canonicalChangesetId, changeset?.currentPatchsetId, invalidateReviewState, selectedToPatchsetMetadata?.id]
+  );
+
+  const handleCreateGeneralThread = useCallback(
+    async (body: string) => {
+      await api.createReviewThread({
+        changesetId: canonicalChangesetId,
+        patchsetId: changeset?.currentPatchsetId || undefined,
+        body
+      });
+      await invalidateReviewState();
+    },
+    [api, canonicalChangesetId, changeset?.currentPatchsetId, invalidateReviewState]
+  );
+
+  const handleReplyReviewThread = useCallback(
+    async (input: { body: string; suggestion?: string; threadId: string }) => {
+      await api.replyReviewThread({
+        changesetId: canonicalChangesetId,
+        threadId: input.threadId,
+        body: input.body,
+        suggestion: input.suggestion
+      });
+      await invalidateReviewState();
+    },
+    [api, canonicalChangesetId, invalidateReviewState]
+  );
+
+  const handleSetThreadStatus = useCallback(
+    async (input: { status: "open" | "resolved"; threadId: string }) => {
+      await api.setReviewThreadStatus({
+        changesetId: canonicalChangesetId,
+        threadId: input.threadId,
+        status: input.status
+      });
+      await invalidateReviewState();
+    },
+    [api, canonicalChangesetId, invalidateReviewState]
+  );
 
   const updateCompareSearch = useCallback(
     (next: { from?: string; to?: string }) => {
@@ -522,6 +662,7 @@ export function ChangesetDetailPage() {
           approveStackPending={approveStackPending}
           canAbandon={changesetPermissions.canAbandon}
           canApprove={canApprove}
+          canComment={Boolean(isSignedIn)}
           canSubmit={changesetPermissions.canSubmit}
           changeset={changeset}
           conversationBadge={
@@ -549,6 +690,13 @@ export function ChangesetDetailPage() {
           }
           onMerge={merge}
           onSaveInfo={changesetPermissions.canEditInfo ? saveInfo : undefined}
+          onSubmitReview={
+            isSignedIn
+              ? async (input) => {
+                  await submitReviewMutation.mutateAsync(input);
+                }
+              : undefined
+          }
           patchsetCompare={
             <PatchsetComparePanel
               currentPatchsetId={changeset.currentPatchsetId}
@@ -563,14 +711,17 @@ export function ChangesetDetailPage() {
             <ReadinessStrip
               approvalSummary={approvalSummary}
               canApproveCI={changesetPermissions.canReview && !terminal}
+              changesRequestedCount={changeset.changesRequestedCount ?? 0}
               changesetId={canonicalChangesetId}
               ciApprovalStatus={changeset.ciApprovalStatus}
               patchsetId={readinessPatchsetId}
               pathPrefix={pathPrefix}
               signedOut={viewerSignedOut}
               terminal={terminal}
+              unresolvedThreadCount={changeset.unresolvedThreadCount ?? 0}
             />
           }
+          reviewPending={submitReviewMutation.isPending}
           stack={
             stackEntries.length > 1 ? (
               <StackStrip
@@ -581,6 +732,17 @@ export function ChangesetDetailPage() {
             ) : undefined
           }
           terminal={terminal}
+        />
+
+        <ReviewDiscussionPanel
+          canComment={Boolean(isSignedIn)}
+          onCreateGeneralThread={handleCreateGeneralThread}
+          onJumpToFile={focusDiffFile}
+          onReplyThread={handleReplyReviewThread}
+          onSetThreadStatus={handleSetThreadStatus}
+          pathPrefix={pathPrefix}
+          reviews={changesetReviews}
+          threads={reviewThreads}
         />
 
         <DiffViewer
@@ -597,6 +759,16 @@ export function ChangesetDetailPage() {
           onViewFile={openFileView}
           onViewModeChange={setDiffViewMode}
           pathPrefix={pathPrefix}
+          review={
+            {
+              annotationsByPath,
+              canComment: Boolean(isSignedIn),
+              onCreateThread: handleCreateReviewThread,
+              onReplyThread: handleReplyReviewThread,
+              onSetThreadStatus: handleSetThreadStatus,
+              threadsByPath
+            } satisfies DiffReviewProps
+          }
           viewedScope={canonicalChangesetId}
           viewMode={diffViewMode}
         />

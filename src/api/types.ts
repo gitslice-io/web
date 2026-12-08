@@ -4,7 +4,9 @@ import type * as BlobProto from "../gen/proto/core/v1/blob_pb";
 import type * as ChangesetProto from "../gen/proto/core/v1/changeset_pb";
 import type * as CheckProto from "../gen/proto/core/v1/check_pb";
 import type * as CommonProto from "../gen/proto/core/v1/common_pb";
+import type * as IssueProto from "../gen/proto/core/v1/issue_pb";
 import type * as NotificationProto from "../gen/proto/core/v1/notification_pb";
+import type * as ReleaseProto from "../gen/proto/core/v1/release_pb";
 import type * as RepositoryProto from "../gen/proto/core/v1/repository_pb";
 import type * as SecretProto from "../gen/proto/core/v1/secret_pb";
 import type * as SliceProto from "../gen/proto/core/v1/slice_pb";
@@ -126,6 +128,17 @@ export type ApprovalRequirement = NormalizedMessage<ChangesetProto.ApprovalRequi
 export type ApprovalStatus = NormalizedMessage<ChangesetProto.ApprovalStatus>;
 export type PatchsetCIApprovalStatus = NormalizedMessage<ChangesetProto.PatchsetCIApprovalStatus>;
 export type ChangesetCheckSummary = NormalizedMessage<ChangesetProto.ChangesetCheckSummary>;
+export type ReviewComment = NormalizedMessage<ChangesetProto.ReviewComment>;
+export type ReviewThread = NormalizedMessage<ChangesetProto.ReviewThread>;
+export type ChangesetReview = NormalizedMessage<ChangesetProto.ChangesetReview>;
+export type ListReviewThreadsRequest = NormalizedRequest<ChangesetProto.ListReviewThreadsRequest>;
+export type ListReviewThreadsResponse = NormalizedMessage<ChangesetProto.ListReviewThreadsResponse>;
+export type CreateReviewThreadRequest = NormalizedRequest<ChangesetProto.CreateReviewThreadRequest>;
+export type ReplyReviewThreadRequest = NormalizedRequest<ChangesetProto.ReplyReviewThreadRequest>;
+export type SetReviewThreadStatusRequest = NormalizedRequest<ChangesetProto.SetReviewThreadStatusRequest>;
+export type SubmitChangesetReviewRequest = NormalizedRequest<ChangesetProto.SubmitChangesetReviewRequest>;
+export type ListChangesetReviewsRequest = NormalizedRequest<ChangesetProto.ListChangesetReviewsRequest>;
+export type ListChangesetReviewsResponse = NormalizedMessage<ChangesetProto.ListChangesetReviewsResponse>;
 export type Changeset = NormalizedMessage<ChangesetProto.Changeset>;
 export type ChangesetStack = NormalizedMessage<ChangesetProto.ChangesetStack>;
 export type ChangesetStackEntry = NormalizedMessage<ChangesetProto.ChangesetStackEntry>;
@@ -166,6 +179,36 @@ export type ListNotificationsRequest = NormalizedRequest<NotificationProto.ListN
 export type ListNotificationsResponse = NormalizedMessage<NotificationProto.ListNotificationsResponse>;
 export type MarkNotificationReadRequest = NormalizedRequest<NotificationProto.MarkNotificationReadRequest>;
 export type MarkAllNotificationsReadResponse = NormalizedMessage<NotificationProto.MarkAllNotificationsReadResponse>;
+
+// Issues
+export type IssueLinkedChangeset = NormalizedMessage<IssueProto.IssueLinkedChangeset>;
+export type Issue = NormalizedMessage<IssueProto.Issue>;
+export type IssueComment = NormalizedMessage<IssueProto.IssueComment>;
+export type CreateIssueRequest = NormalizedRequest<IssueProto.CreateIssueRequest>;
+export type GetIssueRequest = NormalizedRequest<IssueProto.GetIssueRequest>;
+export type ListIssuesRequest = NormalizedRequest<IssueProto.ListIssuesRequest>;
+export type ListIssuesResponse = NormalizedMessage<IssueProto.ListIssuesResponse>;
+export type UpdateIssueRequest = NormalizedRequest<IssueProto.UpdateIssueRequest>;
+export type CreateIssueCommentRequest = NormalizedRequest<IssueProto.CreateIssueCommentRequest>;
+export type ListIssueCommentsRequest = NormalizedRequest<IssueProto.ListIssueCommentsRequest>;
+export type ListIssueCommentsResponse = NormalizedMessage<IssueProto.ListIssueCommentsResponse>;
+
+// Releases
+export type ReleaseAsset = NormalizedMessage<ReleaseProto.ReleaseAsset>;
+export type Release = NormalizedMessage<ReleaseProto.Release>;
+export type CreateReleaseRequest = NormalizedRequest<ReleaseProto.CreateReleaseRequest>;
+export type GetReleaseRequest = NormalizedRequest<ReleaseProto.GetReleaseRequest>;
+export type ListReleasesRequest = NormalizedRequest<ReleaseProto.ListReleasesRequest>;
+export type ListReleasesResponse = NormalizedMessage<ReleaseProto.ListReleasesResponse>;
+export type UpdateReleaseRequest = NormalizedRequest<ReleaseProto.UpdateReleaseRequest>;
+export type DeleteReleaseRequest = NormalizedRequest<ReleaseProto.DeleteReleaseRequest>;
+export type UploadReleaseAssetRequest = NormalizedRequest<ReleaseProto.UploadReleaseAssetRequest>;
+export type DeleteReleaseAssetRequest = NormalizedRequest<ReleaseProto.DeleteReleaseAssetRequest>;
+
+// Automation artifacts
+export type AutomationArtifact = NormalizedMessage<AutomationProto.AutomationArtifact>;
+export type ListAutomationRunArtifactsRequest = NormalizedRequest<AutomationProto.ListAutomationRunArtifactsRequest>;
+export type ListAutomationRunArtifactsResponse = NormalizedMessage<AutomationProto.ListAutomationRunArtifactsResponse>;
 
 // Agents
 export type AgentDaemon = NormalizedMessage<RunnerProto.AgentDaemon>;

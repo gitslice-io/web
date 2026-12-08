@@ -10,16 +10,14 @@ import { CheckoutMenu } from "./CheckoutMenu";
 
 export function SliceHeaderActions({
   sliceLabel,
-  sliceRouteParams,
-  canConfigure,
   commitId,
   gitUrl,
   onOpenFinder,
   onOpenTags
 }: {
   sliceLabel: string;
-  sliceRouteParams: { account: string; slice: string } | null | undefined;
-  canConfigure: boolean;
+  sliceRouteParams?: { account: string; slice: string } | null | undefined;
+  canConfigure?: boolean;
   commitId: string;
   gitUrl: string;
   onOpenFinder: () => void;
@@ -27,13 +25,6 @@ export function SliceHeaderActions({
 }) {
   return (
     <>
-      <Link
-        className={buttonClassName({ className: "border-slate-300 py-1.5 font-semibold dark:border-zinc-700" })}
-        search={{ slice: sliceLabel }}
-        to="/changesets"
-      >
-        Changesets
-      </Link>
       {onOpenTags ? (
         <Button
           className="border-slate-300 py-1.5 font-semibold dark:border-zinc-700"
@@ -44,15 +35,6 @@ export function SliceHeaderActions({
         >
           Tags
         </Button>
-      ) : null}
-      {canConfigure && sliceRouteParams ? (
-        <Link
-          className={buttonClassName({ className: "border-slate-300 py-1.5 font-semibold dark:border-zinc-700" })}
-          params={sliceRouteParams}
-          to="/slices/$account/$slice/settings"
-        >
-          Settings
-        </Link>
       ) : null}
       {commitId ? (
         <Button

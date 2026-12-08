@@ -6,6 +6,7 @@ import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { Breadcrumb, type Crumb } from "../components/Breadcrumb";
 import { PageHeader } from "../components/PageHeader";
+import { SliceNavBar } from "../components/slices/SliceNavBar";
 import {
   SliceLoadingBlock,
   SliceNotice,
@@ -162,6 +163,14 @@ export function ChangesetsPage() {
           </h1>
         }
       />
+      {sliceRef ? (
+        <SliceNavBar
+          account={account}
+          active="changesets"
+          showSettings={canManage}
+          slice={slice}
+        />
+      ) : null}
       {!sliceRef ? (
         <p className="mb-4 text-sm leading-6 text-slate-600 dark:text-zinc-400">
           Open a slice and use its Changesets tab to see the slice-scoped review queue.

@@ -1,8 +1,8 @@
-import { Fragment, useMemo } from "react";
+import { Fragment, useMemo, useState } from "react";
+
+import type { CheckAnnotation, ReviewThread } from "../../api/types";
 import { cn } from "../../lib/cn";
 import { type RevealState } from "./collapse";
-import { type DiffFile, type DiffLine, type DiffRow } from "./parseDiff";
-
 import {
   type ExpandFn,
   gapKey,
@@ -10,21 +10,76 @@ import {
   splitSegments
 } from "./diffViewShared";
 import { ExpandSeparator } from "./ExpandSeparator";
+import {
+  InlineAnnotationBanner,
+  InlineCommentComposer,
+  InlineThreadCard,
+  normalizeReviewPath,
+  type DiffReviewProps
+} from "./InlineReviewWidgets";
+import { type DiffFile, type DiffLine, type DiffRow } from "./parseDiff";
+
+function lineKey(side: "new" | "old", line: number) {
+  return `${side}:${line}`;
+}
 
 export function SplitDiff({
   file,
   onExpand,
-  revealed
+  revealed,
+  review
 }: {
   file: DiffFile;
   onExpand: ExpandFn;
   revealed: Record<string, RevealState>;
+  review?: DiffReviewProps;
 }) {
   const rows = file.rows;
   const segments = useMemo(
     () => splitSegments(file.id, rows, revealed),
     [file.id, rows, revealed]
   );
+  const [composer, setComposer] = useState<{
+    defaultCode: string;
+    line: number;
+    side: "new" | "old";
+  } | null>(null);
+
+  const canonicalPath = normalizeReviewPath(file.path);
+  const fileThreads = review?.threadsByPath?.get(canonicalPath) ?? [];
+  const fileAnnotations = review?.annotationsByPath?.get(canonicalPath) ?? [];
+
+  const { annotationsByLine, orphanThreads, threadsByLine } = useMemo(() => {
+    const tMap = new Map<string, ReviewThread[]>();
+    const aMap = new Map<number, CheckAnnotation[]>();
+    const visibleKeys = new Set<string>();
+    for (const row of rows) {
+      if (row.left?.oldNumber) visibleKeys.add(lineKey("old", row.left.oldNumber));
+      if (row.right?.newNumber) visibleKeys.add(lineKey("new", row.right.newNumber));
+    }
+    const orphans: ReviewThread[] = [];
+    for (const th of fileThreads) {
+      const side = th.side === "old" ? "old" : "new";
+      const anchorLine = th.endLine || th.startLine || 0;
+      const key = lineKey(side, anchorLine);
+      if (anchorLine > 0 && visibleKeys.has(key)) {
+        const list = tMap.get(key) ?? [];
+        list.push(th);
+        tMap.set(key, list);
+      } else {
+        orphans.push(th);
+      }
+    }
+    for (const ann of fileAnnotations) {
+      const lineNum = ann.endLine || ann.startLine || 0;
+      if (lineNum > 0) {
+        const list = aMap.get(lineNum) ?? [];
+        list.push(ann);
+        aMap.set(lineNum, list);
+      }
+    }
+    return { threadsByLine: tMap, annotationsByLine: aMap, orphanThreads: orphans };
+  }, [fileAnnotations, fileThreads, rows]);
 
   if (rows.length === 0) {
     return (
@@ -34,9 +89,24 @@ export function SplitDiff({
     );
   }
 
+  const canComment = Boolean(review?.canComment && review?.onCreateThread);
+
   return (
     <div className="bg-white dark:bg-zinc-900 text-xs leading-4 md:text-[13px]">
-      <div className="grid grid-cols-[2rem_minmax(0,1fr)_2rem_minmax(0,1fr)] py-1.5 sm:grid-cols-[3.5rem_minmax(0,1fr)_3.5rem_minmax(0,1fr)]">
+      {orphanThreads.length > 0 ? (
+        <div className="border-b border-slate-100 py-1 dark:border-zinc-800">
+          {orphanThreads.map((thread) => (
+            <InlineThreadCard
+              canComment={review?.canComment}
+              key={thread.id}
+              onReply={review?.onReplyThread}
+              onSetStatus={review?.onSetThreadStatus}
+              thread={thread}
+            />
+          ))}
+        </div>
+      ) : null}
+      <div className="grid grid-cols-[2.5rem_minmax(0,1fr)_2.5rem_minmax(0,1fr)] py-1.5 sm:grid-cols-[3.5rem_minmax(0,1fr)_3.5rem_minmax(0,1fr)]">
         {segments.map((segment) =>
           segment.type === "gap" ? (
             <ExpandSeparator
@@ -48,9 +118,74 @@ export function SplitDiff({
             />
           ) : (
             <Fragment key={`block-${segment.start}`}>
-              {rangeIndexes(segment.start, segment.end).map((index) => (
-                <SplitRow key={index} row={rows[index]} />
-              ))}
+              {rangeIndexes(segment.start, segment.end).map((index) => {
+                const row = rows[index];
+                const leftThreads = row.left?.oldNumber
+                  ? (threadsByLine.get(lineKey("old", row.left.oldNumber)) ?? [])
+                  : [];
+                const rightThreads = row.right?.newNumber
+                  ? (threadsByLine.get(lineKey("new", row.right.newNumber)) ?? [])
+                  : [];
+                const rowThreads = [...leftThreads, ...rightThreads];
+                const rowAnnotations = row.right?.newNumber
+                  ? (annotationsByLine.get(row.right.newNumber) ?? [])
+                  : [];
+                const composerHere = Boolean(
+                  composer &&
+                    ((composer.side === "old" && row.left?.oldNumber === composer.line) ||
+                      (composer.side === "new" && row.right?.newNumber === composer.line))
+                );
+
+                return (
+                  <Fragment key={index}>
+                    <SplitRow
+                      canComment={canComment}
+                      onStartComment={(side, line, defaultCode) =>
+                        setComposer({ side, line, defaultCode })
+                      }
+                      row={row}
+                    />
+                    {rowAnnotations.length > 0 || rowThreads.length > 0 || composerHere ? (
+                      <div className="col-span-full border-t border-slate-100 bg-slate-50/40 py-0.5 dark:border-zinc-800 dark:bg-zinc-950/40">
+                        {rowAnnotations.map((ann, aIdx) => (
+                          <InlineAnnotationBanner
+                            annotation={ann}
+                            key={`ann-${index}-${aIdx}`}
+                          />
+                        ))}
+                        {rowThreads.map((thread) => (
+                          <InlineThreadCard
+                            canComment={review?.canComment}
+                            key={thread.id}
+                            onReply={review?.onReplyThread}
+                            onSetStatus={review?.onSetThreadStatus}
+                            thread={thread}
+                          />
+                        ))}
+                        {composerHere && composer && review?.onCreateThread ? (
+                          <InlineCommentComposer
+                            defaultCode={composer.defaultCode}
+                            line={composer.line}
+                            onCancel={() => setComposer(null)}
+                            onSubmit={async ({ body, suggestion }) => {
+                              await review.onCreateThread!({
+                                path: canonicalPath,
+                                side: composer.side,
+                                startLine: composer.line,
+                                endLine: composer.line,
+                                body,
+                                suggestion
+                              });
+                            }}
+                            path={canonicalPath}
+                            side={composer.side}
+                          />
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </Fragment>
+                );
+              })}
             </Fragment>
           )
         )}
@@ -59,12 +194,15 @@ export function SplitDiff({
   );
 }
 
-// Renders one split-view row as bare grid cells (a fragment, not a wrapper) so
-// every cell is a direct child of the single shared grid in SplitDiff. The two
-// code columns split the panel width evenly and long lines wrap inside them, so
-// the two sides of a row stay the same height and nothing scrolls sideways —
-// subgrid did not align rows reliably on mobile Safari.
-function SplitRow({ row }: { row: DiffRow }) {
+function SplitRow({
+  canComment,
+  onStartComment,
+  row
+}: {
+  canComment: boolean;
+  onStartComment(side: "new" | "old", line: number, defaultCode: string): void;
+  row: DiffRow;
+}) {
   if (row.kind === "hunk" || row.kind === "meta") {
     return (
       <div
@@ -83,11 +221,17 @@ function SplitRow({ row }: { row: DiffRow }) {
   return (
     <>
       <SplitCell
+        canComment={canComment}
         line={row.left}
+        onStartComment={onStartComment}
+        side="old"
         tone={row.kind === "del" || row.kind === "replace" ? "del" : "context"}
       />
       <SplitCell
+        canComment={canComment}
         line={row.right}
+        onStartComment={onStartComment}
+        side="new"
         tone={row.kind === "add" || row.kind === "replace" ? "add" : "context"}
       />
     </>
@@ -95,10 +239,16 @@ function SplitRow({ row }: { row: DiffRow }) {
 }
 
 function SplitCell({
+  canComment,
   line,
+  onStartComment,
+  side,
   tone
 }: {
+  canComment: boolean;
   line?: DiffLine;
+  onStartComment(side: "new" | "old", line: number, defaultCode: string): void;
+  side: "new" | "old";
   tone: "add" | "context" | "del";
 }) {
   const rowBorder = "border-t border-slate-100 dark:border-zinc-800";
@@ -109,6 +259,7 @@ function SplitCell({
     );
   }
 
+  const lineNumber = side === "new" ? line.newNumber : line.oldNumber;
   const toneClass = cn(
     rowBorder,
     tone === "add" && "bg-emerald-50 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200",
@@ -120,11 +271,22 @@ function SplitCell({
     <>
       <span
         className={cn(
-          "min-h-4 select-none pl-2 pr-1 text-right text-[11px] text-slate-400 dark:text-zinc-500 sm:pl-4 sm:pr-3 sm:text-xs",
+          "group/gutter flex min-h-4 select-none items-start justify-end pl-1 pr-1 text-right text-[11px] text-slate-400 dark:text-zinc-500 sm:pl-2 sm:pr-3 sm:text-xs",
           toneClass
         )}
       >
-        {tone === "add" ? line.newNumber : line.oldNumber}
+        {canComment && lineNumber ? (
+          <button
+            aria-label={`Comment on ${side} line ${lineNumber}`}
+            className="mr-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded bg-sky-600 text-[11px] font-bold leading-none text-white opacity-0 transition hover:bg-sky-700 focus:opacity-100 group-hover/gutter:opacity-100"
+            onClick={() => onStartComment(side, lineNumber, line.content)}
+            title={`Add review comment on line ${lineNumber}`}
+            type="button"
+          >
+            +
+          </button>
+        ) : null}
+        <span>{lineNumber}</span>
       </span>
       <span
         className={cn(
