@@ -1,6 +1,15 @@
 {
   "releases": [
     {
+      "tag": "v0.4.47",
+      "date": "2026-12-08",
+      "commit": "02a2c2f0839e",
+      "summary": "cli/server: fix conversation auto-discovery cross-harness leaks, AGY nested discovery, and add detach-conversation",
+      "items": [
+        "cli/server: fix conversation auto-discovery cross-harness leaks, AGY nested discovery, and add detach-conversation (02a2c2f0839e)"
+      ]
+    },
+    {
       "tag": "v0.4.46",
       "date": "2026-12-08",
       "commit": "9a5843083179",
