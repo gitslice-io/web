@@ -315,13 +315,15 @@ export function BulletPoint({
 
 export function DocLink({
   children,
+  hash,
   section
 }: {
   children: ReactNode;
+  hash?: string;
   section: DocSection;
 }) {
   return (
-    <Link className={docTextLinkClass} to={docPath(section)}>
+    <Link className={docTextLinkClass} hash={hash} to={docPath(section)}>
       {children}
     </Link>
   );

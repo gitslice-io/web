@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+
 import {
   BulletPoint,
   CommandBlock,
@@ -5,7 +7,8 @@ import {
   DocSectionCard,
   DocTable,
   InlineCode,
-  PageHeader
+  PageHeader,
+  docTextLinkClass
 } from "./DocParts";
 import { conceptCards, lifecycleSteps, mergePolicyRows, sliceRoles } from "./conceptsData";
 
@@ -42,7 +45,22 @@ export function ConceptsDoc() {
           the paths a person or agent needs, and a workspace checks out or mounts only that slice.
           Commit-exact search works across the same graph from the web UI (
           <InlineCode>/search</InlineCode>), CLI (<InlineCode>gs search</InlineCode>), and{" "}
-          <DocLink section="agents">MCP</DocLink> without cloning everything locally.
+          <DocLink section="agents">MCP</DocLink> without cloning everything locally. Clicking any
+          symbol (or <InlineCode>Cmd/Ctrl+Click</InlineCode> to jump directly) in web File View or
+          Diff Views opens{" "}
+          <Link
+            className={docTextLinkClass}
+            params={{ slug: "semantic-symbol-navigation" }}
+            to="/blogs/$slug"
+          >
+            3-tier semantic symbol navigation
+          </Link>{" "}
+          (hover docs, definitions, implementations, and references)—zero-config out of the box and
+          upgraded to compiler-exact SCIP via zero-token{" "}
+          <DocLink hash="code-intelligence" section="automations">
+            reusable automations
+          </DocLink>
+          .
         </p>
         <CommandBlock label="object hierarchy example" lang="text" title="Source graph hierarchy">{`Global source graph:  /acme/services/payments/...
                       /acme/libs/money/...

@@ -111,9 +111,9 @@ describe("DocPage", () => {
     expect(screen.getByText(/gs auth web-login --expires 2h --slice acme\/payments --role reader --open/)).toBeInTheDocument();
     expect(screen.getByText(/gs mcp --slice acme\/payments/)).toBeInTheDocument();
     expect(screen.getByText(/19 commit-exact tools/)).toBeInTheDocument();
-    expect(screen.getByText(/go_to_definition/)).toBeInTheDocument();
-    expect(screen.getByText(/symbol_hover/)).toBeInTheDocument();
-    expect(screen.getByText(/find_references/)).toBeInTheDocument();
+    expect(screen.getAllByText(/go_to_definition/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/symbol_hover/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/find_references/).length).toBeGreaterThan(0);
     expect(screen.getByText(/get_stack, restack, and submit_stack/)).toBeInTheDocument();
     expect(screen.getByText(/gs auto allow <changeset>/)).toBeInTheDocument();
   });
@@ -175,6 +175,9 @@ describe("DocPage", () => {
     expect(screen.getByRole("cell", { name: "defaults / services" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "CI checks, Dockerfile builds & services" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Code intelligence (SCIP uploads)" })).toBeInTheDocument();
+    expect(screen.getAllByText(/\/gitslice\/automations\/codeintel-scip-ts@v2\.1\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/gitslice\/automations\/codeintel-scip@v2\.1\.0/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/secrets: \[GS_CODEINTEL_TOKEN\]/)).not.toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "gs.revealSecret(name)" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "gs.runToken()" })).toBeInTheDocument();
     expect(screen.getAllByText(/sha256=<hex>/).length).toBeGreaterThan(0);

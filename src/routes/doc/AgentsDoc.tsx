@@ -258,6 +258,28 @@ GS_TRACE=/tmp/gs-mcp-trace.jsonl gs mcp --slice acme/payments`}</CommandBlock>
           head={["Category", "Tools"]}
           rows={mcpToolRows}
         />
+        <p>
+          For semantic navigation, <InlineCode>go_to_definition</InlineCode>,{" "}
+          <InlineCode>symbol_hover</InlineCode>, and position-aware{" "}
+          <InlineCode>find_references</InlineCode> (accepting 1-based{" "}
+          <InlineCode>path</InlineCode>, <InlineCode>line</InlineCode>, <InlineCode>col</InlineCode>{" "}
+          plus optional <InlineCode>changeset_id</InlineCode>/<InlineCode>patchset_id</InlineCode>{" "}
+          for open drafts, or legacy name-based <InlineCode>symbol</InlineCode>) resolve exact
+          definitions, interface implementations, type signatures, and callers in a single call.
+          Enable compiler-exact SCIP indexes with zero tokens via{" "}
+          <DocLink hash="code-intelligence" section="automations">
+            Automations &amp; CI: Code intelligence
+          </DocLink>{" "}
+          (see{" "}
+          <Link
+            className={docTextLinkClass}
+            params={{ slug: "semantic-symbol-navigation" }}
+            to="/blogs/$slug"
+          >
+            Semantic Symbol Navigation
+          </Link>
+          ).
+        </p>
       </DocSectionCard>
 
       <DocSectionCard id="agent-harness" title="Ancestor guides & .gitslice/agent.yaml">

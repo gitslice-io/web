@@ -272,53 +272,99 @@ automations:
       <DocSectionCard id="code-intelligence" title="Code intelligence (SCIP uploads)">
         <p>
           Gitslice provides interactive symbol hover, go-to-definition, implementations, and
-          find-references in the web file viewer, changeset diffs, CLI (
+          find-references in the web file viewer, Unified/Split changeset diffs, CLI (
           <InlineCode>gs codeintel resolve</InlineCode>), and MCP (
           <InlineCode>go_to_definition</InlineCode>, <InlineCode>symbol_hover</InlineCode>,{" "}
           <InlineCode>find_references</InlineCode>). Out of the box, an import- and scope-aware
           heuristic works with zero configuration; uploading a compiler-generated{" "}
           <span className="font-semibold text-zinc-950 dark:text-zinc-50">SCIP index</span>{" "}
           upgrades navigation to exact compiler precision on indexed commits and automatically
-          diff-maps line numbers across open draft changesets.
+          diff-maps line numbers across open draft changesets (read the{" "}
+          <Link
+            className={docTextLinkClass}
+            params={{ slug: "semantic-symbol-navigation" }}
+            to="/blogs/$slug"
+          >
+            Semantic Symbol Navigation post
+          </Link>
+          ).
         </p>
         <p>
           <span className="font-semibold text-zinc-950 dark:text-zinc-50">
-            No specialized Gitslice base image is required:
+            Zero tokens, zero secrets, zero custom images:
           </span>{" "}
-          any standard language container (<InlineCode>golang</InlineCode>,{" "}
-          <InlineCode>node</InlineCode>, <InlineCode>python</InlineCode>,{" "}
-          <InlineCode>rust</InlineCode>) or external CI pipeline can run a standard SCIP indexer (
-          <InlineCode>scip-go</InlineCode>, <InlineCode>scip-typescript</InlineCode>,{" "}
-          <InlineCode>scip-python</InlineCode>, <InlineCode>rust-analyzer scip</InlineCode>) and
-          upload the resulting <InlineCode>.scip</InlineCode> file with{" "}
-          <InlineCode>gs codeintel upload</InlineCode>. The CLI automatically gzips uncompressed
-          indexes and defaults <InlineCode>--commit</InlineCode> to{" "}
-          <InlineCode>GITSLICE_COMMIT</InlineCode> (or slice head).
+          add the official first-party reusable templates{" "}
+          <InlineCode>/gitslice/automations/codeintel-scip@v2.1.0</InlineCode> (Go default; also supports{" "}
+          <InlineCode>typescript</InlineCode>, <InlineCode>python</InlineCode>,{" "}
+          <InlineCode>rust</InlineCode>, or <InlineCode>custom</InlineCode>) or{" "}
+          <InlineCode>/gitslice/automations/codeintel-scip-ts@v2.1.0</InlineCode> (curated Node.js 22
+          runtime for TypeScript/JS). Every Gitslice automation run authenticates SCIP uploads
+          automatically over its scoped run bridge—no <InlineCode>GS_CODEINTEL_TOKEN</InlineCode>{" "}
+          or folder <InlineCode>secrets:</InlineCode> required:
         </p>
         <CommandBlock
-          label="SCIP code intelligence automation example"
+          label="zero-token reusable SCIP automation examples"
           lang="yaml"
           title=".gitslice/automations.yaml"
         >{`version: 1
 automations:
-  index-scip:
-    description: Upload compiler-grade SCIP code intelligence on every push to main
-    on: [push]
-    refs: [main]
-    paths: ["**/*.go"]
-    secrets: [GS_CODEINTEL_TOKEN]
-    network: [api.gitslice.io, proxy.golang.org, sum.golang.org]
+  # Go (default indexer: scip-go; zero secrets required)
+  codeintel-go:
+    on: [push, manual]
+    paths: ["**/*.go", "**/go.mod", "**/go.sum"]
+    network: [proxy.golang.org, sum.golang.org]
     action:
-      bash:
-        image: golang:1.24
-        run: |
-          go install github.com/sourcegraph/scip-go/cmd/scip-go@latest
-          scip-go --output index.scip
-          # Works in any CI container: install gs (if not preinstalled) and upload
-          curl -fsSL https://gitslice.io/install.sh | sh
-          GS_TOKEN="$GS_CODEINTEL_TOKEN" ~/.local/bin/gs codeintel upload index.scip \\
-            --slice acme/payments --commit "$GITSLICE_COMMIT"`}</CommandBlock>
-        <CommandBlock label="manage SCIP code intelligence indexes" lang="bash">{`# List uploaded SCIP indexes for a slice or commit
+      uses: /gitslice/automations/codeintel-scip@v2.1.0
+
+  # TypeScript / JavaScript (Node.js 22 runtime; zero secrets required)
+  codeintel-ts:
+    on: [push, manual]
+    paths: ["**/*.ts", "**/*.tsx", "package.json", "tsconfig.json"]
+    network: [registry.npmjs.org]
+    action:
+      uses: /gitslice/automations/codeintel-scip-ts@v2.1.0
+      with:
+        install_command: "pnpm install --frozen-lockfile"`}</CommandBlock>
+        <ul className="space-y-2.5">
+          <BulletPoint label="Monorepo subprojects, custom indexers & outputs:">
+            When <InlineCode>slice</InlineCode> is omitted, both templates auto-resolve the most
+            specific slice covering the automation&apos;s folder. Pass{" "}
+            <InlineCode>with</InlineCode> inputs <InlineCode>slice</InlineCode>,{" "}
+            <InlineCode>workdir</InlineCode> (default <InlineCode>.</InlineCode>),{" "}
+            <InlineCode>path_prefix</InlineCode>, <InlineCode>indexer</InlineCode>,{" "}
+            <InlineCode>indexer_version</InlineCode> (default <InlineCode>latest</InlineCode>),{" "}
+            <InlineCode>install_command</InlineCode>, <InlineCode>scip_args</InlineCode>,{" "}
+            <InlineCode>command</InlineCode>, or <InlineCode>scip_file</InlineCode> (default{" "}
+            <InlineCode>index.scip</InlineCode>) for subprojects or custom compilers. Each run
+            emits <InlineCode>index_id</InlineCode>, <InlineCode>slice</InlineCode>,{" "}
+            <InlineCode>commit_id</InlineCode>, <InlineCode>indexer_name</InlineCode>,{" "}
+            <InlineCode>document_count</InlineCode>, <InlineCode>symbol_count</InlineCode>, and{" "}
+            <InlineCode>occurrence_count</InlineCode> outputs.
+          </BulletPoint>
+          <BulletPoint label="Per-run security model:">
+            The automatic run token is strictly bound to the run&apos;s account, folder/slice, and
+            exact commit—cross-account targets, sibling slices outside the run&apos;s folder, and{" "}
+            <InlineCode>path_prefix</InlineCode>/<InlineCode>workdir</InlineCode> escapes are
+            rejected. Untrusted external public-slice draft runs cannot publish indexes unless
+            CI-approved, and non-admins cannot upload indexes from unlanded{" "}
+            <InlineCode>--from-changeset</InlineCode> definitions.
+          </BulletPoint>
+          <BulletPoint label="External CI & local uploads:">
+            Running outside Gitslice (GitHub Actions, Buildkite, or locally)? Run any standard SCIP
+            indexer (<InlineCode>scip-go</InlineCode>, <InlineCode>scip-typescript</InlineCode>,{" "}
+            <InlineCode>scip-python</InlineCode>, <InlineCode>rust-analyzer scip</InlineCode>) and
+            upload the <InlineCode>.scip</InlineCode> file with{" "}
+            <InlineCode>gs codeintel upload</InlineCode> authenticated via{" "}
+            <InlineCode>GS_TOKEN</InlineCode> (or your signed-in <InlineCode>gs</InlineCode>{" "}
+            session). The CLI automatically gzips uncompressed indexes and defaults{" "}
+            <InlineCode>--commit</InlineCode> to <InlineCode>GITSLICE_COMMIT</InlineCode> (or slice
+            head).
+          </BulletPoint>
+        </ul>
+        <CommandBlock label="manage SCIP code intelligence indexes" lang="bash">{`# Upload from external CI (with GS_TOKEN) or locally (auto-gzips uncompressed .scip)
+gs codeintel upload index.scip --slice acme/payments
+
+# List uploaded SCIP indexes for a slice or commit
 gs codeintel list --slice acme/payments --limit 20
 
 # Resolve a symbol (1-based path:line:col) from the terminal
@@ -453,9 +499,10 @@ automations:
           >
             gitslice/automations
           </Link>{" "}
-          slice publishes ready-to-use standalone integration templates pinned by immutable tags.
-          Every template runs exclusively with sealed secrets through HTTP-Gate (no{" "}
-          <InlineCode>reveal</InlineCode> or <InlineCode>egress: direct</InlineCode> required).
+          slice publishes ready-to-use standalone templates. Third-party integrations run
+          exclusively with sealed secrets through HTTP-Gate (no <InlineCode>reveal</InlineCode> or{" "}
+          <InlineCode>egress: direct</InlineCode> required), and code-intelligence/validation
+          templates require zero user secrets.
         </p>
         <DocTable
           ariaLabel="Official first-party automation templates"
@@ -489,6 +536,18 @@ automations:
             [
               "/gitslice/automations/cloudflare-deploy@v2.0.0",
               "Secret: CLOUDFLARE_API_TOKEN · Hosts: api.cloudflare.com, registry.npmjs.org · Outputs: version_id, deployment_url"
+            ],
+            [
+              "/gitslice/automations/forbid-deps@v2.1.0",
+              "Secret: none · Hosts: none · Outputs: violations_count, checked_files, skipped_files, truncated, status"
+            ],
+            [
+              "/gitslice/automations/codeintel-scip@v2.1.0",
+              "Secret: none (automatic per-run token) · Hosts: proxy.golang.org, sum.golang.org · Outputs: index_id, slice, commit_id, indexer_name, document_count, symbol_count, occurrence_count"
+            ],
+            [
+              "/gitslice/automations/codeintel-scip-ts@v2.1.0",
+              "Secret: none (automatic per-run token) · Host: registry.npmjs.org · Outputs: index_id, slice, commit_id, indexer_name, document_count, symbol_count, occurrence_count"
             ]
           ]}
         />

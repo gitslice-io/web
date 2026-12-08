@@ -200,14 +200,16 @@ Available MCP tools: `read_file`, `list_directory`, `codebase_map`, `search_code
 `history`, `blame`, `create_changeset`, `update_changeset`, `validate_changeset`,
 `get_changeset`, `submit_changeset`, `get_stack`, `restack`, `submit_stack`.
 
-Semantic code intelligence CLI (3-tier: exact SCIP, ancestor diff-mapped SCIP for
-drafts, and zero-config import-aware fallback):
+- **Semantic code intelligence (3-tier: exact SCIP, ancestor diff-mapped SCIP for drafts, zero-config import-aware fallback):**
+  - **MCP tools:** `go_to_definition` (`path`, `line`, `col`; optional `slice`, `commit`, `symbol_hint`, `changeset_id`, `patchset_id` -> `precision`, `indexed_commit_id`, `symbol`, `display_name`, `kind`, `hover_markdown`, `definitions[]`, `implementations[]`), `symbol_hover` (returns type signature, docstring, `definitions[]`, and `total_references`), and `find_references` (supports both `(path, line, col)` semantic lookup with optional `changeset_id`/`patchset_id`/`symbol_hint` and legacy name-based `symbol` lookup).
+  - **Zero-token reusable SCIP automations (no `secrets:` or `GS_CODEINTEL_TOKEN`):** add `uses: /gitslice/automations/codeintel-scip@v2.1.0` (Go default; supports `indexer: go|typescript|python|rust|custom`, `network: [proxy.golang.org, sum.golang.org]`) or `uses: /gitslice/automations/codeintel-scip-ts@v2.1.0` (Node.js 22 runtime; `network: [registry.npmjs.org]`, optional `install_command`, `workdir`, `path_prefix`, `slice`) in `.gitslice/automations.yaml`. Uploads authenticate automatically with a per-run scoped credential bound to the run's folder/slice and commit.
+  - **CLI (`gs codeintel`) — external CI (`GS_TOKEN`) & local queries:**
 
 ```sh
-gs codeintel upload index.scip --slice <account>/<slice> [--commit <id>] [--path-prefix <prefix>]
-gs codeintel list --slice <account>/<slice> [--commit <id>] [--limit 50]
+gs codeintel upload <file.scip> [--slice <account/slice>] [--commit <id>] [--indexer <name>] [--indexer-version <ver>] [--path-prefix <prefix>] [--no-compress]
+gs codeintel list [--slice <account/slice>] [--commit <id>] [--limit <n>]
 gs codeintel delete <index-id>
-gs codeintel resolve <path>:<line>:<col> --slice <account>/<slice> [--changeset <id>] [--patchset <id>]
+gs codeintel resolve <path>:<line>:<col> [--slice <account/slice>] [--commit <id>] [--changeset <id>] [--patchset <id>] [--symbol-hint <name>] [--limit <n>]
 ```
 
 - **Partial edits (`op: "patch"`):** Both `create_changeset` and `update_changeset` accept

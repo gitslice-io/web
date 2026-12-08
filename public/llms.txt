@@ -269,7 +269,7 @@ search_code (commit-exact bounded literal/regex search with line/column/stats),
 find_symbols (commit-exact Go AST + multi-language symbol lookup),
 go_to_definition (3-tier SCIP / ancestor diff-mapped / import-aware definition lookup),
 symbol_hover (semantic type signatures and docstrings at a file position),
-find_references (semantic and AST symbol references across a slice),
+find_references (semantic path:line:col with optional changeset_id/patchset_id or legacy name-based symbol lookup across a slice),
 search (regex per line, like grep -n), history, blame,
 create_changeset (edits: write, patch [search-and-replace], delete, move, copy, mkdir; submit: true submits it),
 update_changeset (push a new patchset to an open draft without a checkout; mode: overlay [default] or replace, optional expected_patchset and submit: true),
@@ -278,6 +278,12 @@ get_changeset, submit_changeset, get_stack, restack, and submit_stack. A submit 
 cannot land yet answers status "blocked" with the reason (for example a
 required check without a result); call submit_changeset again later. Set
 GS_TRACE=/path/trace.jsonl to log every server and tool call as JSON lines.
+
+Enable compiler-grade SCIP code intelligence with zero user tokens or folder secrets
+using official reusable templates `/gitslice/automations/codeintel-scip@v2.1.0` (Go default;
+supports go|typescript|python|rust|custom) or `/gitslice/automations/codeintel-scip-ts@v2.1.0`
+(Node.js 22 runtime) in `.gitslice/automations.yaml`, or upload from external CI /
+locally with `gs codeintel upload <file.scip>` (`gs codeintel list|resolve|delete`).
 
 ## Automations and CI checks
 
