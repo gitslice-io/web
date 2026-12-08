@@ -296,4 +296,19 @@ describe("blame on a file", () => {
     fireEvent.click(screen.getByRole("button", { name: "Blame" }));
     expect(await screen.findByText(/long history/)).toBeInTheDocument();
   });
+
+  it("prefetches blame on hover and reuses the cached result on click", async () => {
+    api.blameFile.mockResolvedValue(blame);
+    renderViewer();
+    const button = screen.getByRole("button", { name: "Blame" });
+    expect(api.blameFile).not.toHaveBeenCalled();
+
+    fireEvent.mouseEnter(button);
+    await waitFor(() => expect(api.blameFile).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(button);
+    const gutter = await screen.findByLabelText("Blame");
+    expect(within(gutter).getAllByRole("row")).toHaveLength(4);
+    expect(api.blameFile).toHaveBeenCalledTimes(1);
+  });
 });

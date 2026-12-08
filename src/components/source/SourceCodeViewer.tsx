@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { SliceRef } from "../../api/types";
+import { useApi } from "../../api/useApi";
 import { cn } from "../../lib/cn";
 import { projectRoot } from "../../lib/repoLinks";
+import { sliceBlameQuery } from "../../queries/slices";
 import { useMobileDetailsClass } from "../MobileDetails";
 import { languageFromPath, previewKindFromPath, type PreviewKind } from "./sourceUtils";
 import { highlightToHtml } from "./highlight";
@@ -259,7 +262,9 @@ export function SourceCodeViewer({
           {previewKind && !blaming ? (
             <ViewModeToggle onChange={setViewMode} value={viewMode} />
           ) : null}
-          {canBlame && !blameControl ? <BlameToggle onChange={setLocalBlame} value={blaming} /> : null}
+          {canBlame && !blameControl && repo?.slice ? (
+            <BlameToggle commitId={repo.commitId} onChange={setLocalBlame} path={path} slice={repo.slice} value={blaming} />
+          ) : null}
           <div className={cn("flex items-center gap-3", foldedOnPhone)}>
             {shouldRenderRaw && highlight.isLoading && code ? (
               <span className="text-slate-400 dark:text-zinc-500">highlighting…</span>
@@ -358,7 +363,28 @@ function RepoMarkdown({ code, path, repo }: { code: string; path: string; repo: 
   return <MarkdownViewer links={{ directory, loadImage, onOpenPath: repo.onOpenPath, root: projectRoot(repo.includedPaths, path) }} source={code} />;
 }
 
-function BlameToggle({ onChange, value }: { onChange(value: boolean): void; value: boolean }) {
+function BlameToggle({
+  commitId,
+  onChange,
+  path,
+  slice,
+  value
+}: {
+  commitId: string;
+  onChange(value: boolean): void;
+  path: string;
+  slice: SliceRef;
+  value: boolean;
+}) {
+  const api = useApi();
+  const queryClient = useContext(QueryClientContext);
+  const prefetch =
+    !value && queryClient && commitId
+      ? () => {
+          void queryClient.prefetchQuery(sliceBlameQuery(api, slice, commitId, path));
+        }
+      : undefined;
+
   return (
     <button
       aria-pressed={value}
@@ -369,6 +395,8 @@ function BlameToggle({ onChange, value }: { onChange(value: boolean): void; valu
           : "border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50"
       )}
       onClick={() => onChange(!value)}
+      onFocus={prefetch}
+      onMouseEnter={prefetch}
       type="button"
     >
       Blame

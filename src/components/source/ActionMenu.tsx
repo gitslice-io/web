@@ -3,6 +3,7 @@ import { PortalMenu } from "../ui/PortalMenu";
 export interface ActionMenuItem {
   label: string;
   onSelect(): void;
+  onPrefetch?(): void;
   tone?: "default" | "danger";
   disabled?: boolean;
   title?: string;
@@ -63,6 +64,8 @@ export function ActionMenu({
                 item.onSelect();
                 close();
               }}
+              onFocus={item.onPrefetch}
+              onMouseEnter={item.onPrefetch}
               role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
               title={item.title}
               type="button"

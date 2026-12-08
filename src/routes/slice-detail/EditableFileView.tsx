@@ -1,6 +1,8 @@
-import { useEffect, useState } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
+import { useContext, useEffect, useState } from "react";
 
 import type { SliceRef } from "../../api/types";
+import { useApi } from "../../api/useApi";
 
 import {
   InlineRenameForm,
@@ -28,6 +30,7 @@ import { readerHref } from "../../lib/readerRoutes";
 import { toSliceRouteParams } from "../../lib/sliceRoutes";
 import { copyMoveMenuItems, useCopyMove } from "./CopyMove";
 import { canModifyPath, joinRepositoryPath } from "./DirectoryHeader";
+import { sliceBlameQuery } from "../../queries/slices";
 
 const TOP_LEVEL_SLICE_FOLDER_TITLE =
   "Top-level slice folders are managed in the slice definition (Settings).";
@@ -80,6 +83,8 @@ export function EditableFileView({
   const [draft, setDraft] = useState(displayedContent);
   const [renameError, setRenameError] = useState("");
   const copyMove = useCopyMove();
+  const api = useApi();
+  const queryClient = useContext(QueryClientContext);
   const canModifySelectedPath = canModifyPath(includedPaths, selectedPath);
   const foldedOnPhone = useMobileDetailsClass();
   const modifyDisabledTitle = canModifySelectedPath
@@ -135,6 +140,12 @@ export function EditableFileView({
           {
             checked: blame.on,
             label: "Blame",
+            onPrefetch:
+              !blame.on && queryClient && sliceRef && commitId
+                ? () => {
+                    void queryClient.prefetchQuery(sliceBlameQuery(api, sliceRef, commitId, selectedPath));
+                  }
+                : undefined,
             onSelect: () => blame.onChange(!blame.on, "")
           }
         ]

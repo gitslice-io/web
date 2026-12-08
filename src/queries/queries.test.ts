@@ -85,13 +85,15 @@ describe("query options", () => {
     expect(accountSecretsQuery({} as ApiClient, "acme").queryKey).toEqual(secretsKey("acme"));
     expect(sliceSecretsQuery({} as ApiClient, slice).queryKey).toEqual([...sliceSecretsKeyPrefix, "acme", "shop"]);
     expect(sliceGitMirrorQuery({} as ApiClient, slice).queryKey).toEqual(sliceGitMirrorKey(slice));
-    expect(sliceBlameQuery({} as ApiClient, slice, "c1", "/acme/shop/main.go").queryKey).toEqual([
+    const blameOptions = sliceBlameQuery({} as ApiClient, slice, "c1", "/acme/shop/main.go");
+    expect(blameOptions.queryKey).toEqual([
       "blame",
       "acme",
       "shop",
       "c1",
       "/acme/shop/main.go"
     ]);
+    expect(blameOptions.staleTime).toBe(Infinity);
     expect(accountSlicesQuery({} as ApiClient, "acme", "owner").queryKey).toEqual(["accountSlices", "acme", "owner", "name"]);
     expect(accountSlicesQuery({} as ApiClient, "acme", "owner", "active").queryKey).toEqual([
       "accountSlices",

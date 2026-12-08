@@ -3,18 +3,24 @@ import "@testing-library/jest-dom/vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render as baseRender, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EditableFileView } from "./EditableFileView";
 
-// Blame, once on, asks the API for it.
+// Blame, once on (or prefetched on hover), asks the API for it.
+const blameFileMock = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({ commits: [], lineCount: 1, ranges: [] })
+);
 vi.mock("../../api/useApi", () => ({
-  useApi: () => ({ blameFile: vi.fn().mockResolvedValue({ commits: [], lineCount: 1, ranges: [] }) })
+  useApi: () => ({ blameFile: blameFileMock })
 }));
 
 const render = (ui: ReactElement) =>
   baseRender(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 
+beforeEach(() => {
+  blameFileMock.mockClear();
+});
 afterEach(cleanup);
 
 describe("EditableFileView", () => {
@@ -152,6 +158,26 @@ describe("EditableFileView", () => {
       );
       fireEvent.click(screen.getByRole("button", { name: "File actions" }));
       expect(screen.getByRole("menuitem", { name: "Copy reader link" })).toBeInTheDocument();
+    });
+
+    it("prefetches blame when hovering the Blame menu item", () => {
+      render(text({ blame: { at: "", on: false, onChange: vi.fn() } }));
+      expect(blameFileMock).not.toHaveBeenCalled();
+
+      fireEvent.click(screen.getByRole("button", { name: "File actions" }));
+      expect(blameFileMock).not.toHaveBeenCalled();
+
+      const item = screen.getByRole("menuitemcheckbox", { name: "Blame" });
+      fireEvent.mouseEnter(item);
+      expect(blameFileMock).toHaveBeenCalledTimes(1);
+      expect(blameFileMock).toHaveBeenCalledWith({
+        path: "/acme/app/main.go",
+        slice
+      });
+
+      // Subsequent focus/hover while cached does not refetch.
+      fireEvent.focus(item);
+      expect(blameFileMock).toHaveBeenCalledTimes(1);
     });
   });
 });
