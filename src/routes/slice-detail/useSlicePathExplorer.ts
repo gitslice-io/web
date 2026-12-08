@@ -348,23 +348,6 @@ export function useSlicePathExplorer({
     closeDrawer("history", historyOpen);
   }, [closeDrawer, historyOpen]);
 
-  // Tags belong to the whole slice; the path stays so closing returns to it.
-  const openTags = useCallback(() => {
-    if (!sliceRouteParams) {
-      return;
-    }
-    drawerOpenedInApp.current.tags = true;
-    void navigate({
-      params: sliceRouteParams,
-      search: {
-        ...(selectedPath ? { path: selectedPath } : {}),
-        tags: true,
-        ...pinned
-      },
-      to: "/slices/$account/$slice"
-    });
-  }, [navigate, pinned, selectedPath, sliceRouteParams]);
-
   const closeTags = useCallback(() => {
     closeDrawer("tags", tagsOpen);
   }, [closeDrawer, tagsOpen]);
@@ -453,7 +436,6 @@ export function useSlicePathExplorer({
       setFinderOpen,
       openHistory,
       closeHistory,
-      openTags,
       closeTags,
       openPolicy,
       closePolicy

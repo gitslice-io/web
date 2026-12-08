@@ -16,6 +16,7 @@ import {
 } from "../components/slices/SlicePageParts";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
+import { Select } from "../components/ui/Select";
 import { cn } from "../lib/cn";
 import { useSlicePermissions } from "../lib/permissions";
 import { sliceBreadcrumbItems } from "../lib/sliceRoutes";
@@ -139,16 +140,19 @@ export function SliceIssuesPage() {
 
   return (
     <section className="mx-auto w-full max-w-[100rem]">
+      <h1 className="sr-only">
+        {account}:{slice} Issues
+      </h1>
       <PageHeader
         breadcrumb={
           <Breadcrumb
             items={[
               { label: "Home", to: "/" },
-              ...sliceCrumbs,
-              { label: "Issues" }
+              ...sliceCrumbs
             ]}
           />
         }
+        className="mb-1.5 py-2.5"
         primaryAction={
           isSignedIn ? (
             <Button
@@ -159,11 +163,6 @@ export function SliceIssuesPage() {
               {composerOpen ? "Close form" : "New issue"}
             </Button>
           ) : undefined
-        }
-        title={
-          <h1 className="truncate text-base font-semibold tracking-normal text-zinc-950 dark:text-zinc-50 sm:text-lg">
-            {account}:{slice} · Issues
-          </h1>
         }
       />
 
@@ -241,41 +240,20 @@ export function SliceIssuesPage() {
         </form>
       ) : null}
 
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <div
+      <div className="mb-3 flex items-center gap-2">
+        <Select
           aria-label="Issue status"
-          className="inline-flex h-9 overflow-hidden rounded-md border border-slate-200 bg-slate-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-950"
-          role="group"
+          className="w-auto shrink-0 font-medium"
+          onChange={(e) => setStatus(e.target.value as "open" | "closed" | "all")}
+          value={status}
         >
-          {(
-            [
-              { id: "open", label: "Open", count: openCount },
-              { id: "closed", label: "Closed", count: closedCount },
-              { id: "all", label: "All", count: openCount + closedCount }
-            ] as const
-          ).map((entry) => (
-            <button
-              aria-pressed={status === entry.id}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded px-2.5 text-sm font-medium transition sm:px-3",
-                status === entry.id
-                  ? "bg-white text-zinc-950 shadow-xs dark:bg-zinc-900 dark:text-zinc-50"
-                  : "text-slate-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
-              )}
-              key={entry.id}
-              onClick={() => setStatus(entry.id)}
-              type="button"
-            >
-              <span>{entry.label}</span>
-              <span className="rounded-full bg-black/5 px-1.5 text-[11px] tabular-nums dark:bg-white/10">
-                {entry.count}
-              </span>
-            </button>
-          ))}
-        </div>
+          <option value="open">Open ({openCount})</option>
+          <option value="closed">Closed ({closedCount})</option>
+          <option value="all">All ({openCount + closedCount})</option>
+        </Select>
         <Input
           aria-label="Search issues"
-          className="min-w-[14rem] flex-1 sm:max-w-sm"
+          className="min-w-0 flex-1 sm:max-w-sm"
           onChange={(e) => setSearchText(e.target.value)}
           placeholder="Search issues by title, body, or #number"
           type="search"
@@ -284,10 +262,10 @@ export function SliceIssuesPage() {
       </div>
 
       {allLabels.length > 0 ? (
-        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+        <div className="mb-3 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {selectedLabel ? (
             <button
-              className="rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
+              className="shrink-0 whitespace-nowrap rounded-full border border-slate-300 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
               onClick={() => setSelectedLabel("")}
               type="button"
             >
@@ -299,7 +277,7 @@ export function SliceIssuesPage() {
             .map((label) => (
               <button
                 className={cn(
-                  "rounded-full border px-2 py-0.5 text-[11px] font-medium transition hover:opacity-85",
+                  "shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium transition hover:opacity-85",
                   labelToneClass(label)
                 )}
                 key={label}

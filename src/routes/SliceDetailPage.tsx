@@ -120,7 +120,6 @@ export function SliceDetailPage() {
       setFinderOpen,
       openHistory,
       closeHistory,
-      openTags,
       closeTags,
       openPolicy,
       closePolicy
@@ -306,6 +305,7 @@ export function SliceDetailPage() {
         ) : null}
         <PageHeader
           className={cn(
+            "mb-1.5 py-2.5",
             selectedPath && "max-lg:static",
             selectedPath && !detailsOpen && "max-lg:hidden"
           )}
@@ -323,7 +323,6 @@ export function SliceDetailPage() {
               commitId={commitId}
               gitUrl={gitCloneHint.url}
               onOpenFinder={() => setFinderOpen(true)}
-              onOpenTags={openTags}
               sliceLabel={sliceLabel}
               sliceRouteParams={sliceRouteParams}
             />

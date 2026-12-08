@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -33,7 +33,7 @@ afterEach(() => {
 });
 
 describe("SliceIssuesPage", () => {
-  it("lists issues with labels, linked changesets, slice nav bar, and creates a new issue", async () => {
+  it("lists issues with labels, linked changesets, slice nav bar, inline status select, and creates a new issue", async () => {
     api.getSlice.mockResolvedValue({
       id: "sl_1",
       ref: { account: "gitslice", slice: "gitslice" },
@@ -70,6 +70,24 @@ describe("SliceIssuesPage", () => {
     expect(screen.getByText("3 comments")).toBeInTheDocument();
     expect(screen.getByText("1234567890")).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Slice navigation" })).toBeInTheDocument();
+
+    // Header declutter: breadcrumb avoids repeating Issues while keeping an accessible h1.
+    const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(breadcrumb).queryByText("Issues")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "gitslice:gitslice Issues" })).toBeInTheDocument();
+
+    // Inline status select replaces the Layer-2 tab bar next to Search.
+    const statusSelect = screen.getByRole("combobox", { name: "Issue status" });
+    expect(statusSelect).toHaveValue("open");
+    fireEvent.change(statusSelect, { target: { value: "closed" } });
+    await waitFor(() =>
+      expect(api.listIssues).toHaveBeenCalledWith(
+        expect.objectContaining({
+          slice: { account: "gitslice", slice: "gitslice" },
+          status: "closed"
+        })
+      )
+    );
 
     fireEvent.click(screen.getByRole("button", { name: "New issue" }));
     fireEvent.change(screen.getByLabelText("Issue title"), { target: { value: "Add dark mode" } });

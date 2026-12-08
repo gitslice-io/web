@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { SliceNotice } from "../../components/slices/SlicePageParts";
 import { Input } from "../../components/ui/Input";
-import { cn } from "../../lib/cn";
-import { statusTabs, type StatusTab } from "../../lib/changesetFilters";
+import { Select } from "../../components/ui/Select";
+import { parseStatusTab, statusTabs, type StatusTab } from "../../lib/changesetFilters";
 
 // ChangesetsToolbar picks which changesets to list: a status group, and text
 // to find in titles and ids or `author:name`. Typing updates the address after
@@ -35,32 +35,22 @@ export function ChangesetsToolbar({
   }, [text]);
 
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-2">
-      <div
+    <div className="mb-3 flex items-center gap-2">
+      <Select
         aria-label="Status"
-        className="grid h-9 w-full grid-cols-4 overflow-hidden rounded-md border border-slate-200 bg-slate-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-950 sm:inline-flex sm:w-fit"
-        role="group"
+        className="w-auto shrink-0 font-medium"
+        onChange={(event) => onTab(parseStatusTab(event.target.value))}
+        value={tab}
       >
         {statusTabs.map((entry) => (
-          <button
-            aria-pressed={tab === entry.value}
-            className={cn(
-              "rounded px-2 text-center text-sm font-medium transition sm:px-3",
-              tab === entry.value
-                ? "bg-white text-zinc-950 shadow-sm dark:bg-zinc-900 dark:text-zinc-50"
-                : "text-slate-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
-            )}
-            key={entry.value}
-            onClick={() => onTab(entry.value)}
-            type="button"
-          >
+          <option key={entry.value} value={entry.value}>
             {entry.label}
-          </button>
+          </option>
         ))}
-      </div>
+      </Select>
       <Input
         aria-label="Search changesets"
-        className="basis-full sm:max-w-sm sm:flex-1 sm:basis-0"
+        className="min-w-0 flex-1 sm:max-w-sm"
         onChange={(event) => setText(event.target.value)}
         placeholder="Search titles and ids, or author:name"
         type="search"

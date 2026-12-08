@@ -12,8 +12,7 @@ export function SliceHeaderActions({
   sliceLabel,
   commitId,
   gitUrl,
-  onOpenFinder,
-  onOpenTags
+  onOpenFinder
 }: {
   sliceLabel: string;
   sliceRouteParams?: { account: string; slice: string } | null | undefined;
@@ -21,21 +20,9 @@ export function SliceHeaderActions({
   commitId: string;
   gitUrl: string;
   onOpenFinder: () => void;
-  onOpenTags?: () => void;
 }) {
   return (
     <>
-      {onOpenTags ? (
-        <Button
-          className="border-slate-300 py-1.5 font-semibold dark:border-zinc-700"
-          onClick={onOpenTags}
-          size="sm"
-          title="The slice's release tags"
-          variant="secondary"
-        >
-          Tags
-        </Button>
-      ) : null}
       {commitId ? (
         <Button
           className="border-slate-300 py-1.5 font-semibold dark:border-zinc-700"

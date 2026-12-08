@@ -106,8 +106,13 @@ describe("changesets list", () => {
       limit: 50,
       statuses: openStatuses
     });
-    expect(screen.getByRole("button", { name: "Open" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveValue("open");
     expect(screen.getByText("1 changeset so far")).toBeInTheDocument();
+
+    // Header declutter: slice-scoped breadcrumb avoids repeating Changesets, while keeping accessible h1.
+    const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(breadcrumb).queryByText("Changesets")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "gitslice:gitslice Changesets" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Show more" }));
     expect(await screen.findByText("older")).toBeInTheDocument();
@@ -121,18 +126,19 @@ describe("changesets list", () => {
     expect(screen.getByText("2 changesets")).toBeInTheDocument();
   });
 
-  it("writes the status tab and the typed search to the address, leaving the defaults out of it", async () => {
+  it("writes the status selection and the typed search to the address, leaving the defaults out of it", async () => {
     api.listChangesets.mockResolvedValue({ changesets: [{ id: "cs_aaaaaaaaaaaaaaaa", title: "one", status: "draft" }] });
     renderPage();
     await screen.findByText("one");
 
-    fireEvent.click(screen.getByRole("button", { name: "Landed" }));
-    // A tab adds a history entry, so Back returns to the one before.
+    const statusSelect = screen.getByRole("combobox", { name: "Status" });
+    fireEvent.change(statusSelect, { target: { value: "landed" } });
+    // Choosing a status adds a history entry, so Back returns to the one before.
     expect(navigatedSearch(0, false)).toEqual({ slice: "gitslice/gitslice", status: "landed", q: undefined });
-    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.change(statusSelect, { target: { value: "all" } });
     expect(navigatedSearch(1, false)).toEqual({ slice: "gitslice/gitslice", status: "all", q: undefined });
     // Open is the default, so it is not in the address.
-    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    fireEvent.change(statusSelect, { target: { value: "open" } });
     expect(navigatedSearch(2, false, { slice: "gitslice/gitslice", status: "landed" })).toEqual({
       slice: "gitslice/gitslice",
       status: undefined,
@@ -164,7 +170,7 @@ describe("changesets list", () => {
       query: "fix",
       author: "sunny"
     });
-    expect(screen.getByRole("button", { name: "Landed" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveValue("landed");
     expect(screen.getByRole("searchbox", { name: "Search changesets" })).toHaveValue("fix author:Sunny");
 
     fireEvent.click(screen.getByRole("button", { name: "Show all changesets" }));
@@ -189,7 +195,7 @@ describe("changesets list", () => {
     expect(screen.getByText("kept")).toBeInTheDocument();
   });
 
-  it("shows CI/approval readiness, timestamps, touched area, truthful Merge, and quick triage filters", async () => {
+  it("shows CI/approval readiness, timestamps, touched area, truthful Merge, and toggleable quick triage filters without All open", async () => {
     auth.isSignedIn = true;
     api.listChangesets.mockResolvedValue({
       changesets: [
@@ -249,15 +255,31 @@ describe("changesets list", () => {
     expect(failingMergeButtons).toHaveLength(1);
     expect(failingMergeButtons[0]).toBeDisabled();
 
-    // Quick triage chips filter the open queue cleanly.
+    // Quick triage chips drop the redundant "All open" pill and toggle cleanly on click.
     const triageGroup = screen.getByRole("group", { name: "Quick triage filters" });
-    fireEvent.click(within(triageGroup).getByRole("button", { name: /Failing CI/i }));
+    expect(within(triageGroup).queryByRole("button", { name: /All open/i })).toBeNull();
+
+    const failingChip = within(triageGroup).getByRole("button", { name: /Failing CI/i });
+    fireEvent.click(failingChip);
+    expect(failingChip).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText("treestore: propagate rename errors")).toBeNull();
     expect(screen.getByText("runner: fix timeout")).toBeInTheDocument();
     expect(screen.getByText("1 of 2 changesets")).toBeInTheDocument();
 
+    // Clicking the active chip again clears it back to all open changesets.
+    fireEvent.click(failingChip);
+    expect(failingChip).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText("treestore: propagate rename errors")).toBeInTheDocument();
+    expect(screen.getByText("runner: fix timeout")).toBeInTheDocument();
+    expect(screen.getByText("2 changesets")).toBeInTheDocument();
+
+    // Switching to another chip and using the subtle Clear button resets to all open changesets.
     fireEvent.click(within(triageGroup).getByRole("button", { name: /Ready to merge/i }));
     expect(screen.getByText("treestore: propagate rename errors")).toBeInTheDocument();
     expect(screen.queryByText("runner: fix timeout")).toBeNull();
+
+    fireEvent.click(within(triageGroup).getByRole("button", { name: "Clear" }));
+    expect(screen.getByText("treestore: propagate rename errors")).toBeInTheDocument();
+    expect(screen.getByText("runner: fix timeout")).toBeInTheDocument();
   });
 });

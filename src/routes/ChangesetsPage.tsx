@@ -149,18 +149,35 @@ export function ChangesetsPage() {
   const breadcrumbItems: Crumb[] = [{ label: "Home", to: "/" }];
   if (sliceRef) {
     breadcrumbItems.push(...sliceBreadcrumbItems(sliceRef, viewerAccounts));
+  } else {
+    breadcrumbItems.push({ label: "Changesets" });
   }
-  breadcrumbItems.push({ label: "Changesets" });
-  const pageTitle = sliceRef ? `${account}:${slice} · Changesets` : "Changesets";
+
+  const triageChips = (
+    [
+      { id: "ready", label: "Ready to merge", count: triageCounts.ready, show: triageCounts.ready > 0 || activeTriageFilter === "ready", tone: "emerald" },
+      { id: "failing", label: "Failing CI", count: triageCounts.failing, show: triageCounts.failing > 0 || activeTriageFilter === "failing", tone: "rose" },
+      { id: "needs_review", label: "Needs approval", count: triageCounts.needsReview, show: triageCounts.needsReview > 0 || activeTriageFilter === "needs_review", tone: "amber" },
+      { id: "mine", label: "Mine", count: triageCounts.mine, show: triageCounts.mine > 0 || activeTriageFilter === "mine", tone: "neutral" }
+    ] as const
+  ).filter((chip) => chip.show);
 
   return (
     <section className="mx-auto w-full max-w-[100rem]">
+      {sliceRef ? (
+        <h1 className="sr-only">
+          {account}:{slice} Changesets
+        </h1>
+      ) : null}
       <PageHeader
         breadcrumb={<Breadcrumb items={breadcrumbItems} />}
+        className={sliceRef ? "mb-1.5 py-2.5" : undefined}
         title={
-          <h1 className="truncate text-base font-semibold tracking-normal text-zinc-950 dark:text-zinc-50 sm:text-lg">
-            {pageTitle}
-          </h1>
+          sliceRef ? undefined : (
+            <h1 className="truncate text-base font-semibold tracking-normal text-zinc-950 dark:text-zinc-50 sm:text-lg">
+              Changesets
+            </h1>
+          )
         }
       />
       {sliceRef ? (
@@ -217,52 +234,53 @@ export function ChangesetsPage() {
               </SliceNotice>
             ) : (
               <div className={cn("transition-opacity", changesetsQuery.isPlaceholderData && "opacity-60")}>
-                {showTriageBar ? (
+                {showTriageBar && triageChips.length > 0 ? (
                   <div
                     aria-label="Quick triage filters"
-                    className="mb-2.5 flex flex-wrap items-center gap-1.5"
+                    className="mb-2.5 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                     role="group"
                   >
-                    {(
-                      [
-                        { id: "all", label: "All open", count: changesets.length, show: true, tone: "neutral" },
-                        { id: "ready", label: "Ready to merge", count: triageCounts.ready, show: triageCounts.ready > 0 || activeTriageFilter === "ready", tone: "emerald" },
-                        { id: "failing", label: "Failing CI", count: triageCounts.failing, show: triageCounts.failing > 0 || activeTriageFilter === "failing", tone: "rose" },
-                        { id: "needs_review", label: "Needs approval", count: triageCounts.needsReview, show: triageCounts.needsReview > 0 || activeTriageFilter === "needs_review", tone: "amber" },
-                        { id: "mine", label: "Mine", count: triageCounts.mine, show: triageCounts.mine > 0 || activeTriageFilter === "mine", tone: "neutral" }
-                      ] as const
-                    )
-                      .filter((chip) => chip.show)
-                      .map((chip) => {
-                        const pressed = activeTriageFilter === chip.id;
-                        const activeClass =
-                          chip.tone === "rose"
-                            ? "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200"
-                            : chip.tone === "emerald"
-                              ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
-                              : chip.tone === "amber"
-                                ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
-                                : "border-slate-300 bg-slate-100 text-zinc-950 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50";
-                        return (
-                          <button
-                            aria-pressed={pressed}
-                            className={cn(
-                              "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition",
-                              pressed
-                                ? activeClass
-                                : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
-                            )}
-                            key={chip.id}
-                            onClick={() => setTriageFilter(chip.id)}
-                            type="button"
-                          >
-                            <span>{chip.label}</span>
-                            <span className="rounded-full bg-black/5 px-1.5 text-[11px] tabular-nums dark:bg-white/10">
-                              {chip.count}
-                            </span>
-                          </button>
-                        );
-                      })}
+                    {triageChips.map((chip) => {
+                      const pressed = activeTriageFilter === chip.id;
+                      const activeClass =
+                        chip.tone === "rose"
+                          ? "border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200"
+                          : chip.tone === "emerald"
+                            ? "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
+                            : chip.tone === "amber"
+                              ? "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
+                              : "border-slate-300 bg-slate-100 text-zinc-950 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-50";
+                      return (
+                        <button
+                          aria-pressed={pressed}
+                          className={cn(
+                            "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition",
+                            pressed
+                              ? activeClass
+                              : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
+                          )}
+                          key={chip.id}
+                          onClick={() =>
+                            setTriageFilter((current) => (current === chip.id ? "all" : chip.id))
+                          }
+                          type="button"
+                        >
+                          <span>{chip.label}</span>
+                          <span className="rounded-full bg-black/5 px-1.5 text-[11px] tabular-nums dark:bg-white/10">
+                            {chip.count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                    {activeTriageFilter !== "all" ? (
+                      <button
+                        className="shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium text-slate-500 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
+                        onClick={() => setTriageFilter("all")}
+                        type="button"
+                      >
+                        Clear
+                      </button>
+                    ) : null}
                   </div>
                 ) : null}
                 {visibleChangesets.length === 0 ? (

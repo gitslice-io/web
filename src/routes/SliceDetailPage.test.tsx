@@ -525,8 +525,12 @@ describe("slice detail route page", () => {
         </QueryClientProvider>
       );
 
-      fireEvent.click(await screen.findByRole("button", { name: "Tags" }));
-      expect(routerMock.search).toEqual({ path: "/nic", tags: true });
+      // Header declutter: separate Tags button is folded into the Releases tab.
+      const historyButton = await screen.findByRole("button", { name: "History" });
+      expect(screen.queryByRole("button", { name: "Tags" })).toBeNull();
+
+      fireEvent.click(historyButton);
+      expect(routerMock.search).toEqual({ path: "/nic", history: true });
 
       view.rerender(
         <QueryClientProvider client={queryClient}>
@@ -534,7 +538,7 @@ describe("slice detail route page", () => {
         </QueryClientProvider>
       );
 
-      fireEvent.click(await screen.findByRole("button", { name: "Close tags" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Close history" }));
       expect(routerMock.back).toHaveBeenCalledTimes(1);
       expectHealthy(consoleError);
     });

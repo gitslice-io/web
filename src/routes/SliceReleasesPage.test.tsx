@@ -1,23 +1,49 @@
 import "@testing-library/jest-dom/vitest";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
   getSlice: vi.fn(),
-  listReleases: vi.fn()
+  listReleases: vi.fn(),
+  listTags: vi.fn(),
+  createTag: vi.fn()
+}));
+
+const auth = vi.hoisted(() => ({
+  isLoaded: true,
+  isSignedIn: false,
+  getToken: vi.fn()
+}));
+
+const selection = vi.hoisted(() => ({
+  accounts: [] as string[]
 }));
 
 vi.mock("@clerk/tanstack-react-start", () => ({
-  useAuth: () => ({ isLoaded: true, isSignedIn: false, getToken: vi.fn() })
+  useAuth: () => auth
 }));
 vi.mock("../api/useApi", () => ({ useApi: () => api }));
-vi.mock("../state/selection", () => ({ useSelection: () => ({ accounts: [] }) }));
+vi.mock("../state/selection", () => ({ useSelection: () => selection }));
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, to, ...rest }: { children: ReactNode; to: string }) => (
-    <a {...(rest as Record<string, unknown>)} href={to}>
+  Link: ({
+    children,
+    params,
+    search,
+    to,
+    ...rest
+  }: {
+    children: ReactNode;
+    params?: { account?: string; slice?: string };
+    search?: { at?: string };
+    to: string;
+  }) => (
+    <a
+      {...(rest as Record<string, unknown>)}
+      href={`${to.replace("$account", params?.account ?? "").replace("$slice", params?.slice ?? "")}${search?.at ? `?at=${search.at}` : ""}`}
+    >
       {children}
     </a>
   ),
@@ -26,13 +52,19 @@ vi.mock("@tanstack/react-router", () => ({
 
 import { SliceReleasesPage } from "./SliceReleasesPage";
 
+beforeEach(() => {
+  auth.isLoaded = true;
+  auth.isSignedIn = false;
+  selection.accounts = [];
+});
+
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
 
 describe("SliceReleasesPage", () => {
-  it("shows releases, Latest badge, downloadable assets with SHA-256, and git clone hint", async () => {
+  it("shows releases, Latest badge, downloadable assets with SHA-256, decluttered header, and git clone hint", async () => {
     api.getSlice.mockResolvedValue({
       id: "sl_1",
       ref: { account: "gitslice", slice: "gitslice" },
@@ -72,5 +104,73 @@ describe("SliceReleasesPage", () => {
     expect(screen.getByText("gs-linux-amd64.tar.gz")).toBeInTheDocument();
     expect(screen.getByText("1.00 MB")).toBeInTheDocument();
     expect(screen.getByText(/git clone .*\/git\/gitslice\/gitslice\.git/)).toBeInTheDocument();
+    expect(screen.getByText(/Releases package release notes and binary assets/i)).toBeInTheDocument();
+
+    // Header declutter: breadcrumb avoids repeating Releases while keeping accessible h1.
+    const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+    expect(within(breadcrumb).queryByText("Releases")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "gitslice:gitslice Releases & Tags" })).toBeInTheDocument();
+  });
+
+  it("switches to Tags view, lists tags with links to browse commits, and lets writers create a tag", async () => {
+    auth.isSignedIn = true;
+    selection.accounts = ["gitslice"];
+    const commitId = "sha256:0981ca7be4206ee191ef6d1aa91bec60687821f765af7814d5e401dc32b13d97";
+
+    api.getSlice.mockResolvedValue({
+      id: "sl_1",
+      ref: { account: "gitslice", slice: "gitslice" },
+      visibility: "public"
+    });
+    api.listReleases.mockResolvedValue({ releases: [] });
+    api.listTags.mockResolvedValue({
+      tags: [
+        {
+          slice: { account: "gitslice", slice: "gitslice" },
+          name: "v1.0.0",
+          commitId,
+          message: "Initial release tag",
+          createdBy: "alice",
+          createdAt: "2026-12-07T18:00:00Z"
+        }
+      ]
+    });
+    api.createTag.mockResolvedValue({
+      slice: { account: "gitslice", slice: "gitslice" },
+      name: "v1.1.0",
+      commitId,
+      message: "Patch release"
+    });
+
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <SliceReleasesPage />
+      </QueryClientProvider>
+    );
+
+    const viewSwitcher = await screen.findByRole("group", { name: "Releases and tags view" });
+    const tagsTab = within(viewSwitcher).getByRole("button", { name: /Tags/i });
+    fireEvent.click(tagsTab);
+
+    expect(tagsTab).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText(/Tags are lightweight version pointers/i)).toBeInTheDocument();
+
+    const tagLink = await screen.findByRole("link", { name: "v1.0.0" });
+    expect(tagLink).toHaveAttribute("href", `/slices/gitslice/gitslice?at=${commitId}`);
+    expect(screen.getByText("Initial release tag")).toBeInTheDocument();
+
+    // Writer sees "New tag" CTA and can create a lightweight tag.
+    fireEvent.click(screen.getByRole("button", { name: "New tag" }));
+    fireEvent.change(screen.getByLabelText("Tag name"), { target: { value: "v1.1.0" } });
+    fireEvent.change(screen.getByLabelText("Tag message"), { target: { value: "Patch release" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create tag" }));
+
+    await waitFor(() =>
+      expect(api.createTag).toHaveBeenCalledWith({
+        slice: { account: "gitslice", slice: "gitslice" },
+        name: "v1.1.0",
+        message: "Patch release"
+      })
+    );
   });
 });
