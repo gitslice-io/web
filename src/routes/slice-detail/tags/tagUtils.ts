@@ -6,14 +6,14 @@ export const RELEASE_TAG = /^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 export const FILTER_INPUT_THRESHOLD = 5;
 
 // releaseHrefForTag is the release page of a tag, for the gs CLI releases
-// that gitslice/gitslice tags start. Other slices have no release files.
+// published from gitslice/cli (and historical gitslice/gitslice tags).
 export function releaseHrefForTag(
   sliceRef: SliceRef | undefined,
   name: string,
 ): string | undefined {
   if (
     sliceRef?.account !== "gitslice" ||
-    sliceRef?.slice !== "gitslice" ||
+    (sliceRef?.slice !== "cli" && sliceRef?.slice !== "gitslice") ||
     !RELEASE_TAG.test(name)
   ) {
     return undefined;

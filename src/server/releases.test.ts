@@ -166,4 +166,167 @@ describe("releaseResponse", () => {
     expect(response?.status).toBe(503);
     expect(response?.headers.get("Location")).toBeNull();
   });
+
+  it("serves newer native gitslice:cli releases first and skips incomplete releases missing checksums.txt", async () => {
+    const nativeReleases = [
+      {
+        id: "rel_partial",
+        tagName: "v0.4.48",
+        commitId: "sha256:partial1234567890",
+        title: "gs v0.4.48",
+        body: "Still uploading",
+        draft: false,
+        prerelease: false,
+        assets: [
+          { name: "gs_linux_amd64.tar.gz", sizeBytes: "12", sha256: "aaa111", downloadUrl: "/v1/releases/rel_partial/assets/gs_linux_amd64.tar.gz" }
+        ]
+      },
+      {
+        id: "rel_rc",
+        tagName: "v0.5.0-rc.1",
+        commitId: "sha256:rc1234567890",
+        draft: false,
+        prerelease: true,
+        assets: [{ name: "checksums.txt", sizeBytes: "10", sha256: "bbb222" }]
+      },
+      {
+        id: "rel_47",
+        tagName: "v0.4.47",
+        commitId: "sha256:02a2c2f0839eabcdef",
+        title: "gs v0.4.47",
+        body: "Native release from <gitslice:cli>\n\n- cli: cut releases on gitslice:cli (02a2c2f0839e)\n- web: serve /releases from ReleaseService",
+        draft: false,
+        prerelease: false,
+        publishedAt: "2026-12-08T06:30:00Z",
+        assets: [
+          {
+            name: "gs_linux_amd64.tar.gz",
+            sizeBytes: "18",
+            sha256: "1111aaaa",
+            downloadUrl: "/v1/releases/rel_47/assets/gs_linux_amd64.tar.gz"
+          },
+          {
+            name: "install.sh",
+            sizeBytes: "15",
+            sha256: "2222bbbb",
+            downloadUrl: "/v1/releases/rel_47/assets/install.sh"
+          },
+          {
+            name: "checksums.txt",
+            sizeBytes: "42",
+            sha256: "3333cccc",
+            downloadUrl: "/v1/releases/rel_47/assets/checksums.txt"
+          }
+        ]
+      }
+    ];
+
+    const assetPayloads: Record<string, string> = {
+      "/v1/releases/rel_47/assets/gs_linux_amd64.tar.gz": "native-linux-bytes",
+      "/v1/releases/rel_47/assets/install.sh": "#!/bin/sh\necho\n",
+      "/v1/releases/rel_47/assets/checksums.txt": "1111aaaa  gs_linux_amd64.tar.gz\n2222bbbb  install.sh\n"
+    };
+
+    const fetchMock: typeof fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url === "https://api.gitslice.io/gitslice.core.v1.ReleaseService/ListReleases") {
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        expect(body.slice).toEqual({ account: "gitslice", slice: "cli" });
+        return new Response(JSON.stringify({ releases: nativeReleases }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+      if (url === "https://api.gitslice.io/gitslice.core.v1.ReleaseService/GetRelease") {
+        const body = JSON.parse(String(init?.body ?? "{}"));
+        const found = nativeReleases.find((r) => r.tagName === body.tagName);
+        if (!found) {
+          return new Response(JSON.stringify({ code: "not_found", message: "release not found" }), { status: 404 });
+        }
+        return new Response(JSON.stringify(found), {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+      const pathname = new URL(url).pathname;
+      if (pathname in assetPayloads) {
+        const payload = assetPayloads[pathname];
+        return new Response(init?.method === "HEAD" ? null : payload, {
+          status: 200,
+          headers: {
+            "Content-Length": String(payload.length),
+            ETag: '"etag-native"',
+            "X-Checksum-SHA256": "1111aaaa"
+          }
+        });
+      }
+      return new Response("not found", { status: 404 });
+    };
+
+    const opts = { apiBaseUrl: "https://api.gitslice.io", fetch: fetchMock };
+    const r2 = bucket(stored);
+
+    // Latest prefers v0.4.47 (native) over v0.4.2 (R2) and ignores partial v0.4.48 / prerelease v0.5.0-rc.1.
+    const latest = await releaseResponse(new Request("https://gitslice.io/releases/latest"), r2, opts);
+    expect(latest?.status).toBe(302);
+    expect(latest?.headers.get("Location")).toBe("/releases/tag/v0.4.47");
+
+    const latestDl = await releaseResponse(new Request("https://gitslice.io/releases/latest/download/checksums.txt"), r2, opts);
+    expect(latestDl?.status).toBe(302);
+    expect(latestDl?.headers.get("Location")).toBe("/releases/download/v0.4.47/checksums.txt");
+
+    // Tag page works even without R2 and renders escaped release notes + native assets.
+    const page = await releaseResponse(new Request("https://gitslice.io/releases/tag/v0.4.47"), null, opts);
+    expect(page?.status).toBe(200);
+    const html = await page!.text();
+    expect(html).toContain("gs v0.4.47");
+    expect(html).toContain("href=\"/slices/gitslice/cli/releases\"");
+    expect(html).toContain("Native release from &lt;gitslice:cli&gt;");
+    expect(html).toContain("cli: cut releases on gitslice:cli (02a2c2f0839e)");
+    expect(html).toContain("2026-12-08");
+    expect(html).toContain("02a2c2f0839e");
+    expect(html).toContain("href=\"/releases/download/v0.4.47/gs_linux_amd64.tar.gz\"");
+    expect(html).toContain("1111aaaa");
+
+    // Asset download streams from native ReleaseService with proper headers.
+    const bin = await releaseResponse(new Request("https://gitslice.io/releases/download/v0.4.47/gs_linux_amd64.tar.gz"), null, opts);
+    expect(bin?.status).toBe(200);
+    expect(bin?.headers.get("Content-Type")).toBe("application/gzip");
+    expect(bin?.headers.get("Content-Length")).toBe("18");
+    expect(bin?.headers.get("ETag")).toBe('"etag-native"');
+    expect(bin?.headers.get("X-Checksum-SHA256")).toBe("1111aaaa");
+    expect(await bin!.text()).toBe("native-linux-bytes");
+
+    const script = await releaseResponse(new Request("https://gitslice.io/releases/download/v0.4.47/install.sh"), null, opts);
+    expect(script?.status).toBe(200);
+    expect(script?.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
+    expect(await script!.text()).toBe("#!/bin/sh\necho\n");
+
+    const head = await releaseResponse(new Request("https://gitslice.io/releases/download/v0.4.47/gs_linux_amd64.tar.gz", { method: "HEAD" }), null, opts);
+    expect(head?.status).toBe(200);
+    expect(await head!.text()).toBe("");
+
+    // Historical R2 release v0.4.2 still falls back transparently to R2.
+    const legacy = await releaseResponse(new Request("https://gitslice.io/releases/download/v0.4.2/gs_linux_amd64.tar.gz"), r2, opts);
+    expect(legacy?.status).toBe(200);
+    expect(await legacy!.text()).toBe("linux-archive");
+  });
+
+  it("falls back to R2 gracefully if ReleaseService is temporarily unavailable", async () => {
+    const failingFetch: typeof fetch = async () => new Response("internal error", { status: 500 });
+    const opts = { apiBaseUrl: "https://api.gitslice.io", fetch: failingFetch };
+    const r2 = bucket(stored);
+
+    const latest = await releaseResponse(new Request("https://gitslice.io/releases/latest"), r2, opts);
+    expect(latest?.status).toBe(302);
+    expect(latest?.headers.get("Location")).toBe("/releases/tag/v0.4.2");
+
+    const bin = await releaseResponse(new Request("https://gitslice.io/releases/download/v0.4.2/gs_linux_amd64.tar.gz"), r2, opts);
+    expect(bin?.status).toBe(200);
+    expect(await bin!.text()).toBe("linux-archive");
+
+    // If no R2 bucket is configured and ReleaseService fails, returns 503.
+    const noFallback = await releaseResponse(new Request("https://gitslice.io/releases/latest"), null, opts);
+    expect(noFallback?.status).toBe(503);
+  });
 });

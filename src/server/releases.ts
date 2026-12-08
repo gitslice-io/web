@@ -1,11 +1,11 @@
 // Release downloads are addressed through gitslice.io, so install.sh, gs
 // upgrade and the docs never name the store that holds the bytes.
 //
-// Every release is built off GitHub (ops/release, started by the
-// gitslice/release trigger) and stored in R2 under releases/<tag>/, with
-// releases/latest.json naming the newest; the worker serves them from its
-// RELEASES binding. Releases made before that were copied into R2 on
-// 2026-11-17, so nothing is fetched from GitHub.
+// New gs CLI releases are built natively on Gitslice and published directly to
+// the public gitslice:cli slice via ReleaseService (backed by ObjectStore).
+// Historical releases (v0.4.0-v0.4.46 and agents-demo-2026-10-02) remain in R2
+// under releases/<tag>/ as a transparent fallback when a tag is not present in
+// gitslice:cli Releases.
 
 // Tags and asset names: letters, digits, '.', '_', '+' and '-', starting with
 // a letter or digit. This keeps every key inside releases/ (no '/' or '..').
@@ -17,6 +17,162 @@ interface ReleaseNotes {
   commit?: string;
   summary?: string;
   items: string[];
+}
+
+interface NativeReleaseAsset {
+  name?: string;
+  contentType?: string;
+  content_type?: string;
+  sizeBytes?: string | number;
+  size_bytes?: string | number;
+  sha256?: string;
+  downloadUrl?: string;
+  download_url?: string;
+}
+
+interface NativeRelease {
+  id?: string;
+  tagName?: string;
+  tag_name?: string;
+  commitId?: string;
+  commit_id?: string;
+  title?: string;
+  body?: string;
+  prerelease?: boolean;
+  draft?: boolean;
+  publishedAt?: string;
+  published_at?: string;
+  createdAt?: string;
+  created_at?: string;
+  assets?: NativeReleaseAsset[];
+}
+
+const CLI_RELEASE_SLICE = { account: "gitslice", slice: "cli" } as const;
+const PLAIN_SEMVER = /^v(\d+)\.(\d+)\.(\d+)$/;
+
+function parsePlainSemver(tag: string | null | undefined): [number, number, number] | null {
+  if (!tag) {
+    return null;
+  }
+  const match = PLAIN_SEMVER.exec(tag.trim());
+  if (!match) {
+    return null;
+  }
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+}
+
+function compareSemver(a: [number, number, number], b: [number, number, number]): number {
+  if (a[0] !== b[0]) return a[0] - b[0];
+  if (a[1] !== b[1]) return a[1] - b[1];
+  return a[2] - b[2];
+}
+
+function normalizedBaseUrl(apiBaseUrl: string | null | undefined): string | null {
+  const trimmed = typeof apiBaseUrl === "string" ? apiBaseUrl.trim().replace(/\/+$/, "") : "";
+  return trimmed || null;
+}
+
+function nativeTagName(rel: NativeRelease): string {
+  return String(rel.tagName ?? rel.tag_name ?? "").trim();
+}
+
+function nativeReleaseAssets(rel: NativeRelease): Array<{
+  name: string;
+  sha256: string;
+  sizeBytes?: string;
+  downloadUrl: string;
+}> {
+  const id = String(rel.id ?? "").trim();
+  const list = Array.isArray(rel.assets) ? rel.assets : [];
+  const out: Array<{ name: string; sha256: string; sizeBytes?: string; downloadUrl: string }> = [];
+  for (const a of list) {
+    const name = String(a?.name ?? "").trim();
+    if (!name || !segment.test(name)) {
+      continue;
+    }
+    const rawSize = a?.sizeBytes ?? a?.size_bytes;
+    const sizeBytes = rawSize !== undefined && rawSize !== null && String(rawSize) !== "" ? String(rawSize) : undefined;
+    const rawUrl = String(a?.downloadUrl ?? a?.download_url ?? "").trim();
+    const downloadUrl =
+      rawUrl && rawUrl.startsWith("/")
+        ? rawUrl
+        : `/v1/releases/${encodeURIComponent(id)}/assets/${encodeURIComponent(name)}`;
+    out.push({
+      name,
+      sha256: String(a?.sha256 ?? "").trim(),
+      sizeBytes,
+      downloadUrl
+    });
+  }
+  return out;
+}
+
+async function listNativeReleases(apiBaseUrl: string, fetchFn: typeof fetch): Promise<NativeRelease[]> {
+  const res = await fetchFn(`${apiBaseUrl}/gitslice.core.v1.ReleaseService/ListReleases`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slice: CLI_RELEASE_SLICE, includeDrafts: false, limit: 25 })
+  });
+  if (!res.ok) {
+    throw new Error(`ListReleases answered ${res.status}`);
+  }
+  const data = (await res.json()) as { releases?: unknown };
+  return Array.isArray(data?.releases) ? (data.releases as NativeRelease[]) : [];
+}
+
+async function getNativeRelease(apiBaseUrl: string, fetchFn: typeof fetch, tag: string): Promise<NativeRelease | null> {
+  const res = await fetchFn(`${apiBaseUrl}/gitslice.core.v1.ReleaseService/GetRelease`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slice: CLI_RELEASE_SLICE, tagName: tag })
+  });
+  if (res.status === 404) {
+    return null;
+  }
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    if (text.includes('"not_found"')) {
+      return null;
+    }
+    throw new Error(`GetRelease answered ${res.status}`);
+  }
+  const rel = (await res.json()) as NativeRelease;
+  if (!rel || !rel.id || rel.draft) {
+    return null;
+  }
+  return rel;
+}
+
+function parseNativeReleaseNotes(rel: NativeRelease): ReleaseNotes | null {
+  const body = String(rel.body ?? "").trim();
+  if (!body) {
+    return null;
+  }
+  const summaryParts: string[] = [];
+  const items: string[] = [];
+  for (const rawLine of body.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) {
+      continue;
+    }
+    if (line.startsWith("- ") || line.startsWith("* ")) {
+      const item = line.slice(2).trim();
+      if (item) {
+        items.push(item);
+      }
+    } else if (items.length === 0) {
+      summaryParts.push(line);
+    }
+  }
+  const summary = summaryParts.join(" ").trim() || undefined;
+  if (!summary && items.length === 0) {
+    return null;
+  }
+  const rawDate = String(rel.publishedAt ?? rel.published_at ?? rel.createdAt ?? rel.created_at ?? "").trim();
+  const date = rawDate.length >= 10 ? rawDate.slice(0, 10) : undefined;
+  const rawCommit = String(rel.commitId ?? rel.commit_id ?? "").trim().replace(/^sha256:/, "");
+  const commit = rawCommit ? rawCommit.slice(0, 12) : undefined;
+  return { date, commit, summary, items };
 }
 
 function escapeHtml(value: string): string {
@@ -53,7 +209,7 @@ function bundledReleaseNotes(tag: string): ReleaseNotes | null {
   return match ? normalizeReleaseNotes(match) : null;
 }
 
-async function loadReleaseNotes(bucket: ReleaseBucket, tag: string): Promise<ReleaseNotes | null> {
+async function loadR2ReleaseNotes(bucket: ReleaseBucket, tag: string): Promise<ReleaseNotes | null> {
   try {
     const obj = await bucket.get(`releases/${tag}/notes.json`);
     if (obj) {
@@ -142,6 +298,11 @@ export interface ReleaseBucket {
   get(key: string): Promise<ReleaseObject | null>;
 }
 
+export interface ReleaseOptions {
+  apiBaseUrl?: string;
+  fetch?: typeof fetch;
+}
+
 const textTypes: Record<string, string> = {
   ".tar.gz": "application/gzip",
   ".zip": "application/zip",
@@ -159,7 +320,33 @@ function contentType(asset: string) {
   return match ? textTypes[match] : "application/octet-stream";
 }
 
-async function latestTag(bucket: ReleaseBucket): Promise<string | null> {
+async function latestNativeTag(apiBaseUrl: string, fetchFn: typeof fetch): Promise<string | null> {
+  const releases = await listNativeReleases(apiBaseUrl, fetchFn);
+  let bestTag: string | null = null;
+  let bestVer: [number, number, number] | null = null;
+  for (const rel of releases) {
+    if (!rel || rel.draft || rel.prerelease) {
+      continue;
+    }
+    const tag = nativeTagName(rel);
+    const ver = parsePlainSemver(tag);
+    if (!ver) {
+      continue;
+    }
+    const assets = nativeReleaseAssets(rel);
+    // Wait until checksums.txt is uploaded last before advertising as latest.
+    if (!assets.some((a) => a.name === "checksums.txt")) {
+      continue;
+    }
+    if (!bestVer || compareSemver(ver, bestVer) > 0) {
+      bestTag = tag;
+      bestVer = ver;
+    }
+  }
+  return bestTag;
+}
+
+async function latestR2Tag(bucket: ReleaseBucket): Promise<string | null> {
   const latest = await bucket.get("releases/latest.json");
   if (!latest) {
     return null;
@@ -172,6 +359,53 @@ async function latestTag(bucket: ReleaseBucket): Promise<string | null> {
   }
 }
 
+async function latestTag(
+  bucket: ReleaseBucket | null | undefined,
+  apiBaseUrl: string | null,
+  fetchFn: typeof fetch
+): Promise<string | null> {
+  const tasks: Array<Promise<string | null>> = [];
+  const kinds: Array<"native" | "r2"> = [];
+  if (apiBaseUrl) {
+    tasks.push(latestNativeTag(apiBaseUrl, fetchFn));
+    kinds.push("native");
+  }
+  if (bucket) {
+    tasks.push(latestR2Tag(bucket));
+    kinds.push("r2");
+  }
+  const results = await Promise.allSettled(tasks);
+  let nativeTag: string | null = null;
+  let r2Tag: string | null = null;
+  let succeeded = 0;
+  let firstError: unknown = null;
+  for (let i = 0; i < results.length; i++) {
+    const r = results[i];
+    if (r.status === "fulfilled") {
+      succeeded++;
+      if (kinds[i] === "native") {
+        nativeTag = r.value;
+      } else {
+        r2Tag = r.value;
+      }
+    } else if (!firstError) {
+      firstError = r.reason;
+    }
+  }
+  if (succeeded === 0) {
+    throw firstError ?? new Error("all release sources failed");
+  }
+  if (nativeTag && r2Tag) {
+    const nv = parsePlainSemver(nativeTag);
+    const rv = parsePlainSemver(r2Tag);
+    if (nv && rv) {
+      return compareSemver(nv, rv) >= 0 ? nativeTag : r2Tag;
+    }
+    return nativeTag;
+  }
+  return nativeTag ?? r2Tag;
+}
+
 function redirectTo(location: string, maxAge = 60) {
   return new Response(null, {
     status: 302,
@@ -179,35 +413,125 @@ function redirectTo(location: string, maxAge = 60) {
   });
 }
 
-async function assetResponse(request: Request, bucket: ReleaseBucket, tag: string, asset: string) {
-  const object = await bucket.get(`releases/${tag}/${asset}`);
-  if (!object) {
+async function assetResponse(
+  request: Request,
+  bucket: ReleaseBucket | null | undefined,
+  apiBaseUrl: string | null,
+  fetchFn: typeof fetch,
+  tag: string,
+  asset: string
+) {
+  let nativeError: unknown = null;
+  if (apiBaseUrl) {
+    try {
+      const rel = await getNativeRelease(apiBaseUrl, fetchFn, tag);
+      const match = rel ? nativeReleaseAssets(rel).find((a) => a.name === asset) : undefined;
+      if (rel && match) {
+        const upstream = await fetchFn(`${apiBaseUrl}${match.downloadUrl}`, {
+          method: request.method
+        });
+        if (upstream.ok) {
+          const headers: Record<string, string> = {
+            "Cache-Control": "public, max-age=86400",
+            "Content-Type": contentType(asset),
+            ...(asset.endsWith(".txt") || asset.endsWith(".json")
+              ? {}
+              : { "Content-Disposition": `attachment; filename="${asset}"` })
+          };
+          const length = upstream.headers.get("Content-Length") ?? match.sizeBytes;
+          if (length) {
+            headers["Content-Length"] = length;
+          }
+          const etag = upstream.headers.get("ETag") ?? (match.sha256 ? `"${match.sha256}"` : null);
+          if (etag) {
+            headers["ETag"] = etag;
+          }
+          const sha = upstream.headers.get("X-Checksum-SHA256") ?? match.sha256;
+          if (sha) {
+            headers["X-Checksum-SHA256"] = sha;
+          }
+          return new Response(request.method === "HEAD" ? null : upstream.body, { headers });
+        }
+        if (upstream.status !== 404) {
+          throw new Error(`release asset download answered ${upstream.status}`);
+        }
+      }
+    } catch (err) {
+      nativeError = err;
+    }
+  }
+
+  if (bucket) {
+    const object = await bucket.get(`releases/${tag}/${asset}`);
+    if (object) {
+      const headers = {
+        "Cache-Control": "public, max-age=86400",
+        "Content-Length": String(object.size),
+        "Content-Type": contentType(asset),
+        ...(asset.endsWith(".txt") || asset.endsWith(".json")
+          ? {}
+          : { "Content-Disposition": `attachment; filename="${asset}"` })
+      };
+      return new Response(request.method === "HEAD" ? null : object.body, { headers });
+    }
     return null;
   }
-  const headers = {
-    "Cache-Control": "public, max-age=86400",
-    "Content-Length": String(object.size),
-    "Content-Type": contentType(asset),
-    ...(asset.endsWith(".txt") || asset.endsWith(".json")
-      ? {}
-      : { "Content-Disposition": `attachment; filename="${asset}"` })
-  };
-  return new Response(request.method === "HEAD" ? null : object.body, { headers });
+
+  if (nativeError) {
+    throw nativeError;
+  }
+  return null;
 }
 
-async function tagPage(request: Request, bucket: ReleaseBucket, tag: string) {
-  const [sums, notes] = await Promise.all([
-    bucket.get(`releases/${tag}/checksums.txt`),
-    loadReleaseNotes(bucket, tag)
-  ]);
-  if (!sums) {
+async function tagPage(
+  request: Request,
+  bucket: ReleaseBucket | null | undefined,
+  apiBaseUrl: string | null,
+  fetchFn: typeof fetch,
+  tag: string
+) {
+  let assets: Array<{ name: string; sha: string }> | null = null;
+  let notes: ReleaseNotes | null = null;
+  let nativeError: unknown = null;
+
+  if (apiBaseUrl) {
+    try {
+      const rel = await getNativeRelease(apiBaseUrl, fetchFn, tag);
+      if (rel) {
+        const nativeAssets = nativeReleaseAssets(rel);
+        if (nativeAssets.length > 0) {
+          assets = nativeAssets
+            .filter((a) => a.name !== "checksums.txt")
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map((a) => ({ name: a.name, sha: a.sha256 }));
+          notes = parseNativeReleaseNotes(rel) ?? bundledReleaseNotes(tag);
+        }
+      }
+    } catch (err) {
+      nativeError = err;
+    }
+  }
+
+  if (!assets && bucket) {
+    const [sums, r2Notes] = await Promise.all([
+      bucket.get(`releases/${tag}/checksums.txt`),
+      loadR2ReleaseNotes(bucket, tag)
+    ]);
+    if (sums) {
+      assets = (await sums.text())
+        .split("\n")
+        .map((line) => line.trim().split(/\s+/))
+        .filter((fields) => fields.length === 2 && segment.test(fields[1].replace(/^\*/, "")))
+        .map(([sha, name]) => ({ name: name.replace(/^\*/, ""), sha }));
+      notes = r2Notes;
+    }
+  } else if (!assets && nativeError) {
+    throw nativeError;
+  }
+
+  if (!assets) {
     return null;
   }
-  const assets = (await sums.text())
-    .split("\n")
-    .map((line) => line.trim().split(/\s+/))
-    .filter((fields) => fields.length === 2 && segment.test(fields[1].replace(/^\*/, "")))
-    .map(([sha, name]) => ({ name: name.replace(/^\*/, ""), sha }));
   const rows = assets
     .map(
       (a) =>
@@ -436,7 +760,7 @@ async function tagPage(request: Request, bucket: ReleaseBucket, tag: string) {
           <a class="nav-link nav-hide-sm" href="/">Home</a>
           <a class="nav-link" href="/doc">Docs</a>
           <a class="nav-link nav-hide-sm" href="/changelog">Changelog</a>
-          <a class="nav-link" href="/slices/gitslice/gitslice?tags=true">All tags</a>
+          <a class="nav-link" href="/slices/gitslice/cli/releases">All releases</a>
         </nav>
         <button class="theme-btn" id="theme-toggle" type="button" aria-label="Toggle color theme" title="Toggle light and dark theme">
           <svg class="icon-moon" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M21 12.8A8.6 8.6 0 1 1 11.2 3 6.7 6.7 0 0 0 21 12.8Z"/></svg>
@@ -450,7 +774,7 @@ async function tagPage(request: Request, bucket: ReleaseBucket, tag: string) {
       <p class="eyebrow">CLI Release</p>
       <div class="title-row">
         <h1>gs ${tag}</h1>
-        <a class="tag-link" href="/slices/gitslice/gitslice?tags=true">Browse all tags →</a>
+        <a class="tag-link" href="/slices/gitslice/cli/releases">Browse all releases →</a>
       </div>
       <p class="sub">Prebuilt release archives and SHA-256 checksums served directly from Gitslice.</p>
     </div>
@@ -559,35 +883,42 @@ function plain(status: number, message: string, maxAge = 60) {
 const notFound = () => plain(404, "No such gs release or file. See https://gitslice.io/releases/latest.");
 const unavailable = () => plain(503, "gs releases are unavailable right now; try again in a minute.", 0);
 
-// releaseResponse answers /releases URLs from R2:
+// releaseResponse answers /releases URLs from native gitslice:cli Releases
+// first, falling back to R2 for historical releases:
 //   /releases, /releases/latest          -> /releases/tag/<latest>
 //   /releases/tag/<tag>                  -> a page listing the files
 //   /releases/latest/download/<asset>    -> the latest release's file
 //   /releases/download/<tag>/<asset>     -> that release's file
-// A release or file that isn't there is 404; no bucket, or a failing one, is
-// 503.
-export async function releaseResponse(request: Request, bucket: ReleaseBucket | null | undefined): Promise<Response | null> {
+// A release or file that isn't there is 404; no configured store, or all
+// configured stores failing, is 503.
+export async function releaseResponse(
+  request: Request,
+  bucket: ReleaseBucket | null | undefined,
+  options?: ReleaseOptions
+): Promise<Response | null> {
   const parts = releasePath(request);
   if (!parts) {
     return null;
   }
-  if (!bucket) {
+  const apiBaseUrl = normalizedBaseUrl(options?.apiBaseUrl);
+  const fetchFn = options?.fetch ?? globalThis.fetch;
+  if (!bucket && !apiBaseUrl) {
     return unavailable();
   }
   try {
     if (parts.length === 0 || (parts.length === 1 && parts[0] === "latest")) {
-      const tag = await latestTag(bucket);
+      const tag = await latestTag(bucket, apiBaseUrl, fetchFn);
       return tag ? redirectTo(`/releases/tag/${tag}`) : notFound();
     }
     if (parts.length === 2 && parts[0] === "tag") {
-      return (await tagPage(request, bucket, parts[1])) ?? notFound();
+      return (await tagPage(request, bucket, apiBaseUrl, fetchFn, parts[1])) ?? notFound();
     }
     if (parts.length === 3 && parts[0] === "latest" && parts[1] === "download") {
-      const tag = await latestTag(bucket);
+      const tag = await latestTag(bucket, apiBaseUrl, fetchFn);
       // Through the tag's URL, so a cached "latest" never mixes two releases.
       return tag ? redirectTo(`/releases/download/${tag}/${parts[2]}`) : notFound();
     }
-    return (await assetResponse(request, bucket, parts[1], parts[2])) ?? notFound();
+    return (await assetResponse(request, bucket, apiBaseUrl, fetchFn, parts[1], parts[2])) ?? notFound();
   } catch {
     return unavailable();
   }

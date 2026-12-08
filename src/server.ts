@@ -76,7 +76,7 @@ export default createServerEntry({
     }
     // Nitro's Cloudflare entry puts the Worker's bindings on globalThis.__env__.
     const bindings = (globalThis as { __env__?: { RELEASES?: ReleaseBucket } }).__env__;
-    const release = await releaseResponse(request, bindings?.RELEASES);
+    const release = await releaseResponse(request, bindings?.RELEASES, { apiBaseUrl });
     if (release) {
       return release;
     }
