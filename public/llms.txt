@@ -267,6 +267,9 @@ Or run locally over stdio with the CLI: `gs mcp --slice <account>/<slice>`.
 Tools: read_file, list_directory, codebase_map (commit-exact directory/language/guide map),
 search_code (commit-exact bounded literal/regex search with line/column/stats),
 find_symbols (commit-exact Go AST + multi-language symbol lookup),
+go_to_definition (3-tier SCIP / ancestor diff-mapped / import-aware definition lookup),
+symbol_hover (semantic type signatures and docstrings at a file position),
+find_references (semantic and AST symbol references across a slice),
 search (regex per line, like grep -n), history, blame,
 create_changeset (edits: write, patch [search-and-replace], delete, move, copy, mkdir; submit: true submits it),
 update_changeset (push a new patchset to an open draft without a checkout; mode: overlay [default] or replace, optional expected_patchset and submit: true),
@@ -299,7 +302,7 @@ Redis) on a private per-run network reachable by service name.
       timeout: "20m"
       cache: ["/cache/go-build"]
       build:
-        dockerfile: ci/Dockerfile
+        dockerfile: .gitslice/Dockerfile
         context: "."
         inputs: [go.mod, go.sum]
     services:

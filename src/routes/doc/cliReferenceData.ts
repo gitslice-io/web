@@ -183,7 +183,7 @@ export const commandGroups: CommandGroup[] = [
     id: "changesets",
     title: "Changesets & stacks",
     commands: [
-      ["gs create -m <title> [-d <text>] [--base <cs>] [--no-verify]", "Create a changeset from pending edits (-d sets --description; stacks on the active changeset unless --root, --sibling, or --base <id-or-handle> is set) and print its link and triggered automations; pass --no-verify to skip local hooks."],
+      ["gs create -m <title> [-d <text>] [--base <cs>] [--no-verify] [--no-local-ci]", "Create a changeset from pending edits (-d sets --description; stacks on the active changeset unless --root, --sibling, or --base <id-or-handle> is set) and print its link and triggered automations; pass --no-verify to skip local hooks or --no-local-ci to omit cached gs ci results."],
       [
         "gs create --all --message <title> --submit",
         "Create and land in one step (-m and -d shorthands supported): streams live check progress, fails fast on required check errors, and submits."
@@ -194,17 +194,25 @@ export const commandGroups: CommandGroup[] = [
       ],
       ["gs cs edit --title <title> --description <text>", "Update a draft changeset's title or description (alias: -m)."],
       [
-        "gs modify [-m <title>] [--sync] [--submit] [--no-verify]",
-        "Upload a new patchset to the active changeset and restack dependents; --sync merges the latest base first in one patchset, --no-verify skips local hooks, and --submit lands it once required checks pass."
+        "gs modify [-m <title>] [--sync] [--submit] [--no-verify] [--no-local-ci]",
+        "Upload a new patchset to the active changeset and restack dependents; --sync merges the latest base first in one patchset, --no-verify skips local hooks, --no-local-ci omits cached gs ci results, and --submit lands it once required checks pass."
       ],
       [
-        "gs submit",
-        "Validate and publish the active changeset and any unsubmitted base changesets along its path to refs/global/main, reusing passing checks on tree-identical restacks (--wait-all waits for non-required checks too; --watch-timeout sets the wait budget)."
+        "gs submit [--override-check <name>] [--override-reason <text>]",
+        "Validate and publish the active changeset and any unsubmitted base changesets along its path to refs/global/main, reusing passing checks on tree-identical restacks (--wait-all waits for non-required checks too; --watch-timeout sets the wait budget; account admins may override named required checks with repeatable --override-check and --override-reason)."
       ],
       ["gs cs list | show | status | link", "List slice changesets, inspect details, or print a verified web link."],
       [
+        "gs cs check <changeset> <check-name> [--override --reason <text>]",
+        "Report a check status on the current patchset; account admins can pass --override and --reason to override a stuck or outage-blocked required check."
+      ],
+      [
         "gs cs attach-conversation [changeset] [--patchset n|id] [--harness claude|codex|cursor|opencode|agy] [--transcript path] [--mode messages|full] [--dry-run]",
         "Extract strictly the coding-agent conversation slice that generated a patchset (with harness version and per-reply model metadata), redact common secrets, and attach it for review. Also available inline via --attach-conversation on gs create / gs modify or by default via gs config set attach_conversation true."
+      ],
+      [
+        "gs cs detach-conversation [changeset] [--patchset n|id]",
+        "Remove the attached coding-agent conversation from a patchset (defaults to the current patchset)."
       ],
       ["gs cs approve | abandon | handoff", "Approve a patchset, abandon a draft, or hand off authorship."],
       ["gs cs collaborators [list|add|rm]", "Inspect or manage collaborators on an open changeset."],

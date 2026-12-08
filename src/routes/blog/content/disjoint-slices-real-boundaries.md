@@ -135,7 +135,7 @@ Next, using `gitslice:home` (`/gitslice`) as the private maintainer umbrella, we
 
 ### Step 3: Codify narrow slices with file-backed manifests
 
-With `core`, `vfs`, and `client` consumed as real released Go modules—and `contracts`/`server` decoupled from `client` (including moving `edgefetch` into `contracts/edgefetch` and replacing concrete `*clientcache.ObjectCache` fields in `contracts` with narrow interfaces and callbacks)—our narrow product slices in `/gitslice/.gitslice/slices/*.yaml` (documented in [Config Reference](/doc/config)) shrink to just three directories each:
+With `core`, `vfs`, and `client` consumed as real released Go modules—and `contracts`/`server` decoupled from `client` (including moving server-only `edgefetch` into `server/internal/edgefetch` and replacing concrete `*clientcache.ObjectCache` fields in `contracts` with narrow interfaces and callbacks)—our narrow product slices in `/gitslice/.gitslice/slices/*.yaml` (documented in [Config Reference](/doc/config)) shrink to just three directories each:
 
 ```yaml title=/gitslice/.gitslice/slices/cli.yaml
 version: 1

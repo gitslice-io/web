@@ -208,7 +208,7 @@ defaults:
   timeout: 20m
   cache: ["/cache/go-build"]
   build:
-    dockerfile: ci/Dockerfile
+    dockerfile: .gitslice/Dockerfile
     context: "."
     inputs: [go.mod, go.sum]
 services:
