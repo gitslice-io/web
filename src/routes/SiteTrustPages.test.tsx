@@ -65,7 +65,25 @@ describe("Institutional trust & legal pages", () => {
     expect(screen.getByText(/Will free accounts lose access/)).toBeInTheDocument();
   });
 
-  it("renders ChangelogPage with dated milestones, CLI releases, and native Gitslice releases link", () => {
+  it("renders ChangelogPage with dated milestones, CLI releases, and native Gitslice releases link", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        releases: [
+          {
+            tagName: "v0.4.99",
+            commitId: "sha256:fedcba9876543210",
+            title: "gs v0.4.99",
+            body: "Live native CLI release\n\n- cli: served straight from ReleaseService (fedcba987654)",
+            publishedAt: "2026-12-09T01:00:00Z",
+            draft: false,
+            prerelease: false
+          }
+        ]
+      })
+    });
+    vi.stubGlobal("fetch", fetchMock);
     render(<ChangelogPage />);
     expect(screen.getByRole("heading", { level: 1, name: "What we've shipped" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "CLI Releases" })).toBeInTheDocument();
@@ -75,6 +93,11 @@ describe("Institutional trust & legal pages", () => {
       "href",
       "/releases"
     );
+    await waitFor(() => {
+      expect(screen.getByRole("link", { name: "gs v0.4.99" })).toHaveAttribute("href", "/releases/tag/v0.4.99");
+    });
+    expect(screen.getByText("Live native CLI release")).toBeInTheDocument();
+    expect(screen.getByText("cli: served straight from ReleaseService (fedcba987654)")).toBeInTheDocument();
   });
 
   it("renders StatusPage and probes same-origin /api/status", async () => {

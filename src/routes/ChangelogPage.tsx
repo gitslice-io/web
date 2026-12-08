@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 
+import { getPublicRuntimeConfig } from "../lib/runtimeConfig";
 import cliReleasesData from "./cliReleases.json";
 import {
   RELEASES_URL,
@@ -15,9 +17,79 @@ interface CliReleaseEntry {
   items: string[];
 }
 
-const cliReleases: CliReleaseEntry[] = Array.isArray(cliReleasesData.releases)
+interface NativeReleasePayload {
+  tagName?: string;
+  tag_name?: string;
+  commitId?: string;
+  commit_id?: string;
+  title?: string;
+  body?: string;
+  draft?: boolean;
+  prerelease?: boolean;
+  publishedAt?: string;
+  published_at?: string;
+  createdAt?: string;
+  created_at?: string;
+}
+
+const historicalCliReleases: CliReleaseEntry[] = Array.isArray(cliReleasesData.releases)
   ? cliReleasesData.releases
   : [];
+
+const PLAIN_SEMVER = /^v(\d+)\.(\d+)\.(\d+)$/;
+
+function compareSemverDesc(a: string, b: string): number {
+  const ma = PLAIN_SEMVER.exec(a.trim());
+  const mb = PLAIN_SEMVER.exec(b.trim());
+  if (ma && mb) {
+    for (let i = 1; i <= 3; i++) {
+      const diff = Number(mb[i]) - Number(ma[i]);
+      if (diff !== 0) return diff;
+    }
+    return 0;
+  }
+  return b.localeCompare(a);
+}
+
+function parseNativeRelease(rel: NativeReleasePayload): CliReleaseEntry | null {
+  if (!rel || rel.draft || rel.prerelease) {
+    return null;
+  }
+  const tag = String(rel.tagName ?? rel.tag_name ?? "").trim();
+  if (!PLAIN_SEMVER.test(tag)) {
+    return null;
+  }
+  const rawDate = String(rel.publishedAt ?? rel.published_at ?? rel.createdAt ?? rel.created_at ?? "").trim();
+  const date = rawDate.length >= 10 ? rawDate.slice(0, 10) : "";
+  const rawCommit = String(rel.commitId ?? rel.commit_id ?? "").trim().replace(/^sha256:/, "");
+  const commit = rawCommit ? rawCommit.slice(0, 12) : undefined;
+  const body = String(rel.body ?? "").trim();
+  const summaryParts: string[] = [];
+  const items: string[] = [];
+  for (const rawLine of body.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (line.startsWith("- ") || line.startsWith("* ")) {
+      const item = line.slice(2).trim();
+      if (item) items.push(item);
+    } else if (items.length === 0) {
+      summaryParts.push(line);
+    }
+  }
+  const summary = summaryParts.join(" ").trim() || String(rel.title ?? "").trim() || `CLI release ${tag}`;
+  return { tag, date, commit, summary, items };
+}
+
+function mergeCliReleases(live: CliReleaseEntry[], historical: CliReleaseEntry[]): CliReleaseEntry[] {
+  const byTag = new Map<string, CliReleaseEntry>();
+  for (const entry of historical) {
+    if (entry?.tag) byTag.set(entry.tag, entry);
+  }
+  for (const entry of live) {
+    if (entry?.tag) byTag.set(entry.tag, entry);
+  }
+  return Array.from(byTag.values()).sort((a, b) => compareSemverDesc(a.tag, b.tag));
+}
 
 interface ChangelogEntry {
   date: string;
@@ -145,6 +217,49 @@ const entries: ChangelogEntry[] = [
 ];
 
 export function ChangelogPage() {
+  const [cliReleases, setCliReleases] = useState<CliReleaseEntry[]>(historicalCliReleases);
+
+  useEffect(() => {
+    if (typeof fetch !== "function") {
+      return;
+    }
+    const { apiBaseUrl } = getPublicRuntimeConfig();
+    const controller = new AbortController();
+    let cancelled = false;
+    void fetch(`${apiBaseUrl}/gitslice.core.v1.ReleaseService/ListReleases`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        slice: { account: "gitslice", slice: "cli" },
+        includeDrafts: false,
+        limit: 50
+      }),
+      signal: controller.signal
+    })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as { releases?: unknown };
+      })
+      .then((data) => {
+        if (cancelled || !data || !Array.isArray(data.releases)) {
+          return;
+        }
+        const live = (data.releases as NativeReleasePayload[])
+          .map(parseNativeRelease)
+          .filter((entry): entry is CliReleaseEntry => entry !== null);
+        if (live.length > 0) {
+          setCliReleases(mergeCliReleases(live, historicalCliReleases));
+        }
+      })
+      .catch(() => {
+        // Keep frozen historical CLI releases if the API is unreachable.
+      });
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, []);
+
   return (
     <article className="mx-auto w-full max-w-4xl pb-16">
       <SitePageHeader
