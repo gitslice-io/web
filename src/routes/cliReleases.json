@@ -1,6 +1,27 @@
 {
   "releases": [
     {
+      "tag": "v0.4.46",
+      "date": "2026-12-08",
+      "commit": "9a5843083179",
+      "summary": "Automated CLI release including 13 changes since v0.4.45.",
+      "items": [
+        "server: add inline code review threads, Issues with Fixes #N auto-close, Releases, and CI artifact downloads (9a5843083179)",
+        "Harden Diff and Blame against OOM under concurrent load (a66a8706f376)",
+        "server: populate timestamps, check summaries, and approval readiness in ListChangesets (edcb1dcb3a22)",
+        "Speed up first-time BlameFile loading across server, VFS, and web (f264455b3df5)",
+        "cli,ci: isolate local container CI in CoW snapshots, delegate via runner Unix socket, and trust local CI (0bebbeb1527a)",
+        "fix(server,cli): drain derived LRU loads on shutdown, unblock stacked modify --sync, and deflake fs upload log check (ff6269fb4b70)",
+        "cli: prompt for attach_conversation default on gs upgrade (dfa4e39afaa5)",
+        "server: respect check config for local vs hosted CI on base commit changes (db7bdf234b6e)",
+        "server: cap runLogCompaction work within lease TTL budget (9ce685582c92)",
+        "refactor(service): introduce server/service/internal/svckit and extract isolated server/service/feedback domain (a0b39c156453)",
+        "refactor(merge): split proto/codesearch hunk enrichment into contracts/mergehunks so contracts/merge is pure (093a7d732de6)",
+        "server: offload blame snapshots, patchset JSONB, and automation blobs to object store and prune SQL queues (594effda9a21)",
+        "refactor(boundaries): move CLI-only contracts/workspace to cli/internal/workspace and contracts/edgefetch to server/internal/edgefetch (5260b3abdef8)"
+      ]
+    },
+    {
       "tag": "v0.4.45",
       "date": "2026-12-07",
       "commit": "0e1c7f453752",
