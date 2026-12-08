@@ -28,7 +28,8 @@ export function shouldShowExitCode(run: CheckRun) {
   const status = normalizeCheckStatus(run.status);
   return (
     typeof run.exitCode === "number" &&
-    (status === "passed" || status === "failed" || status === "errored")
+    run.exitCode !== 0 &&
+    (status === "failed" || status === "errored")
   );
 }
 

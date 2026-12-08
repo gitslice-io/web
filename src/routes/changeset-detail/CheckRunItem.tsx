@@ -18,6 +18,7 @@ import {
 
 interface CheckRunItemProps {
   api: ApiClient;
+  insideAutomation?: boolean;
   nested?: boolean;
   onRerun: (runId: string) => void;
   onToggle: (runId: string) => void;
@@ -28,6 +29,7 @@ interface CheckRunItemProps {
 
 export function CheckRunItem({
   api,
+  insideAutomation = false,
   nested = false,
   onRerun,
   onToggle,
@@ -40,12 +42,13 @@ export function CheckRunItem({
   const canRerun = Boolean(runId && isTerminalCheckStatus(run.status));
   const offlineDaemonMessage = queuedOfflineDaemonMessage(run);
   const detailsHref = safeDetailsUrl(run.detailsUrl);
+  const showProvenance = !insideAutomation || isUserUploaded;
 
   return (
     <div
       className={cn(
         nested
-          ? "rounded-md border border-slate-200/80 dark:border-zinc-800 bg-slate-50/70 dark:bg-zinc-950/60"
+          ? "py-2 first:pt-1 last:pb-0"
           : undefined,
         selected && !nested && "bg-slate-50 dark:bg-zinc-950"
       )}
@@ -53,7 +56,7 @@ export function CheckRunItem({
       <div
         className={cn(
           "grid grid-cols-1 gap-2 transition md:grid-cols-[minmax(0,1fr)_auto]",
-          nested ? "px-3 py-2.5" : "px-3 py-3 md:px-5"
+          nested ? "px-1" : "px-3 py-3 md:px-5"
         )}
       >
         <button
@@ -69,7 +72,7 @@ export function CheckRunItem({
                 {run.checkName || "Unnamed check"}
               </span>
               <CheckStatusBadge status={run.status} />
-              <ProvenanceTag provenance={run.provenance} />
+              {showProvenance ? <ProvenanceTag provenance={run.provenance} /> : null}
               {run.daemonName ? (
                 <span
                   className="truncate text-xs text-slate-500 dark:text-zinc-400"
@@ -79,7 +82,7 @@ export function CheckRunItem({
                 </span>
               ) : null}
               {shouldShowExitCode(run) ? (
-                <span className="rounded bg-slate-100 dark:bg-zinc-800 px-1.5 py-0.5 font-mono text-xs text-slate-700 dark:text-zinc-300">
+                <span className="rounded bg-rose-50 dark:bg-rose-950/50 px-1.5 py-0.5 font-mono text-xs text-rose-700 dark:text-rose-300">
                   exit {run.exitCode}
                 </span>
               ) : null}

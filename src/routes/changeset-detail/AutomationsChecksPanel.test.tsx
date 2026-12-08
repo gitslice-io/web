@@ -315,8 +315,8 @@ describe("AutomationsChecksPanel", () => {
     expect(screen.getAllByText("User-uploaded").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Hosted CI")).toBeInTheDocument();
 
-    // Unlinked self check matching automationId is nested under its automation without duplication.
-    expect(screen.getAllByText("src/test")).toHaveLength(2);
+    // Unlinked self check matching automationId is merged into a single flat row without duplicating the name.
+    expect(screen.getAllByText("src/test")).toHaveLength(1);
 
     // Individual rerun button is clearly labeled "Run on Hosted CI".
     const runSingleButtons = screen.getAllByRole("button", { name: "Run on Hosted CI" });
@@ -331,5 +331,100 @@ describe("AutomationsChecksPanel", () => {
     expect(rerunCheck).toHaveBeenCalledWith({ runId: "chk_local_test" });
     expect(rerunCheck).toHaveBeenCalledWith({ runId: "chk_local_lint" });
     expect(rerunCheck).not.toHaveBeenCalledWith({ runId: "chk_old_local_build" });
+  });
+
+  it("merges 1-to-1 same-name automation+check into one flat row without duplicate title, status, rerun, or exit 0", async () => {
+    const rerunCheck = vi.fn().mockResolvedValue({ id: "chk_rerun" });
+    const rerunAutomationRun = vi.fn().mockResolvedValue({ id: "arun_rerun" });
+    apiMock.current = {
+      listAutomationRuns: vi.fn().mockResolvedValue({
+        runs: [
+          {
+            id: "arun_gh",
+            automationId: "src/github-ci",
+            status: "succeeded",
+            eventKind: "changeset.mirrored",
+            action: "bash",
+            patchsetId: "ps_1"
+          },
+          {
+            id: "arun_test",
+            automationId: "src/test",
+            status: "failed",
+            eventKind: "changeset.updated",
+            action: "bash",
+            patchsetId: "ps_1"
+          }
+        ]
+      }),
+      listCheckRuns: vi.fn().mockResolvedValue({
+        runs: [
+          {
+            id: "chk_gh",
+            checkName: "src/github-ci",
+            status: "passed",
+            provenance: "automation",
+            exitCode: 0,
+            summary: "GitHub Actions passed (6/6)",
+            detailsUrl: "https://github.com/gitslice/gitslice/actions/runs/1",
+            automationRunId: "arun_gh"
+          },
+          {
+            id: "chk_test",
+            checkName: "src/test",
+            status: "failed",
+            provenance: "ci",
+            daemonName: "t420",
+            exitCode: 2,
+            summary: "FAIL gitslice.io/gitslice/server/service",
+            automationRunId: "arun_test"
+          }
+        ]
+      }),
+      listAutomationRunLogs: vi.fn().mockResolvedValue({
+        logs: [{ seq: "1", chunk: "automation dispatch log\n" }]
+      }),
+      rerunCheck,
+      rerunAutomationRun,
+      streamCheckRun: vi.fn(async function* () {
+        yield { seq: "1", chunk: "test failure output\n" };
+      })
+    };
+
+    renderWithQuery(<AutomationsChecksPanel changesetId="cs_1" patchsetId="ps_1" />);
+
+    expect(await screen.findByText("src/github-ci")).toBeInTheDocument();
+
+    // 1-to-1 row renders name, status, and Rerun once, hides exit 0 and redundant AUTOMATION pill.
+    const ghRow = screen.getByText("src/github-ci").closest("li")!;
+    expect(within(ghRow).getAllByText("src/github-ci")).toHaveLength(1);
+    expect(within(ghRow).getByText("Passed")).toBeInTheDocument();
+    expect(within(ghRow).queryByText("Succeeded")).not.toBeInTheDocument();
+    expect(within(ghRow).queryByText("Automation")).not.toBeInTheDocument();
+    expect(within(ghRow).queryByText("exit 0")).not.toBeInTheDocument();
+    expect(within(ghRow).getAllByRole("button", { name: "Rerun" })).toHaveLength(1);
+    expect(within(ghRow).getByRole("link", { name: "Details" })).toHaveAttribute(
+      "href",
+      "https://github.com/gitslice/gitslice/actions/runs/1"
+    );
+
+    // Failed 1-to-1 daemon check shows non-zero exit code, inline runner name, and tabbed check/automation logs.
+    const testRow = screen.getByText("src/test").closest("li")!;
+    expect(within(testRow).getAllByText("src/test")).toHaveLength(1);
+    expect(within(testRow).getByText("Failed")).toBeInTheDocument();
+    expect(within(testRow).getByText("exit 2")).toBeInTheDocument();
+    expect(within(testRow).getByText("on t420")).toBeInTheDocument();
+
+    fireEvent.click(within(testRow).getByRole("button", { name: "View logs" }));
+    expect(await within(testRow).findByText(/test failure output/)).toBeInTheDocument();
+
+    fireEvent.click(within(testRow).getByRole("tab", { name: "Automation log" }));
+    expect(await within(testRow).findByText(/automation dispatch log/)).toBeInTheDocument();
+
+    fireEvent.click(within(ghRow).getByRole("button", { name: "Rerun" }));
+    await waitFor(() => expect(rerunAutomationRun).toHaveBeenCalledWith({ runId: "arun_gh" }));
+
+    fireEvent.click(within(testRow).getByRole("button", { name: "Rerun" }));
+    await waitFor(() => expect(rerunCheck).toHaveBeenCalledWith({ runId: "chk_test" }));
   });
 });
