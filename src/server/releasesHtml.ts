@@ -49,10 +49,11 @@ export function renderReleaseTagPageHtml(
   assets: Array<{ name: string; sha: string }>,
   notes: ReleaseNotes | null
 ): string {
+  const escapedTag = escapeHtml(tag);
   const rows = assets
     .map(
       (a) =>
-        `<tr><th scope="row"><a class="asset" href="/releases/download/${tag}/${a.name}">${a.name}</a></th><td><code class="sha">${a.sha}</code></td></tr>`
+        `<tr><th scope="row"><a class="asset" href="/releases/download/${escapedTag}/${escapeHtml(a.name)}">${escapeHtml(a.name)}</a></th><td><code class="sha">${escapeHtml(a.sha)}</code></td></tr>`
     )
     .join("");
   const notesSection = renderNotesSection(tag, notes);

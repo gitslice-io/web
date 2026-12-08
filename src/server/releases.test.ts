@@ -329,4 +329,17 @@ describe("releaseResponse", () => {
     const noFallback = await releaseResponse(new Request("https://gitslice.io/releases/latest"), null, opts);
     expect(noFallback?.status).toBe(503);
   });
+
+  it("escapes HTML metacharacters in asset checksums on the tag page", async () => {
+    const r2 = bucket({
+      "releases/v0.9.9/checksums.txt": "<img/src=x/onerror=alert(1)>  gs_linux_amd64.tar.gz\n"
+    });
+    const res = await releaseResponse(new Request("https://gitslice.io/releases/tag/v0.9.9"), r2, {
+      apiBaseUrl: ""
+    });
+    expect(res?.status).toBe(200);
+    const html = await res!.text();
+    expect(html).not.toContain("<img/src=x/onerror=alert(1)>");
+    expect(html).toContain("&lt;img/src=x/onerror=alert(1)&gt;");
+  });
 });

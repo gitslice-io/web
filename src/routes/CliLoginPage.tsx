@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
-import { CLI_LOGIN_SEARCH_STORAGE_KEY } from "../auth/cliLogin";
+import { buildCliCallbackRedirectUrl, CLI_LOGIN_SEARCH_STORAGE_KEY, safeCliCallbackUrl } from "../auth/cliLogin";
 import { AuthFrame } from "../components/AuthFrame";
 import { Button } from "../components/ui/Button";
 
@@ -33,6 +33,8 @@ export function CliLoginPage() {
   const params = useMemo(() => new URLSearchParams(searchStr), [searchStr]);
   const code = params.get("code") ?? "";
   const callbackUrl = params.get("callback_url");
+  const safeCallbackUrl = safeCliCallbackUrl(callbackUrl);
+  const invalidCallbackUrl = Boolean(!code && callbackUrl && !safeCallbackUrl);
   const state = params.get("state") ?? "";
   const isHumanSession =
     isLoaded && isSignedIn && (authKind === "clerk" || authKind === "oidc");
@@ -71,7 +73,7 @@ export function CliLoginPage() {
   }, [code, completeCliLogin, isHumanSession]);
 
   useEffect(() => {
-    if (!isHumanSession || code || !callbackUrl) {
+    if (!isHumanSession || code || !safeCallbackUrl) {
       return;
     }
 
@@ -90,9 +92,10 @@ export function CliLoginPage() {
         if (!isMountedRef.current) {
           return;
         }
-        const redirectUrl = `${callbackUrl}?state=${encodeURIComponent(
-          state
-        )}&token=${encodeURIComponent(token)}`;
+        const redirectUrl = buildCliCallbackRedirectUrl(safeCallbackUrl ?? "", state, token);
+        if (!redirectUrl) {
+          throw new Error("Invalid CLI callback URL.");
+        }
         window.location.replace(redirectUrl);
       } catch (caught) {
         if (isMountedRef.current) {
@@ -102,15 +105,15 @@ export function CliLoginPage() {
     }
 
     void authorizeCli();
-  }, [callbackUrl, code, isHumanSession, state]);
+  }, [code, isHumanSession, safeCallbackUrl, state]);
 
   useEffect(() => {
-    if (!isLoaded || isSignedIn) {
+    if (!isLoaded || isSignedIn || invalidCallbackUrl) {
       return;
     }
     sessionStorage.setItem(CLI_LOGIN_SEARCH_STORAGE_KEY, window.location.search);
     void navigate({ replace: true, to: "/login" });
-  }, [isLoaded, isSignedIn, navigate]);
+  }, [invalidCallbackUrl, isLoaded, isSignedIn, navigate]);
 
   if (!isLoaded) {
     return (
@@ -143,6 +146,16 @@ export function CliLoginPage() {
             Sign out of agent session
           </Button>
         </div>
+      </AuthFrame>
+    );
+  }
+
+  if (invalidCallbackUrl) {
+    return (
+      <AuthFrame title="Authorizing CLI">
+        <p className="text-sm text-red-700">
+          Invalid callback URL: only local HTTP loopback callbacks (127.0.0.1, localhost, [::1]) are allowed.
+        </p>
       </AuthFrame>
     );
   }
