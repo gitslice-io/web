@@ -16,7 +16,6 @@ import {
 } from "../components/slices/SlicePageParts";
 import { MarkdownViewer } from "../components/source/MarkdownViewer";
 import { Button } from "../components/ui/Button";
-import { CopyButton } from "../components/ui/CopyButton";
 import { Input } from "../components/ui/Input";
 import { cn } from "../lib/cn";
 import { downloadApiFile, formatFileSize, resolveApiUrl } from "../lib/downloads";
@@ -155,7 +154,6 @@ export function SliceReleasesPage() {
     [releases]
   );
   const sliceCrumbs = sliceBreadcrumbItems(sliceRef, viewerAccounts);
-  const gitCloneCommand = `git clone ${resolveApiUrl(`/git/${account}/${slice}.git`)}`;
 
   return (
     <section className="mx-auto w-full max-w-[100rem]">
@@ -258,17 +256,6 @@ export function SliceReleasesPage() {
               : "Tags are lightweight version pointers to a slice commit."}
           </p>
         </div>
-      </div>
-
-      {/* Native Git remote discovery hint */}
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-xs text-slate-600 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="font-medium text-zinc-800 dark:text-zinc-200">Git remote:</span>
-          <code className="truncate font-mono text-[11px] text-slate-700 dark:text-zinc-300">
-            {gitCloneCommand}
-          </code>
-        </div>
-        <CopyButton value={gitCloneCommand} />
       </div>
 
       {view === "releases" ? (

@@ -64,7 +64,7 @@ afterEach(() => {
 });
 
 describe("SliceReleasesPage", () => {
-  it("shows releases, Latest badge, downloadable assets with SHA-256, decluttered header, and git clone hint", async () => {
+  it("shows releases, Latest badge, downloadable assets with SHA-256, and decluttered header without git clone hint", async () => {
     api.getSlice.mockResolvedValue({
       id: "sl_1",
       ref: { account: "gitslice", slice: "gitslice" },
@@ -103,7 +103,7 @@ describe("SliceReleasesPage", () => {
     expect(screen.getByText("Latest")).toBeInTheDocument();
     expect(screen.getByText("gs-linux-amd64.tar.gz")).toBeInTheDocument();
     expect(screen.getByText("1.00 MB")).toBeInTheDocument();
-    expect(screen.getByText(/git clone .*\/git\/gitslice\/gitslice\.git/)).toBeInTheDocument();
+    expect(screen.queryByText(/git clone/i)).toBeNull();
     expect(screen.getByText(/Releases package release notes and binary assets/i)).toBeInTheDocument();
 
     // Header declutter: breadcrumb avoids repeating Releases while keeping accessible h1.
