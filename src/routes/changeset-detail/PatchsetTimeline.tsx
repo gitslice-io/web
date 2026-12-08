@@ -13,6 +13,7 @@ import {
   type TimelineHandle,
   type TimelineStep
 } from "../../lib/patchsets";
+import { Select } from "../../components/ui/Select";
 
 export interface PatchsetCompareChange {
   from?: string;
@@ -168,9 +169,10 @@ export function PatchsetTimeline({
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex min-w-[9.5rem] flex-1 flex-col gap-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
           <span>From (start)</span>
-          <select
+          <Select
             aria-label="Diff base"
-            className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs font-medium text-zinc-900 shadow-xs transition focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            className="w-full"
+            size="sm"
             onChange={(event) => applyFromStep(event.target.value)}
             value={effectiveFromId}
           >
@@ -179,7 +181,7 @@ export function PatchsetTimeline({
                 {formatOptionLabel(step, currentPatchsetId)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
         <span
@@ -191,9 +193,10 @@ export function PatchsetTimeline({
 
         <label className="flex min-w-[9.5rem] flex-1 flex-col gap-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
           <span>To (end)</span>
-          <select
+          <Select
             aria-label="Target patchset"
-            className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs font-medium text-zinc-900 shadow-xs transition focus:border-sky-500 focus:outline-none focus:ring-2 focus:ring-sky-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+            className="w-full"
+            size="sm"
             onChange={(event) => applyToStep(event.target.value)}
             value={effectiveToId}
           >
@@ -202,7 +205,7 @@ export function PatchsetTimeline({
                 {formatOptionLabel(step, currentPatchsetId)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
         {isCustomRange ? (

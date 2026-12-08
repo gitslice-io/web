@@ -5,7 +5,9 @@ import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { PageHeader } from "../PageHeader";
+import { Select } from "./Select";
 import { SelectMenu, type SelectMenuOption } from "./SelectMenu";
+import { chooseSelectOption } from "./selectMenuTestUtils";
 
 type Status = "open" | "closed" | "all";
 
@@ -113,6 +115,54 @@ describe("SelectMenu", () => {
     expect(stacked).toHaveLength(OPTIONS.length);
     expect(Array.from(stacked).filter((node) => !node.classList.contains("invisible"))).toHaveLength(1);
     expect(trigger).toHaveTextContent("Open3");
+  });
+});
+
+describe("Select (option-children API)", () => {
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("renders SelectMenu from <option> children and calls onChange with a native-shaped event", () => {
+    const onChange = vi.fn((event: { target: { value: string } }) => event.target.value);
+    const { container } = render(
+      <form>
+        <label>
+          Role
+          <Select name="role" onChange={onChange} value="reader">
+            <>
+              <option value="reader">reader</option>
+              {["writer", "admin"].map((role) => (
+                <option key={role} value={role}>
+                  {role} — can {role === "admin" ? "manage" : "write"}
+                </option>
+              ))}
+            </>
+            <option disabled value="owner">
+              owner
+            </option>
+          </Select>
+        </label>
+      </form>
+    );
+    expect(container.querySelector("select")).toBeNull();
+    const trigger = screen.getByRole("combobox", { name: /Role/ });
+    expect(trigger).toHaveAttribute("data-value", "reader");
+    expect(container.querySelector<HTMLInputElement>('input[type="hidden"][name="role"]')?.value).toBe("reader");
+
+    fireEvent.click(trigger);
+    expect(screen.getAllByRole("option").map((option) => option.getAttribute("data-value"))).toEqual([
+      "reader",
+      "writer",
+      "admin",
+      "owner"
+    ]);
+    expect(screen.getByRole("option", { name: "admin — can manage" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "owner" })).toHaveAttribute("aria-disabled", "true");
+
+    chooseSelectOption(trigger, "admin");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.results[0]?.value).toBe("admin");
   });
 });
 

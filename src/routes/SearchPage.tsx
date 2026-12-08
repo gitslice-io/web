@@ -13,6 +13,7 @@ import { formatSliceRef, parseSliceRef, sliceBreadcrumbItems, toSliceRouteParams
 import { codeSearchQuery } from "../queries/search";
 import { useSelection } from "../state/selection";
 import type { SearchPageSearch } from "./searchSchemas";
+import { Select } from "../components/ui/Select";
 
 interface FileMatchGroup {
   path: string;
@@ -344,8 +345,8 @@ export function SearchPage() {
                   ) : null}
                 </div>
               ) : isSignedIn && accountOptions.length > 0 ? (
-                <select
-                  className="min-h-9 w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-base text-zinc-900 focus:border-zinc-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/15 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 sm:text-sm"
+                <Select
+                  className="w-full"
                   id={scopeId}
                   name="account"
                   onChange={(event) => {
@@ -361,7 +362,7 @@ export function SearchPage() {
                       @{acct}
                     </option>
                   ))}
-                </select>
+                </Select>
               ) : (
                 <input
                   autoCapitalize="none"

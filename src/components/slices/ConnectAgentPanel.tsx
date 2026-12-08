@@ -9,6 +9,7 @@ import { agentInvitesKey, agentInvitesQuery } from "../../queries/auth";
 import { Button } from "../ui/Button";
 import { CopyButton } from "../ui/CopyButton";
 import { SlicePanel, getErrorMessage } from "./SlicePageParts";
+import { Select } from "../ui/Select";
 
 type SnippetTab = "prompt" | "cli" | "mcp";
 
@@ -109,9 +110,8 @@ export function ConnectAgentPanel({
           {sliceLabel ? (
             <label className="grid gap-1 text-xs font-medium text-slate-700 dark:text-zinc-300">
               <span>Slice role</span>
-              <select
+              <Select
                 aria-label="Slice role"
-                className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
                 onChange={(e) => setRole(e.target.value)}
                 value={role}
               >
@@ -120,7 +120,7 @@ export function ConnectAgentPanel({
                     {r}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           ) : null}
 
@@ -138,9 +138,8 @@ export function ConnectAgentPanel({
 
           <label className="grid gap-1 text-xs font-medium text-slate-700 dark:text-zinc-300">
             <span>Expires in</span>
-            <select
+            <Select
               aria-label="Invite expiration"
-              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50"
               onChange={(e) => setExpiresInSeconds(Number(e.target.value))}
               value={expiresInSeconds}
             >
@@ -149,7 +148,7 @@ export function ConnectAgentPanel({
                   {opt.label}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
 
           <Button disabled={createMutation.isPending} type="submit" variant="primary">

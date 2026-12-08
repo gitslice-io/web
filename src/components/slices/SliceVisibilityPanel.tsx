@@ -17,6 +17,7 @@ import {
   SlicePanel,
   getErrorMessage
 } from "./SlicePageParts";
+import { Select } from "../ui/Select";
 
 /**
  * Control-plane visibility & identity panel for Slice Settings.
@@ -144,9 +145,8 @@ export function SliceVisibilityPanel({
                 <label className="sr-only" htmlFor="slice-visibility-select">
                   Visibility
                 </label>
-                <select
+                <Select
                   aria-label="Visibility"
-                  className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
                   disabled={updateMutation.isPending}
                   id="slice-visibility-select"
                   onChange={(event) => {
@@ -160,7 +160,7 @@ export function SliceVisibilityPanel({
                       {option}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <button
                   className="rounded-md bg-zinc-950 px-3.5 py-1.5 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:disabled:bg-zinc-700 dark:disabled:text-zinc-400"
                   disabled={updateMutation.isPending || !isDirty}

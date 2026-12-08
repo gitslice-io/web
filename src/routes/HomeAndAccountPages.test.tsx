@@ -19,6 +19,7 @@ import {
   routerMock,
   selectionMock
 } from "./slicePagesTestHelpers";
+import { chooseSelectOption } from "../components/ui/selectMenuTestUtils";
 
 vi.mock("../api/useApi", async () => {
   const { apiMock } = await import("./slicePagesTestHelpers");
@@ -361,10 +362,10 @@ describe("home, account, and organization route pages", () => {
         .filter((name) => ["home", "botparley", "rental-price"].includes(name ?? ""));
     expect(names()).toEqual(["botparley", "rental-price"]);
 
-    fireEvent.change(screen.getByLabelText("Sort"), { target: { value: "newest" } });
+    chooseSelectOption(screen.getByLabelText("Sort"), "newest");
     await waitFor(() => expect(names()).toEqual(["rental-price", "botparley"]));
     expect(api.listSlices).toHaveBeenCalledWith(expect.objectContaining({ account: "sunny", sort: "newest" }));
-    fireEvent.change(screen.getByLabelText("Sort"), { target: { value: "active" } });
+    chooseSelectOption(screen.getByLabelText("Sort"), "active");
     await waitFor(() => expect(names()).toEqual(["botparley", "rental-price"]));
     expect(api.listSlices).toHaveBeenCalledWith(expect.objectContaining({ account: "sunny", sort: "active" }));
     expect(window.localStorage.getItem("gitslice.sliceSort")).toBe("active");
@@ -501,7 +502,7 @@ describe("home, account, and organization route pages", () => {
     expect(await within(people).findByText("gitslice-mirror")).toBeInTheDocument();
     expect(screen.getByText(/Organization · you are an owner/)).toBeInTheDocument();
 
-    fireEvent.change(within(people).getByLabelText("Role of gitslice-mirror"), { target: { value: "reader" } });
+    chooseSelectOption(within(people).getByLabelText("Role of gitslice-mirror"), "reader");
     await waitFor(() =>
       expect(api.setAccountMember).toHaveBeenCalledWith({ account: "gitslice", role: "reader", username: "gitslice-mirror" })
     );

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Patchset } from "../../api/types";
 import { PatchsetComparePanel } from "./PatchsetComparePanel";
+import { chooseSelectOption } from "../../components/ui/selectMenuTestUtils";
 
 function rebasedPatchsets(): Patchset[] {
   return [
@@ -79,16 +80,16 @@ describe("PatchsetComparePanel and rebase checkpoints", () => {
     ).toHaveAttribute("data-step-kind", "rebase-patchset");
 
     // Visible From/To dropdowns allow comparing original base -> latest change.
-    const fromSelect = screen.getByLabelText("Diff base") as HTMLSelectElement;
-    const toSelect = screen.getByLabelText("Target patchset") as HTMLSelectElement;
-    expect(fromSelect.value).toBe("base:ps_2");
-    expect(toSelect.value).toBe("ps_3");
+    const fromSelect = screen.getByLabelText("Diff base");
+    const toSelect = screen.getByLabelText("Target patchset");
+    expect(fromSelect).toHaveAttribute("data-value", "base:ps_2");
+    expect(toSelect).toHaveAttribute("data-value", "ps_3");
 
-    fireEvent.change(fromSelect, { target: { value: "base:ps_1" } });
+    chooseSelectOption(fromSelect, "base:ps_1");
     expect(onCompareChange).toHaveBeenLastCalledWith({ from: "base:ps_1" });
 
     // Compare against the rebase base checkpoint itself (e.g. Base 1 -> Rebase base 2).
-    fireEvent.change(toSelect, { target: { value: "base:ps_2" } });
+    chooseSelectOption(toSelect, "base:ps_2");
     expect(onCompareChange).toHaveBeenLastCalledWith({ from: "", to: "base:ps_2" });
 
     // Timeline click target toggle lets users click any patchset dot as Start (From).

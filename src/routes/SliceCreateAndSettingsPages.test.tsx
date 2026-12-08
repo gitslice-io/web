@@ -19,6 +19,7 @@ import {
   routerMock,
   selectionMock
 } from "./slicePagesTestHelpers";
+import { chooseSelectOption } from "../components/ui/selectMenuTestUtils";
 
 vi.mock("../api/useApi", async () => {
   const { apiMock } = await import("./slicePagesTestHelpers");
@@ -71,9 +72,13 @@ describe("slice creation and settings route pages", () => {
     renderSliceRoute(<SliceCreatePage />);
     await flushAsync();
     const select = screen.getByRole("combobox");
-    expect(select).toHaveValue("gitslice");
+    expect(select).toHaveAttribute("data-value", "gitslice");
     // Only accounts you own or administer are offered.
-    expect(within(select).getAllByRole("option").map((o) => o.getAttribute("value"))).toEqual(["nic", "gitslice"]);
+    fireEvent.click(select);
+    expect(within(screen.getByRole("listbox")).getAllByRole("option").map((o) => o.getAttribute("data-value"))).toEqual([
+      "nic",
+      "gitslice"
+    ]);
   });
 
   it("renders the slice settings page", async () => {
@@ -138,7 +143,7 @@ describe("slice creation and settings route pages", () => {
     );
 
     // Visibility can still be updated via the control plane.
-    fireEvent.change(screen.getByLabelText("Visibility"), { target: { value: "public" } });
+    chooseSelectOption(screen.getByLabelText("Visibility"), "public");
     fireEvent.click(screen.getByRole("button", { name: "Save visibility" }));
     await waitFor(() =>
       expect(api.updateSliceDefinition).toHaveBeenCalledWith({

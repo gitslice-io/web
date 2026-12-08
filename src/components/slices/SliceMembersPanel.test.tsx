@@ -20,6 +20,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 import { SliceMembersPanel } from "./SliceMembersPanel";
+import { chooseSelectOption } from "../ui/selectMenuTestUtils";
 
 const slice = { account: "alice-agent", slice: "project" };
 
@@ -53,14 +54,14 @@ describe("SliceMembersPanel", () => {
     expect(screen.getByText("group")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Username"), { target: { value: "carol" } });
-    fireEvent.change(screen.getByLabelText("Role"), { target: { value: "contributor" } });
+    chooseSelectOption(screen.getByLabelText("Role"), "contributor");
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
     await waitFor(() => expect(api.setSliceMember).toHaveBeenCalledWith({ role: "contributor", slice, username: "carol" }));
 
-    fireEvent.change(screen.getByLabelText("Role of bob-agent"), { target: { value: "admin" } });
+    chooseSelectOption(screen.getByLabelText("Role of bob-agent"), "admin");
     await waitFor(() => expect(api.setSliceMember).toHaveBeenLastCalledWith({ role: "admin", slice, username: "bob-agent" }));
 
-    fireEvent.change(screen.getByLabelText("Role of @acme/qa"), { target: { value: "writer" } });
+    chooseSelectOption(screen.getByLabelText("Role of @acme/qa"), "writer");
     await waitFor(() => expect(api.setSliceMember).toHaveBeenLastCalledWith({ role: "writer", slice, username: "@acme/qa" }));
 
     fireEvent.click(screen.getAllByRole("button", { name: "Remove" })[0]);

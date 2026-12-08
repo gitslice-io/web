@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ApiClient } from "../../api/useApi";
 import { FolderPolicyDrawer } from "./FolderPolicyDrawer";
+import { chooseSelectOption } from "../../components/ui/selectMenuTestUtils";
 
 const apiMock = vi.hoisted(() => ({ current: {} as ApiClient }));
 
@@ -186,7 +187,7 @@ describe("FolderPolicyDrawer", () => {
     expect(submitBtn).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText(/version/i), { target: { value: "v1.4.2" } });
-    fireEvent.change(screen.getByLabelText(/region/i), { target: { value: "europe-west1" } });
+    chooseSelectOption(screen.getByLabelText(/region/i), "europe-west1");
     fireEvent.click(screen.getByLabelText(/dry_run/i));
     fireEvent.click(screen.getByLabelText("Deploy billing to staging?"));
     expect(submitBtn).toBeEnabled();

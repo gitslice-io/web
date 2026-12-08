@@ -13,6 +13,7 @@ import {
   resetChangesetTestHooks,
   routerMock
 } from "./changesetDetailTestHelpers";
+import { chooseSelectOption } from "../components/ui/selectMenuTestUtils";
 
 vi.mock("../api/useApi", async () => {
   const { apiMock } = await import("./changesetDetailTestHelpers");
@@ -111,9 +112,7 @@ describe("changeset detail diff controls and lazy fetching", () => {
     expect(screen.getAllByText("Patchset 1").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Patchset 2").length).toBeGreaterThan(0);
 
-    fireEvent.change(screen.getByLabelText("Diff base"), {
-      target: { value: "ps_child_1" }
-    });
+    chooseSelectOption(screen.getByLabelText("Diff base"), "ps_child_1");
 
     await waitFor(() =>
       expect(api.diffChangeset).toHaveBeenLastCalledWith(

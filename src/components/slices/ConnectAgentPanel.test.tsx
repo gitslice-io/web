@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ConnectAgentPanel } from "./ConnectAgentPanel";
+import { chooseSelectOption } from "../ui/selectMenuTestUtils";
 
 const apiMock = vi.hoisted(() => ({
   current: {} as Record<string, unknown>
@@ -55,7 +56,7 @@ describe("ConnectAgentPanel", () => {
 
     renderPanel({ account: "acme", slice: "api" });
 
-    fireEvent.change(screen.getByLabelText("Slice role"), { target: { value: "writer" } });
+    chooseSelectOption(screen.getByLabelText("Slice role"), "writer");
     fireEvent.change(screen.getByLabelText("Suggested username"), {
       target: { value: "triage-bot" }
     });

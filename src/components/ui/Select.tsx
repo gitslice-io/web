@@ -1,42 +1,131 @@
-import { forwardRef, type SelectHTMLAttributes } from "react";
+import {
+  Children,
+  Fragment,
+  isValidElement,
+  type ChangeEvent,
+  type ReactElement,
+  type ReactNode
+} from "react";
 
-import { cn } from "../../lib/cn";
+import { SelectMenu, type SelectMenuOption, type SelectMenuSize } from "./SelectMenu";
 
-export type SelectSize = "sm" | "md";
+export type SelectSize = SelectMenuSize;
 
-const SIZE_CLASSES: Record<SelectSize, string> = {
-  sm: "h-8 px-2 text-xs",
-  md: "h-9 px-3 text-sm"
-};
-
-export interface SelectClassOptions {
+export interface SelectProps {
+  /** `<option value=...>` children, optionally wrapped in fragments or arrays. */
+  children?: ReactNode;
+  value?: string | number;
+  /**
+   * Receives a native-select-shaped event (`event.target.value`) so existing
+   * handlers keep working unchanged.
+   */
+  onChange?: (event: ChangeEvent<HTMLSelectElement>) => void;
   size?: SelectSize;
   className?: string;
+  disabled?: boolean;
+  id?: string;
+  name?: string;
+  title?: string;
+  /** Accepted for API parity; a SelectMenu always holds one of its options. */
+  required?: boolean;
+  align?: "left" | "right";
+  "aria-label"?: string;
+  "aria-labelledby"?: string;
 }
 
-export function selectClassName({
+// Select keeps the familiar <select>/<option> authoring API but renders the
+// styled, accessible SelectMenu dropdown instead of the browser's native one,
+// so every dropdown in the app looks and behaves the same on every platform.
+export function Select({
+  children,
+  value,
+  onChange,
   size = "md",
-  className
-}: SelectClassOptions = {}): string {
-  return cn(
-    "min-w-0 rounded-md border border-slate-300 bg-white text-zinc-950 outline-none transition focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 disabled:bg-slate-50 disabled:text-slate-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:focus:ring-zinc-700 dark:disabled:bg-zinc-950",
-    SIZE_CLASSES[size],
-    className
+  className,
+  disabled,
+  id,
+  name,
+  title,
+  align,
+  "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy
+}: SelectProps) {
+  const options = optionsFromChildren(children);
+  const current = value === undefined || value === null ? "" : String(value);
+
+  return (
+    <SelectMenu
+      align={align}
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
+      className={className}
+      disabled={disabled}
+      id={id}
+      name={name}
+      onChange={(next) => onChange?.(selectChangeEvent(next, name))}
+      options={options}
+      size={size}
+      title={title}
+      value={current}
+    />
   );
 }
 
-export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "size"> {
-  size?: SelectSize;
+type OptionElement = ReactElement<{
+  value?: string | number;
+  disabled?: boolean;
+  children?: ReactNode;
+}>;
+
+export function optionsFromChildren(children: ReactNode): SelectMenuOption[] {
+  const options: SelectMenuOption[] = [];
+  const visit = (node: ReactNode) => {
+    Children.forEach(node, (child) => {
+      if (!isValidElement(child)) {
+        return;
+      }
+      if (child.type === Fragment) {
+        visit((child as ReactElement<{ children?: ReactNode }>).props.children);
+        return;
+      }
+      if (child.type === "option") {
+        const { value, disabled, children: label } = (child as OptionElement).props;
+        const text = textOf(label);
+        options.push({
+          value: value === undefined ? text : String(value),
+          label: text,
+          disabled: Boolean(disabled)
+        });
+      }
+    });
+  };
+  visit(children);
+  return options;
 }
 
-export const Select = forwardRef<HTMLSelectElement, SelectProps>(
-  ({ size = "md", className, ...props }, ref) => (
-    <select
-      className={selectClassName({ size, className })}
-      ref={ref}
-      {...props}
-    />
-  )
-);
+function textOf(node: ReactNode): string {
+  if (node === null || node === undefined || typeof node === "boolean") {
+    return "";
+  }
+  if (typeof node === "string" || typeof node === "number") {
+    return String(node);
+  }
+  if (Array.isArray(node)) {
+    return node.map(textOf).join("");
+  }
+  if (isValidElement(node)) {
+    return textOf((node as ReactElement<{ children?: ReactNode }>).props.children);
+  }
+  return "";
+}
 
-Select.displayName = "Select";
+function selectChangeEvent(value: string, name?: string): ChangeEvent<HTMLSelectElement> {
+  const target = { value, name: name ?? "" } as unknown as HTMLSelectElement;
+  return {
+    target,
+    currentTarget: target,
+    type: "change",
+    preventDefault() {},
+    stopPropagation() {}
+  } as unknown as ChangeEvent<HTMLSelectElement>;
+}

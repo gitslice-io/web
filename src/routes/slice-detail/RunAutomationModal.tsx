@@ -3,6 +3,7 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import type { AutomationDefinition } from "../../api/types";
 import { Button } from "../../components/ui/Button";
 import { ModalDialog } from "../../components/ui/ModalDialog";
+import { Select } from "../../components/ui/Select";
 
 export interface RunAutomationModalProps {
   automation: AutomationDefinition;
@@ -209,9 +210,10 @@ export function RunAutomationModal({
                             <p className="text-[11px] text-slate-500 dark:text-zinc-400">{spec.description}</p>
                           ) : null}
                           {spec.type === "choice" ? (
-                            <select
-                              className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-zinc-950 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
+                            <Select
+                              className="w-full"
                               id={inputId}
+                              size="sm"
                               onChange={(e) => setValues((prev) => ({ ...prev, [name]: e.target.value }))}
                               required={Boolean(spec.required)}
                               value={value}
@@ -221,7 +223,7 @@ export function RunAutomationModal({
                                   {opt}
                                 </option>
                               ))}
-                            </select>
+                            </Select>
                           ) : (
                             <input
                               className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-zinc-950 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"

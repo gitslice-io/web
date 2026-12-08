@@ -17,6 +17,7 @@ import type { Changeset, DiffChangesetResponse } from "../api/types";
 import type { ApiClient } from "../api/useApi";
 import { ChangesetDetailPage } from "./ChangesetDetailPage";
 import { validateChangesetDetailSearch } from "./searchSchemas";
+import { chooseSelectOption } from "../components/ui/selectMenuTestUtils";
 
 const { apiRef, diffViewerMountCount } = vi.hoisted(() => ({
   apiRef: { current: null as ApiClient | null },
@@ -208,9 +209,7 @@ describe("ChangesetDetailPage patchset switching without page refresh", () => {
 
     // Open patchset panel and switch From to Base (85fd311) (base:ps_1).
     fireEvent.click(screen.getByRole("button", { name: /Rebase base \(0684177\)\s*→/i }));
-    fireEvent.change(screen.getByLabelText("Diff base"), {
-      target: { value: "base:ps_1" }
-    });
+    chooseSelectOption(screen.getByLabelText("Diff base"), "base:ps_1");
 
     // While the new diff is pending, the previous diff stays visible (no skeleton)
     // and DiffViewer stays mounted in place.

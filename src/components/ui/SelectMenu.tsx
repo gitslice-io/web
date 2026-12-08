@@ -31,7 +31,14 @@ const TRIGGER_SIZE_CLASSES: Record<SelectMenuSize, string> = {
 };
 
 export interface SelectMenuProps<T extends string> {
-  "aria-label": string;
+  /** Accessible name; optional when the trigger sits inside a <label>. */
+  "aria-label"?: string;
+  "aria-labelledby"?: string;
+  /** Renders a hidden input so the value submits with a surrounding <form>. */
+  name?: string;
+  /** Text shown when no option matches value. */
+  placeholder?: string;
+  title?: string;
   value: T;
   options: readonly SelectMenuOption<T>[];
   onChange(value: T): void;
@@ -52,6 +59,10 @@ export interface SelectMenuProps<T extends string> {
 // when the selection or a count changes — neighbouring controls stay put.
 export function SelectMenu<T extends string>({
   "aria-label": ariaLabel,
+  "aria-labelledby": ariaLabelledBy,
+  name,
+  placeholder = "Select…",
+  title,
   value,
   options,
   onChange,
@@ -283,8 +294,9 @@ export function SelectMenu<T extends string>({
         aria-expanded={open}
         aria-haspopup="listbox"
         aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
         className={cn(
-          "group inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-between rounded-md border border-slate-300 bg-white font-medium text-zinc-950 shadow-xs outline-none transition",
+          "group inline-flex min-w-0 cursor-pointer items-center justify-between rounded-md border border-slate-300 bg-white font-medium text-zinc-950 shadow-xs outline-none transition",
           "hover:border-slate-400 hover:bg-slate-50 focus-visible:border-zinc-500 focus-visible:ring-2 focus-visible:ring-zinc-200",
           "disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500",
           "dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:hover:border-zinc-600 dark:hover:bg-zinc-800/70 dark:focus-visible:ring-zinc-700 dark:disabled:bg-zinc-950",
@@ -299,9 +311,10 @@ export function SelectMenu<T extends string>({
         onKeyDown={onTriggerKeyDown}
         ref={triggerRef}
         role="combobox"
+        title={title}
         type="button"
       >
-        <span className="grid min-w-0 text-left">
+        <span className="grid min-w-0 grid-cols-[minmax(0,1fr)] text-left">
           {options.map((option) => (
             <span
               aria-hidden={option.value !== selected?.value ? true : undefined}
@@ -316,18 +329,22 @@ export function SelectMenu<T extends string>({
             </span>
           ))}
           {!selected ? (
-            <span className="col-start-1 row-start-1 truncate text-slate-400 dark:text-zinc-500">Select…</span>
+            <span className="col-start-1 row-start-1 truncate font-normal text-slate-400 dark:text-zinc-500">
+              {placeholder}
+            </span>
           ) : null}
         </span>
         <ChevronIcon open={open} />
       </button>
+      {name ? <input name={name} type="hidden" value={value} /> : null}
       {open
         ? createPortal(
             <ul
               aria-activedescendant={activeIndex >= 0 ? optionId(activeIndex) : undefined}
               aria-label={ariaLabel}
+              aria-labelledby={ariaLabel ? undefined : ariaLabelledBy ?? baseId}
               className={cn(
-                "fixed z-[100] max-h-72 max-w-[calc(100vw-1rem)] overflow-y-auto p-1 outline-none",
+                "fixed z-[100] max-h-72 w-max max-w-[min(28rem,calc(100vw-1rem))] overflow-y-auto p-1 outline-none",
                 POPOVER_SURFACE_CLASS
               )}
               id={listboxId}
@@ -355,6 +372,7 @@ export function SelectMenu<T extends string>({
                       isSelected && "font-semibold text-zinc-950 dark:text-zinc-50",
                       option.disabled && "cursor-not-allowed opacity-50"
                     )}
+                    data-value={option.value}
                     id={optionId(index)}
                     key={option.value}
                     onClick={() => commit(index)}
@@ -368,8 +386,8 @@ export function SelectMenu<T extends string>({
                   >
                     <CheckIcon visible={isSelected} />
                     <span className="min-w-0 flex-1">
-                      <span className="flex items-center justify-between gap-3 whitespace-nowrap">
-                        <span className="truncate">{option.label}</span>
+                      <span className="flex items-start justify-between gap-3">
+                        <span className="min-w-0 break-words">{option.label}</span>
                         {option.count !== undefined ? <CountPill count={option.count} /> : null}
                       </span>
                       {option.description ? (

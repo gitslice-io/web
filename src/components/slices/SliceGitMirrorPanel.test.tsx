@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RpcError } from "../../api/rpcError";
 import { SliceGitMirrorPanel } from "./SliceGitMirrorPanel";
+import { chooseSelectOption } from "../ui/selectMenuTestUtils";
 
 const api = vi.hoisted(() => ({
   getSliceGitMirror: vi.fn(),
@@ -49,8 +50,10 @@ describe("SliceGitMirrorPanel", () => {
 
     const url = await screen.findByLabelText("Repository URL");
     fireEvent.change(url, { target: { value: "https://github.com/acme/app.git" } });
-    await screen.findAllByRole("option", { name: "GITHUB_MIRROR_TOKEN" });
-    fireEvent.change(screen.getByLabelText("Token secret"), { target: { value: "GITHUB_MIRROR_TOKEN" } });
+    // Options render once the dropdown is open; wait for the secrets to load into it.
+    fireEvent.click(screen.getByLabelText("Token secret"));
+    await screen.findByRole("option", { name: "GITHUB_MIRROR_TOKEN" });
+    chooseSelectOption(screen.getByLabelText("Token secret"), "GITHUB_MIRROR_TOKEN");
     api.getSliceGitMirror.mockResolvedValue(saved);
     fireEvent.click(screen.getByRole("button", { name: "Start mirroring" }));
 
@@ -196,11 +199,13 @@ describe("SliceGitMirrorPanel", () => {
     api.setSliceGitMirror.mockResolvedValue(saved);
     renderPanel();
 
-    fireEvent.change(await screen.findByLabelText("Sync direction"), { target: { value: "follow" } });
+    chooseSelectOption(await screen.findByLabelText("Sync direction"), "follow");
     fireEvent.change(screen.getByLabelText("Repository URL"), { target: { value: "https://github.com/acme/app.git" } });
-    await screen.findAllByRole("option", { name: "GITHUB_MIRROR_TOKEN" });
-    fireEvent.change(screen.getByLabelText("Token secret"), { target: { value: "GITHUB_MIRROR_TOKEN" } });
-    fireEvent.change(screen.getByLabelText("GitHub webhook secret (optional)"), { target: { value: "DEPLOY_KEY" } });
+    // Options render once the dropdown is open; wait for the secrets to load into it.
+    fireEvent.click(screen.getByLabelText("Token secret"));
+    await screen.findByRole("option", { name: "GITHUB_MIRROR_TOKEN" });
+    chooseSelectOption(screen.getByLabelText("Token secret"), "GITHUB_MIRROR_TOKEN");
+    chooseSelectOption(screen.getByLabelText("GitHub webhook secret (optional)"), "DEPLOY_KEY");
     fireEvent.change(screen.getByLabelText("Poll interval (seconds)"), { target: { value: "30" } });
 
     api.getSliceGitMirror.mockResolvedValue(saved);
@@ -269,7 +274,7 @@ describe("SliceGitMirrorPanel", () => {
     expect(openPRCheckbox).not.toBeChecked();
     fireEvent.click(openPRCheckbox);
 
-    fireEvent.change(screen.getByLabelText("PR author identity"), { target: { value: "controller" } });
+    chooseSelectOption(screen.getByLabelText("PR author identity"), "controller");
     fireEvent.click(screen.getByLabelText(/Require linked GitHub identity/i));
 
     api.getSliceGitMirror.mockResolvedValue({ ...updated, prIdentity: "controller", requireUserIdentity: true });

@@ -22,6 +22,7 @@ import { accountSlicesKeyPrefix } from "../queries/accounts";
 import { pathExistsKeyPrefix, pathSuggestKeyPrefix } from "../queries/repository";
 import { globalRefKey, slicesKeyPrefix } from "../queries/slices";
 import { useSelection } from "../state/selection";
+import { Select } from "../components/ui/Select";
 
 export function SliceCreatePage() {
   const { authKind } = useAppAuth();
@@ -148,8 +149,8 @@ export function SliceCreatePage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="grid gap-2 text-sm font-medium text-zinc-950 dark:text-zinc-50">
               Account
-              <select
-                className="h-10 min-w-0 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 font-mono text-sm text-zinc-950 dark:text-zinc-50 outline-none"
+              <Select
+                className="h-10 w-full font-mono"
                 disabled={selection.isLoading || isBusy || eligible.length === 0}
                 onChange={(event) => setPicked(event.target.value)}
                 value={account}
@@ -160,7 +161,7 @@ export function SliceCreatePage() {
                     {m.account} ({authKind === "agent" && m.kind === "personal" ? "agent" : kindLabel(m.kind).toLowerCase()})
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
 
             <label className="grid gap-2 text-sm font-medium text-zinc-950 dark:text-zinc-50">

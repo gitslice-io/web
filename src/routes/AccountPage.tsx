@@ -34,6 +34,7 @@ import { GitHubIdentityPanel } from "./account/GitHubIdentityPanel";
 import { ProfileEditor } from "./account/ProfileEditor";
 import { YourAccounts } from "./account/YourAccounts";
 import type { AccountSearch, AccountTab } from "./searchSchemas";
+import { Select } from "../components/ui/Select";
 
 // An account's page, personal or organization: its slices that the visitor can
 // open, and for account members, tabbed sections for agents, CI runners, and
@@ -182,8 +183,9 @@ export function AccountPage() {
         </div>
         <label className="flex shrink-0 items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400">
           Sort
-          <select
-            className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs font-medium text-zinc-950 outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:focus:ring-zinc-700"
+          <Select
+            align="right"
+            size="sm"
             onChange={(event) => {
               if (isSliceSort(event.target.value)) {
                 setSort(event.target.value);
@@ -197,7 +199,7 @@ export function AccountPage() {
                 {option.label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
       {slicesQuery.isPending ? (
