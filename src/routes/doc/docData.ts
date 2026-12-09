@@ -19,6 +19,7 @@ export interface DocSectionMeta {
   groupId: DocGroupId;
   groupTitle: string;
   id: DocSection;
+  seoTitle?: string;
   title: string;
   toc: DocTocItem[];
 }
@@ -79,8 +80,9 @@ export const docNavGroups: DocNavGroup[] = [
         groupId: "get-started",
         groupTitle: "Get started",
         title: "vs. Git",
+        seoTitle: "Git Worktree vs. Shared-Storage Workspace (Gitslice vs. Git)",
         description:
-          "How Gitslice compares to Git and git worktree for parallel agents, stacked changes, large repos, and scoped access — including when to stick with plain Git.",
+          "Git worktree vs. Gitslice shared-storage workspaces for parallel coding agents, stacked changes, monorepos, and scoped access — including benchmarks and when plain Git is simpler.",
         toc: [
           { id: "the-shift", title: "Why Git hurts at agent scale" },
           { id: "comparison", title: "Side-by-side comparison" },

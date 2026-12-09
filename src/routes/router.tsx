@@ -138,7 +138,7 @@ const docRoute = createRoute({
   path: "doc",
   head: () => {
     const meta = getDocSectionMeta("start");
-    return staticPageHead(`${meta.title} · Docs`, meta.description, docPath(meta.id));
+    return staticPageHead(`${meta.seoTitle ?? meta.title} · Docs`, meta.description, docPath(meta.id));
   },
   component: lazyPages.DocPage
 });
@@ -148,7 +148,7 @@ const docSectionRoute = createRoute({
   head: ({ params }) => {
     const section = normalizeSection(params.section);
     const meta = getDocSectionMeta(section);
-    return staticPageHead(`${meta.title} · Docs`, meta.description, docPath(section));
+    return staticPageHead(`${meta.seoTitle ?? meta.title} · Docs`, meta.description, docPath(section));
   },
   component: lazyPages.DocPage
 });
