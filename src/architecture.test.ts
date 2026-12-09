@@ -132,12 +132,14 @@ describe("web architecture boundaries", () => {
 
   it("prevents cross-imports between sibling route feature directories", () => {
     const featureDirs = new Set([
+      "account",
       "changeset-detail",
       "changesets-list",
       "slice-detail",
       "doc",
       "blog",
       "landing",
+      "reader",
       "site"
     ]);
     const violations: string[] = [];
