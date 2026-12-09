@@ -8,6 +8,7 @@ export const AnalyticsEvents = {
   cliLoginCompleted: "cli_login_completed",
   installCmdCopied: "install_cmd_copied",
   docCtaClicked: "doc_cta_clicked",
+  mobileCtaClicked: "mobile_cta_clicked",
 } as const;
 
 export const AnalyticsProps = {

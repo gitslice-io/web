@@ -11,7 +11,8 @@ type AnalyticsPropName =
 export type WebAnalyticsEventName =
   | typeof AnalyticsEvents.sliceViewed
   | typeof AnalyticsEvents.installCmdCopied
-  | typeof AnalyticsEvents.docCtaClicked;
+  | typeof AnalyticsEvents.docCtaClicked
+  | typeof AnalyticsEvents.mobileCtaClicked;
 export type AnalyticsCaptureProperties = Partial<
   Record<AnalyticsPropName, string | number | boolean | null | undefined>
 >;
@@ -63,6 +64,7 @@ async function loadPostHog(): Promise<PostHogClient | undefined> {
         // accurate. PostHog captures $pageleave itself on unload/visibility.
         capture_pageview: false,
         capture_pageleave: true,
+        capture_exceptions: true,
         person_profiles: "identified_only",
       };
 

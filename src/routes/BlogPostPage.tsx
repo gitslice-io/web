@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, type MouseEvent } from "react";
 import { Link, useLoaderData, useParams } from "@tanstack/react-router";
 
+import { AnalyticsEvents, AnalyticsProps } from "../analytics/events";
+import { capture } from "../analytics/posthog";
 import { CopyButton } from "../components/ui/CopyButton";
 
 import { isDarkTheme, renderMermaid, svgDataUrl } from "../lib/diagram";
@@ -93,6 +95,8 @@ function copyText(text: string): Promise<void> {
   );
 }
 
+const INSTALL_COMMAND = "curl -fsSL https://gitslice.io/install.sh | sh";
+
 function onArticleClick(event: MouseEvent<HTMLDivElement>) {
   const button = (
     event.target as HTMLElement | null
@@ -101,8 +105,15 @@ function onArticleClick(event: MouseEvent<HTMLDivElement>) {
   if (!button || !code) {
     return;
   }
-  copyText(code.textContent ?? "").then(
+  const text = code.textContent ?? "";
+  copyText(text).then(
     () => {
+      if (text.includes("gitslice.io/install.sh")) {
+        capture(AnalyticsEvents.installCmdCopied, {
+          [AnalyticsProps.source]:
+            typeof window !== "undefined" ? window.location.pathname : "unknown",
+        });
+      }
       button.textContent = "Copied";
       window.setTimeout(() => (button.textContent = "Copy"), 1500);
     },
@@ -213,6 +224,70 @@ export function BlogPostPage() {
             </p>
           )}
         </div>
+
+        <aside
+          aria-label="Mobile quick actions"
+          className="mt-10 rounded-xl border border-slate-200 bg-slate-50/80 p-4 md:hidden dark:border-zinc-800 dark:bg-zinc-900/60"
+        >
+          <p className="text-sm font-medium text-zinc-950 dark:text-zinc-50">
+            Reading on mobile? Save Gitslice for desktop.
+          </p>
+          <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-zinc-400">
+            Copy the CLI install command for your terminal, star the repo, or jump into the quickstart guide.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <CopyButton
+              ariaLabel="Copy Gitslice CLI install command"
+              copiedLabel="Copied install cmd"
+              label="Copy install cmd"
+              size="sm"
+              value={() => {
+                const source = `/blogs/${post.slug}`;
+                capture(AnalyticsEvents.installCmdCopied, {
+                  [AnalyticsProps.source]: source,
+                });
+                capture(AnalyticsEvents.mobileCtaClicked, {
+                  [AnalyticsProps.source]: source,
+                  [AnalyticsProps.target]: "install_cmd",
+                });
+                return INSTALL_COMMAND;
+              }}
+              variant="primary"
+            />
+            <a
+              className="inline-flex min-h-8 items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-900 transition hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:hover:bg-zinc-800"
+              href="https://github.com/gitslice-io/gitslice"
+              onClick={() =>
+                capture(AnalyticsEvents.mobileCtaClicked, {
+                  [AnalyticsProps.source]: `/blogs/${post.slug}`,
+                  [AnalyticsProps.target]: "github",
+                })
+              }
+              rel="noopener noreferrer"
+              target="_blank"
+            >
+              Star on GitHub
+            </a>
+            <Link
+              className="inline-flex min-h-8 items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-900 transition hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:hover:bg-zinc-800"
+              onClick={() => {
+                const source = `/blogs/${post.slug}`;
+                capture(AnalyticsEvents.docCtaClicked, {
+                  [AnalyticsProps.source]: source,
+                  [AnalyticsProps.target]: "/doc/start",
+                });
+                capture(AnalyticsEvents.mobileCtaClicked, {
+                  [AnalyticsProps.source]: source,
+                  [AnalyticsProps.target]: "/doc/start",
+                });
+              }}
+              params={{ section: "start" }}
+              to="/doc/$section"
+            >
+              Quickstart docs
+            </Link>
+          </div>
+        </aside>
       </article>
     </section>
   );
