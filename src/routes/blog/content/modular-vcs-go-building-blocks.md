@@ -327,3 +327,8 @@ go get gitslice.io/gitslice/client/fusefs@latest   # optional FUSE mount adapter
 So whether you just raised $1.2 billion and need a VCS before your office chairs arrive, you are watching autonomous agents turn `.git/index.lock` into a battle royale, or you simply woke up today convinced you can beat Linus Torvalds before lunch: let us handle the boring, gnarly VCS plumbing, build the part that actually makes your product special, and go buy yourself a good coffee with the tokens you just saved.
 
 And if you would rather not build a VCS at all — and just want parallel landing, stacked changesets, server-enforced CI checks, lazy mounts, and live GitHub mirroring out of the box — start with the [Gitslice Quickstart](/doc/start) or read the [Concepts guide](/doc/concepts).
+
+**Further reading:**
+- [Semantic Symbol Navigation for Humans & Coding Agents — With Zero Tokens](/blogs/semantic-symbol-navigation) — 3-tier SCIP code intelligence (`<5 ms` lookups, draft diff-mapping, MCP `go_to_definition`/`symbol_hover`/`find_references`) in 6 lines of YAML.
+- [Disjoint Slices, Real Boundaries](/blogs/disjoint-slices-real-boundaries) — how we split Gitslice into 10 Go modules and 11+ slices under one source graph with `/gitslice/automations/forbid-deps`.
+- [Fail-Safe AST Merge Across 48 Languages](/blogs/ast-merge-for-coding-agents) — pure-Go (`CGO_ENABLED=0`) semistructured merge across server and CLI.
