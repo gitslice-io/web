@@ -1,0 +1,211 @@
+import { readerHref } from "../readerRoutes";
+import { clip, defaultOgImageUrl, firstParagraph, shortHash, type HeadMeta } from "./shared";
+
+export interface SliceSocial {
+  account: string;
+  slice: string;
+  description: string;
+  // The repository path open on the page, or "" for the slice itself.
+  path: string;
+  // The site's origin, such as https://gitslice.io; tags need absolute URLs.
+  origin: string;
+}
+
+export function sliceHead(social: SliceSocial): {
+  meta: HeadMeta[];
+  links: Array<{ rel: string; href: string }>;
+} {
+  const name = `${social.account}/${social.slice}`;
+  const description = clip(
+    social.description.trim() || `${name} on Gitslice: browse its files, history and changesets.`
+  );
+  const relativePath = social.path.replace(/^\/+/, "");
+  const title = relativePath
+    ? `${relativePath} · ${name} · Gitslice`
+    : social.description.trim()
+      ? `${name}: ${clip(social.description.trim(), 120)} · Gitslice`
+      : `${name} · Gitslice`;
+  const origin = social.origin.replace(/\/+$/, "");
+  const pagePath = `/slices/${encodeURIComponent(social.account)}/${encodeURIComponent(social.slice)}`;
+  const url = `${origin}${pagePath}${relativePath ? `?path=${encodeURIComponent(social.path)}` : ""}`;
+  // The version changes with what the card shows, so a site that cached the
+  // old image fetches the new one after the description changes.
+  const image = `${origin}/og/slices/${encodeURIComponent(social.account)}/${encodeURIComponent(social.slice)}.png?v=${shortHash(
+    `${name}\n${social.description}`
+  )}`;
+  const ogTitle = relativePath ? `${relativePath} · ${name}` : name;
+
+  return {
+    meta: [
+      { title },
+      { name: "description", content: description },
+      ...(relativePath ? [{ name: "robots", content: "noindex, follow" }] : []),
+      { property: "og:type", content: "website" },
+      { property: "og:site_name", content: "Gitslice" },
+      { property: "og:title", content: ogTitle },
+      { property: "og:description", content: description },
+      { property: "og:url", content: url },
+      { property: "og:image", content: image },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: `${name} on Gitslice` },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: ogTitle },
+      { name: "twitter:description", content: description },
+      { name: "twitter:image", content: image }
+    ],
+    links: [{ rel: "canonical", href: url }]
+  };
+}
+
+export interface ReaderSocial {
+  account: string;
+  slice: string;
+  description: string;
+  // The repository path requested in the URL, or "" for the slice root.
+  path: string;
+  // First heading extracted from a rendered Markdown document, if any.
+  documentTitle?: string;
+  // First paragraph extracted from a rendered Markdown document, if any.
+  documentSummary?: string;
+  // Pinned commit (?at=), if any.
+  at?: string;
+  origin: string;
+}
+
+// What a shared /read/... link shows: the document's own title and summary
+// when rendered from Markdown, falling back to the filename and slice
+// description.
+export function readerHead(social: ReaderSocial): {
+  meta: HeadMeta[];
+  links: Array<{ rel: string; href: string }>;
+} {
+  const name = `${social.account}/${social.slice}`;
+  const relativePath = social.path.replace(/^\/+/, "");
+  const basename = relativePath.split("/").filter(Boolean).pop() ?? "";
+  const docTitle = social.documentTitle?.trim() ?? "";
+  const heading = docTitle || basename || name;
+  const pageTitle =
+    heading === name ? `${name} · Gitslice` : `${clip(heading, 100)} · ${name} · Gitslice`;
+  const description = clip(
+    social.documentSummary?.trim() ||
+      social.description.trim() ||
+      (basename ? `${basename} from ${name} on Gitslice.` : `${name} on Gitslice.`)
+  );
+  const origin = social.origin.replace(/\/+$/, "");
+  const url = `${origin}${readerHref({ account: social.account, slice: social.slice }, social.path, social.at)}`;
+  const image = `${origin}/og/slices/${encodeURIComponent(social.account)}/${encodeURIComponent(social.slice)}.png?v=${shortHash(
+    `${name}\n${social.description}`
+  )}`;
+
+  const pinnedCommit = (social.at ?? "").trim();
+
+  return {
+    meta: [
+      { title: pageTitle },
+      { name: "description", content: description },
+      ...(pinnedCommit ? [{ name: "robots", content: "noindex, follow" }] : []),
+      { property: "og:type", content: "article" },
+      { property: "og:site_name", content: "Gitslice" },
+      { property: "og:title", content: clip(heading, 100) },
+      { property: "og:description", content: description },
+      { property: "og:url", content: url },
+      { property: "og:image", content: image },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: `${name} on Gitslice` },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: clip(heading, 100) },
+      { name: "twitter:description", content: description },
+      { name: "twitter:image", content: image }
+    ],
+    links: [{ rel: "canonical", href: url }]
+  };
+}
+
+export interface ChangesetSocial {
+  // The id in the changeset's link: /cs/{handle}.
+  handle: string;
+  title: string;
+  // Markdown; only its first paragraph is used.
+  description: string;
+  status: string;
+  author: string;
+  account: string;
+  slice: string;
+  // How many files the changeset changes; 0 when not known.
+  fileCount: number;
+  origin: string;
+}
+
+// What a shared changeset link shows: its title as the page title, and a
+// description that says what it is (status, author, slice, size) followed by
+// the start of its own description. The picture is the slice's card. A page
+// is only rendered with these for a viewer who can read the changeset, so a
+// private changeset's link shows none of it.
+export function changesetHead(social: ChangesetSocial): {
+  meta: HeadMeta[];
+  links: Array<{ rel: string; href: string }>;
+} {
+  const sliceName = social.account && social.slice ? `${social.account}/${social.slice}` : "";
+  const title = social.title.trim() || "Untitled changeset";
+  const status = statusWord(social.status);
+  const facts =
+    `${status} changeset ${social.handle}` +
+    (social.author ? ` by ${social.author}` : "") +
+    (sliceName ? ` in ${sliceName}` : "") +
+    (social.fileCount > 0 ? `, ${social.fileCount} ${social.fileCount === 1 ? "file" : "files"} changed` : "") +
+    ".";
+  const intro = firstParagraph(social.description);
+  const description = clip(intro ? `${facts} ${intro}` : facts);
+  const origin = social.origin.replace(/\/+$/, "");
+  const url = `${origin}/cs/${encodeURIComponent(social.handle)}`;
+  // The slice's card; the static default card when the changeset names no slice.
+  const image = sliceName
+    ? `${origin}/og/slices/${encodeURIComponent(social.account)}/${encodeURIComponent(social.slice)}.png`
+    : defaultOgImageUrl(origin);
+  const pageTitle = changesetPageTitle(title, social.account, social.slice);
+
+  return {
+    meta: [
+      { title: pageTitle },
+      { name: "description", content: description },
+      { property: "og:type", content: "article" },
+      { property: "og:site_name", content: "Gitslice" },
+      { property: "og:title", content: clip(title, 100) },
+      { property: "og:description", content: description },
+      { property: "og:url", content: url },
+      { property: "og:image", content: image },
+      { property: "og:image:width", content: "1200" },
+      { property: "og:image:height", content: "630" },
+      { property: "og:image:alt", content: `${sliceName || "Gitslice"} on Gitslice` },
+      { name: "twitter:card", content: "summary_large_image" },
+      { name: "twitter:title", content: clip(title, 100) },
+      { name: "twitter:description", content: description },
+      { name: "twitter:image", content: image }
+    ],
+    links: [{ rel: "canonical", href: url }]
+  };
+}
+
+// The page title of a changeset, for the tab and history: the same as the
+// head's. Used when the page learns of the changeset after it was routed.
+export function changesetPageTitle(title: string, account: string, slice: string): string {
+  const name = account && slice ? ` · ${account}/${slice}` : "";
+  return `${clip(title.trim() || "Untitled changeset", 100)}${name} · Gitslice`;
+}
+
+function statusWord(status: string): string {
+  switch (status.toLowerCase()) {
+    case "submitted":
+    case "merged":
+      return "Landed";
+    case "abandoned":
+      return "Abandoned";
+    case "open":
+    case "published":
+      return "Open";
+    default:
+      return "Draft";
+  }
+}
