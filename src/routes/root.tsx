@@ -161,6 +161,13 @@ export const rootRoute = createRootRouteWithContext<RouterContext>()({
         ...defaultSocialImageMeta()
       ],
       links: [
+        {
+          rel: "preload",
+          href: "/fonts/geist-latin-wght-normal.woff2",
+          as: "font",
+          type: "font/woff2",
+          crossOrigin: "anonymous"
+        },
         { rel: "stylesheet", href: appCss },
         ...(apiPreconnect ? [apiPreconnect] : []),
         ...clerkPreload,
