@@ -97,7 +97,16 @@ export function EditableFileView({
     setMode("view");
     setRenameError("");
     setDraft(displayedContent);
-  }, [displayedContent, selectedPath]);
+    // Only exit edit/rename mode when navigating to a different file; background
+    // refetches of the same file must not discard the user's in-progress draft.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedPath]);
+
+  useEffect(() => {
+    if (mode === "view") {
+      setDraft(displayedContent);
+    }
+  }, [displayedContent, mode]);
 
   function saveEdit() {
     if (!onStageEdit) {
@@ -132,8 +141,9 @@ export function EditableFileView({
 
   // The file's actions. Blame is here, not a button of its own; History and
   // Reader have buttons on a wider screen and items here on a phone, which
-  // leaves the path room beside the menu.
-  const canBlame = !isBinary && Boolean(sliceRef?.account && sliceRef?.slice && onSelectPath);
+  // leaves the path room beside the menu. Blame currently operates on the
+  // slice head, so omit it when viewing a pinned historical commit (?at=).
+  const canBlame = !at && !isBinary && Boolean(sliceRef?.account && sliceRef?.slice && onSelectPath);
   const sliceParams = toSliceRouteParams(sliceRef);
   const readerUrl = sliceParams ? readerHref(sliceParams, selectedPath, at) : "";
   const menuItems: ActionMenuItem[] = [

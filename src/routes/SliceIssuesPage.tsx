@@ -1,6 +1,6 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 import type { Issue } from "../api/types";
 import { useApi } from "../api/useApi";
@@ -71,6 +71,15 @@ export function SliceIssuesPage() {
   const [newAssignees, setNewAssignees] = useState("");
   const [formError, setFormError] = useState("");
 
+  useEffect(() => {
+    setComposerOpen(false);
+    setNewTitle("");
+    setNewBody("");
+    setNewLabels("");
+    setNewAssignees("");
+    setFormError("");
+  }, [account, slice]);
+
   // Filter choices live in the URL so navigating into an issue and back returns
   // to the same status/label/search view. Status and label changes push a
   // history entry; typing in the search input replaces the current entry.
@@ -82,6 +91,7 @@ export function SliceIssuesPage() {
       to: "/slices/$account/$slice/issues",
       params: { account, slice },
       replace,
+      resetScroll: false,
       search: (prev) => {
         const nextStatus = next.status ?? prev.status ?? "open";
         const nextLabel = next.label !== undefined ? next.label : (prev.label ?? "");
@@ -110,7 +120,10 @@ export function SliceIssuesPage() {
       query: searchText.trim()
     }),
     enabled: Boolean(isLoaded && account && slice),
-    placeholderData: keepPreviousData
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[1] === account && previousQuery?.queryKey[2] === slice
+        ? previousData
+        : undefined
   });
 
   const createMutation = useMutation({

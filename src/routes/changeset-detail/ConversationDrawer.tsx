@@ -327,12 +327,9 @@ export function ConversationDrawer({
         ) : (
           <ol className="space-y-4">
             {turnGroups.map((group) => {
-              const handleFocusFile = onFocusFile
-                ? (path: string) => {
-                    onClose();
-                    onFocusFile(path);
-                  }
-                : undefined;
+              // focusDiffFile atomically sets ?file= and clears ?conversation;
+              // calling onClose() first would trigger history.back() and race.
+              const handleFocusFile = onFocusFile;
 
               if (group.kind === "tool-batch") {
                 return (

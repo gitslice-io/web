@@ -19,15 +19,19 @@ export interface CheckLogBuffer {
   text: string;
   chunkCount: number;
   lastSeq: number;
+  contiguousSeq: number;
   seenSeqs: ReadonlySet<number>;
 }
+
+const EMPTY_SEEN_SEQS: ReadonlySet<number> = new Set<number>();
 
 export function createEmptyCheckLogBuffer(): CheckLogBuffer {
   return {
     text: "",
     chunkCount: 0,
     lastSeq: 0,
-    seenSeqs: new Set<number>()
+    contiguousSeq: 0,
+    seenSeqs: EMPTY_SEEN_SEQS
   };
 }
 
@@ -41,19 +45,40 @@ export function appendCheckLogChunk(
   if (nextLog.stream === "heartbeat" || (validSeq === undefined && !(nextLog.chunk ?? ""))) {
     return current;
   }
-  if (validSeq !== undefined && current.seenSeqs.has(validSeq)) {
+  if (
+    validSeq !== undefined &&
+    (validSeq <= current.contiguousSeq || current.seenSeqs.has(validSeq))
+  ) {
     return current;
   }
-  const nextSeen = new Set(current.seenSeqs);
+
+  let nextContiguous = current.contiguousSeq;
+  let nextSeen = current.seenSeqs;
   if (validSeq !== undefined) {
-    nextSeen.add(validSeq);
+    if (validSeq === nextContiguous + 1) {
+      nextContiguous = validSeq;
+      if (nextSeen.size > 0 && nextSeen.has(nextContiguous + 1)) {
+        const shrunk = new Set(nextSeen);
+        while (shrunk.has(nextContiguous + 1)) {
+          nextContiguous += 1;
+          shrunk.delete(nextContiguous);
+        }
+        nextSeen = shrunk.size > 0 ? shrunk : EMPTY_SEEN_SEQS;
+      }
+    } else {
+      const updated = new Set(nextSeen);
+      updated.add(validSeq);
+      nextSeen = updated;
+    }
   }
+
   const combined = current.text + (nextLog.chunk ?? "");
   const text = combined.length > maxChars ? combined.slice(combined.length - maxChars) : combined;
   return {
     text,
     chunkCount: current.chunkCount + 1,
     lastSeq: validSeq !== undefined ? Math.max(current.lastSeq, validSeq) : current.lastSeq,
+    contiguousSeq: nextContiguous,
     seenSeqs: nextSeen
   };
 }

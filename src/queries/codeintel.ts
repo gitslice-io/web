@@ -74,12 +74,13 @@ export function resolveSymbolQueryKey(params: ResolveSymbolParams) {
     params.symbolHint ?? "",
     params.changesetId ?? "",
     params.patchsetId ?? "",
-    params.rootTreeId ?? ""
+    params.rootTreeId ?? "",
+    params.referenceLimit ?? 100
   ] as const;
 }
 
-export function codeIntelIndexesQueryKey(ref: SliceRef | undefined, commitId = "") {
-  return ["codeIntel", "indexes", ...refParts(ref), commitId] as const;
+export function codeIntelIndexesQueryKey(ref: SliceRef | undefined, commitId = "", limit = 20) {
+  return ["codeIntel", "indexes", ...refParts(ref), commitId, limit] as const;
 }
 
 export function fileCodeIntelQuery(
@@ -161,7 +162,7 @@ export function listCodeIntelIndexesQuery(
   limit = 20
 ) {
   return queryOptions({
-    queryKey: codeIntelIndexesQueryKey(slice, commitId),
+    queryKey: codeIntelIndexesQueryKey(slice, commitId, limit),
     queryFn: async ({ signal }): Promise<CodeIntelIndex[]> => {
       if (typeof api.listCodeIntelIndexes !== "function" || !slice?.account || !slice?.slice) {
         return [];

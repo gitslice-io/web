@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
@@ -40,14 +40,26 @@ export function SliceIssueDetailPage() {
   const params = useParams({ from: "/publicApp/slices/$account/$slice/issues/$number" });
   const account = params.account ?? "";
   const slice = params.slice ?? "";
-  const issueNumber = Number(params.number ?? 0);
+  const rawNumber = params.number ?? "";
+  const issueNumber = /^\d+$/.test(rawNumber) ? Number(rawNumber) : Number.NaN;
+  const validIssueNumber = Number.isSafeInteger(issueNumber) && issueNumber > 0;
   const sliceRef = useMemo(() => ({ account, slice }), [account, slice]);
 
   const [commentBody, setCommentBody] = useState("");
   const [commentError, setCommentError] = useState("");
+  const [updateError, setUpdateError] = useState("");
   const [editingMeta, setEditingMeta] = useState(false);
   const [labelsInput, setLabelsInput] = useState("");
   const [assigneesInput, setAssigneesInput] = useState("");
+
+  useEffect(() => {
+    setCommentBody("");
+    setCommentError("");
+    setUpdateError("");
+    setEditingMeta(false);
+    setLabelsInput("");
+    setAssigneesInput("");
+  }, [account, slice, rawNumber]);
 
   const sliceQ = useQuery({
     ...sliceRefQuery(api, account, slice),
@@ -55,12 +67,12 @@ export function SliceIssueDetailPage() {
   });
   const slicePermissions = useSlicePermissions(sliceQ.data ?? sliceRef);
   const issueQ = useQuery({
-    ...issueDetailQuery(api, account, slice, issueNumber),
-    enabled: Boolean(isLoaded && account && slice && issueNumber > 0)
+    ...issueDetailQuery(api, account, slice, validIssueNumber ? issueNumber : 0),
+    enabled: Boolean(isLoaded && account && slice && validIssueNumber)
   });
   const commentsQ = useQuery({
-    ...issueCommentsQuery(api, account, slice, issueNumber),
-    enabled: Boolean(isLoaded && account && slice && issueNumber > 0)
+    ...issueCommentsQuery(api, account, slice, validIssueNumber ? issueNumber : 0),
+    enabled: Boolean(isLoaded && account && slice && validIssueNumber)
   });
 
   const invalidate = async () => {
@@ -103,7 +115,10 @@ export function SliceIssueDetailPage() {
         updateAssignees: patch.updateAssignees,
         assignees: patch.assignees
       }),
+    onMutate: () => setUpdateError(""),
+    onError: (err) => setUpdateError(getErrorMessage(err)),
     onSuccess: async () => {
+      setUpdateError("");
       setEditingMeta(false);
       await invalidate();
     }
@@ -129,6 +144,8 @@ export function SliceIssueDetailPage() {
     commentMutation.mutate();
   };
 
+  const issueNumberLabel = validIssueNumber ? `#${issueNumber}` : rawNumber || "#";
+
   return (
     <section className="mx-auto w-full max-w-[100rem]">
       <PageHeader
@@ -138,13 +155,13 @@ export function SliceIssueDetailPage() {
               { label: "Home", to: "/" },
               ...sliceCrumbs,
               { label: "Issues", to: "/slices/$account/$slice/issues", params: { account, slice } },
-              { label: `#${issueNumber}` }
+              { label: issueNumberLabel }
             ]}
           />
         }
         title={
           <h1 className="truncate text-base font-semibold tracking-normal text-zinc-950 dark:text-zinc-50 sm:text-lg">
-            {issue ? `${issue.title} #${issue.number}` : `Issue #${issueNumber}`}
+            {issue ? `${issue.title} #${issue.number}` : `Issue ${issueNumberLabel}`}
           </h1>
         }
       />
@@ -156,7 +173,11 @@ export function SliceIssueDetailPage() {
         slice={slice}
       />
 
-      {!isLoaded || issueQ.isPending ? (
+      {!validIssueNumber ? (
+        <SliceNotice title="Invalid issue number" tone="error">
+          Issue numbers must be positive integers.
+        </SliceNotice>
+      ) : !isLoaded || issueQ.isPending ? (
         <SliceLoadingBlock />
       ) : issueQ.isError || !issue ? (
         <SliceNotice title="Could not load issue" tone="error">
@@ -275,8 +296,10 @@ export function SliceIssueDetailPage() {
                   rows={3}
                   value={commentBody}
                 />
-                {commentError ? (
-                  <p className="mt-1.5 text-xs text-rose-700 dark:text-rose-300">{commentError}</p>
+                {commentError || updateError ? (
+                  <p className="mt-1.5 text-xs text-rose-700 dark:text-rose-300" role="alert">
+                    {commentError || updateError}
+                  </p>
                 ) : null}
                 <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
                   {canModifyIssue ? (
@@ -320,6 +343,7 @@ export function SliceIssueDetailPage() {
                     onClick={() => {
                       setLabelsInput((issue.labels ?? []).join(", "));
                       setAssigneesInput((issue.assignees ?? []).join(", "));
+                      setUpdateError("");
                       setEditingMeta(true);
                     }}
                     type="button"
@@ -351,9 +375,17 @@ export function SliceIssueDetailPage() {
                       value={assigneesInput}
                     />
                   </label>
+                  {updateError ? (
+                    <p className="text-xs text-rose-700 dark:text-rose-300" role="alert">
+                      {updateError}
+                    </p>
+                  ) : null}
                   <div className="flex justify-end gap-2 pt-1">
                     <Button
-                      onClick={() => setEditingMeta(false)}
+                      onClick={() => {
+                        setUpdateError("");
+                        setEditingMeta(false);
+                      }}
                       size="xs"
                       type="button"
                       variant="secondary"

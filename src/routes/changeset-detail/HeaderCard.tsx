@@ -324,6 +324,7 @@ export function HeaderCard({
                   isMergeableStatus(changeset.status)
                 }
                 canSubmit={allowSubmit}
+                key={changeset.id || ""}
                 mergePending={mergePending}
                 onAbandon={onAbandon}
                 onAbandonReasonChange={onAbandonReasonChange}

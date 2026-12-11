@@ -111,14 +111,17 @@ describe("SearchPage", () => {
     await waitFor(() => {
       expect(screen.getByRole("status")).toHaveTextContent("2 matches in 1 file");
     });
-    expect(searchCodeMock).toHaveBeenCalledWith({
-      query: "BuildShardedIndex",
-      slice: { account: "gitslice", slice: "gitslice" },
-      regex: false,
-      caseSensitive: false,
-      includeIgnored: false,
-      maxResults: 100
-    });
+    expect(searchCodeMock).toHaveBeenCalledWith(
+      {
+        query: "BuildShardedIndex",
+        slice: { account: "gitslice", slice: "gitslice" },
+        regex: false,
+        caseSensitive: false,
+        includeIgnored: false,
+        maxResults: 100
+      },
+      expect.any(AbortSignal)
+    );
 
     const lineLink = screen.getByRole("link", { name: /42/ });
     expect(lineLink).toHaveAttribute(

@@ -225,6 +225,14 @@ export function useDraftChangesetController({
 
     async function adoptDraft() {
       try {
+        if (
+          cancelled ||
+          sessionRef.current.generation !== generation ||
+          sessionRef.current.state.edits.length > 0 ||
+          sessionRef.current.state.changesetId !== ""
+        ) {
+          return;
+        }
         const listed = await api.listChangesets({
           authoringSlice: targetSlice,
           status: "draft",
@@ -235,7 +243,12 @@ export function useDraftChangesetController({
           (cs) => cs.author === authorUsername
         );
 
-        if (cancelled || sessionRef.current.generation !== generation) {
+        if (
+          cancelled ||
+          sessionRef.current.generation !== generation ||
+          sessionRef.current.state.edits.length > 0 ||
+          sessionRef.current.state.changesetId !== ""
+        ) {
           return;
         }
 
@@ -249,7 +262,12 @@ export function useDraftChangesetController({
           staleTime: 0
         });
 
-        if (cancelled || sessionRef.current.generation !== generation) {
+        if (
+          cancelled ||
+          sessionRef.current.generation !== generation ||
+          sessionRef.current.state.edits.length > 0 ||
+          sessionRef.current.state.changesetId !== ""
+        ) {
           return;
         }
 
@@ -266,7 +284,12 @@ export function useDraftChangesetController({
           edits: hydratedEdits
         });
       } catch (error) {
-        if (cancelled || sessionRef.current.generation !== generation) {
+        if (
+          cancelled ||
+          sessionRef.current.generation !== generation ||
+          sessionRef.current.state.edits.length > 0 ||
+          sessionRef.current.state.changesetId !== ""
+        ) {
           return;
         }
         dispatch({
@@ -276,7 +299,11 @@ export function useDraftChangesetController({
       }
     }
 
-    void adoptDraft();
+    const adoptRun = sessionRef.current.tail.then(
+      () => adoptDraft(),
+      () => adoptDraft()
+    );
+    sessionRef.current.tail = adoptRun.catch(() => undefined);
 
     return () => {
       cancelled = true;

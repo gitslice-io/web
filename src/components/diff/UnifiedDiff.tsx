@@ -61,10 +61,6 @@ export function UnifiedDiff({
     () => visibleUnifiedLines(file.lines),
     [file.lines]
   );
-  const segments = useMemo(
-    () => unifiedSegments(file.id, displayLines, revealed),
-    [file.id, displayLines, revealed]
-  );
   const [composer, setComposer] = useState<{
     defaultCode: string;
     line: number;
@@ -75,14 +71,58 @@ export function UnifiedDiff({
   const fileThreads = review?.threadsByPath?.get(canonicalPath) ?? [];
   const fileAnnotations = review?.annotationsByPath?.get(canonicalPath) ?? [];
 
+  const pinnedIndexes = useMemo(() => {
+    if (fileThreads.length === 0 && fileAnnotations.length === 0 && !composer) {
+      return undefined;
+    }
+    const threadKeys = new Set<string>();
+    for (const th of fileThreads) {
+      const side = th.side === "old" ? "old" : "new";
+      const anchorLine = th.endLine || th.startLine || 0;
+      if (anchorLine > 0) {
+        threadKeys.add(lineKey(side, anchorLine));
+      }
+    }
+    if (composer) {
+      threadKeys.add(lineKey(composer.side, composer.line));
+    }
+    const annotationLines = new Set<number>();
+    for (const ann of fileAnnotations) {
+      const lineNum = ann.endLine || ann.startLine || 0;
+      if (lineNum > 0) {
+        annotationLines.add(lineNum);
+      }
+    }
+    const pinned = new Set<number>();
+    displayLines.forEach((line, index) => {
+      const anchor = anchorForUnifiedLine(line);
+      if (anchor && threadKeys.has(lineKey(anchor.side, anchor.line))) {
+        pinned.add(index);
+      } else if (line.kind !== "del" && line.newNumber && annotationLines.has(line.newNumber)) {
+        pinned.add(index);
+      }
+    });
+    return pinned.size > 0 ? pinned : undefined;
+  }, [composer, displayLines, fileAnnotations, fileThreads]);
+
+  const segments = useMemo(
+    () => unifiedSegments(file.id, displayLines, revealed, pinnedIndexes),
+    [file.id, displayLines, revealed, pinnedIndexes]
+  );
+
   const { annotationsByLine, orphanThreads, threadsByLine } = useMemo(() => {
     const tMap = new Map<string, ReviewThread[]>();
     const aMap = new Map<number, CheckAnnotation[]>();
     const visibleKeys = new Set<string>();
-    for (const line of displayLines) {
-      const anchor = anchorForUnifiedLine(line);
-      if (anchor) {
-        visibleKeys.add(lineKey(anchor.side, anchor.line));
+    for (const segment of segments) {
+      if (segment.type !== "block") {
+        continue;
+      }
+      for (let index = segment.start; index <= segment.end; index += 1) {
+        const anchor = anchorForUnifiedLine(displayLines[index]);
+        if (anchor) {
+          visibleKeys.add(lineKey(anchor.side, anchor.line));
+        }
       }
     }
     const orphans: ReviewThread[] = [];
@@ -107,7 +147,7 @@ export function UnifiedDiff({
       }
     }
     return { threadsByLine: tMap, annotationsByLine: aMap, orphanThreads: orphans };
-  }, [displayLines, fileAnnotations, fileThreads]);
+  }, [displayLines, fileAnnotations, fileThreads, segments]);
 
   const canComment = Boolean(review?.canComment && review?.onCreateThread);
 

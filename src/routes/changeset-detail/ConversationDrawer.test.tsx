@@ -178,10 +178,13 @@ describe("ConversationDrawer", () => {
     );
 
     await waitFor(() =>
-      expect(getPatchsetConversation).toHaveBeenCalledWith({
-        changesetId: "cs_1",
-        patchsetId: "ps_1"
-      })
+      expect(getPatchsetConversation).toHaveBeenCalledWith(
+        {
+          changesetId: "cs_1",
+          patchsetId: "ps_1"
+        },
+        expect.any(AbortSignal)
+      )
     );
 
     expect(await screen.findByText("Add retry logic to handler.go")).toBeInTheDocument();
@@ -190,9 +193,10 @@ describe("ConversationDrawer", () => {
     expect(screen.getByText("Secrets redacted")).toBeInTheDocument();
     expect(screen.getByText("14.2k in · 640 out")).toBeInTheDocument();
 
-    // Clicking a touched file path closes the drawer and focuses the file in the diff.
+    // Clicking a touched file path delegates atomically to onFocusFile (which
+    // clears ?conversation and sets ?file= without racing history.back()).
     fireEvent.click(screen.getByRole("button", { name: "acme/app/handler.go" }));
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
     expect(onFocusFile).toHaveBeenCalledWith("/acme/app/handler.go");
 
     // Switching patchset tab delegates to onSelectPatchset.
@@ -312,7 +316,7 @@ describe("ConversationDrawer", () => {
     fireEvent.click(summaryText);
     expect(details).toHaveAttribute("open");
     fireEvent.click(screen.getByRole("button", { name: "acme/app/handler.go" }));
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
     expect(onFocusFile).toHaveBeenCalledWith("/acme/app/handler.go");
   });
 });

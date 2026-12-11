@@ -1,4 +1,4 @@
-import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 
@@ -60,8 +60,12 @@ export function ChangesetsPage() {
     // the first request (this public page renders before auth resolves). See
     // ChangesetDetailPage for the same reasoning.
     enabled: Boolean(isLoaded && account && slice),
-    // Keep the list on screen, dimmed, while another view of it loads.
-    placeholderData: keepPreviousData
+    // Keep the list on screen, dimmed, only when switching status/search within
+    // the same slice so navigating to another slice never flashes stale rows.
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[1] === account && previousQuery?.queryKey[2] === slice
+        ? previousData
+        : undefined
   });
 
   // The server's order: most recently updated first, page after page.
@@ -133,6 +137,7 @@ export function ChangesetsPage() {
   const setView = (next: { status?: StatusTab; q?: string }, replace: boolean) =>
     void navigate({
       replace,
+      resetScroll: false,
       search: (prev) => {
         const status = next.status ?? parseStatusTab(prev.status);
         const q = next.q ?? (prev.q ?? "");

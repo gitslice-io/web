@@ -78,11 +78,14 @@ export function SourceCodeIntelController({
   });
 
   useEffect(() => {
+    let active = true;
+    let jumpSeq = 0;
     directJumpRef.current = (clicked: ClickedCodeSymbol) => {
       if (!queryClient || !isLoaded) {
         onOpenPopover(clicked);
         return;
       }
+      const seq = ++jumpSeq;
       void queryClient
         .fetchQuery(
           resolveSymbolQuery(api, {
@@ -98,6 +101,9 @@ export function SourceCodeIntelController({
           })
         )
         .then((result) => {
+          if (!active || seq !== jumpSeq) {
+            return;
+          }
           const primary = result?.definitions?.[0];
           if (primary?.path) {
             onJumpToLocation(primary);
@@ -106,10 +112,14 @@ export function SourceCodeIntelController({
           onOpenPopover(clicked);
         })
         .catch(() => {
+          if (!active || seq !== jumpSeq) {
+            return;
+          }
           onOpenPopover(clicked);
         });
     };
     return () => {
+      active = false;
       directJumpRef.current = null;
     };
   }, [

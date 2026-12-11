@@ -87,6 +87,15 @@ export function SourceCodeViewer({
   // stays; with nothing to switch, the bar goes too.
   const foldedOnPhone = useMobileDetailsClass();
 
+  useEffect(() => {
+    setLocalBlame(false);
+    const hasLineHash =
+      typeof window !== "undefined" && /^#L\d+$/.test(window.location.hash);
+    if (!hasLineHash) {
+      setViewMode("preview");
+    }
+  }, [path]);
+
   const { jumpToLine, selectLine, selectedLine } = useLineHashSelection({
     numberedLineCount,
     path,

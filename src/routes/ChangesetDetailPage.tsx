@@ -338,6 +338,7 @@ export function ChangesetDetailPage() {
 
         <ReviewDiscussionPanel
           canComment={Boolean(isSignedIn)}
+          key={canonicalChangesetId || changesetId}
           onCreateGeneralThread={reviewState.handleCreateGeneralThread}
           onJumpToFile={urlState.focusDiffFile}
           onReplyThread={reviewState.handleReplyReviewThread}

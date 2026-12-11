@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
@@ -39,6 +39,11 @@ export function SliceReleasesPage() {
   const [view, setView] = useState<ReleasesView>("releases");
   const [composerOpen, setComposerOpen] = useState(false);
   const [tagComposerOpen, setTagComposerOpen] = useState(false);
+
+  useEffect(() => {
+    setComposerOpen(false);
+    setTagComposerOpen(false);
+  }, [sliceRouteKey]);
 
   const sliceQ = useQuery({
     ...sliceRefQuery(api, account, slice),
@@ -145,6 +150,7 @@ export function SliceReleasesPage() {
         <>
           {composerOpen ? (
             <ReleaseComposerForm
+              key={sliceRouteKey}
               onCancel={() => setComposerOpen(false)}
               onCreated={async () => {
                 setComposerOpen(false);
@@ -185,6 +191,7 @@ export function SliceReleasesPage() {
         <>
           {tagComposerOpen && canRelease ? (
             <TagComposerForm
+              key={sliceRouteKey}
               onCancel={() => setTagComposerOpen(false)}
               onCreated={async () => {
                 setTagComposerOpen(false);

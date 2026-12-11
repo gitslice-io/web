@@ -8,8 +8,9 @@ export const sliceCommitsKey = (
   sliceId: string,
   commitId: string,
   selectedPath: string,
-  sliceRef?: SliceRef
-) => ["sliceCommits", sliceId, commitId, selectedPath, sliceRef?.account, sliceRef?.slice] as const;
+  sliceRef?: SliceRef,
+  limit = 50
+) => ["sliceCommits", sliceId, commitId, selectedPath, sliceRef?.account, sliceRef?.slice, limit] as const;
 
 export const sliceFilesKey = (slice: SliceRef, commitId: string, includedPathsKey: string) =>
   ["sliceFiles", slice.account, slice.slice, commitId, includedPathsKey] as const;
@@ -40,16 +41,19 @@ export function sliceCommitsInfiniteQuery(
   limit = 50
 ) {
   return infiniteQueryOptions({
-    queryKey: sliceCommitsKey(sliceId, commitId, selectedPath, sliceRef),
+    queryKey: sliceCommitsKey(sliceId, commitId, selectedPath, sliceRef, limit),
     initialPageParam: "",
-    queryFn: ({ pageParam }): Promise<ListCommitsResponse> =>
-      api.listCommits({
-        refName: GLOBAL_REF_NAME,
-        slice: sliceRef,
-        path: selectedPath || undefined,
-        limit,
-        ...(pageParam ? { pageToken: pageParam } : {})
-      }),
+    queryFn: ({ pageParam, signal }): Promise<ListCommitsResponse> =>
+      api.listCommits(
+        {
+          refName: GLOBAL_REF_NAME,
+          slice: sliceRef,
+          path: selectedPath || undefined,
+          limit,
+          ...(pageParam ? { pageToken: pageParam } : {})
+        },
+        signal
+      ),
     getNextPageParam: (last: ListCommitsResponse) => last.nextPageToken || undefined
   });
 }

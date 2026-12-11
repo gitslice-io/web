@@ -125,7 +125,8 @@ describe("HistoryDrawer", () => {
     expect(await screen.findByText("commit 69")).toBeInTheDocument();
     expect(screen.getByText("commit 0")).toBeInTheDocument();
     expect(listCommits).toHaveBeenLastCalledWith(
-      expect.objectContaining({ limit: 50, pageToken: "token_1", slice: { account: "acme", slice: "app" } })
+      expect.objectContaining({ limit: 50, pageToken: "token_1", slice: { account: "acme", slice: "app" } }),
+      expect.any(AbortSignal)
     );
     expect(screen.queryByRole("button", { name: "Load older commits" })).not.toBeInTheDocument();
     expect(screen.getByText("That's the whole history.")).toBeInTheDocument();

@@ -27,7 +27,8 @@ export function codeSearchQueryKey(params: CodeSearchQueryParams) {
     params.regex,
     params.caseSensitive,
     params.includeIgnored,
-    params.signedIn
+    params.signedIn,
+    params.maxResults ?? 100
   ] as const;
 }
 
@@ -37,18 +38,21 @@ export function codeSearchQuery(
 ) {
   return queryOptions({
     queryKey: codeSearchQueryKey(params),
-    queryFn: () =>
-      api.searchCode({
-        query: params.query,
-        ...(params.slice ? { slice: params.slice } : {}),
-        ...(!params.slice && params.account ? { account: params.account } : {}),
-        ...(params.pathPrefix ? { pathPrefix: params.pathPrefix } : {}),
-        ...(params.glob ? { glob: params.glob } : {}),
-        regex: params.regex,
-        caseSensitive: params.caseSensitive,
-        includeIgnored: params.includeIgnored,
-        maxResults: params.maxResults ?? 100
-      }),
+    queryFn: ({ signal }) =>
+      api.searchCode(
+        {
+          query: params.query,
+          ...(params.slice ? { slice: params.slice } : {}),
+          ...(!params.slice && params.account ? { account: params.account } : {}),
+          ...(params.pathPrefix ? { pathPrefix: params.pathPrefix } : {}),
+          ...(params.glob ? { glob: params.glob } : {}),
+          regex: params.regex,
+          caseSensitive: params.caseSensitive,
+          includeIgnored: params.includeIgnored,
+          maxResults: params.maxResults ?? 100
+        },
+        signal
+      ),
     retry: false,
     staleTime: 15_000
   });

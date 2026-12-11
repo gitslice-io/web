@@ -239,7 +239,7 @@ export function SliceDetailPage() {
   const workspace = (
     <SliceSourceWorkspace
       at={at}
-      blame={{ at: blameAt, on: blameOn, onChange: setBlame }}
+      blame={at ? undefined : { at: blameAt, on: blameOn, onChange: setBlame }}
       commitError={latestQuery.error}
       commitId={commitId}
       createDirectory={createDirectory}

@@ -39,7 +39,10 @@ function getHighlighter(): Promise<HighlighterCore> {
         // rather than throwing — trades a little fidelity for no WASM.
         engine: createJavaScriptRegexEngine({ forgiving: true }),
       });
-    })();
+    })().catch((error) => {
+      highlighterPromise = null;
+      throw error;
+    });
   }
   return highlighterPromise;
 }
@@ -52,7 +55,7 @@ export async function highlightToHtml(
   const { bundledLanguages } = await import("shiki/langs");
 
   let lang = language;
-  if (lang !== PLAIN && !(lang in bundledLanguages)) {
+  if (lang !== PLAIN && !Object.prototype.hasOwnProperty.call(bundledLanguages, lang)) {
     lang = PLAIN;
   }
   if (lang !== PLAIN && !loadedLangs.has(lang)) {

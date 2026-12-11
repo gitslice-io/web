@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import type { Changeset } from "../../api/types";
 import type { ApiClient } from "../../api/useApi";
-import { changesetKey, stackKey } from "../../queries/changesets";
+import { changesetKey, changesetsListKeyPrefix, stackKey } from "../../queries/changesets";
 import { notificationsKeyPrefix } from "../../queries/notifications";
 import { errorMessage, mergeErrorMessage } from "./status";
 
@@ -29,15 +29,33 @@ export function useChangesetActions({
     setAbandonReason("");
   }, [changesetId]);
 
-  const invalidateChangeset = async (targetChangesetId: string) => {
-    await Promise.all([
+  const invalidateChangeset = async (
+    targetChangesetId: string,
+    targetCanonicalId?: string
+  ) => {
+    const invalidations: Promise<unknown>[] = [
       queryClient.invalidateQueries({
         queryKey: changesetKey(targetChangesetId)
       }),
       queryClient.invalidateQueries({
         queryKey: notificationsKeyPrefix
       })
-    ]);
+    ];
+    if (targetCanonicalId && targetCanonicalId !== targetChangesetId) {
+      invalidations.push(
+        queryClient.invalidateQueries({
+          queryKey: changesetKey(targetCanonicalId)
+        })
+      );
+    }
+    if (changeset?.authoringSlice?.account && changeset?.authoringSlice?.slice) {
+      invalidations.push(
+        queryClient.invalidateQueries({
+          queryKey: changesetsListKeyPrefix(changeset.authoringSlice)
+        })
+      );
+    }
+    await Promise.all(invalidations);
   };
 
   const mergeMutation = useMutation({
@@ -68,7 +86,7 @@ export function useChangesetActions({
       if (activeChangesetIdRef.current === vars.targetChangesetId) {
         setActionError("");
       }
-      await invalidateChangeset(vars.targetChangesetId);
+      await invalidateChangeset(vars.targetChangesetId, vars.canonicalId);
     }
   });
 
@@ -83,7 +101,7 @@ export function useChangesetActions({
       description,
       title
     });
-    await invalidateChangeset(targetChangesetId);
+    await invalidateChangeset(targetChangesetId, targetCanonicalId);
   };
 
   const approveMutation = useMutation({
@@ -105,7 +123,7 @@ export function useChangesetActions({
       if (activeChangesetIdRef.current === vars.targetChangesetId) {
         setActionError("");
       }
-      await invalidateChangeset(vars.targetChangesetId);
+      await invalidateChangeset(vars.targetChangesetId, vars.canonicalId);
       if (changeset?.stackId) {
         await queryClient.invalidateQueries({ queryKey: stackKey(changeset.stackId) });
       }
@@ -132,7 +150,7 @@ export function useChangesetActions({
       if (activeChangesetIdRef.current === vars.targetChangesetId) {
         setActionError("");
       }
-      await invalidateChangeset(vars.targetChangesetId);
+      await invalidateChangeset(vars.targetChangesetId, canonicalChangesetId);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: stackKey(vars.stackId) }),
         ...vars.changesetIds.map((id) =>
@@ -168,7 +186,7 @@ export function useChangesetActions({
         setActionError("");
         setAbandonReason("");
       }
-      await invalidateChangeset(vars.targetChangesetId);
+      await invalidateChangeset(vars.targetChangesetId, vars.canonicalId);
     }
   });
 

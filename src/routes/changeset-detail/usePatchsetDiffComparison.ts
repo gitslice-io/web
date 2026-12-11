@@ -1,4 +1,4 @@
-import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 
 import type { Changeset, Patchset } from "../../api/types";
@@ -135,13 +135,15 @@ export function usePatchsetDiffComparison({
 
   const diffQuery = useQuery({
     enabled: Boolean(changeset && canonicalChangesetId && !usesLazyFileDiffs),
-    placeholderData: keepPreviousData,
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[1] === canonicalChangesetId ? previousData : undefined,
     ...changesetDiffQuery(api, canonicalChangesetId, fromPatchset, selectedToPatchset)
   });
 
   const diffStatsQuery = useQuery({
     enabled: Boolean(changeset && canonicalChangesetId && usesLazyFileDiffs),
-    placeholderData: keepPreviousData,
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[1] === canonicalChangesetId ? previousData : undefined,
     retry: false,
     ...changesetDiffStatsQuery(api, canonicalChangesetId, fromPatchset, selectedToPatchset)
   });

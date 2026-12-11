@@ -1,7 +1,12 @@
 import "@testing-library/jest-dom/vitest";
 
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children }: { children: ReactNode }) => <a href="#">{children}</a>
+}));
 
 import { DiffViewer } from "./DiffViewer";
 
@@ -204,6 +209,52 @@ describe("reviewing a changeset's diff", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
     // It can still be folded.
     expect(within(screen.getByRole("article")).getByRole("button", { name: /Collapse late.ts/ })).toBeInTheDocument();
+  });
+
+  it("keeps context lines with inline review threads uncollapsed in unified and split views", () => {
+    const contextLines = Array.from({ length: 20 }, (_, i) => ` line ${i + 1}`);
+    const diff = [
+      "diff --git a/long.ts b/long.ts",
+      "--- a/long.ts",
+      "+++ b/long.ts",
+      "@@ -1,21 +1,21 @@",
+      "-const a = 1;",
+      "+const a = 2;",
+      ...contextLines
+    ].join("\n");
+
+    const threadsByPath = new Map([
+      [
+        "/long.ts",
+        [
+          {
+            id: "th_ctx",
+            path: "/long.ts",
+            side: "new",
+            startLine: 15,
+            endLine: 15,
+            status: "open",
+            comments: [{ id: "c1", body: "Check line 15 invariant", authorUsername: "alice" }]
+          }
+        ]
+      ]
+    ]);
+
+    for (const viewMode of ["unified", "split"] as const) {
+      const { unmount } = render(
+        <DiffViewer
+          diffResponse={{ changedPaths: ["long.ts"], diff }}
+          error={null}
+          isError={false}
+          isLoading={false}
+          review={{ threadsByPath }}
+          viewMode={viewMode}
+        />
+      );
+      expect(screen.getByText("Check line 15 invariant")).toBeInTheDocument();
+      expect(screen.getAllByText(/line 14/).length).toBeGreaterThan(0);
+      unmount();
+    }
   });
 });
 

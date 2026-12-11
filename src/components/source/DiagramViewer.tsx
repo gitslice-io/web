@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { isDarkTheme, renderDot, renderMermaid, svgDataUrl } from "../../lib/diagram";
+import { THEME_CHANGE_EVENT } from "../../theme";
 import { extensionOf } from "./sourceUtils";
 
 type State = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; url: string };
@@ -15,14 +16,26 @@ export function DiagramViewer({ path, source }: { path: string; source: string }
   const kind = diagramKindFromPath(path);
   const [state, setState] = useState<State>({ status: "loading" });
   const [fit, setFit] = useState(true);
+  const [dark, setDark] = useState(isDarkTheme);
   // An SVG in an <img> with a relative width fills its container, so the image is
   // sized to its own dimensions once they are known.
   const [width, setWidth] = useState(0);
 
   useEffect(() => {
+    const sync = () => setDark(isDarkTheme());
+    sync();
+    window.addEventListener(THEME_CHANGE_EVENT, sync);
+    return () => window.removeEventListener(THEME_CHANGE_EVENT, sync);
+  }, []);
+
+  useEffect(() => {
+    setWidth(0);
+  }, [path, source]);
+
+  useEffect(() => {
     let active = true;
-    setState({ status: "loading" });
-    const render = kind === "dot" ? renderDot(source) : renderMermaid(source, isDarkTheme());
+    setState((current) => (current.status === "ready" ? current : { status: "loading" }));
+    const render = kind === "dot" ? renderDot(source) : renderMermaid(source, dark);
     render.then(
       (svg) => active && setState({ status: "ready", url: svgDataUrl(svg) }),
       (error) =>
@@ -32,7 +45,7 @@ export function DiagramViewer({ path, source }: { path: string; source: string }
     return () => {
       active = false;
     };
-  }, [kind, source]);
+  }, [kind, source, dark]);
 
   if (state.status === "error") {
     return (

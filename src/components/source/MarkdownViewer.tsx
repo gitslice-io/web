@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
 import { isDarkTheme, renderMermaid, svgDataUrl } from "../../lib/diagram";
 import { markRepoImages, resolvePictures, resolveRepoLink } from "../../lib/repoLinks";
@@ -52,26 +52,27 @@ export function MarkdownViewer({
   const wrapperClass = variant === "reader" ? "" : "p-4";
   const [rendered, setRendered] = useState<MarkdownRenderState>({
     error: false,
-    html: serverHtml ?? null
+    html: null
   });
   const imageDirectory = links?.directory;
   const imageRoot = links?.root;
-  // A <picture> shows the image for the site's theme, so a toggle re-renders.
-  const [dark, setDark] = useState(isDarkTheme);
+  // Start with `null` so serverHtml renders verbatim on SSR + initial client
+  // hydration, then resolve `<picture>` sources and Mermaid themes once mounted.
+  const [dark, setDark] = useState<boolean | null>(null);
   useEffect(() => {
     const sync = () => setDark(isDarkTheme());
+    sync();
     window.addEventListener(THEME_CHANGE_EVENT, sync);
     return () => window.removeEventListener(THEME_CHANGE_EVENT, sync);
   }, []);
 
-  useEffect(() => {
-    if (serverHtml === undefined) {
-      return;
+  const effectiveDark = dark ?? false;
+  const displayHtml = useMemo(() => {
+    if (serverHtml !== undefined) {
+      return dark === null ? serverHtml : resolvePictures(serverHtml, dark);
     }
-    // Already safe: only the theme's choice of picture is left to make.
-    const html = resolvePictures(serverHtml, dark);
-    setRendered((current) => (current.html === html && !current.error ? current : { error: false, html }));
-  }, [serverHtml, dark]);
+    return rendered.html;
+  }, [serverHtml, dark, rendered.html]);
 
   useEffect(() => {
     if (serverHtml !== undefined) {
@@ -80,12 +81,10 @@ export function MarkdownViewer({
     let active = true;
 
     async function renderMarkdown() {
-      setRendered({ error: false, html: null });
-
       try {
         const { marked } = await import("marked");
         const parsed = marked(source, { async: false });
-        const sanitized = resolvePictures(await sanitizeHtml(parsed), dark);
+        const sanitized = resolvePictures(await sanitizeHtml(parsed), effectiveDark);
         // The browser must not request a repository image from the page's own
         // address, where it does not exist: mark it before it is inserted.
         const html = imageDirectory === undefined ? sanitized : markRepoImages(sanitized, imageDirectory, imageRoot);
@@ -100,12 +99,12 @@ export function MarkdownViewer({
       }
     }
 
-    renderMarkdown();
+    void renderMarkdown();
 
     return () => {
       active = false;
     };
-  }, [source, imageDirectory, imageRoot, dark, serverHtml]);
+  }, [source, imageDirectory, imageRoot, effectiveDark, serverHtml]);
 
   const container = useRef<HTMLDivElement>(null);
   const linkDirectory = links?.directory;
@@ -141,7 +140,7 @@ export function MarkdownViewer({
   // API; one that cannot be shown is replaced by its alt text.
   useEffect(() => {
     const root = container.current;
-    if (!root || rendered.html === null) {
+    if (!root || displayHtml === null) {
       return;
     }
     let active = true;
@@ -172,20 +171,23 @@ export function MarkdownViewer({
     return () => {
       active = false;
     };
-  }, [rendered.html]);
+  }, [displayHtml]);
 
   // Fenced ```mermaid blocks become diagrams. The diagram is shown as an image
-  // (see lib/diagram), so the block's text is never trusted as markup.
+  // (see lib/diagram), so the block's text is never trusted as markup, and
+  // keeps its original source on data-mermaid-source so theme toggles redraw it.
   useEffect(() => {
     const root = container.current;
-    if (!root || rendered.html === null) {
+    if (!root || displayHtml === null || dark === null) {
       return;
     }
-    const blocks = Array.from(root.querySelectorAll<HTMLElement>("pre > code.language-mermaid"));
     let active = true;
+
+    const blocks = Array.from(root.querySelectorAll<HTMLElement>("pre > code.language-mermaid"));
     for (const block of blocks) {
       const pre = block.parentElement;
-      renderMermaid(block.textContent ?? "", isDarkTheme()).then(
+      const mermaidSource = block.textContent ?? "";
+      renderMermaid(mermaidSource, dark).then(
         (svg) => {
           if (!active || !pre?.isConnected) {
             return;
@@ -193,6 +195,7 @@ export function MarkdownViewer({
           const image = document.createElement("img");
           image.alt = "Mermaid diagram";
           image.className = "h-auto max-w-full rounded-md bg-white p-2 dark:bg-zinc-950";
+          image.dataset.mermaidSource = mermaidSource;
           // Sized to the diagram, not to the page (see DiagramViewer).
           image.addEventListener("load", () => {
             if (image.naturalWidth > 0) {
@@ -211,17 +214,37 @@ export function MarkdownViewer({
         () => undefined // the block stays as source
       );
     }
+
+    const existingDiagrams = Array.from(
+      root.querySelectorAll<HTMLImageElement>("img[data-mermaid-source]")
+    );
+    for (const image of existingDiagrams) {
+      const mermaidSource = image.dataset.mermaidSource ?? "";
+      if (!mermaidSource) {
+        continue;
+      }
+      renderMermaid(mermaidSource, dark).then(
+        (svg) => {
+          if (!active || !image.isConnected) {
+            return;
+          }
+          image.src = svgDataUrl(svg);
+        },
+        () => undefined
+      );
+    }
+
     return () => {
       active = false;
     };
-  }, [rendered.html]);
+  }, [displayHtml, dark]);
 
-  if (rendered.html !== null) {
+  if (displayHtml !== null) {
     return (
       <div className={wrapperClass} onClick={followRelativeLink} ref={container}>
         <div
           className={proseClass}
-          dangerouslySetInnerHTML={{ __html: rendered.html }}
+          dangerouslySetInnerHTML={{ __html: displayHtml }}
         />
       </div>
     );

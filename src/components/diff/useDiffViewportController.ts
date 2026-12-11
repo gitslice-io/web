@@ -53,6 +53,8 @@ export function useDiffViewportController({
   const [collapseOverride, setCollapseOverride] = useState<Record<string, boolean>>({});
   const [revealed, setRevealed] = useState<Record<string, RevealState>>({});
   const panelRefs = useRef<Record<string, HTMLElement | null>>({});
+  const scrollSpyObserverRef = useRef<IntersectionObserver | null>(null);
+  const lazyMountObserverRef = useRef<IntersectionObserver | null>(null);
   const pinnedActiveIdRef = useRef<string | null>(null);
   const focusAppliedRef = useRef<string | null>(null);
   const [focusTargetId, setFocusTargetId] = useState<string | null>(null);
@@ -108,6 +110,7 @@ export function useDiffViewportController({
   // Active-file scroll-spy observer.
   useEffect(() => {
     if (!files.length || typeof IntersectionObserver === "undefined") {
+      scrollSpyObserverRef.current = null;
       return;
     }
 
@@ -134,6 +137,7 @@ export function useDiffViewportController({
       }
     );
 
+    scrollSpyObserverRef.current = observer;
     fileIds.forEach((id) => {
       const panel = panelRefs.current[id];
       if (panel) {
@@ -141,16 +145,23 @@ export function useDiffViewportController({
       }
     });
 
-    return () => observer.disconnect();
+    return () => {
+      if (scrollSpyObserverRef.current === observer) {
+        scrollSpyObserverRef.current = null;
+      }
+      observer.disconnect();
+    };
   }, [fileIds, files.length]);
 
   // Lazy diff body mounting & per-file demand-loading observer.
   useEffect(() => {
     if (!files.length) {
+      lazyMountObserverRef.current = null;
       return;
     }
 
     if (typeof IntersectionObserver === "undefined") {
+      lazyMountObserverRef.current = null;
       setMountedDiffBodies(new Set(fileIds));
       filePathsById.forEach((path) => onFileNeeded?.(path));
       return;
@@ -192,6 +203,7 @@ export function useDiffViewportController({
       }
     );
 
+    lazyMountObserverRef.current = observer;
     fileIds.forEach((id) => {
       const panel = panelRefs.current[id];
       if (panel) {
@@ -199,7 +211,12 @@ export function useDiffViewportController({
       }
     });
 
-    return () => observer.disconnect();
+    return () => {
+      if (lazyMountObserverRef.current === observer) {
+        lazyMountObserverRef.current = null;
+      }
+      observer.disconnect();
+    };
   }, [fileIds, filePathsById, files.length, onFileNeeded]);
 
   const mountFileBody = useCallback((id: string) => {
@@ -332,7 +349,19 @@ export function useDiffViewportController({
   }, [files, currentActiveId, toggleViewed, selectFile]);
 
   const setPanelRef = useCallback((id: string, node: HTMLElement | null) => {
+    const previous = panelRefs.current[id];
+    if (previous === node) {
+      return;
+    }
+    if (previous) {
+      scrollSpyObserverRef.current?.unobserve(previous);
+      lazyMountObserverRef.current?.unobserve(previous);
+    }
     panelRefs.current[id] = node;
+    if (node) {
+      scrollSpyObserverRef.current?.observe(node);
+      lazyMountObserverRef.current?.observe(node);
+    }
   }, []);
 
   return {

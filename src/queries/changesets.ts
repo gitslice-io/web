@@ -120,11 +120,14 @@ export function patchsetConversationQuery(
 ) {
   return queryOptions({
     queryKey: patchsetConversationKey(changesetId, patchsetId),
-    queryFn: () =>
-      api.getPatchsetConversation({
-        changesetId,
-        patchsetId: patchsetId || undefined
-      }),
+    queryFn: ({ signal }) =>
+      api.getPatchsetConversation(
+        {
+          changesetId,
+          patchsetId: patchsetId || undefined
+        },
+        signal
+      ),
     staleTime: Infinity
   });
 }

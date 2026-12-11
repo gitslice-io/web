@@ -83,6 +83,7 @@ export function useChangesetUrlState({
       setViewedFile({ changeKind: file.changeKind, oldPath: file.oldPath, path: file.path });
       void navigate({
         params: { id: changesetId },
+        resetScroll: false,
         search: (prev) => ({
           ...prev,
           side: fileVersionSides(file.changeKind).original ? "original" : "changed",
@@ -136,6 +137,7 @@ export function useChangesetUrlState({
     void navigate({
       params: { id: changesetId },
       replace: true,
+      resetScroll: false,
       search: (prev) => {
         const next = { ...prev };
         delete next.view;

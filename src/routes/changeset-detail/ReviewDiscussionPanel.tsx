@@ -41,6 +41,9 @@ export function ReviewDiscussionPanel({
   const openInlineThreads = inlineThreads.filter((t) => t.status !== "resolved");
   const allOpenThreads = threads.filter((t) => t.status !== "resolved");
   const hasContent = reviews.length > 0 || threads.length > 0;
+  const [detailsOpen, setDetailsOpen] = useState(
+    () => allOpenThreads.length > 0 || reviews.some((r) => r.verdict === "changes_requested")
+  );
 
   if (!hasContent && !canComment) {
     return null;
@@ -135,7 +138,10 @@ export function ReviewDiscussionPanel({
   return (
     <details
       className="mb-3 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900 md:mb-4"
-      open={allOpenThreads.length > 0 || reviews.some((r) => r.verdict === "changes_requested") || undefined}
+      onToggle={(event) => {
+        setDetailsOpen(event.currentTarget.open);
+      }}
+      open={detailsOpen || composerOpen}
     >
       <summary className="flex cursor-pointer select-none flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs transition hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 md:px-5">
         <div className="flex flex-wrap items-center gap-2">
@@ -153,11 +159,15 @@ export function ReviewDiscussionPanel({
             </span>
           ) : null}
         </div>
-        <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+        <div className="flex items-center gap-2">
           {allOpenThreads.length > 0 ? (
             <button
               className="rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-              onClick={handleCopyAllForAgent}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                handleCopyAllForAgent();
+              }}
               title="Copy all unresolved threads as a structured prompt for a coding agent"
               type="button"
             >
@@ -167,7 +177,12 @@ export function ReviewDiscussionPanel({
           {canComment && !composerOpen ? (
             <button
               className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200 dark:hover:bg-zinc-700"
-              onClick={() => setComposerOpen(true)}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setDetailsOpen(true);
+                setComposerOpen(true);
+              }}
               type="button"
             >
               Add comment

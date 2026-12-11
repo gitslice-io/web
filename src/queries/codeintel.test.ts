@@ -53,7 +53,8 @@ describe("codeintel queries", () => {
       "Serve",
       "cs_1",
       "ps_2",
-      ""
+      "",
+      100
     ]);
   });
 

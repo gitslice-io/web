@@ -68,6 +68,20 @@ export function FileFinder({ api, commitId, includedPaths, onClose, onSelectPath
     listRef.current?.children[active]?.scrollIntoView?.({ block: "nearest" });
   }, [active]);
 
+  // Dismiss on Escape regardless of which control inside the dialog has focus.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    const handleDocumentKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape" && !event.defaultPrevented) {
+        event.preventDefault();
+        onCloseRef.current();
+      }
+    };
+    document.addEventListener("keydown", handleDocumentKeyDown);
+    return () => document.removeEventListener("keydown", handleDocumentKeyDown);
+  }, []);
+
   const open = (display: string) => {
     const path = byDisplay.get(display);
     if (path) {

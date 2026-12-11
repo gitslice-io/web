@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useMobileDetailsClass } from "../MobileDetails";
 
@@ -33,11 +33,21 @@ export function imageMimeTypeFromPath(path: string) {
 export function ImageViewer({ data, path }: ImageViewerProps) {
   const mimeType = imageMimeTypeFromPath(path);
   const [status, setStatus] = useState<ImageStatus>(data ? "loading" : "empty");
+  const imgRef = useRef<HTMLImageElement>(null);
   const foldedOnPhone = useMobileDetailsClass();
   const filename = path.replace(/\\/g, "/").split("/").pop() || "image";
 
   useEffect(() => {
-    setStatus(data ? "loading" : "empty");
+    if (!data) {
+      setStatus("empty");
+      return;
+    }
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      setStatus("ready");
+      return;
+    }
+    setStatus("loading");
   }, [data, path]);
 
   if (!mimeType) {
@@ -59,8 +69,10 @@ export function ImageViewer({ data, path }: ImageViewerProps) {
             className={`max-h-[72dvh] max-w-full object-contain transition-opacity duration-200 ${
               status === "ready" ? "opacity-100" : "opacity-0"
             }`}
+            key={path}
             onError={() => setStatus("error")}
             onLoad={() => setStatus("ready")}
+            ref={imgRef}
             src={`data:${mimeType};base64,${data}`}
           />
         ) : null}

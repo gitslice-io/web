@@ -99,6 +99,16 @@ export function DiffViewer({
   const [activeSymbol, setActiveSymbol] = useState<DiffSymbolSelection | null>(null);
   const directJumpRef = useRef<((selection: DiffSymbolSelection) => void) | null>(null);
 
+  useEffect(() => {
+    setActiveSymbol(null);
+  }, [
+    codeIntel?.changesetId,
+    codeIntel?.patchsetId,
+    codeIntel?.commitId,
+    codeIntel?.changedTreeId,
+    codeIntel?.originalTreeId
+  ]);
+
   const handleSymbolClick = useCallback(
     (selection: DiffSymbolSelection) => {
       if (!canUseCodeIntel) {
@@ -404,14 +414,20 @@ function DiffCodeIntelController({
   );
 
   useEffect(() => {
+    let active = true;
+    let jumpSeq = 0;
     directJumpRef.current = (selection: DiffSymbolSelection) => {
       if (!queryClient || !isLoaded || !codeIntel.onOpenLocation) {
         onOpenPopover(selection);
         return;
       }
+      const seq = ++jumpSeq;
       void queryClient
         .fetchQuery(resolveSymbolQuery(api, buildRequest(selection)))
         .then((result) => {
+          if (!active || seq !== jumpSeq) {
+            return;
+          }
           const primary = result?.definitions?.[0];
           if (primary?.path) {
             handleJump(primary);
@@ -420,10 +436,14 @@ function DiffCodeIntelController({
           onOpenPopover(selection);
         })
         .catch(() => {
+          if (!active || seq !== jumpSeq) {
+            return;
+          }
           onOpenPopover(selection);
         });
     };
     return () => {
+      active = false;
       directJumpRef.current = null;
     };
   }, [api, buildRequest, codeIntel.onOpenLocation, directJumpRef, handleJump, isLoaded, onOpenPopover, queryClient]);

@@ -65,6 +65,8 @@ export function parseDiff(diff: string, changedPaths: string[]): DiffFile[] {
 function splitDiffSections(lines: string[]) {
   const drafts: DiffSectionDraft[] = [];
   let current: DiffSectionDraft | null = null;
+  let oldRemaining = 0;
+  let newRemaining = 0;
 
   const startSection = () => {
     current = {
@@ -76,6 +78,31 @@ function splitDiffSections(lines: string[]) {
   };
 
   lines.forEach((line, index) => {
+    if (oldRemaining > 0 || newRemaining > 0) {
+      if (current) {
+        current.lines.push(line);
+      }
+      if (!line.startsWith("\\")) {
+        if (line.startsWith("+")) {
+          newRemaining = Math.max(0, newRemaining - 1);
+        } else if (line.startsWith("-")) {
+          oldRemaining = Math.max(0, oldRemaining - 1);
+        } else {
+          oldRemaining = Math.max(0, oldRemaining - 1);
+          newRemaining = Math.max(0, newRemaining - 1);
+        }
+      }
+      return;
+    }
+
+    const hunk = parseHunkHeader(line);
+    if (hunk && current) {
+      oldRemaining = hunk.oldCount;
+      newRemaining = hunk.newCount;
+      current.lines.push(line);
+      return;
+    }
+
     const nextLine = lines[index + 1] ?? "";
     const startsGitFile = line.startsWith("diff --git ");
     const startsUnifiedFile =
@@ -91,7 +118,12 @@ function splitDiffSections(lines: string[]) {
       return;
     }
 
-    updateSectionMetadata(current, line);
+    if (hunk) {
+      oldRemaining = hunk.oldCount;
+      newRemaining = hunk.newCount;
+    } else {
+      updateSectionMetadata(current, line);
+    }
     current.lines.push(line);
   });
 
@@ -132,6 +164,8 @@ function parseDiffLines(lines: string[]) {
   const rows: DiffRow[] = [];
   let oldLine = 0;
   let newLine = 0;
+  let oldRemaining = 0;
+  let newRemaining = 0;
   let pendingAdds: DiffLine[] = [];
   let pendingDels: DiffLine[] = [];
 
@@ -156,12 +190,15 @@ function parseDiffLines(lines: string[]) {
   };
 
   lines.forEach((line) => {
-    const hunk = parseHunkHeader(line);
+    const inActiveHunk = oldRemaining > 0 || newRemaining > 0;
+    const hunk = inActiveHunk ? undefined : parseHunkHeader(line);
 
     if (hunk) {
       flushChangedRows();
       oldLine = hunk.oldStart;
       newLine = hunk.newStart;
+      oldRemaining = hunk.oldCount;
+      newRemaining = hunk.newCount;
       const diffLine: DiffLine = {
         content: line,
         kind: "hunk",
@@ -182,7 +219,7 @@ function parseDiffLines(lines: string[]) {
       return;
     }
 
-    if (isAdditionLine(line)) {
+    if (inActiveHunk ? line.startsWith("+") : isAdditionLine(line)) {
       const diffLine: DiffLine = {
         content: line.slice(1),
         kind: "add",
@@ -190,12 +227,15 @@ function parseDiffLines(lines: string[]) {
         text: line
       };
       newLine += 1;
+      if (inActiveHunk) {
+        newRemaining = Math.max(0, newRemaining - 1);
+      }
       diffLines.push(diffLine);
       pendingAdds.push(diffLine);
       return;
     }
 
-    if (isDeletionLine(line)) {
+    if (inActiveHunk ? line.startsWith("-") : isDeletionLine(line)) {
       const diffLine: DiffLine = {
         content: line.slice(1),
         kind: "del",
@@ -203,12 +243,15 @@ function parseDiffLines(lines: string[]) {
         text: line
       };
       oldLine += 1;
+      if (inActiveHunk) {
+        oldRemaining = Math.max(0, oldRemaining - 1);
+      }
       diffLines.push(diffLine);
       pendingDels.push(diffLine);
       return;
     }
 
-    if (line.startsWith(" ") || isInsideHunk(oldLine, newLine)) {
+    if (inActiveHunk || line.startsWith(" ") || isInsideHunk(oldLine, newLine)) {
       flushChangedRows();
       const diffLine: DiffLine = {
         content: line.startsWith(" ") ? line.slice(1) : line,
@@ -219,6 +262,10 @@ function parseDiffLines(lines: string[]) {
       };
       oldLine += 1;
       newLine += 1;
+      if (inActiveHunk) {
+        oldRemaining = Math.max(0, oldRemaining - 1);
+        newRemaining = Math.max(0, newRemaining - 1);
+      }
       diffLines.push(diffLine);
       rows.push({ kind: "context", left: diffLine, right: diffLine });
       return;
@@ -242,13 +289,15 @@ function parseDiffLines(lines: string[]) {
 }
 
 function parseHunkHeader(line: string) {
-  const match = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+  const match = line.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
   if (!match) {
     return undefined;
   }
 
   return {
-    newStart: Number.parseInt(match[2], 10),
+    newCount: match[4] !== undefined ? Number.parseInt(match[4], 10) : 1,
+    newStart: Number.parseInt(match[3], 10),
+    oldCount: match[2] !== undefined ? Number.parseInt(match[2], 10) : 1,
     oldStart: Number.parseInt(match[1], 10)
   };
 }

@@ -97,12 +97,16 @@ export function splitDisplayPath(
 export function unifiedSegments(
   fileId: string,
   lines: readonly DiffLine[],
-  revealed: Record<string, RevealState>
+  revealed: Record<string, RevealState>,
+  pinnedIndexes?: ReadonlySet<number>
 ): DiffSegment[] {
   return computeSegments(
     lines.length,
-    (index) => lines[index].kind === "context",
-    (index) => lines[index].kind === "add" || lines[index].kind === "del",
+    (index) => lines[index].kind === "context" && !pinnedIndexes?.has(index),
+    (index) =>
+      lines[index].kind === "add" ||
+      lines[index].kind === "del" ||
+      Boolean(pinnedIndexes?.has(index)),
     CONTEXT_LINES,
     (gapIndex) => revealed[gapKey(fileId, "unified", gapIndex)] ?? EMPTY_REVEAL
   );
@@ -111,15 +115,17 @@ export function unifiedSegments(
 export function splitSegments(
   fileId: string,
   rows: readonly DiffRow[],
-  revealed: Record<string, RevealState>
+  revealed: Record<string, RevealState>,
+  pinnedIndexes?: ReadonlySet<number>
 ): DiffSegment[] {
   return computeSegments(
     rows.length,
-    (index) => rows[index].kind === "context",
+    (index) => rows[index].kind === "context" && !pinnedIndexes?.has(index),
     (index) =>
       rows[index].kind === "add" ||
       rows[index].kind === "del" ||
-      rows[index].kind === "replace",
+      rows[index].kind === "replace" ||
+      Boolean(pinnedIndexes?.has(index)),
     CONTEXT_LINES,
     (gapIndex) => revealed[gapKey(fileId, "split", gapIndex)] ?? EMPTY_REVEAL
   );

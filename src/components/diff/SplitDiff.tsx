@@ -41,10 +41,6 @@ export function SplitDiff({
   review?: DiffReviewProps;
 }) {
   const rows = file.rows;
-  const segments = useMemo(
-    () => splitSegments(file.id, rows, revealed),
-    [file.id, rows, revealed]
-  );
   const [composer, setComposer] = useState<{
     defaultCode: string;
     line: number;
@@ -55,13 +51,60 @@ export function SplitDiff({
   const fileThreads = review?.threadsByPath?.get(canonicalPath) ?? [];
   const fileAnnotations = review?.annotationsByPath?.get(canonicalPath) ?? [];
 
+  const pinnedIndexes = useMemo(() => {
+    if (fileThreads.length === 0 && fileAnnotations.length === 0 && !composer) {
+      return undefined;
+    }
+    const threadKeys = new Set<string>();
+    for (const th of fileThreads) {
+      const side = th.side === "old" ? "old" : "new";
+      const anchorLine = th.endLine || th.startLine || 0;
+      if (anchorLine > 0) {
+        threadKeys.add(lineKey(side, anchorLine));
+      }
+    }
+    if (composer) {
+      threadKeys.add(lineKey(composer.side, composer.line));
+    }
+    const annotationLines = new Set<number>();
+    for (const ann of fileAnnotations) {
+      const lineNum = ann.endLine || ann.startLine || 0;
+      if (lineNum > 0) {
+        annotationLines.add(lineNum);
+      }
+    }
+    const pinned = new Set<number>();
+    rows.forEach((row, index) => {
+      if (
+        (row.left?.oldNumber && threadKeys.has(lineKey("old", row.left.oldNumber))) ||
+        (row.right?.newNumber &&
+          (threadKeys.has(lineKey("new", row.right.newNumber)) ||
+            annotationLines.has(row.right.newNumber)))
+      ) {
+        pinned.add(index);
+      }
+    });
+    return pinned.size > 0 ? pinned : undefined;
+  }, [composer, fileAnnotations, fileThreads, rows]);
+
+  const segments = useMemo(
+    () => splitSegments(file.id, rows, revealed, pinnedIndexes),
+    [file.id, rows, revealed, pinnedIndexes]
+  );
+
   const { annotationsByLine, orphanThreads, threadsByLine } = useMemo(() => {
     const tMap = new Map<string, ReviewThread[]>();
     const aMap = new Map<number, CheckAnnotation[]>();
     const visibleKeys = new Set<string>();
-    for (const row of rows) {
-      if (row.left?.oldNumber) visibleKeys.add(lineKey("old", row.left.oldNumber));
-      if (row.right?.newNumber) visibleKeys.add(lineKey("new", row.right.newNumber));
+    for (const segment of segments) {
+      if (segment.type !== "block") {
+        continue;
+      }
+      for (let index = segment.start; index <= segment.end; index += 1) {
+        const row = rows[index];
+        if (row.left?.oldNumber) visibleKeys.add(lineKey("old", row.left.oldNumber));
+        if (row.right?.newNumber) visibleKeys.add(lineKey("new", row.right.newNumber));
+      }
     }
     const orphans: ReviewThread[] = [];
     for (const th of fileThreads) {
@@ -85,7 +128,7 @@ export function SplitDiff({
       }
     }
     return { threadsByLine: tMap, annotationsByLine: aMap, orphanThreads: orphans };
-  }, [fileAnnotations, fileThreads, rows]);
+  }, [fileAnnotations, fileThreads, rows, segments]);
 
   if (rows.length === 0) {
     return (

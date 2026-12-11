@@ -16,5 +16,29 @@ describe("CheckRunLogTail log buffer", () => {
     expect(buf.text).toBe("0123456789abcdefghij");
     expect(buf.chunkCount).toBe(3);
     expect(buf.lastSeq).toBe(3);
+    expect(buf.contiguousSeq).toBe(3);
+    expect(buf.seenSeqs.size).toBe(0);
+  });
+
+  it("handles out-of-order chunks and drains seenSeqs once gaps fill", () => {
+    let buf = createEmptyCheckLogBuffer();
+    buf = appendCheckLogChunk(buf, { seq: "1", chunk: "a" });
+    buf = appendCheckLogChunk(buf, { seq: "3", chunk: "c" });
+    expect(buf.contiguousSeq).toBe(1);
+    expect(buf.seenSeqs.has(3)).toBe(true);
+
+    // Duplicate of out-of-order seq is ignored.
+    buf = appendCheckLogChunk(buf, { seq: "3", chunk: "dup" });
+    expect(buf.text).toBe("ac");
+
+    // Filling seq 2 advances contiguousSeq past 3 and clears seenSeqs.
+    buf = appendCheckLogChunk(buf, { seq: "2", chunk: "b" });
+    expect(buf.text).toBe("acb");
+    expect(buf.contiguousSeq).toBe(3);
+    expect(buf.seenSeqs.size).toBe(0);
+
+    // Replay of seq <= 3 is ignored in O(1).
+    buf = appendCheckLogChunk(buf, { seq: "2", chunk: "dup2" });
+    expect(buf.text).toBe("acb");
   });
 });
