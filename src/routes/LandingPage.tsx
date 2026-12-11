@@ -191,12 +191,15 @@ export function LandingPage() {
             </h1>
 
             <p className="mt-6 max-w-xl text-pretty text-base leading-7 text-slate-600 dark:text-zinc-400 sm:text-lg sm:leading-8">
-              Run fleets of coding agents on your existing GitHub repo — with{" "}
+              Run fleets of coding agents on your existing GitHub repo using scoped{" "}
+              <strong className="font-medium text-zinc-900 dark:text-zinc-100">slices</strong> —
+              with{" "}
               <strong className="font-medium text-zinc-900 dark:text-zinc-100">
-                98% smaller CoW workspaces (no FUSE)
-              </strong>
-              , ~200&nbsp;ms cold mounts for cloud sandboxes, automatic GitHub PRs with LFS &amp;
-              submodules, and safe parallel landing when your merge queue saturates.
+                98% smaller local CoW workspaces
+              </strong>{" "}
+              (no FUSE on laptops), ~200&nbsp;ms lazy FUSE mounts for cloud sandboxes, automatic
+              GitHub PRs with LFS &amp; submodules, and safe parallel landing when your merge queue
+              saturates.
             </p>
 
             <div className="mt-8 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">

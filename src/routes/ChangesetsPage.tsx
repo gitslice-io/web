@@ -75,10 +75,26 @@ export function ChangesetsPage() {
     () => changesetsQuery.data?.pages.flatMap((page) => page.changesets ?? []) ?? [],
     [changesetsQuery.data?.pages]
   );
-  const [triageFilter, setTriageFilter] = useState<OpenTriageFilter>("all");
+  const urlTriage: OpenTriageFilter = search.triage ?? "all";
+  const [triageFilter, setTriageFilter] = useState<OpenTriageFilter>(urlTriage);
   useEffect(() => {
-    setTriageFilter("all");
-  }, [account, slice, tab]);
+    setTriageFilter(tab === "open" ? urlTriage : "all");
+  }, [account, slice, tab, urlTriage]);
+
+  const selectTriageFilter = (next: OpenTriageFilter) => {
+    setTriageFilter(next);
+    void navigate({
+      replace: true,
+      resetScroll: false,
+      search: {
+        slice: search.slice,
+        status: tab === "open" ? undefined : tab,
+        q: typed.trim() === "" ? undefined : typed,
+        triage: next === "all" ? undefined : next
+      },
+      to: "/changesets"
+    });
+  };
 
   const viewer = useMemo(
     () => (viewerAccounts[0] ? { account: viewerAccounts[0] } : undefined),
@@ -147,7 +163,8 @@ export function ChangesetsPage() {
           ...prev,
           // Open and no text are the defaults, and keep the address clean.
           status: status === "open" ? undefined : status,
-          q: q.trim() === "" ? undefined : q
+          q: q.trim() === "" ? undefined : q,
+          triage: status === "open" ? prev.triage : undefined
         };
       },
       to: "/changesets"
@@ -268,7 +285,7 @@ export function ChangesetsPage() {
                           )}
                           key={chip.id}
                           onClick={() =>
-                            setTriageFilter((current) => (current === chip.id ? "all" : chip.id))
+                            selectTriageFilter(activeTriageFilter === chip.id ? "all" : chip.id)
                           }
                           type="button"
                         >
@@ -282,7 +299,7 @@ export function ChangesetsPage() {
                     {activeTriageFilter !== "all" ? (
                       <button
                         className="shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium text-slate-500 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
-                        onClick={() => setTriageFilter("all")}
+                        onClick={() => selectTriageFilter("all")}
                         type="button"
                       >
                         Clear
@@ -294,7 +311,7 @@ export function ChangesetsPage() {
                   <SliceNotice title="No open changesets match this filter.">
                     <button
                       className="font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
-                      onClick={() => setTriageFilter("all")}
+                      onClick={() => selectTriageFilter("all")}
                       type="button"
                     >
                       Show all open changesets

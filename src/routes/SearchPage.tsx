@@ -310,6 +310,27 @@ export function SearchPage() {
     });
   }
 
+  function applyOptionUpdate(patch: { regex?: boolean; case?: boolean; ignored?: boolean }) {
+    const q = draftQuery.trim() || activeQuery;
+    const scopeParams = parsedSlice
+      ? { slice: `${parsedSlice.account}:${parsedSlice.slice}` }
+      : resolveDraftScope(draftScopeInput);
+    const p = draftPath.trim();
+    const g = draftGlob.trim();
+    const nextRegex = patch.regex ?? draftRegex;
+    const nextCase = patch.case ?? draftCase;
+    const nextIgnored = patch.ignored ?? draftIgnored;
+    applyNavigation({
+      ...(q ? { q } : {}),
+      ...scopeParams,
+      ...(p ? { path: p } : {}),
+      ...(g ? { glob: g } : {}),
+      ...(nextRegex ? { regex: true as const } : {}),
+      ...(nextCase ? { case: true as const } : {}),
+      ...(nextIgnored ? { ignored: true as const } : {})
+    });
+  }
+
   const breadcrumbItems: Crumb[] = [{ label: "Home", to: "/" }];
   if (parsedSlice) {
     breadcrumbItems.push(...sliceBreadcrumbItems(parsedSlice, viewerAccounts));
@@ -504,7 +525,13 @@ export function SearchPage() {
                 checked={draftRegex}
                 className="size-4 rounded border-slate-300 accent-zinc-900 dark:border-zinc-600 dark:accent-zinc-100"
                 name="regex"
-                onChange={(event) => setDraftRegex(event.target.checked)}
+                onChange={(event) => {
+                  const checked = event.target.checked;
+                  setDraftRegex(checked);
+                  if (activeQuery) {
+                    applyOptionUpdate({ regex: checked });
+                  }
+                }}
                 type="checkbox"
                 value="1"
               />
@@ -515,7 +542,13 @@ export function SearchPage() {
                 checked={draftCase}
                 className="size-4 rounded border-slate-300 accent-zinc-900 dark:border-zinc-600 dark:accent-zinc-100"
                 name="case"
-                onChange={(event) => setDraftCase(event.target.checked)}
+                onChange={(event) => {
+                  const checked = event.target.checked;
+                  setDraftCase(checked);
+                  if (activeQuery) {
+                    applyOptionUpdate({ case: checked });
+                  }
+                }}
                 type="checkbox"
                 value="1"
               />
@@ -526,7 +559,13 @@ export function SearchPage() {
                 checked={draftIgnored}
                 className="size-4 rounded border-slate-300 accent-zinc-900 dark:border-zinc-600 dark:accent-zinc-100"
                 name="ignored"
-                onChange={(event) => setDraftIgnored(event.target.checked)}
+                onChange={(event) => {
+                  const checked = event.target.checked;
+                  setDraftIgnored(checked);
+                  if (activeQuery) {
+                    applyOptionUpdate({ ignored: checked });
+                  }
+                }}
                 type="checkbox"
                 value="1"
               />
@@ -598,17 +637,22 @@ export function SearchPage() {
                 </span>
               ) : null}
             </div>
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-slate-500 dark:text-zinc-500">
-              {searchQuery.data?.commitId ? <span>@{shortCommit(searchQuery.data.commitId)}</span> : null}
-              {searchQuery.data?.indexSource ? (
-                <span>
-                  {searchQuery.data.indexSource}
-                  {searchQuery.data.shardsTotal
-                    ? ` · ${searchQuery.data.shardsRouted ?? 0}/${searchQuery.data.shardsTotal} shards`
-                    : ""}
-                </span>
-              ) : null}
-            </div>
+            {searchQuery.data?.commitId ? (
+              <span
+                className="font-mono text-[11px] text-slate-500 dark:text-zinc-500"
+                title={
+                  searchQuery.data?.indexSource
+                    ? `Commit ${searchQuery.data.commitId} · ${searchQuery.data.indexSource}${
+                        searchQuery.data.shardsTotal
+                          ? ` (${searchQuery.data.shardsRouted ?? 0}/${searchQuery.data.shardsTotal} shards)`
+                          : ""
+                      }`
+                    : `Commit ${searchQuery.data.commitId}`
+                }
+              >
+                @{shortCommit(searchQuery.data.commitId)}
+              </span>
+            ) : null}
           </div>
 
           {fileGroups.length === 0 ? (

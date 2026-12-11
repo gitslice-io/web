@@ -82,9 +82,10 @@ export function PolicySecretsTab({
           <Link
             className="font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
             params={{ account }}
-            to="/accounts/$account/secrets"
+            search={{ tab: "secrets" }}
+            to="/accounts/$account"
           >
-            {account}'s Secrets page
+            {account}'s Secrets tab
           </Link>
           .
         </p>

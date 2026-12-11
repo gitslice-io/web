@@ -105,7 +105,7 @@ describe("ReaderPage", () => {
     ).toBeInTheDocument();
 
     // Header links back to the full slice view for this file.
-    const openLink = screen.getByRole("link", { name: /Open in Gitslice/i });
+    const openLink = screen.getByRole("link", { name: /Code view/i });
     expect(openLink).toHaveAttribute(
       "href",
       "/slices/nic/home?path=%2Fnic%2FPRIVACY.md"
@@ -238,7 +238,7 @@ describe("ReaderPage", () => {
       "href",
       "/read/nic/home/nic/PRIVACY.md"
     );
-    expect(screen.getByRole("link", { name: /Open in Gitslice/i })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Code view/i })).toHaveAttribute(
       "href",
       "/slices/nic/home?path=%2Fnic%2FPRIVACY.md&at=sha256%3Aabcdef1234567890"
     );

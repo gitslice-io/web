@@ -106,6 +106,8 @@ export function validateChangesetDetailSearch(search: Record<string, unknown>): 
   };
 }
 
+export type ChangesetsTriageParam = "ready" | "failing" | "needs_review" | "mine";
+
 export interface ChangesetsSearch {
   // The slice, as account:slice (account/slice also opens).
   slice?: string;
@@ -113,16 +115,27 @@ export interface ChangesetsSearch {
   status?: StatusTab;
   // The typed filter text.
   q?: string;
+  // Quick triage chip on the open tab; unset means all open.
+  triage?: ChangesetsTriageParam;
 }
 
 export function validateChangesetsSearch(search: Record<string, unknown>): ChangesetsSearch {
   const slice = text(search.slice);
   const status = text(search.status) ? parseStatusTab(search.status) : undefined;
   const q = typedText(search.q);
+  const rawTriage = text(search.triage);
+  const triage: ChangesetsTriageParam | undefined =
+    rawTriage === "ready" ||
+    rawTriage === "failing" ||
+    rawTriage === "needs_review" ||
+    rawTriage === "mine"
+      ? rawTriage
+      : undefined;
   return {
     ...(slice ? { slice } : {}),
     ...(status ? { status } : {}),
-    ...(q ? { q } : {})
+    ...(q ? { q } : {}),
+    ...(triage ? { triage } : {})
   };
 }
 

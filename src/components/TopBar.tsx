@@ -90,6 +90,8 @@ export function TopBar() {
     Boolean(home.params?.account && pathname === `/accounts/${home.params.account}`);
   const isDocActive = pathname.startsWith("/doc");
   const isBlogActive = pathname.startsWith("/blogs");
+  const isPricingActive = pathname === "/pricing";
+  const isSecurityActive = pathname === "/security";
 
   const isActive = (section: string) =>
     (section === "slices" && isSlicesActive) ||
@@ -136,6 +138,32 @@ export function TopBar() {
                 </span>
               </Link>
             ))}
+            {!isSignedIn && !selfHosted ? (
+              <>
+                <Link
+                  aria-current={isPricingActive ? "page" : undefined}
+                  className={cn(
+                    "hidden min-h-9 items-center justify-center rounded-md px-3 py-2 text-sm font-medium text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 lg:inline-flex",
+                    isPricingActive &&
+                      "bg-zinc-950 text-white hover:bg-zinc-950 hover:text-white dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:hover:text-zinc-950"
+                  )}
+                  to="/pricing"
+                >
+                  Pricing
+                </Link>
+                <Link
+                  aria-current={isSecurityActive ? "page" : undefined}
+                  className={cn(
+                    "hidden min-h-9 items-center justify-center rounded-md px-3 py-2 text-sm font-medium text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 lg:inline-flex",
+                    isSecurityActive &&
+                      "bg-zinc-950 text-white hover:bg-zinc-950 hover:text-white dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:hover:text-zinc-950"
+                  )}
+                  to="/security"
+                >
+                  Security
+                </Link>
+              </>
+            ) : null}
           </nav>
           <NotificationCenter />
           <ThemeToggle className="size-8 sm:size-9" />

@@ -22,6 +22,7 @@ interface SliceDefinitionFormProps {
   onVisibilityChange(v: VisibilityOption): void;
   includedPaths: string[];
   onIncludedPathsChange(paths: string[]): void;
+  onPendingPathDraftChange?(draft: string): void;
   disabled?: boolean;
   includedPathsLocked?: boolean;
 }
@@ -49,6 +50,7 @@ export function SliceDefinitionForm({
   onVisibilityChange,
   includedPaths,
   onIncludedPathsChange,
+  onPendingPathDraftChange,
   disabled = false,
   includedPathsLocked = false
 }: SliceDefinitionFormProps) {
@@ -209,6 +211,15 @@ export function SliceDefinitionForm({
       : -1;
   const suggestionOptionId = (index: number) => `${suggestionsListId}-option-${index}`;
   const canAddPath = !disabled && trimmedPathDraft !== "" && trimmedPathDraft !== "/";
+  const normalizedDefaultDraft = defaultPathDraft.replace(/\/+$/, "");
+  const hasUnaddedDraft =
+    canAddPath &&
+    trimmedPathDraft !== defaultPathDraft &&
+    trimmedPathDraft !== normalizedDefaultDraft;
+
+  useEffect(() => {
+    onPendingPathDraftChange?.(hasUnaddedDraft ? trimmedPathDraft : "");
+  }, [hasUnaddedDraft, onPendingPathDraftChange, trimmedPathDraft]);
 
   useEffect(() => {
     setActiveSuggestionIndex(-1);
@@ -502,7 +513,12 @@ export function SliceDefinitionForm({
               </div>
             </label>
             <button
-              className="self-end rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-4 py-2 text-sm font-semibold text-slate-700 dark:text-zinc-300 transition hover:bg-slate-50 dark:hover:bg-zinc-950 active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-slate-100 dark:disabled:bg-zinc-800 disabled:text-slate-400 dark:disabled:text-zinc-500"
+              className={cn(
+                "self-end rounded-md border px-4 py-2 text-sm font-semibold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-slate-100 dark:disabled:bg-zinc-800 disabled:text-slate-400 dark:disabled:text-zinc-500",
+                hasUnaddedDraft
+                  ? "border-zinc-950 bg-zinc-950 text-white hover:bg-zinc-800 dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
+                  : "border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-950"
+              )}
               disabled={!canAddPath}
               onClick={addPath}
               type="button"
@@ -513,6 +529,10 @@ export function SliceDefinitionForm({
           {draftIsNewDir ? (
             <p className="text-xs text-amber-800 dark:text-amber-300">
               <code className="font-mono">{trimmedPathDraft}</code> does not exist yet and will be created as a new directory.
+            </p>
+          ) : hasUnaddedDraft ? (
+            <p className="text-xs text-slate-500 dark:text-zinc-400">
+              Press <kbd className="rounded border border-slate-300 px-1 font-mono text-[11px] dark:border-zinc-700">Enter</kbd> or click <span className="font-medium text-zinc-700 dark:text-zinc-200">Add path</span> to add <code className="font-mono">{trimmedPathDraft}</code> to the list.
             </p>
           ) : null}
         </div>

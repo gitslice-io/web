@@ -45,6 +45,7 @@ export function SliceCreatePage() {
   const [sliceName, setSliceName] = useState("");
   const [visibility, setVisibility] = useState<VisibilityOption>("private");
   const [includedPaths, setIncludedPaths] = useState<string[]>([]);
+  const [pendingPathDraft, setPendingPathDraft] = useState("");
   const [nameError, setNameError] = useState("");
   const [clientErrors, setClientErrors] = useState<string[]>([]);
   const [serverError, setServerError] = useState("");
@@ -104,7 +105,11 @@ export function SliceCreatePage() {
     event.preventDefault();
 
     const nextNameError = validateSliceName(sliceName);
-    const validation = validateIncludedPaths(includedPaths);
+    const effectivePaths =
+      pendingPathDraft && !includedPaths.includes(pendingPathDraft)
+        ? [...includedPaths, pendingPathDraft]
+        : includedPaths;
+    const validation = validateIncludedPaths(effectivePaths);
     const nextClientErrors = [...validation.errors];
 
     if (!account) {
@@ -119,6 +124,9 @@ export function SliceCreatePage() {
       return;
     }
 
+    if (effectivePaths !== includedPaths) {
+      setIncludedPaths(effectivePaths);
+    }
     createMutation.mutate(validation.paths);
   }
 
@@ -206,6 +214,7 @@ export function SliceCreatePage() {
           disabled={isBusy}
           includedPaths={includedPaths}
           onIncludedPathsChange={setIncludedPaths}
+          onPendingPathDraftChange={setPendingPathDraft}
           onVisibilityChange={setVisibility}
           visibility={visibility}
         />

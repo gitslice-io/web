@@ -110,7 +110,7 @@ export function ReaderHeader({
             search={sliceSearch}
             to="/slices/$account/$slice"
           >
-            <span>Open in Gitslice</span>
+            <span>Code view</span>
             <span aria-hidden="true">→</span>
           </Link>
 
