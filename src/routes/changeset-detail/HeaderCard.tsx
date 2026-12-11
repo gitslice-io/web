@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 
 import type { Changeset } from "../../api/types";
+import { safeDetailsUrl } from "../../lib/checkStatus";
 import { cn } from "../../lib/cn";
 import { useMobileDetails } from "../../components/MobileDetails";
 import { shortChangesetId, shortHash } from "../../lib/objectId";
@@ -189,39 +190,47 @@ export function HeaderCard({
               </span>
               <StatusBadge status={changeset.status} />
               {conversationBadge}
-              {changeset.externalPr && (changeset.externalPr.number || changeset.externalPr.url) ? (
-                changeset.externalPr.url ? (
+              {(() => {
+                const externalPr = changeset.externalPr;
+                if (!externalPr || (!externalPr.number && !externalPr.url)) {
+                  return null;
+                }
+                const safePrUrl = safeDetailsUrl(externalPr.url);
+                if (!safePrUrl) {
+                  return (
+                    <span className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 md:px-2 md:py-1">
+                      GitHub PR{externalPr.number ? ` #${externalPr.number}` : ""} ({externalPr.state || "open"})
+                    </span>
+                  );
+                }
+                return (
                   <a
                     className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 font-medium text-zinc-800 transition hover:border-slate-300 hover:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-600 dark:hover:text-zinc-50 md:px-2 md:py-1"
-                    href={changeset.externalPr.url}
+                    href={safePrUrl}
                     rel="noopener noreferrer"
                     target="_blank"
-                    title={`GitHub Pull Request #${changeset.externalPr.number || ""} (${changeset.externalPr.state || "open"})`}
+                    title={`GitHub Pull Request #${externalPr.number || ""} (${externalPr.state || "open"})`}
                   >
                     <span
                       aria-hidden="true"
                       className={cn(
                         "inline-block size-1.5 rounded-full",
-                        changeset.externalPr.state === "merged"
+                        externalPr.state === "merged"
                           ? "bg-purple-500"
-                          : changeset.externalPr.state === "closed"
+                          : externalPr.state === "closed"
                             ? "bg-rose-500"
                             : "bg-emerald-500"
                       )}
                     />
                     <span>
-                      GitHub PR{changeset.externalPr.number ? ` #${changeset.externalPr.number}` : ""}
+                      GitHub PR{externalPr.number ? ` #${externalPr.number}` : ""}
                     </span>
                     <span className="text-slate-500 dark:text-zinc-400">
-                      ({changeset.externalPr.state || "open"})
+                      ({externalPr.state || "open"})
                     </span>
                   </a>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 md:px-2 md:py-1">
-                    GitHub PR #{changeset.externalPr.number} ({changeset.externalPr.state || "open"})
-                  </span>
-                )
-              ) : null}
+                );
+              })()}
               {approvalSummary && !terminal && !readiness ? (
                 <ApprovalStatusBadge
                   className={

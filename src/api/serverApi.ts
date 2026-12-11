@@ -24,7 +24,11 @@ async function readServerAgentCookie() {
   return readAgentSessionCookie(await readServerCookieHeader());
 }
 
-async function readServerOidcSession(): Promise<OidcTokenResponseBody | null> {
+// Deduplicate POST /auth/oidc/token across rootRoute and child loaders within
+// the same SSR request.
+const oidcSessionByRequest = new WeakMap<Request, Promise<OidcTokenResponseBody | null>>();
+
+async function fetchServerOidcSession(): Promise<OidcTokenResponseBody | null> {
   const cookieHeader = await readServerCookieHeader();
   if (!hasOidcSessionCookie(cookieHeader)) {
     return null;
@@ -53,6 +57,26 @@ async function readServerOidcSession(): Promise<OidcTokenResponseBody | null> {
   } catch {
     return null;
   }
+}
+
+async function readServerOidcSession(): Promise<OidcTokenResponseBody | null> {
+  let req: Request | undefined;
+  try {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    req = getRequest();
+  } catch {
+    req = undefined;
+  }
+  if (!req) {
+    return fetchServerOidcSession();
+  }
+  const existing = oidcSessionByRequest.get(req);
+  if (existing) {
+    return existing;
+  }
+  const pending = fetchServerOidcSession();
+  oidcSessionByRequest.set(req, pending);
+  return pending;
 }
 
 async function readServerClerkAuth() {

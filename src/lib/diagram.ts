@@ -57,9 +57,9 @@ export function prepareStandaloneSvg(svg: string): string {
   }
 
   if (typeof document !== "undefined" && typeof XMLSerializer !== "undefined") {
-    const wrapper = document.createElement("div");
-    wrapper.innerHTML = trimmed;
-    const svgEl = wrapper.querySelector("svg");
+    const template = document.createElement("template");
+    template.innerHTML = trimmed;
+    const svgEl = template.content.querySelector("svg");
     if (svgEl) {
       if (trimmed.includes("xlink:") && !svgEl.getAttribute("xmlns:xlink")) {
         svgEl.setAttributeNS("http://www.w3.org/2000/xmlns/", "xmlns:xlink", "http://www.w3.org/1999/xlink");

@@ -39,7 +39,8 @@ function resolveTargetPath(fallbackReturnTo: string | null): string {
 // hydration so SSR and initial client markup always match.
 export function AgentLoginPage() {
   const { isLoaded, isSignedIn, signInWithAgentKey } = useAppAuth();
-  const [returnTo] = useState(peekReturnTo);
+  const [returnTo, setReturnTo] = useState<string | null>(null);
+  const [clientReady, setClientReady] = useState(false);
   const [exchanging, setExchanging] = useState(false);
   const [handledFragment, setHandledFragment] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,6 +57,10 @@ export function AgentLoginPage() {
   }, []);
 
   useEffect(() => {
+    const storedReturnTo = peekReturnTo();
+    setReturnTo(storedReturnTo);
+    setClientReady(true);
+
     if (startedRef.current) {
       return;
     }
@@ -83,7 +88,7 @@ export function AgentLoginPage() {
           return;
         }
         clearReturnTo();
-        window.location.replace(resolveTargetPath(returnTo));
+        window.location.replace(resolveTargetPath(storedReturnTo));
       })
       .catch((caught) => {
         if (!isMountedRef.current) {
@@ -92,7 +97,18 @@ export function AgentLoginPage() {
         setExchanging(false);
         setError(caught instanceof Error ? caught.message : "Could not sign in with that link.");
       });
-  }, [returnTo]);
+  }, []);
+
+  useEffect(() => {
+    if (!clientReady || !isLoaded || !isSignedIn || handledFragment || exchanging) {
+      return;
+    }
+    const target = resolveTargetPath(returnTo);
+    clearReturnTo();
+    if (target !== "/") {
+      window.location.replace(target);
+    }
+  }, [clientReady, exchanging, handledFragment, isLoaded, isSignedIn, returnTo]);
 
   if (exchanging) {
     return (
@@ -105,10 +121,7 @@ export function AgentLoginPage() {
   }
 
   if (isLoaded && isSignedIn && !handledFragment) {
-    const target = resolveTargetPath(returnTo);
-    clearReturnTo();
-    if (target !== "/") {
-      window.location.replace(target);
+    if (!clientReady || resolveTargetPath(returnTo) !== "/") {
       return (
         <AuthFrame title="Signed in">
           <p className="text-sm text-slate-600 dark:text-zinc-400">Returning to your page...</p>

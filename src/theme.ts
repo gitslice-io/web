@@ -8,8 +8,12 @@ const DARK_MEDIA_QUERY = "(prefers-color-scheme: dark)";
 export function storedTheme(): ColorTheme | null {
   if (typeof window === "undefined") return null;
 
-  const value = window.localStorage.getItem(THEME_STORAGE_KEY);
-  return value === "dark" || value === "light" ? value : null;
+  try {
+    const value = window.localStorage.getItem(THEME_STORAGE_KEY);
+    return value === "dark" || value === "light" ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 export function resolvedTheme(): ColorTheme {
@@ -37,7 +41,11 @@ export function applyTheme(theme: ColorTheme, persist = false) {
   themeColor?.setAttribute("content", isDark ? "#09090b" : "#f8fafc");
 
   if (persist && typeof window !== "undefined") {
-    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Storage can be blocked in sandboxed/private contexts.
+    }
   }
 
   if (typeof window !== "undefined") {

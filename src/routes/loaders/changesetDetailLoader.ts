@@ -119,8 +119,8 @@ export async function prefetchChangesetDetailSSR({
   const usesLazyFileDiffs =
     changedPathsForDiff(selectedFromPatchset, selectedToPatchset).length > FULL_DIFF_PATH_LIMIT;
 
-  await Promise.all([
-    Promise.allSettled(panels),
+  await Promise.allSettled([
+    ...panels,
     usesLazyFileDiffs
       ? queryClient.ensureQueryData(
           changesetDiffStatsQuery(api, canonicalChangesetId, fromPatchset, toPatchset)
@@ -128,11 +128,13 @@ export async function prefetchChangesetDetailSSR({
       : queryClient.ensureQueryData(
           changesetDiffQuery(api, canonicalChangesetId, fromPatchset, toPatchset)
         ),
-    authoringSlice?.account && authoringSlice?.slice
-      ? queryClient.ensureQueryData(
-          dependentChangesetsQuery(api, authoringSlice, changeset.id ?? "")
-        )
-      : Promise.resolve(undefined)
+    ...(authoringSlice?.account && authoringSlice?.slice
+      ? [
+          queryClient.ensureQueryData(
+            dependentChangesetsQuery(api, authoringSlice, changeset.id ?? "")
+          )
+        ]
+      : [])
   ]);
 
   return social;

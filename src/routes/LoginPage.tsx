@@ -12,35 +12,49 @@ import { cn } from "../lib/cn";
 
 type LoginMode = "human" | "agent";
 
-function initialLoginMode(): LoginMode {
+function readPendingCliLoginSearch(): string | null {
   if (typeof window === "undefined") {
-    return "human";
+    return null;
   }
-  const mode = new URLSearchParams(window.location.search).get("mode");
-  return mode === "agent" ? "agent" : "human";
+  try {
+    return sessionStorage.getItem(CLI_LOGIN_SEARCH_STORAGE_KEY);
+  } catch {
+    return null;
+  }
 }
 
 export function LoginPage() {
   const { authKind, authProvider, isLoaded, isSignedIn } = useAppAuth();
-  const [mode, setMode] = useState<LoginMode>(initialLoginMode);
-  // Read once: the page the user was on before being sent to sign in.
-  const [returnTo] = useState(peekReturnTo);
-  const oidcError =
-    typeof window === "undefined"
-      ? null
-      : new URLSearchParams(window.location.search).get("error");
-  const pendingCliLoginSearch =
-    typeof window === "undefined"
-      ? null
-      : sessionStorage.getItem(CLI_LOGIN_SEARCH_STORAGE_KEY);
+  // Defer reading window.location.search and sessionStorage until after
+  // hydration so SSR and initial client markup always match (no React #418).
+  const [mode, setMode] = useState<LoginMode>("human");
+  const [returnTo, setReturnTo] = useState<string | null>(null);
+  const [oidcError, setOidcError] = useState<string | null>(null);
+  const [pendingCliLoginSearch, setPendingCliLoginSearch] = useState<string | null>(null);
+  const [clientStateReady, setClientStateReady] = useState(false);
   const isHumanAuth = authKind === "clerk" || authKind === "oidc";
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("mode") === "agent") {
+      setMode("agent");
+    }
+    setOidcError(params.get("error"));
+    setReturnTo(peekReturnTo());
+    setPendingCliLoginSearch(readPendingCliLoginSearch());
+    setClientStateReady(true);
+  }, []);
 
   useEffect(() => {
     if (!isLoaded || !isSignedIn || !isHumanAuth || !pendingCliLoginSearch) {
       return;
     }
 
-    sessionStorage.removeItem(CLI_LOGIN_SEARCH_STORAGE_KEY);
+    try {
+      sessionStorage.removeItem(CLI_LOGIN_SEARCH_STORAGE_KEY);
+    } catch {
+      // Ignore storage failures.
+    }
     window.location.replace(`/cli-login${pendingCliLoginSearch}`);
   }, [isHumanAuth, isLoaded, isSignedIn, pendingCliLoginSearch]);
 
@@ -56,10 +70,10 @@ export function LoginPage() {
   // server, which includes it (lib/clerkUi). OIDC and agent sign-in never need it.
   const [needsUi] = useState(() => authProvider === "clerk" && !clerkUiInDocument());
   useEffect(() => {
-    if (authProvider === "clerk" && mode === "human" && needsUi) {
+    if (clientStateReady && authProvider === "clerk" && mode === "human" && needsUi) {
       reloadForClerkUi();
     }
-  }, [authProvider, mode, needsUi]);
+  }, [authProvider, clientStateReady, mode, needsUi]);
 
   if (mode === "human" && (!isLoaded || needsUi)) {
     return (
@@ -81,6 +95,14 @@ export function LoginPage() {
     return (
       <AuthFrame title="Signed in">
         <p className="text-sm text-slate-600">Returning to your page...</p>
+      </AuthFrame>
+    );
+  }
+
+  if (isSignedIn && !clientStateReady) {
+    return (
+      <AuthFrame title="Signed in">
+        <p className="text-sm text-slate-600 dark:text-zinc-400">Returning to your page...</p>
       </AuthFrame>
     );
   }

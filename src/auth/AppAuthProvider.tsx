@@ -131,6 +131,8 @@ function OidcAppAuthProvider({
   );
   const tokenRef = useRef<string | null>(null);
   const pendingRef = useRef<Promise<string | null> | null>(null);
+  const sessionGenRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
 
   const fetchOidcToken = useCallback(async (): Promise<string | null> => {
     if (tokenRef.current && oidcSession && !isOidcSessionExpired(oidcSession.expiresAt)) {
@@ -139,16 +141,23 @@ function OidcAppAuthProvider({
     if (pendingRef.current) {
       return pendingRef.current;
     }
+    const gen = sessionGenRef.current;
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+    abortRef.current = controller;
     let req: Promise<string | null> | null = null;
     req = (async () => {
       try {
         const response = await fetch("/auth/oidc/token", {
           method: "POST",
           credentials: "same-origin",
+          signal: controller?.signal,
           headers: {
             [OIDC_AUTH_HEADER]: "1"
           }
         });
+        if (sessionGenRef.current !== gen) {
+          return null;
+        }
         if (!response.ok) {
           if (response.status === 401) {
             tokenRef.current = null;
@@ -157,6 +166,9 @@ function OidcAppAuthProvider({
           return null;
         }
         const body = (await response.json()) as OidcTokenResponseBody;
+        if (sessionGenRef.current !== gen) {
+          return null;
+        }
         tokenRef.current = body.token;
         if (body.session) {
           setOidcSession(body.session);
@@ -165,6 +177,9 @@ function OidcAppAuthProvider({
       } catch {
         return null;
       } finally {
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+        }
         if (pendingRef.current === req) {
           pendingRef.current = null;
         }
@@ -183,6 +198,9 @@ function OidcAppAuthProvider({
   }, [fetchOidcToken, isLoaded]);
 
   const signOutOidc = useCallback(async (): Promise<void> => {
+    sessionGenRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
     tokenRef.current = null;
     pendingRef.current = null;
     setOidcSession(null);
@@ -406,12 +424,10 @@ function UnifiedAuthProvider({
           // Ignore storage errors.
         }
       }
-      if (prev.authKind !== null) {
-        void queryClient.cancelQueries();
-        queryClient.clear();
-        if (activeAuthKind !== null) {
-          void queryClient.refetchQueries({ type: "active" });
-        }
+      void queryClient.cancelQueries();
+      queryClient.clear();
+      if (activeAuthKind !== null) {
+        void queryClient.refetchQueries({ type: "active" });
       }
     }
   }, [activeAuthKind, activeUserId, agentActive, human.isLoaded, queryClient]);
@@ -432,7 +448,11 @@ function UnifiedAuthProvider({
       await human.signOut();
       queryClient.clear();
       if (typeof window !== "undefined") {
-        window.localStorage.removeItem(ACTIVE_ACCOUNT_KEY);
+        try {
+          window.localStorage.removeItem(ACTIVE_ACCOUNT_KEY);
+        } catch {
+          // Ignore storage errors in sandboxed/private contexts.
+        }
       }
       return;
     }

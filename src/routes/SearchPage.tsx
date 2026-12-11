@@ -58,6 +58,69 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+// Reject patterns prone to catastrophic backtracking in JS's non-linear RegExp
+// engine (the backend runs linear-time RE2): overly long patterns, backrefs,
+// lookarounds, or nested quantifiers such as `(a+)+` or `(.*a){2,}`.
+function isSafeClientRegex(pattern: string): boolean {
+  if (pattern.length > 200) {
+    return false;
+  }
+  if (/\\[1-9]|\(\?[=!<]/.test(pattern)) {
+    return false;
+  }
+  // Track parentheses nesting and reject any quantified group that itself
+  // contains a quantifier or alternation with repeated tokens.
+  const stack: Array<{ hasQuantifier: boolean; hasAlternation: boolean }> = [];
+  let inCharClass = false;
+  let escaped = false;
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (ch === "\\") {
+      escaped = true;
+      continue;
+    }
+    if (inCharClass) {
+      if (ch === "]") inCharClass = false;
+      continue;
+    }
+    if (ch === "[") {
+      inCharClass = true;
+      continue;
+    }
+    if (ch === "(") {
+      stack.push({ hasQuantifier: false, hasAlternation: false });
+      continue;
+    }
+    if (ch === "|") {
+      const top = stack[stack.length - 1];
+      if (top) top.hasAlternation = true;
+      continue;
+    }
+    if (ch === ")") {
+      const closed = stack.pop();
+      const next = pattern[i + 1];
+      const quantified = next === "+" || next === "*" || next === "{";
+      if (closed && quantified && (closed.hasQuantifier || closed.hasAlternation)) {
+        return false;
+      }
+      const parent = stack[stack.length - 1];
+      if (parent && closed && (closed.hasQuantifier || quantified)) {
+        parent.hasQuantifier = true;
+      }
+      continue;
+    }
+    if (ch === "+" || ch === "*" || ch === "{") {
+      const top = stack[stack.length - 1];
+      if (top) top.hasQuantifier = true;
+    }
+  }
+  return true;
+}
+
 // Highlight matched text safely as React nodes without innerHTML.
 function renderHighlightedSnippet(
   text: string,
@@ -77,6 +140,9 @@ function renderHighlightedSnippet(
       if (pattern.startsWith("(?i)")) {
         pattern = pattern.slice(4);
         ignoreCase = true;
+      }
+      if (!isSafeClientRegex(pattern)) {
+        return text;
       }
       matcher = new RegExp(pattern, ignoreCase ? "gi" : "g");
     } else {
@@ -501,10 +567,10 @@ export function SearchPage() {
         <SliceNotice title="Search failed" tone="error">
           {getErrorMessage(searchQuery.error)}
         </SliceNotice>
-      ) : searchQuery.isPending ? (
+      ) : searchQuery.isPending || (searchQuery.isPlaceholderData && fileGroups.length === 0) ? (
         <SliceLoadingBlock />
       ) : (
-        <div className="space-y-4">
+        <div className={cn("space-y-4 transition-opacity", searchQuery.isPlaceholderData && "opacity-60")}>
           <div
             aria-live="polite"
             className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-zinc-400"
@@ -512,11 +578,13 @@ export function SearchPage() {
           >
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium text-zinc-900 dark:text-zinc-100">
-                {matches.length === 0
-                  ? "No matches found"
-                  : searchQuery.data?.truncated
-                    ? `Showing first ${matches.length} ${matches.length === 1 ? "match" : "matches"} in ${fileGroups.length} ${fileGroups.length === 1 ? "file" : "files"}`
-                    : `${matches.length} ${matches.length === 1 ? "match" : "matches"} in ${fileGroups.length} ${fileGroups.length === 1 ? "file" : "files"}`}
+                {searchQuery.isPlaceholderData
+                  ? "Searching…"
+                  : matches.length === 0
+                    ? "No matches found"
+                    : searchQuery.data?.truncated
+                      ? `Showing first ${matches.length} ${matches.length === 1 ? "match" : "matches"} in ${fileGroups.length} ${fileGroups.length === 1 ? "file" : "files"}`
+                      : `${matches.length} ${matches.length === 1 ? "match" : "matches"} in ${fileGroups.length} ${fileGroups.length === 1 ? "file" : "files"}`}
               </span>
               {searchQuery.data?.truncated ? (
                 <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
@@ -596,12 +664,14 @@ export function SearchPage() {
                       {group.matches.map((match, idx) => {
                         const lineNum = match.line ?? 1;
                         const rowSliceParams = toSliceRouteParams(match.slice) ?? sliceParams;
-                        const snippet = renderHighlightedSnippet(
-                          match.text ?? "",
-                          activeQuery,
-                          activeRegex,
-                          activeCase
-                        );
+                        const snippet = searchQuery.isPlaceholderData
+                          ? (match.text ?? "")
+                          : renderHighlightedSnippet(
+                              match.text ?? "",
+                              activeQuery,
+                              activeRegex,
+                              activeCase
+                            );
                         const rowClass = cn(
                           "flex items-baseline gap-3 px-3.5 py-1.5 font-mono text-xs leading-6 text-zinc-800 transition dark:text-zinc-200",
                           rowSliceParams &&

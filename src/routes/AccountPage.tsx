@@ -25,6 +25,7 @@ import { Timestamp } from "../components/Timestamp";
 import { Button } from "../components/ui/Button";
 import { InfoPopover } from "../components/ui/InfoPopover";
 import { canAdmin, membershipFor } from "../lib/accounts";
+import { safeDetailsUrl } from "../lib/checkStatus";
 import { isHomeSlice, isSliceSort, loadSliceSort, saveSliceSort, sliceSorts, sortSlices, type SliceSort } from "../lib/sliceOrder";
 import { toSliceRouteParams } from "../lib/sliceRoutes";
 import { accountProfileQuery, accountSlicesQuery } from "../queries/accounts";
@@ -318,19 +319,25 @@ export function AccountPage() {
               onDone={() => setEditing(false)}
               profile={profile}
             />
-          ) : profile?.description || profile?.website ? (
+          ) : profile && (profile.description || safeDetailsUrl(profile.website)) ? (
             <div className="mt-4 max-w-3xl space-y-1 text-sm leading-6 text-slate-700 dark:text-zinc-300">
               {profile.description ? <p className="whitespace-pre-line">{profile.description}</p> : null}
-              {profile.website ? (
-                <a
-                  className="inline-block break-all text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
-                  href={profile.website}
-                  rel="noopener noreferrer nofollow ugc"
-                  target="_blank"
-                >
-                  {profile.website.replace(/^https?:\/\//, "")}
-                </a>
-              ) : null}
+              {(() => {
+                const safeWebsite = safeDetailsUrl(profile.website);
+                if (!safeWebsite) {
+                  return null;
+                }
+                return (
+                  <a
+                    className="inline-block break-all text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
+                    href={safeWebsite}
+                    rel="noopener noreferrer nofollow ugc"
+                    target="_blank"
+                  >
+                    {(profile.website ?? safeWebsite).replace(/^https?:\/\//, "")}
+                  </a>
+                );
+              })()}
             </div>
           ) : null}
 

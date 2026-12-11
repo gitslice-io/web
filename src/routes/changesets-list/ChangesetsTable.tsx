@@ -7,11 +7,11 @@ import type { ApiClient } from "../../api/useApi";
 import { AuthorLabel } from "../../components/AccountAvatar";
 import { ChangesetMetaLine } from "../../components/changesets/ChangesetMetaLine";
 import { StatusBadge } from "../../components/changesets/StatusBadge";
+import { Timestamp } from "../../components/Timestamp";
 import type { StatusTab } from "../../lib/changesetFilters";
 import { isMergeableStatus, mergeErrorMessage } from "../../lib/changesetStatus";
 import { cn } from "../../lib/cn";
 import { changesetLabel, shortChangesetId } from "../../lib/objectId";
-import { formatFullTime, formatRelativeTime } from "../../lib/time";
 import { displaySubmitBlockedReason } from "../stackPageUtils";
 import {
   evaluateListTriage,
@@ -229,8 +229,6 @@ function ChangesetRow({
   const label = changesetLabel(changeset);
   const mergeable = isMergeableStatus(changeset.status);
   const showStatus = showStatusBadgeForRow(changeset.status, tab);
-  const relativeTime = triage.timestamp ? formatRelativeTime(triage.timestamp) : "";
-  const fullTime = triage.timestamp ? formatFullTime(triage.timestamp) : "";
   const [rowError, setRowError] = useState("");
 
   const invalidateList = async () => {
@@ -332,14 +330,8 @@ function ChangesetRow({
             <div className="md:hidden">
               <ChangesetMetaLine changeset={changeset} />
             </div>
-            {relativeTime ? (
-              <time
-                className="lg:hidden whitespace-nowrap"
-                dateTime={triage.timestamp}
-                title={fullTime || triage.timestamp}
-              >
-                {relativeTime}
-              </time>
+            {triage.timestamp ? (
+              <Timestamp className="lg:hidden whitespace-nowrap" relative value={triage.timestamp} />
             ) : null}
             {triage.areaLabel ? (
               <span
@@ -404,10 +396,8 @@ function ChangesetRow({
 
       {/* Desktop Updated column */}
       <td className="hidden whitespace-nowrap px-4 py-3.5 text-xs text-slate-500 dark:text-zinc-400 lg:table-cell">
-        {relativeTime ? (
-          <time dateTime={triage.timestamp} title={fullTime || triage.timestamp}>
-            {relativeTime}
-          </time>
+        {triage.timestamp ? (
+          <Timestamp relative value={triage.timestamp} />
         ) : (
           <span className="text-slate-400 dark:text-zinc-600">—</span>
         )}

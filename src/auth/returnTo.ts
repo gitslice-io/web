@@ -4,14 +4,29 @@
 // open redirect.
 const RETURN_TO_STORAGE_KEY = "gitslice.returnTo";
 
+const CONTROL_CHARS_RE = /[\x00-\x1f\x7f]/;
+const AUTH_ROUTE_RE = /^\/(?:login|signup|agent-login)(?:[/?#]|$)/;
+
 export function safeReturnPath(path: string | null | undefined): string | null {
-  if (!path || !path.startsWith("/") || path.startsWith("//") || path.startsWith("/\\")) {
+  if (!path || CONTROL_CHARS_RE.test(path)) {
     return null;
   }
-  if (path === "/login" || path.startsWith("/login/") || path.startsWith("/login?")) {
+  if (!path.startsWith("/") || path.startsWith("//") || path.startsWith("/\\")) {
     return null;
   }
-  return path;
+  try {
+    const parsed = new URL(path, "https://gitslice.invalid");
+    if (parsed.origin !== "https://gitslice.invalid") {
+      return null;
+    }
+    const normalized = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    if (!normalized.startsWith("/") || normalized.startsWith("//") || AUTH_ROUTE_RE.test(normalized)) {
+      return null;
+    }
+    return normalized;
+  } catch {
+    return null;
+  }
 }
 
 export function rememberReturnTo(path: string) {

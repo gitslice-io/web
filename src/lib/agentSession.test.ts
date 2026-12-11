@@ -57,6 +57,8 @@ describe("isSafeReturnPath", () => {
     expect(isSafeReturnPath("/accounts/bot?sort=name")).toBe(true);
     expect(isSafeReturnPath("https://evil.example")).toBe(false);
     expect(isSafeReturnPath("//evil.example")).toBe(false);
+    expect(isSafeReturnPath("/\\evil.example")).toBe(false);
+    expect(isSafeReturnPath("/\t/evil.example")).toBe(false);
     expect(isSafeReturnPath("/login")).toBe(false);
     expect(isSafeReturnPath("/agent-login")).toBe(false);
   });

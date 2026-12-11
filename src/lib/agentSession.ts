@@ -168,11 +168,20 @@ export function clearAgentSessionSetCookie(secure: boolean): string {
 }
 
 export function isSafeReturnPath(raw: string | null | undefined): raw is string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
+  if (!raw || /[\x00-\x1f\x7f]/.test(raw)) {
     return false;
   }
-  if (/[\r\n\0]/.test(raw)) {
+  if (!raw.startsWith("/") || raw.startsWith("//") || raw.startsWith("/\\")) {
     return false;
   }
-  return !/^\/(?:login|signup|agent-login)(?:[/?#]|$)/.test(raw);
+  try {
+    const parsed = new URL(raw, "https://gitslice.invalid");
+    if (parsed.origin !== "https://gitslice.invalid") {
+      return false;
+    }
+    const normalized = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    return normalized.startsWith("/") && !normalized.startsWith("//") && !/^\/(?:login|signup|agent-login)(?:[/?#]|$)/.test(normalized);
+  } catch {
+    return false;
+  }
 }

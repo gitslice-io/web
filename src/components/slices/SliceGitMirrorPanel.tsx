@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import type { SliceGitMirror, SliceRef } from "../../api/types";
 import { useApi } from "../../api/useApi";
+import { safeDetailsUrl } from "../../lib/checkStatus";
 import { cn } from "../../lib/cn";
 import { sliceSecretsQuery } from "../../queries/secrets";
 import {
@@ -575,10 +576,10 @@ function MirrorStatus({ mirror }: { mirror: SliceGitMirror }) {
                       </code>
                     ) : null}
                     {task.prNumber ? (
-                      task.prUrl ? (
+                      safeDetailsUrl(task.prUrl) ? (
                         <a
                           className="font-mono text-sky-700 underline-offset-2 hover:underline dark:text-sky-400"
-                          href={task.prUrl}
+                          href={safeDetailsUrl(task.prUrl)}
                           rel="noopener noreferrer"
                           target="_blank"
                         >
