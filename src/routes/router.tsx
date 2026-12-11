@@ -18,6 +18,7 @@ import {
 } from "../lib/socialMeta";
 import { blogPostIndex, getPostMeta } from "./blog/postIndex";
 import { docPath, getDocSectionMeta, normalizeSection } from "./doc/docData";
+import { preloadDocSection } from "./doc/sectionLoaders";
 import { accountProfileQuery } from "../queries/accounts";
 import { authStatusQuery } from "../queries/auth";
 import { changesetsListQuery } from "../queries/changesets";
@@ -134,24 +135,38 @@ const claimsRoute = createRoute({ getParentRoute: () => appRoute, path: "claims"
 const invitationsRoute = createRoute({ getParentRoute: () => appRoute, path: "invitations", component: lazyPages.InvitationsPage });
 const notificationsRoute = createRoute({ getParentRoute: () => appRoute, path: "notifications", component: lazyPages.NotificationsPage });
 
+// Keep DocPage mounted across /doc and /doc/$section so the search input,
+// mobile pill bar scroll position, and sidebar never remount, and preload the
+// target section chunk in the child loader before committing navigation.
 const docRoute = createRoute({
   getParentRoute: () => publicAppRoute,
   path: "doc",
+  component: lazyPages.DocPage
+});
+const docIndexRoute = createRoute({
+  getParentRoute: () => docRoute,
+  path: "/",
+  loader: async () => {
+    await preloadDocSection("start");
+  },
   head: () => {
     const meta = getDocSectionMeta("start");
     return staticPageHead(`${meta.seoTitle ?? meta.title} · Docs`, meta.description, docPath(meta.id));
   },
-  component: lazyPages.DocPage
+  component: () => null
 });
 const docSectionRoute = createRoute({
-  getParentRoute: () => publicAppRoute,
-  path: "doc/$section",
+  getParentRoute: () => docRoute,
+  path: "$section",
+  loader: async ({ params }) => {
+    await preloadDocSection(normalizeSection(params.section));
+  },
   head: ({ params }) => {
     const section = normalizeSection(params.section);
     const meta = getDocSectionMeta(section);
     return staticPageHead(`${meta.seoTitle ?? meta.title} · Docs`, meta.description, docPath(section));
   },
-  component: lazyPages.DocPage
+  component: () => null
 });
 const blogsRoute = createRoute({
   getParentRoute: () => publicAppRoute,
@@ -352,7 +367,7 @@ const routeTree = rootRoute.addChildren([
   readSliceRoute, readSlicePathRoute,
   appRoute.addChildren([claimsRoute, invitationsRoute, notificationsRoute, slicesRoute, sliceCreateRoute, organizationCreateRoute, sliceSettingsRoute, accountSecretsRoute, runnerStatsRoute]),
   publicAppRoute.addChildren([
-    docRoute, docSectionRoute, blogsRoute, blogPostRoute,
+    docRoute.addChildren([docIndexRoute, docSectionRoute]), blogsRoute, blogPostRoute,
     securityRoute, pricingRoute, changelogRoute, statusRoute, aboutRoute, privacyRoute, termsRoute,
     accountRoute, sliceDetailRoute, sliceIssuesRoute, sliceIssueDetailRoute, sliceReleasesRoute, changesetsRoute, changesetShortRoute, searchRoute
   ])
@@ -367,6 +382,7 @@ export function getRouter() {
     defaultErrorComponent: RouteErrorPage,
     defaultNotFoundComponent: PageNotFound,
     defaultPreload: "intent",
+    defaultPreloadDelay: 0,
     defaultPreloadStaleTime: 0,
     scrollRestoration: true,
     dehydrate: () => {

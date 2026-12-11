@@ -64,6 +64,10 @@ export function AccountPage() {
     // Wait for Clerk, so a member's token is attached and their private slices
     // are included on the first request.
     enabled: Boolean(isLoaded && sortReady && account),
+    // Keep the current list mounted when changing sort order or resolving
+    // membership role for the same account so the page does not flash.
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[1] === account ? previousData : undefined,
     // Asking again does not change a definite answer (no such account, not
     // signed in, not allowed); only failures that may pass are retried.
     retry: (count, error) => !isDefiniteClientError(error) && count < 2

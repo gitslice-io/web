@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { docNavGroups, docSections } from "./doc/docData";
+import { isDocSectionLoaded, preloadDocSection } from "./doc/sectionLoaders";
 import { DocPage } from "./DocPage";
 
 const params = vi.hoisted(() => ({ current: {} as { section?: string } }));
@@ -281,31 +282,23 @@ describe("DocPage", () => {
     15_000
   );
 
-  it("scrolls the active section pill into view when the mobile nav overflows horizontally", async () => {
-    let rafCallback: FrameRequestCallback | null = null;
-    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
-      rafCallback = cb;
-      return 1;
-    });
-    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
-
-    params.current = { section: "cli" };
-    render(<DocPage />);
+  it("scrolls the active section pill into view synchronously before paint when the mobile nav overflows horizontally", async () => {
+    params.current = { section: "start" };
+    const { rerender } = render(<DocPage />);
     const nav = screen.getByRole("navigation", { name: "Documentation sections" });
-    const cliLink = nav.querySelector<HTMLElement>('[data-doc-active="true"]');
-    expect(cliLink).not.toBeNull();
+    const cliLink = within(nav).getByRole("link", { name: "CLI Reference" });
 
     Object.defineProperty(nav, "scrollWidth", { configurable: true, value: 1200 });
     Object.defineProperty(nav, "clientWidth", { configurable: true, value: 360 });
     nav.scrollLeft = 0;
     nav.getBoundingClientRect = () =>
       ({ left: 0, width: 360, top: 0, right: 360, bottom: 40, height: 40, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
-    cliLink!.getBoundingClientRect = () =>
+    cliLink.getBoundingClientRect = () =>
       ({ left: 1000, width: 120, top: 0, right: 1120, bottom: 40, height: 40, x: 1000, y: 0, toJSON: () => ({}) }) as DOMRect;
 
-    expect(rafCallback).not.toBeNull();
-    rafCallback!(0);
-    // Centers the 120px pill inside the 360px strip: 1000 - (360 - 120) / 2 = 880.
+    params.current = { section: "cli" };
+    rerender(<DocPage />);
+    // Centers the 120px pill inside the 360px strip synchronously before paint: 1000 - (360 - 120) / 2 = 880.
     expect(nav.scrollLeft).toBe(880);
   });
 
@@ -360,5 +353,23 @@ describe("DocPage", () => {
 
     fireEvent.keyDown(searchInput, { key: "Escape" });
     expect(searchInput).toHaveValue("");
+  });
+
+  it("preloads target doc sections on pointerdown and switches synchronously without a Suspense flash", async () => {
+    params.current = { section: "start" };
+    const { rerender } = render(<DocPage />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Start Here" })).toBeInTheDocument();
+
+    const mobileNav = screen.getByRole("navigation", { name: "Documentation sections" });
+    const runnersPill = within(mobileNav).getByRole("link", { name: "Runners" });
+    fireEvent.pointerDown(runnersPill);
+    await preloadDocSection("runners");
+    expect(isDocSectionLoaded("runners")).toBe(true);
+
+    // Switching to a preloaded section renders synchronously on the same commit
+    // (no empty Suspense fallback).
+    params.current = { section: "runners" };
+    rerender(<DocPage />);
+    expect(screen.getByRole("heading", { level: 1, name: "Runners" })).toBeInTheDocument();
   });
 });

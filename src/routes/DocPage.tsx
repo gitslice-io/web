@@ -1,9 +1,14 @@
-import { Suspense, lazy, useEffect, useRef, type ComponentType } from "react";
+import {
+  Suspense,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useRef
+} from "react";
 import { useParams } from "@tanstack/react-router";
 
 import {
   type DocParams,
-  type DocSection,
   docNavGroups,
   docSections,
   getDocSectionMeta,
@@ -12,47 +17,37 @@ import {
 import { DocPager, MobileSectionPill, SidebarSectionLink } from "./doc/DocParts";
 import { DocSearch } from "./doc/DocSearch";
 import { DocToc, MobileDocToc } from "./doc/DocToc";
+import { getDocSectionComponent } from "./doc/sectionLoaders";
 
-const lazyDocSections: Record<DocSection, ComponentType> = {
-  start: lazy(() => import("./doc/StartHereDoc").then((m) => ({ default: m.StartHereDoc }))),
-  concepts: lazy(() => import("./doc/ConceptsDoc").then((m) => ({ default: m.ConceptsDoc }))),
-  agents: lazy(() => import("./doc/AgentsDoc").then((m) => ({ default: m.AgentsDoc }))),
-  lazy: lazy(() => import("./doc/LazyWorkspacesDoc").then((m) => ({ default: m.LazyWorkspacesDoc }))),
-  automations: lazy(() => import("./doc/AutomationsDoc").then((m) => ({ default: m.AutomationsDoc }))),
-  runners: lazy(() => import("./doc/RunnersDoc").then((m) => ({ default: m.RunnersDoc }))),
-  secrets: lazy(() => import("./doc/SecretsDoc").then((m) => ({ default: m.SecretsDoc }))),
-  mirrors: lazy(() => import("./doc/MirrorsDoc").then((m) => ({ default: m.MirrorsDoc }))),
-  "git-users": lazy(() => import("./doc/GitUsersDoc").then((m) => ({ default: m.GitUsersDoc }))),
-  "vs-worktrees": lazy(() => import("./doc/VsWorktreesDoc").then((m) => ({ default: m.VsWorktreesDoc }))),
-  config: lazy(() => import("./doc/ConfigReferenceDoc").then((m) => ({ default: m.ConfigReferenceDoc }))),
-  cli: lazy(() => import("./doc/CliReferenceDoc").then((m) => ({ default: m.CliReferenceDoc })))
-};
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 export function DocPage() {
   const params = useParams({ strict: false }) as DocParams;
   const section = normalizeSection(params.section);
-  const meta = getDocSectionMeta(section);
-  const ActiveSection = lazyDocSections[section];
+  // Defer switching the article body if a section chunk is not yet cached so
+  // React keeps the current section visible rather than flashing an empty
+  // Suspense fallback and collapsing the page height.
+  const deferredSection = useDeferredValue(section);
+  const meta = getDocSectionMeta(deferredSection);
+  const ActiveSection = getDocSectionComponent(deferredSection);
   const mobileNavRef = useRef<HTMLElement>(null);
   const articleRef = useRef<HTMLElement>(null);
 
-  // Keep the active section pill visible in the mobile horizontal nav strip.
-  useEffect(() => {
-    const frame = window.requestAnimationFrame(() => {
-      const nav = mobileNavRef.current;
-      if (!nav || nav.scrollWidth <= nav.clientWidth) {
-        return;
-      }
-      const active = nav.querySelector<HTMLElement>('[data-doc-active="true"]');
-      if (!active) {
-        return;
-      }
-      const navRect = nav.getBoundingClientRect();
-      const activeRect = active.getBoundingClientRect();
-      const delta = activeRect.left - navRect.left - (navRect.width - activeRect.width) / 2;
-      nav.scrollLeft = Math.max(0, nav.scrollLeft + delta);
-    });
-    return () => window.cancelAnimationFrame(frame);
+  // Center the active section pill before paint so the mobile horizontal nav
+  // strip does not paint at the wrong scroll offset and visibly jump.
+  useIsomorphicLayoutEffect(() => {
+    const nav = mobileNavRef.current;
+    if (!nav || nav.scrollWidth <= nav.clientWidth) {
+      return;
+    }
+    const active = nav.querySelector<HTMLElement>('[data-doc-active="true"]');
+    if (!active) {
+      return;
+    }
+    const navRect = nav.getBoundingClientRect();
+    const activeRect = active.getBoundingClientRect();
+    const delta = activeRect.left - navRect.left - (navRect.width - activeRect.width) / 2;
+    nav.scrollLeft = Math.max(0, nav.scrollLeft + delta);
   }, [section]);
 
   return (
@@ -92,10 +87,10 @@ export function DocPage() {
         <Suspense fallback={<div aria-hidden className="min-h-32" />}>
           <ActiveSection />
         </Suspense>
-        <DocPager section={section} />
+        <DocPager section={deferredSection} />
       </article>
 
-      <DocToc containerRef={articleRef} items={meta.toc} sectionKey={section} />
+      <DocToc containerRef={articleRef} items={meta.toc} sectionKey={deferredSection} />
     </section>
   );
 }

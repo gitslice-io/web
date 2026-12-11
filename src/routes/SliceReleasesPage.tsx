@@ -50,7 +50,11 @@ export function SliceReleasesPage() {
 
   const releasesQ = useQuery({
     ...releasesListQuery(api, sliceRef, canRelease),
-    enabled: Boolean(isLoaded && account && slice)
+    enabled: Boolean(isLoaded && account && slice),
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[1] === account && previousQuery?.queryKey[2] === slice
+        ? previousData
+        : undefined
   });
 
   const tagsQ = useQuery({

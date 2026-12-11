@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { cn } from "../../lib/cn";
+
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 export type SliceNavTab = "code" | "changesets" | "issues" | "releases" | "settings";
 
@@ -21,9 +23,9 @@ export function SliceNavBar({
   const navRef = useRef<HTMLElement>(null);
 
   // Each tab is its own route, so the bar remounts on every switch and its
-  // horizontal scroll resets. On narrow screens keep the active tab in view
-  // (without animating or scrolling the page vertically).
-  useEffect(() => {
+  // horizontal scroll resets. Adjust before paint on narrow screens so the
+  // active tab is in view without a visible post-paint jump.
+  useIsomorphicLayoutEffect(() => {
     const nav = navRef.current;
     const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!nav || !current || nav.scrollWidth <= nav.clientWidth) {

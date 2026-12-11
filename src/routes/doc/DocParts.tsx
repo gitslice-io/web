@@ -9,6 +9,7 @@ import {
   type DocSection,
   type DocSectionMeta
 } from "./docData";
+import { preloadDocSection } from "./sectionLoaders";
 
 export type DocCodeLanguage = "bash" | "yaml" | "json" | "javascript" | "dotenv" | "text";
 
@@ -173,6 +174,9 @@ export function SidebarSectionLink({
   active: boolean;
   section: DocSectionMeta;
 }) {
+  const preload = () => {
+    void preloadDocSection(section.id);
+  };
   return (
     <Link
       aria-current={active ? "page" : undefined}
@@ -183,6 +187,10 @@ export function SidebarSectionLink({
           ? "rounded-r-md border-sky-600 bg-sky-50/90 font-semibold text-sky-950 dark:border-sky-400 dark:bg-sky-950/40 dark:text-sky-100"
           : "border-transparent text-slate-600 hover:border-slate-300 hover:text-zinc-950 dark:text-zinc-400 dark:hover:border-zinc-600 dark:hover:text-zinc-50"
       ].join(" ")}
+      onFocus={preload}
+      onMouseEnter={preload}
+      onPointerDown={preload}
+      onTouchStart={preload}
       to={docPath(section.id)}
     >
       {section.title}
@@ -197,6 +205,9 @@ export function MobileSectionPill({
   active: boolean;
   section: DocSectionMeta;
 }) {
+  const preload = () => {
+    void preloadDocSection(section.id);
+  };
   return (
     <Link
       aria-current={active ? "page" : undefined}
@@ -207,6 +218,10 @@ export function MobileSectionPill({
           ? "border-zinc-950 bg-zinc-950 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-950"
           : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
       ].join(" ")}
+      onFocus={preload}
+      onMouseEnter={preload}
+      onPointerDown={preload}
+      onTouchStart={preload}
       to={docPath(section.id)}
     >
       {section.title}
@@ -322,8 +337,19 @@ export function DocLink({
   hash?: string;
   section: DocSection;
 }) {
+  const preload = () => {
+    void preloadDocSection(section);
+  };
   return (
-    <Link className={docTextLinkClass} hash={hash} to={docPath(section)}>
+    <Link
+      className={docTextLinkClass}
+      hash={hash}
+      onFocus={preload}
+      onMouseEnter={preload}
+      onPointerDown={preload}
+      onTouchStart={preload}
+      to={docPath(section)}
+    >
       {children}
     </Link>
   );
@@ -394,9 +420,16 @@ export function NextDocCard({
   section: DocSection;
   title: string;
 }) {
+  const preload = () => {
+    void preloadDocSection(section);
+  };
   return (
     <Link
       className="block rounded-lg border border-slate-200 bg-white p-4 transition-[background-color,border-color] duration-150 hover:border-slate-300 hover:bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700 dark:hover:bg-zinc-900/80"
+      onFocus={preload}
+      onMouseEnter={preload}
+      onPointerDown={preload}
+      onTouchStart={preload}
       to={docPath(section)}
     >
       <h2 className="text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">{title}</h2>
@@ -410,6 +443,8 @@ export function DocPager({ section }: { section: DocSection }) {
   if (!prev && !next) {
     return null;
   }
+  const preloadPrev = prev ? () => void preloadDocSection(prev.id) : undefined;
+  const preloadNext = next ? () => void preloadDocSection(next.id) : undefined;
 
   return (
     <nav
@@ -419,6 +454,10 @@ export function DocPager({ section }: { section: DocSection }) {
       {prev ? (
         <Link
           className="group flex flex-col rounded-lg border border-slate-200 bg-white px-4 py-3.5 text-left transition-[border-color,background-color] duration-150 hover:border-slate-300 hover:bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700 dark:hover:bg-zinc-900/80"
+          onFocus={preloadPrev}
+          onMouseEnter={preloadPrev}
+          onPointerDown={preloadPrev}
+          onTouchStart={preloadPrev}
           to={docPath(prev.id)}
         >
           <span className="text-[0.8125rem] text-slate-500 dark:text-zinc-400">
@@ -434,6 +473,10 @@ export function DocPager({ section }: { section: DocSection }) {
       {next ? (
         <Link
           className="group flex flex-col rounded-lg border border-slate-200 bg-white px-4 py-3.5 text-right transition-[border-color,background-color] duration-150 hover:border-slate-300 hover:bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700 dark:hover:bg-zinc-900/80"
+          onFocus={preloadNext}
+          onMouseEnter={preloadNext}
+          onPointerDown={preloadNext}
+          onTouchStart={preloadNext}
           to={docPath(next.id)}
         >
           <span className="text-[0.8125rem] text-slate-500 dark:text-zinc-400">

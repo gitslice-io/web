@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from "react";
 
@@ -184,7 +184,8 @@ export function SearchPage() {
       signedIn: Boolean(isSignedIn),
       maxResults: 100
     }),
-    enabled: Boolean(isLoaded && activeQuery && hasScopeForQuery)
+    enabled: Boolean(isLoaded && activeQuery && hasScopeForQuery),
+    placeholderData: keepPreviousData
   });
 
   const matches = searchQuery.data?.matches ?? [];

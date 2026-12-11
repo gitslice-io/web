@@ -1,33 +1,20 @@
 import { Link } from "@tanstack/react-router";
 
 import { useAppAuth } from "../auth/AppAuthProvider";
-import { RequireAuth } from "../auth/RequireAuth";
-import { AppShell } from "../components/AppShell";
 import { BrandMark } from "../components/BrandMark";
 import { getPublicRuntimeConfig } from "../lib/runtimeConfig";
-import { SelectionProvider } from "../state/selection";
 import { HomePage } from "./HomePage";
 import { LandingPage } from "./LandingPage";
-import { UsernameGate } from "./UsernameGate";
 
-// The front page: Home for someone signed in, a clean sign-in portal on
+// The front page: Home for someone signed in (wrapped in the persistent
+// SelectionProvider + AppShell by RootLayout), a clean sign-in portal on
 // self-hosted deployments, or the gitslice.io landing page otherwise.
 export function IndexPage() {
   const { authProvider, isLoaded, isSignedIn } = useAppAuth();
   const { selfHosted } = getPublicRuntimeConfig();
 
   if (isLoaded && isSignedIn) {
-    return (
-      <RequireAuth>
-        <SelectionProvider>
-          <UsernameGate>
-            <AppShell>
-              <HomePage />
-            </AppShell>
-          </UsernameGate>
-        </SelectionProvider>
-      </RequireAuth>
-    );
+    return <HomePage />;
   }
 
   if (selfHosted) {

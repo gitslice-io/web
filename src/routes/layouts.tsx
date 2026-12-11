@@ -1,13 +1,9 @@
-import { createRoute, notFound, useRouterState } from "@tanstack/react-router";
+import { Outlet, createRoute, notFound } from "@tanstack/react-router";
 
 import { isNotFoundError } from "../api/rpcError";
 import { RequireAuth } from "../auth/RequireAuth";
-import { AppShell } from "../components/AppShell";
-import { VisitorBanner } from "../components/VisitorBanner";
 import { visitorBannerWanted } from "../lib/visitorBanner";
 import { authStatusQuery } from "../queries/auth";
-import { SelectionProvider } from "../state/selection";
-import { UsernameGate } from "./UsernameGate";
 import { rootRoute } from "./root";
 
 // lookupOrNotFound runs the server render's lookup of the page's own subject
@@ -29,6 +25,9 @@ export async function lookupOrNotFound<T>(lookup: () => Promise<T>): Promise<T> 
   }
 }
 
+// SelectionProvider, AppShell, VisitorBanner, and UsernameGate are hoisted into
+// RootLayout (routes/root.tsx) so navigating between /, /app/*, and /publicApp/*
+// keeps the header, account switcher, and footer mounted without flickering.
 export const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "app",
@@ -48,11 +47,7 @@ export const appRoute = createRoute({
   },
   component: () => (
     <RequireAuth>
-      <SelectionProvider>
-        <UsernameGate>
-          <AppShell />
-        </UsernameGate>
-      </SelectionProvider>
+      <Outlet />
     </RequireAuth>
   )
 });
@@ -72,16 +67,5 @@ export const publicAppRoute = createRoute({
     }
     return { visitorBanner: visitorBannerWanted(document.cookie) };
   },
-  component: PublicAppLayout
+  component: () => <Outlet />
 });
-
-function PublicAppLayout(): JSX.Element {
-  const loaded = useRouterState({
-    select: (state) => state.matches.find((match) => match.routeId === publicAppRoute.id)?.loaderData
-  }) as { visitorBanner?: boolean } | undefined;
-  return (
-    <SelectionProvider>
-      <AppShell banner={<VisitorBanner show={loaded?.visitorBanner ?? false} />} />
-    </SelectionProvider>
-  );
-}

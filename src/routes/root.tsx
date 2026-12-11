@@ -16,10 +16,12 @@ import type { ReactNode } from "react";
 
 import appCss from "../index.css?url";
 import { PostHogProvider } from "../analytics/PostHogProvider";
-import { AppAuthProvider } from "../auth/AppAuthProvider";
+import { AppAuthProvider, useAppAuth } from "../auth/AppAuthProvider";
 import { ClerkAuthProvider } from "../auth/ClerkAuthProvider";
 import { clerkScriptPreload } from "../auth/clerkScript";
 import { RpcError } from "../api/rpcError";
+import { AppShell } from "../components/AppShell";
+import { VisitorBanner } from "../components/VisitorBanner";
 import type { AgentSessionPublic } from "../lib/agentSession";
 import { CLERK_UI_ATTRIBUTE, clerkUiInDocument, clerkUiWanted } from "../lib/clerkUi";
 import type { OidcSessionPublic } from "../lib/oidcSession";
@@ -29,7 +31,9 @@ import {
   type PublicRuntimeConfig
 } from "../lib/runtimeConfig";
 import { SITE_DESCRIPTION, SITE_TITLE, defaultSocialImageMeta } from "../lib/socialMeta";
+import { SelectionProvider, useSelection } from "../state/selection";
 import { THEME_BOOTSTRAP_SCRIPT } from "../theme";
+import { UsernameGate } from "./UsernameGate";
 
 export interface RouterContext {
   getDehydratedQueryState: () => DehydratedState | undefined;
@@ -172,8 +176,71 @@ export const rootRoute = createRootRouteWithContext<RouterContext>()({
     };
   },
   shellComponent: RootDocument,
-  component: () => <Outlet />
+  component: RootLayout
 });
+
+type ShellMode = "none" | "index" | "app" | "public" | "public-banner";
+
+function RootLayout() {
+  const { isLoaded, isSignedIn } = useAppAuth();
+  const shellMode: ShellMode = useRouterState({
+    select: (state): ShellMode => {
+      for (const match of state.matches) {
+        if (match.routeId === "/publicApp") {
+          const data = match.loaderData as { visitorBanner?: boolean } | undefined;
+          return data?.visitorBanner ? "public-banner" : "public";
+        }
+        if (match.routeId === "/app") {
+          return "app";
+        }
+        if (match.routeId === "/") {
+          return "index";
+        }
+      }
+      return "none";
+    }
+  });
+
+  // Share one persistent SelectionProvider + AppShell across /, /app/*, and
+  // /publicApp/* so switching between Home, Docs, Settings, Notifications, and
+  // slices never unmounts TopBar, AccountSwitcher, Clerk UserButton, or Footer.
+  const isPublic = shellMode === "public" || shellMode === "public-banner";
+  const isSignedInGated = (shellMode === "app" || shellMode === "index") && isLoaded && isSignedIn;
+  if (isPublic || isSignedInGated) {
+    return (
+      <SelectionProvider>
+        <PersistentShell
+          gated={isSignedInGated}
+          showVisitorBanner={shellMode === "public-banner"}
+        />
+      </SelectionProvider>
+    );
+  }
+
+  return <Outlet />;
+}
+
+function PersistentShell({
+  gated,
+  showVisitorBanner
+}: {
+  gated: boolean;
+  showVisitorBanner: boolean;
+}) {
+  const { error, isLoading, needsUsername } = useSelection();
+  if (gated && (isLoading || error || needsUsername)) {
+    return (
+      <UsernameGate>
+        <Outlet />
+      </UsernameGate>
+    );
+  }
+  return (
+    <AppShell banner={showVisitorBanner ? <VisitorBanner show /> : undefined}>
+      <Outlet />
+    </AppShell>
+  );
+}
 
 function RootDocument({ children }: { children: ReactNode }) {
   const router = useRouter();
