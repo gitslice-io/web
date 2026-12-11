@@ -45,7 +45,10 @@ export function ConceptsDoc() {
           the paths a person or agent needs, and a workspace checks out or mounts only that slice.
           Commit-exact search works across the same graph from the web UI (
           <InlineCode>/search</InlineCode>), CLI (<InlineCode>gs search</InlineCode>), and{" "}
-          <DocLink section="agents">MCP</DocLink> without cloning everything locally. Clicking any
+          <DocLink hash="mcp" section="agents">
+            MCP
+          </DocLink>{" "}
+          without cloning everything locally. Clicking any
           symbol (or <InlineCode>Cmd/Ctrl+Click</InlineCode> to jump directly) in web File View or
           Diff Views opens{" "}
           <Link
@@ -138,7 +141,11 @@ mirror:
   branch: main
   token_secret: GITHUB_MIRROR_TOKEN`}</CommandBlock>
         <p>
-          See the full schema in <DocLink section="config">Config Reference</DocLink>.
+          See the full schema in{" "}
+          <DocLink hash="slice" section="config">
+            Config Reference
+          </DocLink>
+          .
         </p>
       </DocSectionCard>
 
@@ -179,7 +186,7 @@ mirror:
           <InlineCode>.gitslice/merge.yaml</InlineCode> (nearest file wins, first matching rule
           applies; add <InlineCode>recheck_on_base_change: true</InlineCode> to force a rebase and
           CI re-run whenever a matching file moves on <InlineCode>main</InlineCode>). See the full
-          schema in <DocLink section="config">Config Reference</DocLink>:
+          schema in <DocLink hash="merge" section="config">Config Reference</DocLink>:
         </p>
         <DocTable
           ariaLabel="Supported .gitslice/merge.yaml merge strategies"

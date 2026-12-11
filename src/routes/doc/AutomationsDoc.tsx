@@ -262,8 +262,11 @@ automations:
             Patchsets from <InlineCode>contributor</InlineCode>-role members (or non-admins editing{" "}
             <InlineCode>.gitslice/</InlineCode>) run without secrets until approved with{" "}
             <InlineCode>gs auto allow [changeset]</InlineCode>. Containerized checks run on your
-            account or slice&apos;s <DocLink section="runners">self-hosted runners</DocLink> (
-            <InlineCode>gs runner install</InlineCode>) with folder secrets from{" "}
+            account or slice&apos;s{" "}
+            <DocLink hash="install-runner" section="runners">
+              self-hosted runners
+            </DocLink>{" "}
+            (<InlineCode>gs runner install</InlineCode>) with folder secrets from{" "}
             <DocLink section="secrets">Secrets</DocLink>.
           </BulletPoint>
         </ul>

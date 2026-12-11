@@ -47,8 +47,11 @@ export function SecretsDoc() {
             variables matching the secret name (such as <InlineCode>DEPLOY_TOKEN</InlineCode>),
             resolved from the folder of the <InlineCode>.gitslice/automations.yaml</InlineCode> that
             defines them. A secret overrides an entry&apos;s own <InlineCode>env</InlineCode> map of
-            the same name. <DocLink section="mirrors">Git mirrors</DocLink> reference the same
-            folder and slice secrets by name.
+            the same name.{" "}
+            <DocLink hash="setup" section="mirrors">
+              Git mirrors
+            </DocLink>{" "}
+            reference the same folder and slice secrets by name.
           </BulletPoint>
           <BulletPoint label="Closest folder wins:">
             A folder holds at most one secret per name. When multiple ancestor folders define the
@@ -63,7 +66,7 @@ export function SecretsDoc() {
             line by line; values shorter than 4 characters are not masked).
           </BulletPoint>
           <BulletPoint label="Sealed by default in Automations:">
-            In <DocLink section="automations">worker and HTTP-Gate bash automations</DocLink>,
+            In <DocLink hash="bash-containers" section="automations">worker and HTTP-Gate bash automations</DocLink>,
             secrets stay sealed as opaque placeholders that Cloudflare Gate swaps only on allowlisted
             HTTPS hosts — raw values never enter script or container RAM unless explicitly listed in{" "}
             <InlineCode>reveal</InlineCode>.

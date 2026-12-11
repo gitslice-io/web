@@ -129,6 +129,7 @@ export function LandingFeaturesSection() {
               <div className="mt-5 pt-2">
                 <Link
                   className="inline-flex items-center gap-1 text-xs font-semibold text-slate-600 transition hover:text-sky-700 dark:text-zinc-400 dark:hover:text-sky-300"
+                  hash={feature.docHash}
                   params={{ section: feature.doc }}
                   to="/doc/$section"
                 >

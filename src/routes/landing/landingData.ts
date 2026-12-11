@@ -14,6 +14,7 @@ export type FeatureIconName =
 export const features: Array<{
   description: string;
   doc: DocSection;
+  docHash?: string;
   docLabel: string;
   icon: FeatureIconName;
   title: string;
@@ -32,6 +33,7 @@ export const features: Array<{
       "Keep GitHub as your source of truth with --mode follow and --open-prs. Webhooks ingest main automatically — hydrating Git LFS binaries and submodules — while draft changesets open and reconcile real GitHub PRs through your existing merge queue.",
     icon: "git",
     doc: "mirrors",
+    docHash: "follower-mode",
     docLabel: "GitHub mirrors & PRs"
   },
   {
@@ -40,6 +42,7 @@ export const features: Array<{
       "Stop trusting clean 3-way text merges on lockfiles. Configure per-path recheck, CI or local gs sync regenerate, and recheck_on_base_change rules in .gitslice/merge.yaml alongside non-overlapping server-side merge on submit.",
     icon: "changeset",
     doc: "concepts",
+    docHash: "submit-lifecycle",
     docLabel: "Submit lifecycle"
   },
   {
@@ -166,6 +169,7 @@ export const pillars: Array<{
   blogSlug?: string;
   body: string;
   doc?: DocSection;
+  docHash?: string;
   docLabel?: string;
   index: string;
   stat: string;
@@ -194,6 +198,7 @@ export const pillars: Array<{
     index: "03",
     title: "Adopt alongside GitHub today",
     doc: "mirrors",
+    docHash: "follower-mode",
     docLabel: "Follower mode & GitHub PRs",
     stat: "0 migration",
     statLabel: "keep PRs, Actions, LFS & submodules",
@@ -203,6 +208,7 @@ export const pillars: Array<{
     index: "04",
     title: "Hot-file safety & parallel landing",
     doc: "concepts",
+    docHash: "submit-lifecycle",
     docLabel: "Hot-file rules & submit lifecycle",
     stat: "0 retries",
     statLabel: "lockfile regen + path-scoped submits",

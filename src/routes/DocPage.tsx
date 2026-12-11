@@ -5,7 +5,7 @@ import {
   useLayoutEffect,
   useRef
 } from "react";
-import { useParams } from "@tanstack/react-router";
+import { useLocation, useParams } from "@tanstack/react-router";
 
 import {
   type DocParams,
@@ -23,6 +23,7 @@ const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffec
 
 export function DocPage() {
   const params = useParams({ strict: false }) as DocParams;
+  const hash = useLocation({ select: (loc) => loc.hash ?? "" });
   const section = normalizeSection(params.section);
   // Defer switching the article body if a section chunk is not yet cached so
   // React keeps the current section visible rather than flashing an empty
@@ -49,6 +50,53 @@ export function DocPage() {
     const delta = activeRect.left - navRect.left - (navRect.width - activeRect.width) / 2;
     nav.scrollLeft = Math.max(0, nav.scrollLeft + delta);
   }, [section]);
+
+  // Cross-page hash links (e.g. /doc/agents#mcp) can complete navigation before
+  // a deferred/Suspense doc section mounts its heading element. Scroll once the
+  // target section is active and the anchor exists in the DOM.
+  useEffect(() => {
+    if (typeof document === "undefined" || deferredSection !== section) {
+      return;
+    }
+    const rawHash = hash.replace(/^#/, "");
+    if (!rawHash) {
+      return;
+    }
+    let targetId = rawHash;
+    try {
+      targetId = decodeURIComponent(rawHash);
+    } catch {
+      // Fall back to raw hash when malformed percent-encoding is present.
+    }
+    const scrollToTarget = (): boolean => {
+      const target = document.getElementById(targetId);
+      if (!target) {
+        return false;
+      }
+      if (typeof target.scrollIntoView === "function") {
+        target.scrollIntoView({ behavior: "auto", block: "start" });
+      }
+      return true;
+    };
+    if (scrollToTarget()) {
+      return;
+    }
+    const container = articleRef.current;
+    if (!container || typeof MutationObserver === "undefined") {
+      return;
+    }
+    const observer = new MutationObserver(() => {
+      if (scrollToTarget()) {
+        observer.disconnect();
+      }
+    });
+    observer.observe(container, { childList: true, subtree: true });
+    const timeoutId = window.setTimeout(() => observer.disconnect(), 3000);
+    return () => {
+      window.clearTimeout(timeoutId);
+      observer.disconnect();
+    };
+  }, [deferredSection, hash, section]);
 
   return (
     <section className="mx-auto grid w-full max-w-[92rem] grid-cols-1 gap-8 lg:grid-cols-[14.5rem_minmax(0,1fr)] xl:grid-cols-[14.5rem_minmax(0,1fr)_13.5rem] xl:gap-10">

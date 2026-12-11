@@ -68,8 +68,10 @@ gs runner install --account <account> --name my-runner --concurrency 4`}</Comman
             A single <InlineCode>gs runner start --account &lt;account&gt;</InlineCode> process
             executes both containerized CI checks (<InlineCode>image</InlineCode> /{" "}
             <InlineCode>build</InlineCode> / <InlineCode>services</InlineCode> in{" "}
-            <DocLink section="automations">.gitslice/automations.yaml</DocLink>) and self-hosted{" "}
-            <InlineCode>runs_on</InlineCode> automation jobs.
+            <DocLink hash="check-actions" section="automations">
+              .gitslice/automations.yaml
+            </DocLink>
+            ) and self-hosted <InlineCode>runs_on</InlineCode> automation jobs.
           </BulletPoint>
           <BulletPoint label="Docker or Podman isolation:">
             Checks run inside isolated containers as the runner&apos;s user (supporting rootful

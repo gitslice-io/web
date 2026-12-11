@@ -62,8 +62,10 @@ export function MirrorsDoc() {
         <p>
           A mirror is configured on the slice itself, and only the owning account&apos;s owners and
           admins can view or change it. Store a push token as a slice{" "}
-          <DocLink section="secrets">secret</DocLink>, then point the mirror at the remote
-          repository:
+          <DocLink hash="slice-secrets" section="secrets">
+            secret
+          </DocLink>
+          , then point the mirror at the remote repository:
         </p>
         <CommandBlock label="set up Git mirror commands" lang="bash">{`# read the token from stdin so it stays out of shell history
 gs slice secret set acme/app GITHUB_MIRROR_TOKEN < token.txt
@@ -243,7 +245,10 @@ gs slice mirror sync acme/app     # pull immediately`}</CommandBlock>
             untouched LFS pointers and <InlineCode>160000</InlineCode> submodule gitlinks are
             preserved verbatim so PR diffs stay clean. For native Gitslice slices (without GitHub as
             source of truth), commit binaries and vendored code directly as normal files; see{" "}
-            <DocLink section="git-users">For Git Users</DocLink>.
+            <DocLink hash="faq" section="git-users">
+              For Git Users
+            </DocLink>
+            .
           </BulletPoint>
           <BulletPoint label="Force-push recovery and promotion:">
             If the remote branch is force-pushed, Gitslice reconciles via a snapshot diff
@@ -290,8 +295,8 @@ gs slice mirror set acme/app --mode follow \\
         <p>
           Need local pre-create or commit-message hooks without <InlineCode>.git/hooks</InlineCode>?
           Configure <InlineCode>.gitslice/hooks.yaml</InlineCode> — see{" "}
-          <DocLink section="git-users">For Git Users</DocLink> or the{" "}
-          <DocLink section="config">Config Reference</DocLink>.
+          <DocLink hash="local-hooks" section="git-users">For Git Users</DocLink> or the{" "}
+          <DocLink hash="hooks" section="config">Config Reference</DocLink>.
         </p>
       </DocSectionCard>
 

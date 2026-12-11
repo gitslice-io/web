@@ -1,3 +1,5 @@
+import { Link } from "@tanstack/react-router";
+
 import {
   CommandBlock,
   DocSectionCard,
@@ -80,9 +82,13 @@ cd gitslice-src/gitslice/src
 make install   # builds gs (and gitslice-server) into your Go bin`}</CommandBlock>
         <p>
           Gitslice hosts its own source in the public slice{" "}
-          <a className={docTextLinkClass} href="https://gitslice.io/slices/gitslice/gitslice">
+          <Link
+            className={docTextLinkClass}
+            params={{ account: "gitslice", slice: "gitslice" }}
+            to="/slices/$account/$slice"
+          >
             gitslice/gitslice
-          </a>
+          </Link>
           . Clones preserve the account-rooted layout, so the Go module sits under{" "}
           <InlineCode>gitslice/src/</InlineCode>.
         </p>

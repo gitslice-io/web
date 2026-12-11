@@ -4,11 +4,13 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { features as landingFeatures, pillars as landingPillars } from "./landing/landingData";
 import { docNavGroups, docSections } from "./doc/docData";
 import { isDocSectionLoaded, preloadDocSection } from "./doc/sectionLoaders";
 import { DocPage } from "./DocPage";
 
 const params = vi.hoisted(() => ({ current: {} as { section?: string } }));
+const locationHash = vi.hoisted(() => ({ current: "" }));
 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
@@ -29,12 +31,17 @@ vi.mock("@tanstack/react-router", () => ({
       {children}
     </a>
   ),
+  useLocation: ({ select }: { select?: (loc: { hash: string }) => unknown } = {}) => {
+    const loc = { hash: locationHash.current };
+    return select ? select(loc) : loc;
+  },
   useParams: () => params.current
 }));
 
 describe("DocPage", () => {
   afterEach(() => {
     cleanup();
+    locationHash.current = "";
     vi.restoreAllMocks();
   });
 
@@ -261,8 +268,12 @@ describe("DocPage", () => {
   });
 
   it(
-    "matches every right-rail TOC entry to an existing section element ID on every doc page",
+    "matches every right-rail TOC entry and every internal doc link/hash to an existing target on every doc page",
     async () => {
+      const tocIdsBySection = new Map<string, Set<string>>(
+        docSections.map((meta) => [meta.id, new Set(meta.toc.map((item) => item.id))])
+      );
+
       for (const meta of docSections) {
         cleanup();
         params.current = { section: meta.id };
@@ -276,6 +287,46 @@ describe("DocPage", () => {
           const target = document.getElementById(item.id);
           expect(target, `missing #${item.id} on ${meta.id}`).not.toBeNull();
           expect(target).toHaveAttribute("tabindex", "-1");
+        }
+
+        const article = document.querySelector("article");
+        expect(article).not.toBeNull();
+        for (const anchor of article!.querySelectorAll<HTMLAnchorElement>("a[href]")) {
+          const href = anchor.getAttribute("href") ?? "";
+          if (href.startsWith("#") && href.length > 1) {
+            const targetId = href.slice(1);
+            expect(
+              document.getElementById(targetId),
+              `broken same-page anchor ${href} on /doc/${meta.id}`
+            ).not.toBeNull();
+          } else if (href.startsWith("/doc/")) {
+            const [pathPart, hashPart] = href.slice("/doc/".length).split("#");
+            const validIds = tocIdsBySection.get(pathPart);
+            expect(validIds, `broken doc section link ${href} on /doc/${meta.id}`).toBeDefined();
+            if (hashPart) {
+              expect(
+                validIds!.has(hashPart),
+                `broken doc hash link ${href} on /doc/${meta.id}`
+              ).toBe(true);
+            }
+          }
+        }
+      }
+
+      for (const feature of landingFeatures) {
+        if (feature.docHash) {
+          expect(
+            tocIdsBySection.get(feature.doc)?.has(feature.docHash),
+            `broken landing feature hash /doc/${feature.doc}#${feature.docHash}`
+          ).toBe(true);
+        }
+      }
+      for (const pillar of landingPillars) {
+        if (pillar.doc && pillar.docHash) {
+          expect(
+            tocIdsBySection.get(pillar.doc)?.has(pillar.docHash),
+            `broken landing pillar hash /doc/${pillar.doc}#${pillar.docHash}`
+          ).toBe(true);
         }
       }
     },
@@ -315,6 +366,13 @@ describe("DocPage", () => {
     expect(screen.getByText(/238\.93 GiB/)).toBeInTheDocument();
     expect(screen.getByText(/kext-less local NFSv3 on macOS/)).toBeInTheDocument();
     expect(screen.getByText(/Tree-identical CI reuse on submit/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "MCP server" })).toHaveAttribute(
+      "href",
+      "/doc/agents#mcp"
+    );
+    expect(
+      screen.getByRole("link", { name: "follow an existing GitHub repository" })
+    ).toHaveAttribute("href", "/doc/mirrors#follower-mode");
     const stackCode = Array.from(document.querySelectorAll("code")).find((el) =>
       el.textContent?.includes("gs submit --stack")
     );
@@ -323,6 +381,28 @@ describe("DocPage", () => {
       el.textContent?.includes("--mode follow --open-prs")
     );
     expect(tryCode).toBeDefined();
+  });
+
+  it("scrolls cross-page hash anchors (e.g. /doc/agents#mcp) into view after the target section mounts", async () => {
+    const scrolledIds: string[] = [];
+    const scrollIntoViewMock = vi.fn(function (this: HTMLElement) {
+      scrolledIds.push(this.id);
+    });
+    const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scrollIntoViewMock;
+
+    try {
+      params.current = { section: "agents" };
+      locationHash.current = "mcp";
+      render(<DocPage />);
+
+      expect(await screen.findByRole("heading", { level: 1, name: "Agents" })).toBeInTheDocument();
+      await waitFor(() => {
+        expect(scrolledIds).toContain("mcp");
+      });
+    } finally {
+      HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+    }
   });
 
   it("documents CoW vs. lazy modes, --lazy-tree, and macOS kext-less NFSv3 default", async () => {

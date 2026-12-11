@@ -211,8 +211,12 @@ gs runner install --account <account> --name agent-ci`}</CommandBlock>
             to warn teammates and other agents of overlap before edits collide.
           </BulletPoint>
           <BulletPoint label="Cheap experimentation:">
-            In a <DocLink section="lazy">lazy workspace</DocLink>, agents can snapshot local edits
-            with <InlineCode>gs checkpoint</InlineCode>, undo a dead end with{" "}
+            In a{" "}
+            <DocLink hash="checkpoints" section="lazy">
+              lazy workspace
+            </DocLink>
+            , agents can snapshot local edits with <InlineCode>gs checkpoint</InlineCode>, undo a
+            dead end with{" "}
             <InlineCode>gs rewind</InlineCode>, or branch an alternative approach with{" "}
             <InlineCode>gs fork</InlineCode> without uploading anything.
           </BulletPoint>

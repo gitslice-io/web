@@ -164,9 +164,11 @@ export function VsWorktreesDoc() {
         </ul>
         <p>
           You do not need a flag-day migration off GitHub to solve these problems. Gitslice can{" "}
-          <DocLink section="mirrors">follow an existing GitHub repository</DocLink> so agents get
-          fast, scoped workspaces while your team keeps reviewing and merging normal GitHub PRs —
-          or you can land natively on Gitslice and fast-forward mirror back to GitHub.
+          <DocLink hash="follower-mode" section="mirrors">
+            follow an existing GitHub repository
+          </DocLink>{" "}
+          so agents get fast, scoped workspaces while your team keeps reviewing and merging normal
+          GitHub PRs — or you can land natively on Gitslice and fast-forward mirror back to GitHub.
         </p>
       </DocSectionCard>
 
@@ -310,7 +312,10 @@ gs -C ./work-a create --all -m "Harden token validation" --submit && gs workspac
           <BulletPoint label="Skip local checkouts for small edits:">
             For targeted lookups, config changes, or surgical patches that do not need a local
             build, use commit-exact <InlineCode>gs search</InlineCode> or the zero-checkout{" "}
-            <DocLink section="agents">MCP server</DocLink> without initializing a workspace at all.
+            <DocLink hash="mcp" section="agents">
+              MCP server
+            </DocLink>{" "}
+            without initializing a workspace at all.
           </BulletPoint>
         </ul>
       </DocSectionCard>

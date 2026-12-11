@@ -107,8 +107,18 @@ function ConfigObjectBlock({
   );
 }
 
+const GUIDE_HASH_BY_SLUG: Partial<Record<string, string>> = {
+  agent: "agent-harness",
+  automations: "automations-yaml",
+  hooks: "local-hooks",
+  merge: "submit-lifecycle",
+  owners: "slice-roles",
+  slice: "slice-config"
+};
+
 function ConfigFileSection({ file }: { file: GeneratedConfigFile }) {
   const example = configExamples[file.slug];
+  const guideHash = GUIDE_HASH_BY_SLUG[file.slug];
 
   return (
     <DocSectionCard id={file.slug} title={file.title}>
@@ -120,7 +130,9 @@ function ConfigFileSection({ file }: { file: GeneratedConfigFile }) {
         {file.guideSection && file.guideLabel ? (
           <span>
             Walkthrough:{" "}
-            <DocLink section={file.guideSection as DocSection}>{file.guideLabel}</DocLink>
+            <DocLink hash={guideHash} section={file.guideSection as DocSection}>
+              {file.guideLabel}
+            </DocLink>
           </span>
         ) : null}
       </div>

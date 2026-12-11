@@ -66,6 +66,7 @@ export function LandingPillarsSection() {
                   <div className="mt-6 pt-2">
                     <Link
                       className="inline-flex items-center gap-1.5 text-sm font-medium text-sky-700 underline-offset-4 hover:underline dark:text-sky-300"
+                      hash={pillar.docHash}
                       params={{ section: pillar.doc }}
                       to="/doc/$section"
                     >

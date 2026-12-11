@@ -43,7 +43,10 @@ gs submit`}</CommandBlock>
           Run{" "}
           <InlineCode>gs import &lt;repo-url&gt; --mount /&lt;account&gt;/&lt;project&gt;</InlineCode>{" "}
           or <InlineCode>gs migrate github &lt;owner/repo&gt;</InlineCode>, or attach a{" "}
-          <DocLink section="mirrors">Git mirror</DocLink> in follower mode (
+          <DocLink hash="follower-mode" section="mirrors">
+            Git mirror
+          </DocLink>{" "}
+          in follower mode (
           <InlineCode>--mode follow --open-prs</InlineCode>) to keep GitHub as source of truth. For
           commit-exact search without cloning everything locally, run{" "}
           <InlineCode>gs search &lt;query&gt;</InlineCode> (or use <InlineCode>/search</InlineCode>{" "}

@@ -76,6 +76,7 @@ export function PolicyAutomationsTab({
           </h3>
           <Link
             className="text-xs font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
+            hash="automations-yaml"
             params={{ section: "automations" } as never}
             to="/doc/$section"
           >
