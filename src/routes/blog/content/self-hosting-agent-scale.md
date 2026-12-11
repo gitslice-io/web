@@ -193,6 +193,8 @@ gs mcp
 ```
 
 **Related reading:**
+- [How a Neon Agent Swarm Made Our Go VCS Up to 865x Faster (and Cut 45% of Mount Code)](/blogs/neon-swarm-go-vcs-rewrite) — `v0.3.0` benchmark-first rewrites across `core`, `vfs`, `client`, `fusefs`, and `nfsfs` (865x faster file log, 258x faster slice diffs, 135x faster blame, -45% NFS mount LOC).
+- [Hardening Go Diff and Blame Against OOM Under Concurrent Load](/blogs/hardening-go-diff-and-blame-oom) — flat `[]int32` pointer-free LCS DP tables, server-wide semaphores + `singleflight`, path-scoped blame, and batched web diffs with `AbortSignal`.
 - [Semantic Symbol Navigation for Humans & Coding Agents — With Zero Tokens](/blogs/semantic-symbol-navigation) — 3-tier SCIP code intelligence (`<5 ms` sharded lookups, ancestor diff-mapping on open drafts, zero-config fallback) across web diffs, CLI, and MCP (`go_to_definition`, `symbol_hover`, `find_references`) in 6 lines of YAML with zero tokens or secrets.
 - [The Gitslice Runner Daemon: Push Events by Default, Self-Hosted CI on Demand](/blogs/the-gitslice-runner-daemon) — eliminate coding-agent CI/approval polling loops with `gs runner start --events-only` over a local `0600` Unix socket, and optionally turn any Mac Studio or Linux box into a zero-markup containerized CI & deploy runner (see [Runners docs](/doc/runners)).
 - [Fail-Safe AST Merge Across 48 Languages for Parallel Coding Agents](/blogs/ast-merge-for-coding-agents) — pure-Go (`CGO_ENABLED=0`) semistructured merge on server and CLI, 66-scenario benchmark vs. Mergiraf and Weave (42/42 clean, 0 false negatives), and `.gitslice/merge.yaml`.

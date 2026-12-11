@@ -217,3 +217,9 @@ body: "All updated Apache-2.0 modules are live on `proxy.golang.org` right now: 
 Most teams treat coding agents as fast typists for boilerplate and stay nervous about letting them touch core storage, diffing, or kernel-facing filesystem code.
 
 Our experience was the opposite: **deep systems rewrites are where strong reasoning models + verifier-gated swarms shine brightest**. When you give a swarm reproducible benchmarks, clean module boundaries, isolated workspaces, and an adversarial verifier that doesn't hesitate to reject a diff, agents don't feel sentimental about legacy shims. They measure the cost, delete the layers, and prove the speedup in `benchstat`.
+
+**Further reading:**
+- [Hardening Go Diff and Blame Against OOM Under Concurrent Load](/blogs/hardening-go-diff-and-blame-oom) — server-side Go memory guardrails (flat `[]int32` DP, `singleflight` + global semaphores, batched `AbortSignal` diffs).
+- [Lazy Workspaces](/doc/lazy) — how Gitslice's `client/fusefs` and macOS kext-less `client/nfsfs` loopback mounts work in production.
+- [Gitslice vs. Git Worktrees](/doc/vs-worktrees) — concrete trade-offs, benchmarks, and when plain Git is simpler.
+- [Start Here](/doc/start) — install `gs` and land your first changeset alongside GitHub in under two minutes.
