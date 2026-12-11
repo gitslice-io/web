@@ -141,7 +141,7 @@ export function useNativeDialog({ open, onClose }: UseNativeDialogOptions) {
 
   const handlePointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDialogElement>) => {
-      if (supportsNativeClosedBy()) {
+      if (supportsNativeClosedBy() || event.target !== event.currentTarget) {
         pointerDownOutsideRef.current = false;
         return;
       }
@@ -156,7 +156,7 @@ export function useNativeDialog({ open, onClose }: UseNativeDialogOptions) {
 
   const handlePointerUp = useCallback(
     (event: ReactPointerEvent<HTMLDialogElement>) => {
-      if (supportsNativeClosedBy()) {
+      if (supportsNativeClosedBy() || event.target !== event.currentTarget) {
         pointerDownOutsideRef.current = false;
         return;
       }

@@ -36,7 +36,7 @@ export function AccountSecretsPage() {
         {isLoading ? (
           <SliceLoadingBlock />
         ) : canAdmin(membership) ? (
-          <AccountSecretsPanel account={account} />
+          <AccountSecretsPanel account={account} key={account} />
         ) : (
           <SliceNotice title="Secrets are managed by the account's owners and admins">
             Ask an owner or admin of {account} to add or change its secrets.

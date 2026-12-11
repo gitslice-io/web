@@ -65,11 +65,18 @@ export function OidcAccountMenu() {
         setOpen(false);
       }
     };
+    const handleScroll = (event: Event) => {
+      if (!inside(event.target)) {
+        setOpen(false);
+      }
+    };
     document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("scroll", handleScroll, true);
     return () => {
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("scroll", handleScroll, true);
     };
   }, [open]);
 

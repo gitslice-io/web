@@ -209,7 +209,10 @@ export function AccountGroups({
 
   const deleteGroup = useMutation({
     mutationFn: (name: string) => api.deleteGroup({ account, name }),
-    onError: (err) => setError(getErrorMessage(err)),
+    onError: (err) => {
+      setPendingDelete(null);
+      setError(getErrorMessage(err));
+    },
     onMutate: () => setError(""),
     onSuccess: async () => {
       setPendingDelete(null);

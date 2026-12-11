@@ -94,8 +94,8 @@ export function TopBar() {
     (section === "blog" && isBlogActive);
 
   return (
-    <header className="relative z-[35] border-b border-slate-200 bg-white/95 px-2.5 backdrop-blur transition-colors duration-200 dark:border-zinc-800 dark:bg-zinc-950/90 sm:px-4 md:px-6">
-      <div className="mx-auto flex min-h-14 w-full max-w-[100rem] flex-nowrap items-center justify-between gap-2 py-1.5 sm:min-h-16 sm:gap-3 sm:py-0">
+    <header className="relative z-[35] border-b border-slate-200 bg-white/95 px-2 backdrop-blur transition-colors duration-200 dark:border-zinc-800 dark:bg-zinc-950/90 sm:px-4 md:px-6">
+      <div className="mx-auto flex min-h-14 w-full max-w-[100rem] flex-nowrap items-center justify-between gap-1.5 py-1.5 sm:min-h-16 sm:gap-3 sm:py-0">
         <div className="flex min-w-0 shrink-0 items-center gap-3 sm:gap-5">
           <Link
             className="-my-2 flex shrink-0 items-center gap-1.5 py-2 text-sm font-semibold tracking-normal text-zinc-950 dark:text-zinc-50 sm:gap-2"
@@ -103,10 +103,10 @@ export function TopBar() {
             to={home.to as never}
           >
             <BrandMark className="size-6 shrink-0" />
-            <span>Gitslice</span>
+            <span className="sr-only min-[460px]:not-sr-only">Gitslice</span>
           </Link>
         </div>
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+        <div className="flex min-w-0 items-center gap-1 sm:gap-3">
           <TopBarSearch pathname={pathname} />
           <nav aria-label="Primary" className="flex items-center gap-0.5 sm:gap-1">
             {navItems
@@ -117,7 +117,7 @@ export function TopBar() {
               <Link
                 aria-current={isActive(item.section) ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-9 min-w-9 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 sm:gap-2 sm:px-3 sm:py-2",
+                  "inline-flex min-h-8 min-w-8 items-center justify-center gap-1 rounded-md px-1.5 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 sm:min-h-9 sm:min-w-9 sm:gap-2 sm:px-3 sm:py-2",
                   isActive(item.section) &&
                     "bg-zinc-950 text-white hover:bg-zinc-950 hover:text-white dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:hover:text-zinc-950"
                 )}
@@ -135,7 +135,7 @@ export function TopBar() {
             ))}
           </nav>
           <NotificationCenter />
-          <ThemeToggle />
+          <ThemeToggle className="size-8 sm:size-9" />
           {account ? <AccountSwitcher /> : null}
           {!isLoaded || needsClerkUi ? (
             <div

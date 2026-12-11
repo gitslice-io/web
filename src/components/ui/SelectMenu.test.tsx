@@ -116,6 +116,36 @@ describe("SelectMenu", () => {
     expect(Array.from(stacked).filter((node) => !node.classList.contains("invisible"))).toHaveLength(1);
     expect(trigger).toHaveTextContent("Open3");
   });
+
+  it("portals its listbox inside an open ancestor <dialog> so it stays interactive in the top layer", () => {
+    render(
+      <dialog open>
+        <Harness />
+      </dialog>
+    );
+    const dialog = document.querySelector("dialog[open]")!;
+    fireEvent.click(screen.getByRole("combobox", { name: "Issue status" }));
+    const listbox = screen.getByRole("listbox", { name: "Issue status" });
+    expect(dialog.contains(listbox)).toBe(true);
+  });
+
+  it("does not close-then-reopen when clicking a wrapping <label> while open", () => {
+    render(
+      <label>
+        <span>Filter label</span>
+        <SelectMenu aria-label="Status" onChange={vi.fn()} options={OPTIONS} value="open" />
+      </label>
+    );
+    const trigger = screen.getByRole("combobox", { name: "Status" });
+    fireEvent.click(trigger);
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+
+    // Pointer down on the label text should not dismiss before the synthetic click toggles it closed.
+    const labelText = screen.getByText("Filter label");
+    fireEvent.pointerDown(labelText);
+    fireEvent.mouseDown(labelText);
+    expect(screen.getByRole("listbox")).toBeInTheDocument();
+  });
 });
 
 describe("Select (option-children API)", () => {

@@ -71,7 +71,7 @@ describe("slice creation and settings route pages", () => {
     routerMock.search = { account: "gitslice" };
     renderSliceRoute(<SliceCreatePage />);
     await flushAsync();
-    const select = screen.getByRole("combobox");
+    const select = screen.getByRole("combobox", { name: /Account/i });
     expect(select).toHaveAttribute("data-value", "gitslice");
     // Only accounts you own or administer are offered.
     fireEvent.click(select);

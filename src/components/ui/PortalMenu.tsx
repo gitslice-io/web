@@ -9,7 +9,11 @@ import {
 import { createPortal } from "react-dom";
 
 import { cn } from "../../lib/cn";
-import { MobileOverlayScrim, POPOVER_SURFACE_CLASS } from "./OverlaySurface";
+import {
+  MobileOverlayScrim,
+  POPOVER_SURFACE_CLASS,
+  topLayerPortalContainer
+} from "./OverlaySurface";
 
 export interface PortalMenuRenderTriggerProps {
   open: boolean;
@@ -24,8 +28,9 @@ export interface PortalMenuProps {
   renderTrigger: (props: PortalMenuRenderTriggerProps) => ReactNode;
 }
 
-// Viewport-clamped dropdown rendered in document.body so overflow:auto
-// ancestors never clip it. Closes on outside click, Escape, scroll, or resize.
+// Viewport-clamped dropdown rendered in the top-layer portal container (active
+// <dialog> or document.body) so overflow:auto ancestors never clip it. Closes
+// on outside click, Escape, external scroll, or resize.
 export function PortalMenu({
   align = "right",
   children,
@@ -82,7 +87,14 @@ export function PortalMenu({
         setOpen(false);
       }
     };
-    const onReflow = () => {
+    const onReflow = (event: Event) => {
+      if (
+        event.type === "scroll" &&
+        event.target instanceof Node &&
+        menuRef.current?.contains(event.target)
+      ) {
+        return;
+      }
       setOpen(false);
     };
 
@@ -122,7 +134,7 @@ export function PortalMenu({
                 {typeof children === "function" ? children({ close }) : children}
               </div>
             </>,
-            document.body
+            topLayerPortalContainer(triggerRef.current)
           )
         : null}
     </>

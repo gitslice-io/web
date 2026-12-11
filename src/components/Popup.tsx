@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { cn } from "../lib/cn";
+import { topLayerPortalContainer } from "./ui/OverlaySurface";
 
 interface PopupProps {
   open: boolean;
@@ -11,10 +12,18 @@ interface PopupProps {
   children: ReactNode;
 }
 
-// Centered modal dialog. Mirrors the conventions used by the conversation
-// drawer (portal to body, fading scrim, Esc-to-close, body-scroll lock, and
-// focusing the close button on open) but lays the panel out in the center
-// instead of sliding it in from the edge.
+const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled]):not([type='hidden'])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "[tabindex]:not([tabindex='-1'])"
+].join(", ");
+
+// Centered modal dialog. Portals into the active top-layer container, traps
+// keyboard focus, restores focus on close, locks body scroll, and closes on
+// unhandled Escape or backdrop click.
 export function Popup({
   children,
   description,
@@ -23,29 +32,66 @@ export function Popup({
   title
 }: PopupProps) {
   const [entered, setEntered] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open || typeof document === "undefined") {
       return;
     }
 
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.defaultPrevented) {
+        return;
+      }
       if (event.key === "Escape") {
-        onClose();
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab" || !panelRef.current) {
+        return;
+      }
+      const focusables = Array.from(
+        panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+      ).filter((el) => el.tabIndex >= 0);
+      if (focusables.length === 0) {
+        event.preventDefault();
+        panelRef.current.focus();
+        return;
+      }
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey) {
+        if (active === first || !panelRef.current.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !panelRef.current.contains(active)) {
+        event.preventDefault();
+        first.focus();
       }
     };
 
     document.addEventListener("keydown", handleKeyDown);
+    closeButtonRef.current?.focus();
 
     return () => {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", handleKeyDown);
+      if (previouslyFocused?.isConnected) {
+        previouslyFocused.focus();
+      }
     };
-  }, [onClose, open]);
+  }, [open]);
 
   useEffect(() => {
     if (!open || typeof window === "undefined") {
@@ -58,37 +104,30 @@ export function Popup({
     return () => window.cancelAnimationFrame(frame);
   }, [open]);
 
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-
-    closeButtonRef.current?.focus();
-  }, [open]);
-
   if (!open || typeof document === "undefined") {
     return null;
   }
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <button
-        aria-label={`Close ${title}`}
+      <div
+        aria-hidden="true"
         className={cn(
           "fixed inset-0 bg-black/30 transition-opacity duration-200",
           entered ? "opacity-100" : "opacity-0"
         )}
         onClick={onClose}
-        type="button"
       />
       <div
         aria-label={title}
         aria-modal="true"
         className={cn(
-          "relative z-10 flex max-h-[calc(100dvh-2rem)] w-full max-w-md transform flex-col overflow-hidden rounded-lg bg-white dark:bg-zinc-900 shadow-xl transition duration-200",
+          "relative z-10 flex max-h-[calc(100dvh-2rem)] w-full max-w-md transform flex-col overflow-hidden rounded-lg bg-white dark:bg-zinc-900 shadow-xl transition duration-200 outline-none",
           entered ? "scale-100 opacity-100" : "scale-95 opacity-0"
         )}
+        ref={panelRef}
         role="dialog"
+        tabIndex={-1}
       >
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 dark:border-zinc-800 px-4 py-3">
           <div className="min-w-0">
@@ -124,6 +163,6 @@ export function Popup({
         <div className="min-h-0 overflow-y-auto px-4 py-4">{children}</div>
       </div>
     </div>,
-    document.body
+    topLayerPortalContainer()
   );
 }

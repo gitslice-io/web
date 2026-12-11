@@ -97,6 +97,8 @@ function copyText(text: string): Promise<void> {
 
 const INSTALL_COMMAND = "curl -fsSL https://gitslice.io/install.sh | sh";
 
+const copyResetTimers = new WeakMap<HTMLButtonElement, number>();
+
 function onArticleClick(event: MouseEvent<HTMLDivElement>) {
   const button = (
     event.target as HTMLElement | null
@@ -114,8 +116,21 @@ function onArticleClick(event: MouseEvent<HTMLDivElement>) {
             typeof window !== "undefined" ? window.location.pathname : "unknown",
         });
       }
+      if (!button.isConnected) {
+        return;
+      }
+      const existing = copyResetTimers.get(button);
+      if (existing !== undefined) {
+        window.clearTimeout(existing);
+      }
       button.textContent = "Copied";
-      window.setTimeout(() => (button.textContent = "Copy"), 1500);
+      const timer = window.setTimeout(() => {
+        copyResetTimers.delete(button);
+        if (button.isConnected) {
+          button.textContent = "Copy";
+        }
+      }, 1500);
+      copyResetTimers.set(button, timer);
     },
     () => undefined,
   );

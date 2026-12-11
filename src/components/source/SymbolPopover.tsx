@@ -14,7 +14,7 @@ import type {
 import { cn } from "../../lib/cn";
 import { sanitizeHtml } from "../../lib/sanitize";
 import { ModalDialog } from "../ui/ModalDialog";
-import { POPOVER_SURFACE_CLASS } from "../ui/OverlaySurface";
+import { POPOVER_SURFACE_CLASS, topLayerPortalContainer } from "../ui/OverlaySurface";
 
 export interface SymbolPopoverAnchor {
   col: number;
@@ -487,7 +487,7 @@ export function SymbolPopover({
         <span>Esc to close</span>
       </div>
     </div>,
-    document.body
+    topLayerPortalContainer(document.activeElement)
   );
 }
 

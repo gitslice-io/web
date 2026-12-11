@@ -4,6 +4,26 @@
 export const POPOVER_SURFACE_CLASS =
   "surface-popover surface-popover-enter rounded-xl bg-white dark:bg-zinc-900";
 
+/**
+ * Returns the portal target for floating overlays (`SelectMenu`, `PortalMenu`,
+ * `SymbolPopover`, `Popup`). When opened inside a modal `<dialog>` (top layer),
+ * portaling into `document.body` renders behind the dialog and is made inert by
+ * the browser; portaling into the open `<dialog>` keeps `position: fixed`
+ * viewport-relative while remaining interactive in the top layer.
+ */
+export function topLayerPortalContainer(anchor?: Element | null): HTMLElement {
+  const nearestDialog = anchor?.closest?.("dialog[open]");
+  if (nearestDialog instanceof HTMLElement) {
+    return nearestDialog;
+  }
+  const openDialogs = document.querySelectorAll("dialog[open]");
+  const topDialog = openDialogs[openDialogs.length - 1];
+  if (topDialog instanceof HTMLElement) {
+    return topDialog;
+  }
+  return document.body;
+}
+
 export function MobileOverlayScrim({ onClose }: { onClose: () => void }) {
   return (
     <div

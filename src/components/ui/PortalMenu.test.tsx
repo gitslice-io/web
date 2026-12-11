@@ -44,6 +44,34 @@ describe("PortalMenu", () => {
     fireEvent.mouseDown(screen.getByRole("button", { name: "Outside" }));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
+
+  it("portals inside an open ancestor <dialog> and ignores scrolling inside the menu", () => {
+    render(
+      <dialog open>
+        <PortalMenu
+          renderTrigger={({ open, ref, toggle }) => (
+            <button aria-expanded={open} onClick={toggle} ref={ref} type="button">
+              Dialog trigger
+            </button>
+          )}
+        >
+          <div data-testid="scrollable-menu-content">Item</div>
+        </PortalMenu>
+      </dialog>
+    );
+    const dialog = document.querySelector("dialog[open]")!;
+    fireEvent.click(screen.getByRole("button", { name: "Dialog trigger" }));
+    const menu = screen.getByRole("menu");
+    expect(dialog.contains(menu)).toBe(true);
+
+    // Scrolling inside the menu keeps it open.
+    fireEvent.scroll(screen.getByTestId("scrollable-menu-content"));
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+
+    // Scrolling outside closes it.
+    fireEvent.scroll(window);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
 });
 
 describe("Alert", () => {

@@ -124,7 +124,7 @@ export function AccountSwitcher() {
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={`Switch account (current: ${activeAccount})`}
-        className="flex max-w-48 items-center gap-2 rounded-md border border-slate-200 px-2 py-1.5 text-left transition hover:bg-slate-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+        className="flex max-w-48 items-center gap-1 rounded-md border border-slate-200 px-1.5 py-1 text-left transition hover:bg-slate-50 dark:border-zinc-800 dark:hover:bg-zinc-900 sm:gap-2 sm:px-2 sm:py-1.5"
         onClick={() => setOpen((current) => !current)}
         ref={trigger}
         type="button"

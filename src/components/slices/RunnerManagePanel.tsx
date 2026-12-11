@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import type { AgentDaemon, SliceRef } from "../../api/types";
 import { useApi } from "../../api/useApi";
@@ -34,6 +34,10 @@ export function RunnerManagePanel({ daemon }: { daemon: AgentDaemon }) {
   const [labelInput, setLabelInput] = useState("");
   const [exposeInput, setExposeInput] = useState("");
   const exposeRef = parseSliceInput(exposeInput);
+
+  useEffect(() => {
+    setName(daemon.displayName || daemon.name || "");
+  }, [daemon.id, daemon.displayName, daemon.name]);
 
   const refreshDaemons = async () => {
     await Promise.all([

@@ -11,7 +11,7 @@ import {
 import { createPortal } from "react-dom";
 
 import { cn } from "../../lib/cn";
-import { POPOVER_SURFACE_CLASS } from "./OverlaySurface";
+import { POPOVER_SURFACE_CLASS, topLayerPortalContainer } from "./OverlaySurface";
 
 export interface SelectMenuOption<T extends string = string> {
   value: T;
@@ -178,13 +178,17 @@ export function SelectMenu<T extends string>({
     }
     const onPointerDown = (event: Event) => {
       const target = event.target;
-      if (
-        target instanceof Node &&
-        !triggerRef.current?.contains(target) &&
-        !listRef.current?.contains(target)
-      ) {
-        closeMenu(false);
+      if (!(target instanceof Node)) {
+        return;
       }
+      if (triggerRef.current?.contains(target) || listRef.current?.contains(target)) {
+        return;
+      }
+      const labels = triggerRef.current?.labels;
+      if (labels && Array.from(labels).some((label) => label.contains(target))) {
+        return;
+      }
+      closeMenu(false);
     };
     const onReflow = (event: Event) => {
       if (event.type === "scroll" && event.target instanceof Node && listRef.current?.contains(event.target)) {
@@ -400,7 +404,7 @@ export function SelectMenu<T extends string>({
                 );
               })}
             </ul>,
-            document.body
+            topLayerPortalContainer(triggerRef.current)
           )
         : null}
     </>

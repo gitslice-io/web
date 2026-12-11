@@ -112,6 +112,7 @@ export function SliceSettingsPage() {
         <SliceVisibilityPanel
           canEdit={canManageAccountSettings}
           isReloading={sliceQuery.isFetching}
+          key={sliceRouteKey}
           onReload={() => {
             void sliceQuery.refetch();
           }}
@@ -122,13 +123,14 @@ export function SliceSettingsPage() {
 
         <SliceConfigFilesPanel
           canManageAccountSettings={canManageAccountSettings}
+          key={sliceRouteKey}
           routeAccount={routeAccount}
           routeSlice={routeSlice}
           slice={slice}
         />
 
         {canManageMembers && settingsSlice ? (
-          <SliceMembersPanel slice={settingsSlice} />
+          <SliceMembersPanel key={sliceRouteKey} slice={settingsSlice} />
         ) : null}
       </div>
     </section>

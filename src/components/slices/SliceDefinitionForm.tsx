@@ -1,5 +1,5 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { isPathNotFoundError } from "../../api/rpcError";
 import type { TreeEntry } from "../../api/types";
@@ -52,12 +52,15 @@ export function SliceDefinitionForm({
   includedPathsLocked = false
 }: SliceDefinitionFormProps) {
   const api = useApi();
+  const suggestionsListId = useId();
   const cleanAccount = account?.trim().replace(/^\/+|\/+$/g, "") ?? "";
   const defaultPathDraft = cleanAccount ? `/${cleanAccount}/` : "/";
   const previousDefaultPathDraft = useRef(defaultPathDraft);
   const pathDraftInput = useRef<HTMLInputElement>(null);
   const [pathDraft, setPathDraft] = useState(defaultPathDraft);
   const [isPathDraftFocused, setIsPathDraftFocused] = useState(false);
+  const [suggestionsDismissed, setSuggestionsDismissed] = useState(false);
+  const [activeSuggestionIndex, setActiveSuggestionIndex] = useState(-1);
   const trimmedPathDraft = pathDraft.trim();
 
   useEffect(() => {
@@ -195,8 +198,20 @@ export function SliceDefinitionForm({
   }, [partial, pathSuggestionsQuery.data?.entries]);
 
   const showPathSuggestions =
-    !disabled && isPathDraftFocused && pathSuggestions.length > 0;
+    !disabled &&
+    isPathDraftFocused &&
+    !suggestionsDismissed &&
+    pathSuggestions.length > 0;
+  const clampedActiveSuggestion =
+    activeSuggestionIndex >= 0 && activeSuggestionIndex < pathSuggestions.length
+      ? activeSuggestionIndex
+      : -1;
+  const suggestionOptionId = (index: number) => `${suggestionsListId}-option-${index}`;
   const canAddPath = !disabled && trimmedPathDraft !== "" && trimmedPathDraft !== "/";
+
+  useEffect(() => {
+    setActiveSuggestionIndex(-1);
+  }, [pathDraft, pathSuggestions.length]);
 
   function addPath() {
     if (disabled) {
@@ -211,6 +226,7 @@ export function SliceDefinitionForm({
 
     onIncludedPathsChange([...includedPaths, nextPath]);
     setPathDraft(defaultPathDraft);
+    setActiveSuggestionIndex(-1);
   }
 
   function selectPathSuggestion(entry: TreeEntry & { name: string }) {
@@ -218,6 +234,8 @@ export function SliceDefinitionForm({
     const suffix = entry.kind === "ENTRY_KIND_DIRECTORY" ? "/" : "";
 
     setPathDraft(`${basePath}/${entry.name}${suffix}`);
+    setSuggestionsDismissed(false);
+    setActiveSuggestionIndex(-1);
     pathDraftInput.current?.focus();
   }
 
@@ -374,44 +392,92 @@ export function SliceDefinitionForm({
               </span>
               <div className="relative">
                 <input
+                  aria-activedescendant={
+                    showPathSuggestions && clampedActiveSuggestion >= 0
+                      ? suggestionOptionId(clampedActiveSuggestion)
+                      : undefined
+                  }
+                  aria-autocomplete="list"
+                  aria-controls={showPathSuggestions ? suggestionsListId : undefined}
                   aria-expanded={showPathSuggestions}
                   aria-haspopup="listbox"
                   className="h-10 w-full min-w-0 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 font-mono text-sm text-zinc-950 dark:text-zinc-50 outline-none transition focus:border-slate-500 dark:focus:border-zinc-500 disabled:cursor-not-allowed disabled:bg-slate-100 dark:disabled:bg-zinc-800 disabled:text-slate-500 dark:disabled:text-zinc-400"
                   disabled={disabled}
-                  onBlur={() => setIsPathDraftFocused(false)}
-                  onChange={(event) => setPathDraft(event.target.value)}
-                  onFocus={() => setIsPathDraftFocused(true)}
+                  onBlur={() => {
+                    setIsPathDraftFocused(false);
+                    setActiveSuggestionIndex(-1);
+                  }}
+                  onChange={(event) => {
+                    setSuggestionsDismissed(false);
+                    setPathDraft(event.target.value);
+                  }}
+                  onFocus={() => {
+                    setSuggestionsDismissed(false);
+                    setIsPathDraftFocused(true);
+                  }}
                   onKeyDown={(event) => {
+                    if (showPathSuggestions && event.key === "ArrowDown") {
+                      event.preventDefault();
+                      setActiveSuggestionIndex((current) =>
+                        current < 0 || current >= pathSuggestions.length - 1 ? 0 : current + 1
+                      );
+                      return;
+                    }
+                    if (showPathSuggestions && event.key === "ArrowUp") {
+                      event.preventDefault();
+                      setActiveSuggestionIndex((current) =>
+                        current <= 0 ? pathSuggestions.length - 1 : current - 1
+                      );
+                      return;
+                    }
+                    if (showPathSuggestions && event.key === "Escape") {
+                      event.preventDefault();
+                      setSuggestionsDismissed(true);
+                      setActiveSuggestionIndex(-1);
+                      return;
+                    }
                     if (event.key === "Enter") {
                       event.preventDefault();
+                      if (showPathSuggestions && clampedActiveSuggestion >= 0) {
+                        selectPathSuggestion(pathSuggestions[clampedActiveSuggestion]);
+                        return;
+                      }
                       addPath();
                     }
                   }}
                   placeholder="/acme/proto/payment"
                   ref={pathDraftInput}
+                  role="combobox"
                   spellCheck={false}
                   value={pathDraft}
                 />
                 {showPathSuggestions ? (
                   <div
                     className="surface-popover surface-popover-enter absolute left-0 right-0 top-full z-20 mt-1.5 overflow-hidden rounded-xl bg-white dark:bg-zinc-900"
+                    id={suggestionsListId}
                     role="listbox"
                   >
-                    {pathSuggestions.map((entry) => (
-                      <button
-                        className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left font-mono text-sm text-zinc-950 dark:text-zinc-50 transition hover:bg-slate-50 dark:hover:bg-zinc-950 focus:bg-slate-50 dark:focus:bg-zinc-950 focus:outline-none"
-                        key={`${entry.kind ?? "entry"}:${entry.name}`}
-                        onClick={() => selectPathSuggestion(entry)}
-                        onMouseDown={(event) => event.preventDefault()}
-                        role="option"
-                        type="button"
-                      >
-                        <span className="min-w-0 truncate">{entry.name}</span>
-                        <span className="shrink-0 rounded border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
-                          {entry.kind === "ENTRY_KIND_DIRECTORY" ? "dir" : "file"}
-                        </span>
-                      </button>
-                    ))}
+                    {pathSuggestions.map((entry, index) => {
+                      const isActive = index === clampedActiveSuggestion;
+                      return (
+                        <button
+                          aria-selected={isActive}
+                          className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left font-mono text-sm text-zinc-950 dark:text-zinc-50 transition hover:bg-slate-50 dark:hover:bg-zinc-950 focus:bg-slate-50 dark:focus:bg-zinc-950 focus:outline-none ${isActive ? "bg-slate-100 dark:bg-zinc-800" : ""}`}
+                          id={suggestionOptionId(index)}
+                          key={`${entry.kind ?? "entry"}:${entry.name}`}
+                          onClick={() => selectPathSuggestion(entry)}
+                          onMouseDown={(event) => event.preventDefault()}
+                          onMouseEnter={() => setActiveSuggestionIndex(index)}
+                          role="option"
+                          type="button"
+                        >
+                          <span className="min-w-0 truncate">{entry.name}</span>
+                          <span className="shrink-0 rounded border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
+                            {entry.kind === "ENTRY_KIND_DIRECTORY" ? "dir" : "file"}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 ) : null}
               </div>

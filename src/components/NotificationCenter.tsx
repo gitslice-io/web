@@ -260,7 +260,7 @@ export function NotificationCenter() {
         aria-haspopup="dialog"
         aria-label={triggerLabel}
         className={cn(
-          "relative inline-flex min-h-9 min-w-9 items-center justify-center rounded-md px-2 py-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50",
+          "relative inline-flex min-h-8 min-w-8 items-center justify-center rounded-md px-1.5 py-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 sm:min-h-9 sm:min-w-9 sm:px-2",
           open && "bg-slate-100 text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50"
         )}
         onClick={() => setOpen((prev) => !prev)}

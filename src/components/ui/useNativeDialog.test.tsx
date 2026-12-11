@@ -89,4 +89,40 @@ describe("useNativeDialog", () => {
     fireEvent(dialog, new Event("close"));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it("does not dismiss when pointer events bubble from a descendant positioned outside the dialog rect", () => {
+    const onClose = vi.fn();
+    function NestedOverlayHarness() {
+      const { dialogRef, dialogProps } = useNativeDialog({ open: true, onClose });
+      return (
+        <dialog data-testid="dlg" ref={dialogRef} {...dialogProps}>
+          <div data-testid="portaled-overlay">Overlay option</div>
+        </dialog>
+      );
+    }
+
+    const { getByTestId } = render(<NestedOverlayHarness />);
+    const dialog = getByTestId("dlg") as HTMLDialogElement;
+    vi.spyOn(dialog, "getBoundingClientRect").mockReturnValue({
+      bottom: 200,
+      height: 100,
+      left: 100,
+      right: 300,
+      top: 100,
+      width: 200,
+      x: 100,
+      y: 100,
+      toJSON: () => ({})
+    });
+
+    const overlay = getByTestId("portaled-overlay");
+    fireEvent.pointerDown(overlay, { clientX: 50, clientY: 250 });
+    fireEvent.pointerUp(overlay, { clientX: 50, clientY: 250 });
+    expect(onClose).not.toHaveBeenCalled();
+
+    // Direct click on the dialog backdrop outside the rect still dismisses.
+    fireEvent.pointerDown(dialog, { clientX: 50, clientY: 250 });
+    fireEvent.pointerUp(dialog, { clientX: 50, clientY: 250 });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
 });

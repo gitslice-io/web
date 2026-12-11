@@ -384,6 +384,7 @@ export function AccountPage() {
                       account={account}
                       canEdit={canAdmin(membership)}
                       className=""
+                      key={account}
                     />
                     {membership.kind === "personal" || canAdmin(membership) ? (
                       <RunnersList />
