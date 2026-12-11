@@ -111,8 +111,9 @@ function scoreMatch(item: DocSearchItem, tokens: string[]): number {
 export function DocSearch() {
   const inputId = useId();
   const [query, setQuery] = useState("");
+  const [activeIndex, setActiveIndex] = useState(0);
   const [extendedItems, setExtendedItems] = useState<DocSearchItem[]>([]);
-  const firstResultRef = useRef<HTMLAnchorElement>(null);
+  const resultRefs = useRef<Array<HTMLAnchorElement | null>>([]);
 
   const ensureExtendedLoaded = () => {
     if (extendedItems.length > 0) {
@@ -143,10 +144,11 @@ export function DocSearch() {
     return scored.slice(0, 8).map((entry) => entry.item);
   }, [extendedItems, query]);
 
+  const clampedIndex = results.length > 0 ? Math.min(activeIndex, results.length - 1) : 0;
   const hasQuery = query.trim().length > 0;
 
   return (
-    <div className="mb-4" role="search">
+    <div className="relative mb-4" role="search">
       <label className="sr-only" htmlFor={inputId}>
         Filter documentation
       </label>
@@ -166,25 +168,38 @@ export function DocSearch() {
         </svg>
         <input
           autoComplete="off"
-          className="w-full rounded-md border border-slate-200 bg-white py-1.5 pl-8 pr-7 text-[0.8125rem] text-zinc-900 placeholder:text-slate-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus-visible:outline-sky-400"
+          className="w-full rounded-md border border-slate-200 bg-white py-1.5 pl-8 pr-7 text-base sm:text-[0.8125rem] text-zinc-900 placeholder:text-slate-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus-visible:outline-sky-400"
           id={inputId}
           onChange={(event) => {
             ensureExtendedLoaded();
             setQuery(event.target.value);
+            setActiveIndex(0);
           }}
           onFocus={ensureExtendedLoaded}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               setQuery("");
+              setActiveIndex(0);
+              return;
+            }
+            if (event.key === "ArrowDown" && results.length > 0) {
+              event.preventDefault();
+              setActiveIndex((current) => (current + 1) % results.length);
+              return;
+            }
+            if (event.key === "ArrowUp" && results.length > 0) {
+              event.preventDefault();
+              setActiveIndex((current) => (current - 1 + results.length) % results.length);
               return;
             }
             if (event.key === "Enter") {
               if (event.nativeEvent.isComposing || event.keyCode === 229) {
                 return;
               }
-              if (firstResultRef.current) {
+              const target = resultRefs.current[clampedIndex];
+              if (target) {
                 event.preventDefault();
-                firstResultRef.current.click();
+                target.click();
               }
             }
           }}
@@ -197,7 +212,10 @@ export function DocSearch() {
           <button
             aria-label="Clear documentation filter"
             className="absolute right-1.5 top-1/2 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-            onClick={() => setQuery("")}
+            onClick={() => {
+              setQuery("");
+              setActiveIndex(0);
+            }}
             type="button"
           >
             <svg
@@ -218,7 +236,7 @@ export function DocSearch() {
       </div>
 
       {hasQuery ? (
-        <div className="mt-2 rounded-lg border border-slate-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="surface-popover surface-popover-enter absolute inset-x-0 top-full z-20 mt-1.5 max-h-[60dvh] overflow-y-auto rounded-lg bg-white dark:bg-zinc-900">
           <p className="sr-only" role="status">
             {results.length === 0
               ? "No documentation matches found."
@@ -233,10 +251,20 @@ export function DocSearch() {
               {results.map((item, index) => (
                 <li key={item.id}>
                   <Link
-                    className="block px-3 py-2 text-left transition-colors hover:bg-slate-50 focus-visible:bg-slate-50 focus-visible:outline-none dark:hover:bg-zinc-800/70 dark:focus-visible:bg-zinc-800/70"
+                    className={`block px-3 py-2 text-left transition-colors focus-visible:outline-none ${
+                      index === clampedIndex
+                        ? "bg-slate-100 dark:bg-zinc-800"
+                        : "hover:bg-slate-50 focus-visible:bg-slate-50 dark:hover:bg-zinc-800/70 dark:focus-visible:bg-zinc-800/70"
+                    }`}
                     hash={item.anchor}
-                    onClick={() => setQuery("")}
-                    ref={index === 0 ? firstResultRef : undefined}
+                    onClick={() => {
+                      setQuery("");
+                      setActiveIndex(0);
+                    }}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    ref={(el) => {
+                      resultRefs.current[index] = el;
+                    }}
                     to={docPath(item.section)}
                   >
                     <div className="flex items-center justify-between gap-2">

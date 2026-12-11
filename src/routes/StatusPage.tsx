@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { formatFullTime } from "../lib/time";
 import { statusHealthQuery } from "../queries/status";
 import {
   CONTACT_EMAIL,
@@ -35,17 +36,19 @@ const components: Array<{ name: string; detail: string; dependsOnApi?: boolean }
 export function StatusPage() {
   const healthQuery = useQuery(statusHealthQuery());
 
-  const probe: ProbeState = healthQuery.isFetching
+  const probe: ProbeState = healthQuery.isPending
     ? "checking"
     : healthQuery.isError
       ? "degraded"
       : healthQuery.data?.overall === "operational"
         ? "operational"
         : "degraded";
+  const isRefreshing = healthQuery.isFetching && !healthQuery.isPending;
   const latencyMs = healthQuery.isError ? null : (healthQuery.data?.api.latencyMs ?? null);
   const checkedAt =
     healthQuery.data?.checkedAt ??
     (healthQuery.errorUpdatedAt ? new Date(healthQuery.errorUpdatedAt).toISOString() : "");
+  const formattedCheckedAt = checkedAt ? formatFullTime(checkedAt) : "";
   const runProbe = () => {
     void healthQuery.refetch();
   };
@@ -56,6 +59,13 @@ export function StatusPage() {
       : probe === "degraded"
         ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/35 dark:text-amber-200"
         : "border-slate-200 bg-white text-slate-700 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-300";
+
+  const refreshBorderTone =
+    probe === "operational"
+      ? "border-emerald-300 dark:border-emerald-800"
+      : probe === "degraded"
+        ? "border-amber-300 dark:border-amber-800"
+        : "border-slate-300 dark:border-zinc-700";
 
   const dotTone =
     probe === "operational"
@@ -88,17 +98,17 @@ export function StatusPage() {
           <span className="text-sm font-semibold">{headline}</span>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <span className="font-mono text-xs opacity-80">
+          <span className="font-mono text-xs opacity-80" title={checkedAt || undefined}>
             {latencyMs !== null ? `api.gitslice.io/readyz · ${latencyMs} ms` : null}
-            {checkedAt ? `${latencyMs !== null ? " · " : ""}${checkedAt}` : null}
+            {formattedCheckedAt ? `${latencyMs !== null ? " · " : ""}${formattedCheckedAt}` : null}
           </span>
           <button
-            className="rounded-md border border-current/25 px-2.5 py-1 text-xs font-semibold transition hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/10"
-            disabled={probe === "checking"}
+            className={`rounded-md border px-2.5 py-1 text-xs font-semibold transition hover:bg-black/5 disabled:opacity-50 dark:hover:bg-white/10 ${refreshBorderTone}`}
+            disabled={healthQuery.isFetching}
             onClick={() => runProbe()}
             type="button"
           >
-            Refresh
+            {isRefreshing ? "Refreshing…" : "Refresh"}
           </button>
         </div>
       </div>

@@ -69,7 +69,7 @@ export function LandingBenchmarksSection() {
                 <button
                   aria-selected={selected}
                   className={[
-                    "landing-tab shrink-0 rounded-lg px-3.5 py-2 font-mono text-xs font-medium outline-none transition focus-visible:ring-2 focus-visible:ring-sky-500",
+                    "shrink-0 rounded-lg px-3.5 py-2 font-mono text-xs font-medium outline-none transition focus-visible:ring-2 focus-visible:ring-sky-500",
                     selected
                       ? "bg-slate-100 text-zinc-950 dark:bg-zinc-800 dark:text-white"
                       : "text-slate-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"

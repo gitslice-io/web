@@ -19,7 +19,7 @@ const previewTabs: Array<{ id: PreviewId; label: string; subtitle: string }> = [
   {
     id: "mirror",
     label: "Zero-Lock-In Git Mirror",
-    subtitle: "Automatic fast-forward backup to GitHub on every landing and tag"
+    subtitle: "Follower mode with GitHub PRs today, or fast-forward push mirrors on every landing"
   }
 ];
 

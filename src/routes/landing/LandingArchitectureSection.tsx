@@ -74,7 +74,7 @@ export function LandingArchitectureSection() {
                   key={row.stage}
                 >
                   <span className="shrink-0 text-zinc-800 dark:text-zinc-200">{row.stage}</span>
-                  <span className="shrink-0 text-emerald-700 dark:text-emerald-300">
+                  <span className="min-w-0 text-emerald-700 dark:text-emerald-300 sm:truncate">
                     {row.state}
                   </span>
                 </div>

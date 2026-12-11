@@ -141,7 +141,7 @@ export function CommandBlock({
             </span>
           </button>
           <span
-            className="doc-copy-tip absolute right-0 top-full z-10 mt-1.5 whitespace-nowrap rounded bg-zinc-950 px-2 py-0.5 text-xs font-medium text-white shadow dark:bg-zinc-100 dark:text-zinc-950"
+            className="doc-copy-tip absolute right-0 top-full z-10 mt-1.5 whitespace-nowrap rounded bg-zinc-950 px-2 py-0.5 text-xs font-medium text-white shadow sm:sr-only dark:bg-zinc-100 dark:text-zinc-950"
             role="status"
           />
         </span>

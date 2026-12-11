@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { Link, useLoaderData, useParams } from "@tanstack/react-router";
 
 import { AnalyticsEvents, AnalyticsProps } from "../analytics/events";
@@ -6,6 +6,7 @@ import { capture } from "../analytics/posthog";
 import { CopyButton } from "../components/ui/CopyButton";
 
 import { isDarkTheme, renderMermaid, svgDataUrl } from "../lib/diagram";
+import { THEME_CHANGE_EVENT } from "../theme";
 import { BlogTags, formatPostDate } from "./blog/BlogParts";
 import { getPostMeta } from "./blog/postIndex";
 import { renderPost } from "./blog/renderPost";
@@ -57,33 +58,60 @@ function useEnhancedArticle(
       );
     }
 
-    for (const pre of Array.from(
-      root.querySelectorAll<HTMLElement>("pre.blog-mermaid"),
-    )) {
-      renderMermaid(pre.textContent ?? "", isDarkTheme()).then(
-        (svg) => {
-          if (!active || !pre.isConnected) {
-            return;
-          }
-          const figure = document.createElement("figure");
-          figure.className = "blog-diagram not-prose";
-          const image = document.createElement("img");
-          image.alt = "Diagram";
-          image.addEventListener("error", () => {
-            if (active && figure.isConnected) {
-              figure.replaceWith(pre);
+    const renderDiagrams = () => {
+      const dark = isDarkTheme();
+      for (const pre of Array.from(
+        root.querySelectorAll<HTMLElement>("pre.blog-mermaid"),
+      )) {
+        const source = pre.textContent ?? "";
+        renderMermaid(source, dark).then(
+          (svg) => {
+            if (!active || !pre.isConnected) {
+              return;
             }
-          });
-          image.src = svgDataUrl(svg);
-          figure.append(image);
-          pre.replaceWith(figure);
-        },
-        () => undefined,
-      );
-    }
+            const figure = document.createElement("figure");
+            figure.className = "blog-diagram not-prose";
+            figure.dataset.mermaidSrc = source;
+            const image = document.createElement("img");
+            image.alt = "Diagram";
+            image.addEventListener("error", () => {
+              if (active && figure.isConnected) {
+                figure.replaceWith(pre);
+              }
+            });
+            image.src = svgDataUrl(svg);
+            figure.append(image);
+            pre.replaceWith(figure);
+          },
+          () => undefined,
+        );
+      }
+
+      for (const figure of Array.from(
+        root.querySelectorAll<HTMLElement>("figure.blog-diagram[data-mermaid-src]"),
+      )) {
+        const source = figure.dataset.mermaidSrc ?? "";
+        const image = figure.querySelector<HTMLImageElement>("img");
+        if (!source || !image) {
+          continue;
+        }
+        renderMermaid(source, dark).then(
+          (svg) => {
+            if (active && image.isConnected) {
+              image.src = svgDataUrl(svg);
+            }
+          },
+          () => undefined,
+        );
+      }
+    };
+
+    renderDiagrams();
+    window.addEventListener(THEME_CHANGE_EVENT, renderDiagrams);
 
     return () => {
       active = false;
+      window.removeEventListener(THEME_CHANGE_EVENT, renderDiagrams);
     };
   }, [container, html]);
 }
@@ -99,7 +127,10 @@ const INSTALL_COMMAND = "curl -fsSL https://gitslice.io/install.sh | sh";
 
 const copyResetTimers = new WeakMap<HTMLButtonElement, number>();
 
-function onArticleClick(event: MouseEvent<HTMLDivElement>) {
+function onArticleClick(
+  event: MouseEvent<HTMLDivElement>,
+  onCopied: () => void,
+) {
   const button = (
     event.target as HTMLElement | null
   )?.closest<HTMLButtonElement>("button[data-copy]");
@@ -119,6 +150,7 @@ function onArticleClick(event: MouseEvent<HTMLDivElement>) {
       if (!button.isConnected) {
         return;
       }
+      onCopied();
       const existing = copyResetTimers.get(button);
       if (existing !== undefined) {
         window.clearTimeout(existing);
@@ -165,7 +197,16 @@ export function BlogPostPage() {
   const markdown = data?.markdown ?? "";
   const rendered = useMemo(() => renderPost(markdown), [markdown]);
   const container = useRef<HTMLDivElement>(null);
+  const [copyStatus, setCopyStatus] = useState("");
   useEnhancedArticle(container, rendered.html);
+
+  useEffect(() => {
+    if (!copyStatus) {
+      return;
+    }
+    const timer = window.setTimeout(() => setCopyStatus(""), 1600);
+    return () => window.clearTimeout(timer);
+  }, [copyStatus]);
 
   if (!post) {
     return (
@@ -185,6 +226,9 @@ export function BlogPostPage() {
 
   return (
     <section className="mx-auto w-full min-w-0 max-w-3xl pb-16">
+      <p aria-live="polite" className="sr-only" role="status">
+        {copyStatus}
+      </p>
       <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-[0.8125rem] font-medium text-slate-500 dark:text-zinc-400">
         <Link className="transition hover:text-zinc-950 dark:hover:text-zinc-50" to="/blogs">
           ← All posts
@@ -225,7 +269,7 @@ export function BlogPostPage() {
 
         <div
           className="mt-10 min-w-0 border-t border-slate-200 pt-8 dark:border-zinc-800"
-          onClick={onArticleClick}
+          onClick={(event) => onArticleClick(event, () => setCopyStatus("Code block copied to clipboard."))}
           ref={container}
         >
           {markdown ? (
@@ -241,14 +285,14 @@ export function BlogPostPage() {
         </div>
 
         <aside
-          aria-label="Mobile quick actions"
-          className="mt-10 rounded-xl border border-slate-200 bg-slate-50/80 p-4 md:hidden dark:border-zinc-800 dark:bg-zinc-900/60"
+          aria-label="Try Gitslice"
+          className="mt-12 rounded-xl border border-slate-200 bg-slate-50/80 p-5 dark:border-zinc-800 dark:bg-zinc-900/60"
         >
           <p className="text-sm font-medium text-zinc-950 dark:text-zinc-50">
-            Reading on mobile? Save Gitslice for desktop.
+            Try Gitslice on your own repository
           </p>
           <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-zinc-400">
-            Copy the CLI install command for your terminal, star the repo, or jump into the quickstart guide.
+            Copy the CLI install command for your terminal, star the open-source repo, or jump into the quickstart guide.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <CopyButton
@@ -300,6 +344,12 @@ export function BlogPostPage() {
               to="/doc/$section"
             >
               Quickstart docs
+            </Link>
+            <Link
+              className="ml-auto inline-flex min-h-8 items-center text-xs font-medium text-slate-600 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
+              to="/blogs"
+            >
+              ← All posts
             </Link>
           </div>
         </aside>

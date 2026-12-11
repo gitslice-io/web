@@ -29,9 +29,9 @@ const tiers: PlanTier[] = [
     summary:
       "Everything individuals, coding agents, and open-source maintainers need to work in parallel.",
     highlights: [
-      "Unlimited public slices and automatic Git mirrors",
+      "Unlimited public slices and GitHub follower or push mirrors",
       "Private personal slices and delegated agent accounts",
-      "Lazy FUSE workspaces and local checkpoints",
+      "CoW laptop workspaces, lazy FUSE mounts, and local checkpoints",
       "Self-hosted CI runners, folder checks, and encrypted secrets",
       "Folder automations, reusable templates, and pipelines"
     ],
@@ -47,11 +47,11 @@ const tiers: PlanTier[] = [
     summary:
       "Shared organizations, fine-grained slice roles, human approval gates, and fleet-scale agent governance.",
     highlights: [
-      "Organization accounts, teams, and slice-level RBAC",
+      "Organization accounts, groups, and slice-level RBAC",
       "Path owners (.gitslice/owners.yaml) and human-only approvals",
       "Shared account CI runner pools and required submit checks",
       "Audited manual runbooks with role & confirmation policies",
-      "Automatic GitHub, GitLab, and Forgejo mirroring"
+      "GitHub PR follower mode and real-time Git mirrors"
     ],
     ctaLabel: "Start with your team",
     ctaTo: "/signup"

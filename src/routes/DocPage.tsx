@@ -132,7 +132,16 @@ export function DocPage() {
 
       <article className="min-w-0 w-full max-w-3xl" ref={articleRef}>
         <MobileDocToc items={meta.toc} />
-        <Suspense fallback={<div aria-hidden className="min-h-32" />}>
+        <Suspense
+          fallback={
+            <div aria-hidden="true" className="min-h-64 animate-pulse space-y-4 py-2">
+              <div className="h-7 w-56 rounded bg-slate-200/80 dark:bg-zinc-800" />
+              <div className="h-4 w-full max-w-xl rounded bg-slate-200/60 dark:bg-zinc-800/70" />
+              <div className="h-4 w-5/6 max-w-lg rounded bg-slate-200/60 dark:bg-zinc-800/70" />
+              <div className="mt-6 h-28 w-full rounded-lg bg-slate-100 dark:bg-zinc-900" />
+            </div>
+          }
+        >
           <ActiveSection />
         </Suspense>
         <DocPager section={deferredSection} />
