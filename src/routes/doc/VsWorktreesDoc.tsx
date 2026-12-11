@@ -18,14 +18,24 @@ const comparisonRows: Array<[string, string, string]> = [
     "Branchless workspaces share one local object cache via OS copy-on-write (no FUSE required), or mount on demand with --lazy (kext-less local NFSv3 on macOS, FUSE3 on Linux)."
   ],
   [
-    "Stacked changes",
-    "One branch per layer; manual git rebase --onto, --force-with-lease, and PR base retargeting.",
-    "Server-side changeset stacks across any workspace (gs create --base, gs move --onto) with automatic restacking and zero force-pushes."
+    "Stacked changes & mid-stack edits",
+    "One branch per layer; fixing Layer 1 means switching worktrees, amending, force-pushing, then running git rebase --onto and force-pushing every child branch.",
+    "Stack in one workspace (or across workspaces with --base); gs down -> edit -> gs modify --all uploads a new patchset and auto-restacks descendants on the server with zero force-pushes."
+  ],
+  [
+    "CI turnaround & check reuse",
+    "Wait serially between PRs or re-run full CI after every merge because rebasing onto main changes each child PR's commit SHA.",
+    "CI runs concurrently across every layer as you keep coding; gs submit --stack reuses passing checks when landing produces an identical tree, and gs ci caches verified local container runs across stacked creates."
   ],
   [
     "Concurrent edits & lockfiles",
     "Line-based diff3 and raw <<<<<<< conflict markers; parallel agents retry on main and hot lockfiles.",
     "Built-in 48-language AST auto-merge, server-side merge on submit, per-path .gitslice/merge.yaml lockfile rules, and structured symbol-level conflicts when resolution is genuinely needed."
+  ],
+  [
+    "Workspace & branch hygiene",
+    "Every task leaves behind worktree directories plus local and remote branches to prune manually (git worktree remove, git branch -D, remote delete).",
+    "One disposable slice-scoped workspace per task hydrates from the shared local cache in seconds and cleans up in a single gs workspace delete — zero stale branches."
   ],
   [
     "Access & blast radius",
@@ -46,6 +56,34 @@ const comparisonRows: Array<[string, string, string]> = [
     "Offline simplicity",
     "Built into Git; works 100% offline with zero external services.",
     "Requires a Gitslice server (hosted or self-hosted) to coordinate sync, checks, and landings."
+  ]
+];
+
+const stackedWorkflowRows: Array<[string, string, string]> = [
+  [
+    "Workspaces & branches",
+    "3 worktrees + 3 unique branches (or 1 giant unreviewable PR)",
+    "1 branchless workspace (gs create auto-stacks on the active draft)"
+  ],
+  [
+    "While CI runs (~5 min suite)",
+    "Idle serially between PRs, or juggle worktrees and PR base targets manually",
+    "Keep editing Layer 2 & Layer 3 immediately; CI runs concurrently across all 3 layers"
+  ],
+  [
+    "Fixing a bug in Layer 1",
+    "Switch to wt-1, amend, force-push, then rebase --onto and force-push wt-2 and wt-3",
+    "gs down 2 -> edit -> gs modify --all (server restacks Layers 2 & 3) -> gs top"
+  ],
+  [
+    "Landing all 3 layers",
+    "Merge PR 1 -> rebase PR 2 -> wait 5 min CI -> merge -> rebase PR 3 -> wait 5 min CI (~15+ min)",
+    "gs submit --stack lands base-to-top in seconds, reusing tree-identical green checks"
+  ],
+  [
+    "End-of-task cleanup",
+    "git worktree remove x3 + git branch -D x3 + prune remote branches",
+    "gs workspace delete ./work-feature (1 command, 0 stale branches)"
   ]
 ];
 
@@ -81,7 +119,7 @@ export function VsWorktreesDoc() {
   return (
     <div>
       <PageHeader
-        description="Git was designed for one developer working on a few local branches at a time. Gitslice is built for what happens next: parallel coding agents, large repositories, and scoped safety — while keeping GitHub in the loop whenever you want."
+        description="Git was designed for one developer working on a few local branches at a time. Gitslice is built for stacked changes with parallel CI, parallel coding agents, large repositories, and scoped safety — while keeping GitHub in the loop whenever you want."
         section="vs-worktrees"
         title="vs. Git"
       />
@@ -93,20 +131,27 @@ export function VsWorktreesDoc() {
           Gitslice tries to fight that.
         </p>
         <p>
-          What changed is concurrency. Once a team runs 10 to 100+ parallel coding agents — or works
-          inside a large multi-folder repository — four assumptions in Git turn into daily
-          operational tax:
+          What changed is concurrency and iteration speed. Even a single developer or coding agent
+          splitting a feature into reviewable layers — and especially a team running 10 to 100+
+          parallel agents — runs into five daily Git taxes:
         </p>
         <ul className="space-y-2.5">
-          <BulletPoint label="Checkout duplication:">
+          <BulletPoint label="Serial CI and rebase-invalidates-CI loops:">
+            In Git + GitHub, dependent PRs force a choice between idling serially for CI/review or
+            maintaining a chain of branches. Every time PR 1 merges, rebasing PR 2 onto{" "}
+            <InlineCode>main</InlineCode> changes its commit SHA and re-triggers full CI from
+            scratch — even when the resulting repository tree is byte-for-byte identical.
+          </BulletPoint>
+          <BulletPoint label="Checkout duplication and branch sprawl:">
             Every <InlineCode>git worktree</InlineCode> duplicates the entire checked-out tree and
-            index on disk and forces a unique branch name per session.
+            index on disk, demands a unique branch name per session, and leaves branches and
+            worktrees to clean up afterward.
           </BulletPoint>
           <BulletPoint label="Rebase and merge-queue churn:">
-            Dependent work turns into manual <InlineCode>git rebase --onto</InlineCode>,
-            force-pushes, and PR retargeting. When many agents land against{" "}
-            <InlineCode>main</InlineCode>, line-based <InlineCode>diff3</InlineCode> and hot
-            lockfiles trap them in retry loops.
+            Fixing an earlier layer in a stack means manual{" "}
+            <InlineCode>git rebase --onto</InlineCode>, force-pushes, and PR base retargeting. When
+            many agents land against <InlineCode>main</InlineCode>, line-based{" "}
+            <InlineCode>diff3</InlineCode> and hot lockfiles trap them in retry loops.
           </BulletPoint>
           <BulletPoint label="Repo-wide credentials:">
             Standard Git tokens and SSH keys grant write access to the whole repository, widening
@@ -128,7 +173,7 @@ export function VsWorktreesDoc() {
       <DocSectionCard id="comparison" title="Side-by-side comparison">
         <p>
           How standard Git and <InlineCode>git worktree</InlineCode> compare against Gitslice across
-          workspaces, stacking, merging, permissions, and search:
+          workspaces, stacking, CI turnaround, merging, permissions, and search:
         </p>
         <DocTable
           ariaLabel="Git and git worktree versus Gitslice comparison"
@@ -137,15 +182,85 @@ export function VsWorktreesDoc() {
         />
       </DocSectionCard>
 
+      <DocSectionCard id="stacked-workflow" title="Stacked changes and parallel CI">
+        <p>
+          You do not need 50 agents or a 100k-file monorepo to feel the difference. Consider one
+          developer or one coding agent shipping a 3-layer feature (schema → service → UI) against a
+          5-minute CI suite:
+        </p>
+        <CommandBlock
+          label="git worktree 3-layer stack workflow"
+          lang="bash"
+          title="Git + git worktree (3 directories, 3 branches, manual rebases, 3x CI runs)"
+        >{`# 1. Create a worktree and branch per layer (or wait serially for PR 1 to merge)
+git worktree add ../wt-1 -b feat/1-schema
+git worktree add ../wt-2 -b feat/2-service feat/1-schema
+git worktree add ../wt-3 -b feat/3-ui feat/2-service
+
+# 2. CI catches a bug in Layer 1 — amend, force-push, and rebase every child worktree
+git -C ../wt-1 commit --amend --no-edit && git -C ../wt-1 push --force-with-lease
+git -C ../wt-2 rebase --onto feat/1-schema main && git -C ../wt-2 push --force-with-lease
+git -C ../wt-3 rebase --onto feat/2-service main && git -C ../wt-3 push --force-with-lease
+
+# 3. Merging PR 1 changes main; PR 2 & PR 3 must rebase and re-run full CI from scratch
+gh pr merge 101 --rebase
+# ...rebase PR 102, wait 5 min CI, merge; rebase PR 103, wait 5 min CI, merge...
+git worktree remove ../wt-1 ../wt-2 ../wt-3 && git branch -D feat/1-schema feat/2-service feat/3-ui`}</CommandBlock>
+        <CommandBlock
+          label="Gitslice single-workspace stack workflow"
+          lang="bash"
+          title="Gitslice (1 workspace, 0 branches, overlapping CI, instant tree-identical submit)"
+        >{`# 1. Open one disposable workspace (hydrates from shared local cache in seconds)
+gs init acme/app ./work-feature && cd ./work-feature
+
+# 2. Stack layers continuously — never idle while CI runs on earlier layers
+gs create --all -m "part 1: schema & storage"     # starts CI on layer 1 immediately
+# ...keep editing layer 2 in the same directory...
+gs create --all -m "part 2: service & CLI"        # auto-stacks & runs layer 2 CI concurrently
+# ...keep editing layer 3 in the same directory...
+gs create --all -m "part 3: UI & docs"            # by now layer 1 & 2 CI are already green
+
+# 3. Need to fix layer 1? Step down, amend, and let the server auto-restack upper layers
+gs down 2
+# ...fix layer 1...
+gs modify --all && gs top
+
+# 4. Land the whole green stack in seconds (reuses tree-identical passing CI) and clean up
+gs submit --stack && cd .. && gs workspace delete ./work-feature`}</CommandBlock>
+        <DocTable
+          ariaLabel="Everyday 3-layer stacked feature comparison"
+          head={["Step (3-layer feature, 5-min CI)", "Git / git worktree", "Gitslice"]}
+          rows={stackedWorkflowRows}
+        />
+        <ul className="space-y-2.5">
+          <BulletPoint label="Zero serial CI idling:">
+            Running <InlineCode>gs create</InlineCode> without <InlineCode>--submit</InlineCode>{" "}
+            kicks off CI immediately while you keep coding the next dependent layer in the exact
+            same directory.
+          </BulletPoint>
+          <BulletPoint label="Tree-identical CI reuse on submit:">
+            When Layer 1 lands, Layer 2 advances onto the landed commit and carries forward its
+            passing checks whenever the resulting tree is identical — eliminating GitHub&apos;s
+            rebase-and-retest penalty.
+          </BulletPoint>
+          <BulletPoint label="Local container CI cache across stacks:">
+            Running <InlineCode>gs ci</InlineCode> caches verified containerized results keyed to
+            your cumulative workspace tree, so stacked <InlineCode>gs create</InlineCode> and{" "}
+            <InlineCode>gs modify</InlineCode> attach passing local container runs at zero extra
+            cost.
+          </BulletPoint>
+        </ul>
+      </DocSectionCard>
+
       <DocSectionCard id="multi-workspace-workflow" title="Parallel workflow, side by side">
         <p>
-          Compare running two dependent agent tasks in parallel — setting up isolated checkouts,
-          stacking the second change onto the first, landing through checks, and cleaning up:
+          When multiple agents run simultaneously on independent or cross-dependent tasks, Gitslice
+          replaces worktree duplication and repo-wide tokens with disposable, branchless workspaces:
         </p>
         <CommandBlock
           label="git worktree multi-agent workflow"
           lang="bash"
-          title="Git + git worktree (branches, manual rebase, PR loop)"
+          title="Git + git worktree (full copy per agent, manual branch & PR coordination)"
         >{`# 1. Create a unique branch and full working-tree copy per agent
 git worktree add ../wt-a -b agent/a
 git worktree add ../wt-b -b agent/b
@@ -162,25 +277,30 @@ git worktree remove ../wt-a && git branch -D agent/a`}</CommandBlock>
         <CommandBlock
           label="Gitslice multi-workspace workflow"
           lang="bash"
-          title="Gitslice (scoped lease, branchless workspaces, server stack, one-shot submit)"
-        >{`# 1. Optional: issue a short-lived capability lease scoped to one path glob
-gs auth keys create --slice acme/app --write-path "app/auth/**" --max-changesets 1 --expires 30m
-
-# 2. Open branchless parallel workspaces (CoW cache or --lazy mount)
+          title="Gitslice (branchless parallel workspaces, server stacking, scoped leases)"
+        >{`# 1. Open branchless parallel workspaces (CoW cache or --lazy mount — no branch names)
 gs init acme/app ./work-a
 gs init acme/app ./work-b
 
-# 3. Stack or reparent changesets across workspaces on the server
+# 2. Stack or reparent changesets across workspaces on the server
 gs -C ./work-b create --base <cs-a> -m "Add billing retries"
 gs move <cs-c> --onto <cs-b>
 
-# 4. Land in one shot (server AST merge + required CI) and remove the workspace
+# 3. Optional: bound an autonomous subagent to one path glob and short TTL
+gs auth keys create --slice acme/app --write-path "app/auth/**" --max-changesets 1 --expires 30m
+
+# 4. Land in one shot (server AST merge + required CI) and delete the disposable workspace
 gs -C ./work-a create --all -m "Harden token validation" --submit && gs workspace delete ./work-a`}</CommandBlock>
         <ul className="space-y-2.5">
           <BulletPoint label="No branch choreography:">
             Multiple workspaces check out the same slice without inventing branch names, and any
             open draft can be materialized directly into a fresh directory with{" "}
             <InlineCode>gs init --changeset &lt;id&gt;</InlineCode>.
+          </BulletPoint>
+          <BulletPoint label="Fast cross-slice follow-ups:">
+            Opening a fresh narrow slice (such as a docs or web slice) hydrates hundreds of files
+            from the shared local object cache in seconds, and{" "}
+            <InlineCode>gs workspace delete</InlineCode> removes it cleanly once landed.
           </BulletPoint>
           <BulletPoint label="Least-privilege guardrails by default:">
             Bind an agent&apos;s key to specific path globs, changeset limits, and short TTLs — or
@@ -238,9 +358,12 @@ gs -C ./work-a create --all -m "Harden token validation" --submit && gs workspac
           <InlineCode>git worktree</InlineCode> when:
         </p>
         <ul className="space-y-2.5">
-          <BulletPoint label="Small repo, 1–3 concurrent sessions:">
-            If your repo is a few thousand files and you only run two or three local sessions,{" "}
-            <InlineCode>git worktree</InlineCode> has zero setup and negligible disk overhead.
+          <BulletPoint label="Small repo with independent single-PR changes:">
+            If your repo is a few thousand files, CI finishes in seconds, and you only open
+            independent single-commit PRs across 1–2 sessions,{" "}
+            <InlineCode>git worktree</InlineCode> has zero setup and negligible overhead. (Once you
+            start stacking dependent layers or waiting on multi-minute CI, Gitslice pays off even
+            for a single developer or agent.)
           </BulletPoint>
           <BulletPoint label="Strictly offline or local-only work:">
             Gitslice uses a central server (hosted or self-hosted) to coordinate slices, stacks, and
@@ -254,8 +377,8 @@ gs -C ./work-a create --all -m "Harden token validation" --submit && gs workspac
             cannot be adapted, keep a standard Git clone for that step.
           </BulletPoint>
           <BulletPoint label="Your current PR workflow is already fast:">
-            If you are not hitting worktree bloat, merge-queue retries, or agent permission limits,
-            plain Git and GitHub are simpler.
+            If you are not hitting stacked-PR rebase churn, worktree bloat, merge-queue retries, or
+            agent permission limits, plain Git and GitHub are simpler.
           </BulletPoint>
         </ul>
       </DocSectionCard>

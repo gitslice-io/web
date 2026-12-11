@@ -82,10 +82,11 @@ export const docNavGroups: DocNavGroup[] = [
         title: "vs. Git",
         seoTitle: "Git Worktree vs. Shared-Storage Workspace (Gitslice vs. Git)",
         description:
-          "Git worktree vs. Gitslice shared-storage workspaces for parallel coding agents, stacked changes, monorepos, and scoped access — including benchmarks and when plain Git is simpler.",
+          "Git worktree vs. Gitslice stacked changesets, parallel CI with tree-identical check reuse, and shared-storage workspaces for coding agents and monorepos — including benchmarks and when plain Git is simpler.",
         toc: [
           { id: "the-shift", title: "Why Git hurts at agent scale" },
           { id: "comparison", title: "Side-by-side comparison" },
+          { id: "stacked-workflow", title: "Stacked changes & parallel CI" },
           { id: "multi-workspace-workflow", title: "Parallel workflow" },
           { id: "benchmarks", title: "What it looks like at scale" },
           { id: "when-git-worktree", title: "When plain Git is better" },
