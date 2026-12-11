@@ -89,7 +89,7 @@ export function AccountSecretsPanel({ account }: { account: string }) {
         <div className="min-w-0 max-w-2xl">
           <div className="flex items-center gap-1.5">
             <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">Secrets</h2>
-            <InfoPopover docSection="secrets" label="About folder secrets">
+            <InfoPopover docHash="how-secrets-work" docSection="secrets" label="About folder secrets">
               Encrypted environment variables scoped to folders and their subfolders for CI checks,
               automations, and Git mirrors.
             </InfoPopover>

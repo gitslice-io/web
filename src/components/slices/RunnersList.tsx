@@ -56,7 +56,7 @@ export function RunnersList() {
           >
             Registered runners
           </h2>
-          <InfoPopover docSection="runners" label="About registered runners">
+          <InfoPopover docHash="install-runner" docSection="runners" label="About registered runners">
             Machines running{" "}
             <code className="font-mono text-[11px]">
               gs runner start --name &lt;name&gt;

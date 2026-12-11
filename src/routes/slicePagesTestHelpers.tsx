@@ -52,8 +52,27 @@ export const selectionMock = {
   current: defaultSelection()
 };
 
-export function makeRouterLink({ children }: { children: ReactNode }) {
-  return <a href="#">{children}</a>;
+export function makeRouterLink({
+  children,
+  hash,
+  params,
+  to
+}: {
+  children: ReactNode;
+  hash?: string;
+  params?: Record<string, string>;
+  to?: string;
+}) {
+  let href = to ?? "#";
+  if (params) {
+    for (const [key, value] of Object.entries(params)) {
+      href = href.replace(`$${key}`, encodeURIComponent(value));
+    }
+  }
+  if (hash) {
+    href = `${href}#${hash}`;
+  }
+  return <a href={href}>{children}</a>;
 }
 
 export function expectHealthy(consoleError: { mock: { calls: unknown[][] } }) {

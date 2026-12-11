@@ -59,7 +59,8 @@ export const docNavGroups: DocNavGroup[] = [
           { id: "slice-config", title: "File-backed slice config" },
           { id: "submit-lifecycle", title: "Submit lifecycle" },
           { id: "stacked-changesets", title: "Stacked changeset workflow" },
-          { id: "slice-roles", title: "Slice roles and approver groups" }
+          { id: "slice-roles", title: "Slice roles and approver groups" },
+          { id: "groups", title: "Account groups" }
         ]
       },
       {

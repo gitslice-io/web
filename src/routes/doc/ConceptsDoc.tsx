@@ -277,6 +277,49 @@ owners:
     require: 1
     require_human_review_for_agents: true`}</CommandBlock>
       </DocSectionCard>
+
+      <DocSectionCard id="groups" title="Account groups">
+        <p>
+          An account group (<InlineCode>@account/&lt;name&gt;</InlineCode>) is a reusable named list
+          of people and/or agents managed from an account&apos;s{" "}
+          <span className="font-semibold text-zinc-950 dark:text-zinc-50">Groups</span> tab or via{" "}
+          <InlineCode>gs group</InlineCode>. Both organizations and personal accounts can create
+          groups.
+        </p>
+        <ul className="space-y-2">
+          <BulletPoint label="Grants nothing on its own:">
+            Adding someone to <InlineCode>@acme/reviewers</InlineCode> does not grant organization
+            membership or access to any slice until that handle is referenced by a slice, rule, or
+            automation.
+          </BulletPoint>
+          <BulletPoint label="Independent of org People:">
+            Group members do not have to belong to the owning organization. You can group external
+            collaborators or agents into <InlineCode>@acme/contractors</InlineCode> and share a
+            single slice with them without adding them to the org&apos;s{" "}
+            <span className="font-semibold text-zinc-950 dark:text-zinc-50">People</span> list.
+          </BulletPoint>
+          <BulletPoint label="Where groups are used:">
+            Reference <InlineCode>@account/&lt;name&gt;</InlineCode> in{" "}
+            <InlineCode>gs slice share</InlineCode> (or Slice Settings → People) for slice access,
+            in <InlineCode>--approvers</InlineCode> and{" "}
+            <DocLink hash="owners" section="config">.gitslice/owners.yaml</DocLink> for code review
+            rules, and optionally in{" "}
+            <DocLink hash="runs-on-targeting" section="runners">
+              action.bash.runs_on
+            </DocLink>{" "}
+            to match self-hosted runners authenticated as agents in the group (for general CI
+            runner fleets, prefer server-trusted runner labels via{" "}
+            <InlineCode>gs runner label</InlineCode>).
+          </BulletPoint>
+        </ul>
+        <CommandBlock label="Account group commands" lang="bash">{`# Create a group and add people or agents
+gs group create acme/reviewers --description "Code reviewers and approvers"
+gs group add acme/reviewers alice bob
+
+# Reuse @acme/reviewers for slice access or approval rules
+gs slice share acme/payments @acme/reviewers --role writer
+gs slice policy set acme/payments --approvers @acme/reviewers`}</CommandBlock>
+      </DocSectionCard>
     </div>
   );
 }

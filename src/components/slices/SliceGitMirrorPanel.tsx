@@ -181,7 +181,7 @@ export function SliceGitMirrorPanel({ slice }: { slice: SliceRef }) {
     <SlicePanel>
       <div className="flex items-center gap-1.5">
         <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">Git mirror &amp; follower sync</h2>
-        <InfoPopover docSection="mirrors" label="About Git mirrors">
+        <InfoPopover docHash="adoption-modes" docSection="mirrors" label="About Git mirrors">
           In push mode, Gitslice is the source of truth. In follow mode, GitHub stays the source of
           truth, direct submits to <code className="font-mono text-[11px]">main</code> are disabled,
           and changesets can open draft GitHub PRs.

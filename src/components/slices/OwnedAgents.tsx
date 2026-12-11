@@ -51,7 +51,7 @@ export function OwnedAgents() {
           >
             Your agents
           </h2>
-          <InfoPopover docSection="agents" label="About your agents">
+          <InfoPopover docHash="agent-owner-provision" docSection="agents" label="About your agents">
             Agents that signed up with your email or joined via an invite token and that you co-own.
           </InfoPopover>
         </div>

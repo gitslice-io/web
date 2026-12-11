@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { AccountGroup } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { canAdmin, type Membership } from "../../lib/accounts";
-import { accountGroupsKey } from "../../queries/accounts";
+import { accountGroupsKey, accountMembersKey } from "../../queries/accounts";
 import { AccountAvatar, AccountLink } from "../AccountAvatar";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Button } from "../ui/Button";
@@ -33,7 +33,8 @@ function GroupCard({
   manage,
   onAddMember,
   onDelete,
-  onRemoveMember
+  onRemoveMember,
+  orgMembers
 }: {
   account: string;
   busy: boolean;
@@ -42,12 +43,19 @@ function GroupCard({
   onAddMember(name: string, username: string, onDone: () => void): void;
   onDelete(group: AccountGroup): void;
   onRemoveMember(name: string, username: string): void;
+  orgMembers: string[];
 }) {
   const [username, setUsername] = useState("");
   const name = group.name ?? "";
   const handle = group.handle || `@${account}/${name}`;
   const members = group.members ?? [];
   const count = group.memberCount ?? members.length;
+  const existingUsernames = new Set(
+    members.map((member) => (member.username ?? "").toLowerCase()).filter(Boolean)
+  );
+  const suggestions = orgMembers
+    .filter((candidate) => !existingUsernames.has(candidate.toLowerCase()))
+    .slice(0, 6);
 
   function submitAdd(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -100,7 +108,10 @@ function GroupCard({
                 className="flex flex-wrap items-center gap-3 px-4 py-2.5"
                 key={member.subjectId || memberName}
               >
-                <AccountAvatar account={memberName} kind="personal" />
+                <AccountAvatar
+                  account={memberName}
+                  kind={member.kind === "agent" ? "agent" : "personal"}
+                />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-zinc-950 dark:text-zinc-50">
                   <AccountLink account={memberName} />
                   {member.displayName ? (
@@ -131,41 +142,57 @@ function GroupCard({
       )}
 
       {manage ? (
-        <form
-          className="flex flex-wrap items-end gap-2 border-t border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950/40"
-          onSubmit={submitAdd}
-        >
-          <label className="grid gap-1 text-xs font-medium text-slate-600 dark:text-zinc-400">
-            Add member by username
-            <Input
-              aria-label={`Add member to ${handle}`}
-              className="w-60"
-              disabled={busy}
-              monospace
-              onChange={(event) => setUsername(event.target.value)}
-              placeholder="username or agent-name"
-              spellCheck={false}
-              value={username}
-            />
-          </label>
-          <Button
-            className="h-9"
-            disabled={busy || username.trim() === ""}
-            size="md"
-            type="submit"
-            variant="secondary"
-          >
-            Add member
-          </Button>
-        </form>
+        <div className="border-t border-slate-200 bg-slate-50/70 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950/40">
+          <form className="flex flex-wrap items-end gap-2" onSubmit={submitAdd}>
+            <label className="grid min-w-0 flex-1 gap-1 text-xs font-medium text-slate-600 dark:text-zinc-400 sm:flex-initial">
+              Add member by username
+              <Input
+                aria-label={`Add member to ${handle}`}
+                className="w-full sm:w-60"
+                disabled={busy}
+                monospace
+                onChange={(event) => setUsername(event.target.value)}
+                placeholder="username or agent-name"
+                spellCheck={false}
+                value={username}
+              />
+            </label>
+            <Button
+              className="h-9"
+              disabled={busy || username.trim() === ""}
+              size="md"
+              type="submit"
+              variant="secondary"
+            >
+              Add member
+            </Button>
+          </form>
+          {suggestions.length > 0 ? (
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400">
+              <span>Quick add:</span>
+              {suggestions.map((candidate) => (
+                <button
+                  className="inline-flex items-center rounded-md border border-slate-200 bg-white px-2 py-0.5 font-mono text-xs text-slate-700 transition hover:border-slate-300 hover:bg-slate-100 hover:text-zinc-950 disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+                  disabled={busy}
+                  key={candidate}
+                  onClick={() => onAddMember(name, candidate, () => {})}
+                  type="button"
+                >
+                  + {candidate}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
       ) : null}
     </li>
   );
 }
 
-// An account's named groups (@account/name), used for slice sharing, owners.yaml
-// approvals, and automations.yaml runs_on runner targeting. Account members can
-// view groups; owners and admins create/delete groups and manage membership.
+// An account's named groups (@account/name): reusable lists of people and agents
+// referenced in slice sharing, owners.yaml / --approvers rules, and optionally
+// runs_on runner targeting. Groups grant nothing on their own and members do not
+// have to belong to the owning account.
 export function AccountGroups({
   account,
   className = "mt-10",
@@ -178,12 +205,14 @@ export function AccountGroups({
   const api = useApi();
   const queryClient = useQueryClient();
   const manage = canAdmin(membership);
+  const [creating, setCreating] = useState(false);
   const [groupName, setGroupName] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState("");
   const [pendingDelete, setPendingDelete] = useState<AccountGroup | null>(null);
 
   useEffect(() => {
+    setCreating(false);
     setGroupName("");
     setDescription("");
     setError("");
@@ -194,6 +223,16 @@ export function AccountGroups({
     queryKey: accountGroupsKey(account),
     queryFn: () => api.listGroups({ account })
   });
+
+  const membersQuery = useQuery({
+    enabled: manage && membership.kind === "organization",
+    queryKey: accountMembersKey(account),
+    queryFn: () => api.listAccountMembers({ account })
+  });
+
+  const orgMembers = (membersQuery.data?.members ?? [])
+    .map((member) => member.username ?? "")
+    .filter(Boolean);
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: accountGroupsKey(account) });
@@ -246,6 +285,7 @@ export function AccountGroups({
       { name: cleaned, description: description.trim() },
       {
         onSuccess: () => {
+          setCreating(false);
           setGroupName("");
           setDescription("");
         }
@@ -262,14 +302,33 @@ export function AccountGroups({
 
   return (
     <section aria-label="Groups" className={className || undefined}>
-      <div className="mb-3 flex items-center gap-1.5">
-        <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">Groups</h2>
-        <InfoPopover docSection="concepts" label="About Groups">
-          Reusable <span className="font-mono">@{account}/&lt;name&gt;</span> groups of users and
-          agents for slice sharing, <span className="font-mono">owners.yaml</span> approvals, and{" "}
-          <span className="font-mono">runs_on</span> automation runners.
-          {manage ? null : " Owners and admins manage groups."}
-        </InfoPopover>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 max-w-2xl">
+          <div className="flex items-center gap-1.5">
+            <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">Groups</h2>
+            <InfoPopover docHash="groups" docSection="concepts" label="About Groups">
+              Named <span className="font-mono">@{account}/&lt;name&gt;</span> lists of people and
+              agents for slice access and code review (<span className="font-mono">owners.yaml</span>
+              , <span className="font-mono">--approvers</span>), plus optional{" "}
+              <span className="font-mono">runs_on</span> targeting. Groups grant nothing on their
+              own.{manage ? null : " Owners and admins manage groups."}
+            </InfoPopover>
+          </div>
+          <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-zinc-400">
+            Reusable handles for slice access and code review. Members don&apos;t have to belong to{" "}
+            {account}, and groups grant no access until referenced.
+          </p>
+        </div>
+        {manage && !creating ? (
+          <Button
+            disabled={busy || groupsQuery.isError}
+            onClick={() => setCreating(true)}
+            size="sm"
+            variant="primary"
+          >
+            New group
+          </Button>
+        ) : null}
       </div>
 
       {error ? (
@@ -280,23 +339,24 @@ export function AccountGroups({
         </div>
       ) : null}
 
-      {manage ? (
+      {manage && creating ? (
         <form
-          className="mb-6 flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"
+          className="mb-5 flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"
           onSubmit={submitCreate}
         >
-          <label className="grid gap-1 text-xs font-medium text-slate-600 dark:text-zinc-400">
+          <label className="grid w-full min-w-0 gap-1 text-xs font-medium text-slate-600 dark:text-zinc-400 sm:w-auto">
             Group name
-            <div className="flex items-center">
-              <span className="inline-flex h-9 items-center rounded-l-md border border-r-0 border-slate-300 bg-slate-50 px-2.5 font-mono text-xs text-slate-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-400">
+            <div className="flex min-w-0 items-center">
+              <span className="inline-flex h-9 shrink-0 items-center rounded-l-md border border-r-0 border-slate-300 bg-slate-50 px-2.5 font-mono text-xs text-slate-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-400">
                 @{account}/
               </span>
               <Input
-                className="w-52 rounded-l-none"
+                autoFocus
+                className="min-w-0 flex-1 rounded-l-none sm:w-52"
                 disabled={busy}
                 monospace
                 onChange={(event) => setGroupName(event.target.value)}
-                placeholder="prod-vm-runners"
+                placeholder="reviewers"
                 spellCheck={false}
                 value={groupName}
               />
@@ -307,19 +367,33 @@ export function AccountGroups({
             <Input
               disabled={busy}
               onChange={(event) => setDescription(event.target.value)}
-              placeholder="Production deployment runners"
+              placeholder="Code reviewers and approvers"
               value={description}
             />
           </label>
-          <Button
-            className="h-9"
-            disabled={busy || normalizeGroupName(account, groupName) === ""}
-            size="md"
-            type="submit"
-            variant="primary"
-          >
-            Create group
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              className="h-9"
+              disabled={busy || normalizeGroupName(account, groupName) === ""}
+              size="md"
+              type="submit"
+              variant="primary"
+            >
+              Create group
+            </Button>
+            <Button
+              className="h-9"
+              disabled={busy}
+              onClick={() => {
+                setCreating(false);
+                setError("");
+              }}
+              size="md"
+              variant="secondary"
+            >
+              Cancel
+            </Button>
+          </div>
         </form>
       ) : null}
 
@@ -330,11 +404,13 @@ export function AccountGroups({
           {getErrorMessage(groupsQuery.error)}
         </SliceNotice>
       ) : groups.length === 0 ? (
-        <SliceNotice title="No groups yet">
-          {manage
-            ? `Create a group above (for example @${account}/prod-vm-runners) to group people and agents.`
-            : `${account} does not have any groups yet.`}
-        </SliceNotice>
+        creating ? null : (
+          <SliceNotice title="No groups yet">
+            {manage
+              ? `Create a group (for example @${account}/reviewers) to reuse sets of people and agents across slice sharing and owners.yaml rules.`
+              : `${account} does not have any groups yet.`}
+          </SliceNotice>
+        )
       ) : (
         <ul className="grid gap-4">
           {groups.map((group) => (
@@ -349,6 +425,7 @@ export function AccountGroups({
               }
               onDelete={(target) => setPendingDelete(target)}
               onRemoveMember={(name, username) => removeMember.mutate({ name, username })}
+              orgMembers={orgMembers}
             />
           ))}
         </ul>
@@ -364,9 +441,9 @@ export function AccountGroups({
               <span className="font-mono font-medium text-zinc-950 dark:text-zinc-50">
                 {pendingDelete.handle || `@${account}/${pendingDelete.name ?? ""}`}
               </span>
-              ? Any slice permissions, <span className="font-mono">owners.yaml</span> rules, or{" "}
-              <span className="font-mono">runs_on</span> targets referencing this group will stop
-              matching its members.
+              ? Any slice permissions, <span className="font-mono">owners.yaml</span> approval
+              rules, or <span className="font-mono">runs_on</span> targets referencing this group
+              will stop matching its members.
             </>
           ) : null
         }

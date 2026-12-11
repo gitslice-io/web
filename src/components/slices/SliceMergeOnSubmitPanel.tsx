@@ -37,7 +37,7 @@ export function SliceMergeOnSubmitPanel({ slice }: { slice: Slice }) {
         <div className="min-w-0 max-w-2xl">
           <div className="flex items-center gap-1.5">
             <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">Merge on submit</h2>
-            <InfoPopover docSection="concepts" label="About merge on submit">
+            <InfoPopover docHash="submit-lifecycle" docSection="concepts" label="About merge on submit">
               Creates a new patchset merged onto the latest base instead of refusing a stale submit.
               Required checks and approvals run again; overlapping edits are still refused with the
               conflicting files named.

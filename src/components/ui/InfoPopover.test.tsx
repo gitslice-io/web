@@ -46,14 +46,20 @@ describe("InfoPopover", () => {
     expect(panel).not.toHaveAttribute("data-fallback-open");
   });
 
-  it("renders a fallback anchor for docSection outside RouterProvider", () => {
+  it("renders a fallback anchor for docSection and docHash outside RouterProvider", () => {
     render(
-      <InfoPopover docSection="concepts" label="About Slices">
-        Focused views over an account monorepo.
-      </InfoPopover>
+      <>
+        <InfoPopover docSection="concepts" label="About Slices">
+          Focused views over an account monorepo.
+        </InfoPopover>
+        <InfoPopover docHash="groups" docSection="concepts" label="About Groups">
+          Reusable lists of people and agents.
+        </InfoPopover>
+      </>
     );
 
-    const link = screen.getByRole("link", { name: /Learn more/, hidden: true });
-    expect(link).toHaveAttribute("href", "/doc/concepts");
+    const links = screen.getAllByRole("link", { name: /Learn more/, hidden: true });
+    expect(links[0]).toHaveAttribute("href", "/doc/concepts");
+    expect(links[1]).toHaveAttribute("href", "/doc/concepts#groups");
   });
 });

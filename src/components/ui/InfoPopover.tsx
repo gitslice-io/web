@@ -21,6 +21,8 @@ export interface InfoPopoverProps {
   children: ReactNode;
   /** Optional documentation section slug to link to (`/doc/$section`). */
   docSection?: DocSection;
+  /** Optional anchor ID inside `/doc/$section` (e.g. `"groups"`). */
+  docHash?: string;
   /** Optional custom link label (defaults to "Learn more"). */
   docLabel?: string;
   className?: string;
@@ -71,10 +73,12 @@ function positionPanelNearTrigger(trigger: HTMLElement, panel: HTMLElement) {
 }
 
 function DocLink({
+  docHash,
   docLabel,
   docSection,
   onClick
 }: {
+  docHash?: string;
   docLabel: string;
   docSection: DocSection;
   onClick: () => void;
@@ -88,6 +92,7 @@ function DocLink({
     return (
       <RouterLink
         className={linkClassName}
+        hash={docHash}
         onClick={onClick}
         params={{ section: docSection }}
         to="/doc/$section"
@@ -97,8 +102,9 @@ function DocLink({
     );
   }
 
+  const href = docHash ? `/doc/${docSection}#${docHash}` : `/doc/${docSection}`;
   return (
-    <a className={linkClassName} href={`/doc/${docSection}`} onClick={onClick}>
+    <a className={linkClassName} href={href} onClick={onClick}>
       {docLabel} →
     </a>
   );
@@ -113,6 +119,7 @@ function DocLink({
 export function InfoPopover({
   children,
   className,
+  docHash,
   docLabel = "Learn more",
   docSection,
   label
@@ -265,7 +272,7 @@ export function InfoPopover({
         <div>{children}</div>
         {docSection ? (
           <div className="mt-1.5">
-            <DocLink docLabel={docLabel} docSection={docSection} onClick={close} />
+            <DocLink docHash={docHash} docLabel={docLabel} docSection={docSection} onClick={close} />
           </div>
         ) : null}
       </div>

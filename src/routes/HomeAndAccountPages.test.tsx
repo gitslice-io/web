@@ -613,6 +613,14 @@ describe("home, account, and organization route pages", () => {
         }
       ]
     });
+    api.listAccountMembers = vi.fn().mockResolvedValue({
+      account: "gitslice",
+      kind: "organization",
+      members: [
+        { username: "bob", subjectId: "user_2", role: "writer" },
+        { username: "gitslice-prod-vm-deployer", subjectId: "agent_49", role: "writer" }
+      ]
+    });
     api.createGroup = vi.fn().mockResolvedValue({ name: "reviewers", handle: "@gitslice/reviewers" });
     api.addGroupMember = vi.fn().mockResolvedValue({});
     api.removeGroupMember = vi.fn().mockResolvedValue({});
@@ -626,11 +634,29 @@ describe("home, account, and organization route pages", () => {
     expect(within(groups).getByText("gitslice-prod-vm-deployer")).toBeInTheDocument();
     expect(within(groups).getByText("agent")).toBeInTheDocument();
 
+    // About Groups popover links directly to /doc/concepts#groups.
+    expect(within(groups).getByRole("link", { name: /Learn more/, hidden: true })).toHaveAttribute(
+      "href",
+      "/doc/concepts#groups"
+    );
+
+    // Quick-add chip lists org members not already in the group.
+    const quickAddBob = await within(groups).findByRole("button", { name: "+ bob" });
+    fireEvent.click(quickAddBob);
+    await waitFor(() =>
+      expect(api.addGroupMember).toHaveBeenCalledWith({
+        account: "gitslice",
+        name: "prod-vm-runners",
+        username: "bob"
+      })
+    );
+
     // Create a group (accepts full @account/name input and strips the prefix).
-    fireEvent.change(within(groups).getByPlaceholderText("prod-vm-runners"), {
+    fireEvent.click(within(groups).getByRole("button", { name: "New group" }));
+    fireEvent.change(within(groups).getByPlaceholderText("reviewers"), {
       target: { value: "@gitslice/reviewers" }
     });
-    fireEvent.change(within(groups).getByPlaceholderText("Production deployment runners"), {
+    fireEvent.change(within(groups).getByPlaceholderText("Code reviewers and approvers"), {
       target: { value: "Code reviewers" }
     });
     fireEvent.click(within(groups).getByRole("button", { name: "Create group" }));
@@ -708,6 +734,7 @@ describe("home, account, and organization route pages", () => {
     const groups = await screen.findByRole("region", { name: "Groups" });
     expect(await within(groups).findByText("@acme/qa")).toBeInTheDocument();
     expect(within(groups).getByText("pat")).toBeInTheDocument();
+    expect(within(groups).queryByRole("button", { name: "New group" })).not.toBeInTheDocument();
     expect(within(groups).queryByRole("button", { name: "Create group" })).not.toBeInTheDocument();
     expect(within(groups).queryByRole("button", { name: "Add member" })).not.toBeInTheDocument();
     expect(within(groups).queryByRole("button", { name: /Remove/ })).not.toBeInTheDocument();

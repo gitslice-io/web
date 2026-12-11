@@ -73,7 +73,7 @@ export function GitHubIdentityPanel() {
       <SlicePanel>
         <div className="flex items-center gap-1.5">
           <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">GitHub PR identity</h2>
-          <InfoPopover docSection="mirrors" label="About GitHub PR identity">
+          <InfoPopover docHash="pr-identity" docSection="mirrors" label="About GitHub PR identity">
             Stores a personal fine-grained GitHub token (encrypted at rest) so mirrored slices with{" "}
             <code className="font-mono text-[11px]">--open-prs</code> push draft branches and open PRs
             under your handle.
