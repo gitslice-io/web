@@ -11,6 +11,11 @@ const api = vi.hoisted(() => ({
   createIssue: vi.fn()
 }));
 
+const routerState = vi.hoisted(() => ({
+  search: {} as { status?: "closed" | "all"; label?: string; q?: string },
+  navigate: vi.fn()
+}));
+
 vi.mock("@clerk/tanstack-react-start", () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: true, getToken: vi.fn() })
 }));
@@ -22,13 +27,16 @@ vi.mock("@tanstack/react-router", () => ({
       {children}
     </a>
   ),
-  useParams: () => ({ account: "gitslice", slice: "gitslice" })
+  useParams: () => ({ account: "gitslice", slice: "gitslice" }),
+  useSearch: () => routerState.search,
+  useNavigate: () => routerState.navigate
 }));
 
 import { SliceIssuesPage } from "./SliceIssuesPage";
 
 afterEach(() => {
   cleanup();
+  routerState.search = {};
   vi.clearAllMocks();
 });
 
@@ -59,11 +67,25 @@ describe("SliceIssuesPage", () => {
     });
     api.createIssue.mockResolvedValue({ id: "iss_2", number: "43", title: "Add dark mode" });
 
-    render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const renderPage = () => (
+      <QueryClientProvider client={queryClient}>
         <SliceIssuesPage />
       </QueryClientProvider>
     );
+
+    const view = render(renderPage());
+    routerState.navigate.mockImplementation((opts: { search?: (prev: typeof routerState.search) => typeof routerState.search }) => {
+      if (typeof opts.search === "function") {
+        const next = opts.search(routerState.search);
+        routerState.search = {
+          ...(next.status ? { status: next.status } : {}),
+          ...(next.label ? { label: next.label } : {}),
+          ...(next.q ? { q: next.q } : {})
+        };
+        view.rerender(renderPage());
+      }
+    });
 
     expect(await screen.findByText("Fix inline diff comments")).toBeInTheDocument();
     expect(screen.getByText("#42")).toBeInTheDocument();
@@ -76,13 +98,21 @@ describe("SliceIssuesPage", () => {
     expect(within(breadcrumb).queryByText("Issues")).toBeNull();
     expect(screen.getByRole("heading", { level: 1, name: "gitslice:gitslice Issues" })).toBeInTheDocument();
 
-    // Inline status dropdown (custom listbox, not a native select) next to Search.
+    // Inline status dropdown updates URL search params (pushing history so Back returns here).
     const statusSelect = screen.getByRole("combobox", { name: "Issue status" });
     expect(statusSelect.tagName).toBe("BUTTON");
     expect(statusSelect).toHaveAttribute("data-value", "open");
     fireEvent.click(statusSelect);
     fireEvent.click(screen.getByRole("option", { name: /Closed/ }));
     expect(screen.queryByRole("listbox")).toBeNull();
+    expect(routerState.navigate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "/slices/$account/$slice/issues",
+        params: { account: "gitslice", slice: "gitslice" },
+        replace: false
+      })
+    );
+    expect(routerState.search).toEqual({ status: "closed" });
     expect(statusSelect).toHaveAttribute("data-value", "closed");
     await waitFor(() =>
       expect(api.listIssues).toHaveBeenCalledWith(
@@ -92,6 +122,15 @@ describe("SliceIssuesPage", () => {
         })
       )
     );
+
+    // Typing search text replaces the current history entry.
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search issues" }), {
+      target: { value: "diff" }
+    });
+    expect(routerState.navigate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ replace: true })
+    );
+    expect(routerState.search).toEqual({ status: "closed", q: "diff" });
 
     fireEvent.click(screen.getByRole("button", { name: "New issue" }));
     fireEvent.change(screen.getByLabelText("Issue title"), { target: { value: "Add dark mode" } });
@@ -106,6 +145,48 @@ describe("SliceIssuesPage", () => {
           labels: ["enhancement", "ui"]
         })
       )
+    );
+  });
+
+  it("restores closed status, label, and search query from URL search params on back navigation", async () => {
+    routerState.search = { status: "closed", label: "bug", q: "diff" };
+    api.getSlice.mockResolvedValue({
+      id: "sl_1",
+      ref: { account: "gitslice", slice: "gitslice" },
+      visibility: "public"
+    });
+    api.listIssues.mockResolvedValue({
+      openCount: 0,
+      closedCount: 1,
+      issues: [
+        {
+          id: "iss_9",
+          number: "9",
+          title: "Closed diff bug",
+          status: "closed",
+          authorUsername: "alice",
+          labels: ["bug"]
+        }
+      ]
+    });
+
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <SliceIssuesPage />
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText("Closed diff bug")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Issue status" })).toHaveAttribute("data-value", "closed");
+    expect(screen.getByRole("searchbox", { name: "Search issues" })).toHaveValue("diff");
+    expect(screen.getByRole("button", { name: /Clear label: bug/ })).toBeInTheDocument();
+    expect(api.listIssues).toHaveBeenCalledWith(
+      expect.objectContaining({
+        slice: { account: "gitslice", slice: "gitslice" },
+        status: "closed",
+        label: "bug",
+        query: "diff"
+      })
     );
   });
 });

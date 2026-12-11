@@ -38,7 +38,8 @@ import {
   validateRunnerStatsSearch,
   validateSearchPageSearch,
   validateSliceCreateSearch,
-  validateSliceDetailSearch
+  validateSliceDetailSearch,
+  validateSliceIssuesSearch
 } from "./searchSchemas";
 import { parseSliceSearch } from "./stackPageUtils";
 
@@ -258,6 +259,7 @@ const sliceDetailRoute = createRoute({
 const sliceIssuesRoute = createRoute({
   getParentRoute: () => publicAppRoute,
   path: "slices/$account/$slice/issues",
+  validateSearch: validateSliceIssuesSearch,
   head: ({ params }) => ({ meta: [{ title: `Issues · ${params.account}:${params.slice} · Gitslice` }] }),
   component: lazyPages.SliceIssuesPage
 });

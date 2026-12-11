@@ -6,7 +6,8 @@ import {
   validateChangesetsSearch,
   validateSearchPageSearch,
   validateSliceCreateSearch,
-  validateSliceDetailSearch
+  validateSliceDetailSearch,
+  validateSliceIssuesSearch
 } from "./searchSchemas";
 
 describe("validateSliceDetailSearch", () => {
@@ -114,5 +115,25 @@ describe("validateSearchPageSearch", () => {
   it("drops blanks, false flags, and invalid types", () => {
     expect(validateSearchPageSearch({ q: "   ", regex: "false", case: 0, ignored: "", slice: 42 })).toEqual({});
     expect(validateSearchPageSearch({ q: 404 })).toEqual({ q: "404" });
+  });
+});
+
+describe("validateSliceIssuesSearch", () => {
+  it("keeps non-default status, label, and typed search text", () => {
+    expect(validateSliceIssuesSearch({ status: "closed", label: " feedback ", q: "crash " })).toEqual({
+      status: "closed",
+      label: "feedback",
+      q: "crash "
+    });
+    expect(validateSliceIssuesSearch({ status: "ALL", q: 42 })).toEqual({
+      status: "all",
+      q: "42"
+    });
+  });
+
+  it("drops default open status, unknown statuses, blanks, and invalid types", () => {
+    expect(validateSliceIssuesSearch({ status: "open", label: "  ", q: "   " })).toEqual({});
+    expect(validateSliceIssuesSearch({ status: "bogus", label: 123, q: true })).toEqual({});
+    expect(validateSliceIssuesSearch({})).toEqual({});
   });
 });

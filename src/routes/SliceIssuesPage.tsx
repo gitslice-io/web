@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useMemo, useState, type FormEvent } from "react";
 
 import type { Issue } from "../api/types";
@@ -24,6 +24,7 @@ import { formatFullTime, formatRelativeTime } from "../lib/time";
 import { issuesListQuery, issuesSliceKeyPrefix } from "../queries/issues";
 import { sliceRefQuery } from "../queries/slices";
 import { useSelection } from "../state/selection";
+import type { IssueStatusFilter } from "./searchSchemas";
 
 const LABEL_TONES = [
   "border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-900/60 dark:bg-sky-950/45 dark:text-sky-300",
@@ -51,22 +52,51 @@ export function labelToneClass(label: string): string {
 export function SliceIssuesPage() {
   const api = useApi();
   const queryClient = useQueryClient();
+  const navigate = useNavigate({ from: "/slices/$account/$slice/issues" });
   const { isLoaded, isSignedIn } = useAppAuth();
   const { accounts: viewerAccounts } = useSelection();
   const params = useParams({ from: "/publicApp/slices/$account/$slice/issues" });
+  const search = useSearch({ from: "/publicApp/slices/$account/$slice/issues" });
   const account = params.account ?? "";
   const slice = params.slice ?? "";
   const sliceRef = useMemo(() => ({ account, slice }), [account, slice]);
 
-  const [status, setStatus] = useState<"open" | "closed" | "all">("open");
-  const [selectedLabel, setSelectedLabel] = useState("");
-  const [searchText, setSearchText] = useState("");
+  const status: IssueStatusFilter = search.status ?? "open";
+  const selectedLabel = search.label ?? "";
+  const searchText = search.q ?? "";
   const [composerOpen, setComposerOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newBody, setNewBody] = useState("");
   const [newLabels, setNewLabels] = useState("");
   const [newAssignees, setNewAssignees] = useState("");
   const [formError, setFormError] = useState("");
+
+  // Filter choices live in the URL so navigating into an issue and back returns
+  // to the same status/label/search view. Status and label changes push a
+  // history entry; typing in the search input replaces the current entry.
+  const setFilter = (
+    next: { status?: IssueStatusFilter; label?: string; q?: string },
+    replace: boolean
+  ) =>
+    void navigate({
+      to: "/slices/$account/$slice/issues",
+      params: { account, slice },
+      replace,
+      search: (prev) => {
+        const nextStatus = next.status ?? prev.status ?? "open";
+        const nextLabel = next.label !== undefined ? next.label : (prev.label ?? "");
+        const nextQ = next.q !== undefined ? next.q : (prev.q ?? "");
+        return {
+          status: nextStatus === "open" ? undefined : nextStatus,
+          label: nextLabel.trim() === "" ? undefined : nextLabel.trim(),
+          q: nextQ.trim() === "" ? undefined : nextQ
+        };
+      }
+    });
+
+  const setStatus = (nextStatus: IssueStatusFilter) => setFilter({ status: nextStatus }, false);
+  const setSelectedLabel = (label: string) => setFilter({ label }, false);
+  const setSearchText = (q: string) => setFilter({ q }, true);
 
   const sliceQ = useQuery({
     ...sliceRefQuery(api, account, slice),
@@ -79,7 +109,8 @@ export function SliceIssuesPage() {
       label: selectedLabel,
       query: searchText.trim()
     }),
-    enabled: Boolean(isLoaded && account && slice)
+    enabled: Boolean(isLoaded && account && slice),
+    placeholderData: keepPreviousData
   });
 
   const createMutation = useMutation({
@@ -309,10 +340,7 @@ export function SliceIssuesPage() {
           {searchText.trim() || selectedLabel ? (
             <button
               className="font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
-              onClick={() => {
-                setSearchText("");
-                setSelectedLabel("");
-              }}
+              onClick={() => setFilter({ label: "", q: "" }, false)}
               type="button"
             >
               Reset filters

@@ -136,6 +136,29 @@ export function validateSliceCreateSearch(search: Record<string, unknown>): Slic
   return account ? { account } : {};
 }
 
+export type IssueStatusFilter = "open" | "closed" | "all";
+
+export interface SliceIssuesSearch {
+  // The issue status filter; open is the default and stays out of the address.
+  status?: Exclude<IssueStatusFilter, "open">;
+  // Selected label filter.
+  label?: string;
+  // Typed search filter text.
+  q?: string;
+}
+
+export function validateSliceIssuesSearch(search: Record<string, unknown>): SliceIssuesSearch {
+  const rawStatus = text(search.status)?.toLowerCase();
+  const status = rawStatus === "closed" || rawStatus === "all" ? rawStatus : undefined;
+  const label = text(search.label);
+  const q = typedText(search.q);
+  return {
+    ...(status ? { status } : {}),
+    ...(label ? { label } : {}),
+    ...(q ? { q } : {})
+  };
+}
+
 export type AccountTab = "overview" | "agents" | "runners" | "groups" | "people";
 
 export interface AccountSearch {
