@@ -132,17 +132,17 @@ describe("changeset detail dependencies, errors, and review gating", () => {
 
     renderChangesetRoute(<ChangesetDetailPage />);
 
-    const mergeButton = await screen.findByRole("button", { name: "Merge" });
-    fireEvent.click(mergeButton);
+    const submitButton = await screen.findByRole("button", { name: "Submit" });
+    fireEvent.click(submitButton);
 
     expect(
       await screen.findByText(
-        "The merge request did not complete. Large changesets can take a couple of minutes — keep this tab in the foreground and try again."
+        "The submit request did not complete. Large changesets can take a couple of minutes — keep this tab in the foreground and try again."
       )
     ).toBeInTheDocument();
   });
 
-  it("shows server error message for non-network merge errors", async () => {
+  it("shows server error message for non-network submit errors", async () => {
     routerMock.params = { id: "cs_child" };
     routerMock.search = {};
     const api = makeChangesetApi();
@@ -159,19 +159,19 @@ describe("changeset detail dependencies, errors, and review gating", () => {
 
     renderChangesetRoute(<ChangesetDetailPage />);
 
-    const mergeButton = await screen.findByRole("button", { name: "Merge" });
-    fireEvent.click(mergeButton);
+    const submitButton = await screen.findByRole("button", { name: "Submit" });
+    fireEvent.click(submitButton);
 
     expect(
       await screen.findByText("Changeset conflicts with base")
     ).toBeInTheDocument();
   });
 
-  it("gates Merge, Abandon, and Edit on changeset ownership, collaborators, controller attribution, and contributor role", async () => {
+  it("gates Submit, Abandon, and Edit on changeset ownership, collaborators, controller attribution, and contributor role", async () => {
     routerMock.params = { id: "cs_child" };
     routerMock.search = {};
 
-    // 1. Non-owner writer on acme cannot merge, abandon, or edit alice's changeset.
+    // 1. Non-owner writer on acme cannot submit, abandon, or edit alice's changeset.
     selectionMock.current = {
       account: "nic",
       accounts: ["nic", "acme"],
@@ -187,12 +187,12 @@ describe("changeset detail dependencies, errors, and review gating", () => {
 
     renderChangesetRoute(<ChangesetDetailPage />);
     expect(await screen.findByText("alice work")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Merge" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Submit" })).toBeNull();
     expect(screen.queryByRole("button", { name: "More changeset actions" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
     cleanup();
 
-    // 2. Collaborator with shared contributor role can edit & abandon, but not merge.
+    // 2. Collaborator with shared contributor role can edit & abandon, but not submit.
     selectionMock.current = {
       account: "nic",
       accounts: ["nic"],
@@ -212,10 +212,10 @@ describe("changeset detail dependencies, errors, and review gating", () => {
     renderChangesetRoute(<ChangesetDetailPage />);
     expect(await screen.findByRole("button", { name: "Edit" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "More changeset actions" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Merge" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Submit" })).toBeNull();
     cleanup();
 
-    // 3. Human controller of an agent author gets Edit, Merge, and Abandon via attribution.controllerUsername.
+    // 3. Human controller of an agent author gets Edit, Submit, and Abandon via attribution.controllerUsername.
     const ctrlApi = makeChangesetApi();
     ctrlApi.getChangeset = vi.fn().mockResolvedValue({
       ...changeset("cs_child", "agent work"),
@@ -230,7 +230,7 @@ describe("changeset detail dependencies, errors, and review gating", () => {
     apiMock.current = ctrlApi;
 
     renderChangesetRoute(<ChangesetDetailPage />);
-    expect(await screen.findByRole("button", { name: "Merge" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Submit" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "More changeset actions" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
   });

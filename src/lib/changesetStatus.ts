@@ -10,7 +10,7 @@ export function humanizeStatus(status?: string) {
     case "open":
       return "Open";
     case "pending_publish":
-      return "Publishing";
+      return "Submitting";
     case "published":
       return "Published";
     case "submitted":
@@ -62,7 +62,7 @@ export function isMergeableStatus(status?: string) {
 }
 
 const mergeIncompleteMessage =
-  "The merge request did not complete. Large changesets can take a couple of minutes — keep this tab in the foreground and try again.";
+  "The submit request did not complete. Large changesets can take a couple of minutes — keep this tab in the foreground and try again.";
 
 // Merge submits can legitimately run for minutes on large changesets; an
 // aborted or timed-out request needs guidance, not a raw fetch error.

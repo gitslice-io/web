@@ -68,7 +68,7 @@ export function useChangesetActions({
         throw new Error("This changeset did not return an id.");
       }
       if (!vars.patchsetId) {
-        throw new Error("This changeset has no current patchset to merge.");
+        throw new Error("This changeset has no current patchset to submit.");
       }
 
       return api.submitChangeset({

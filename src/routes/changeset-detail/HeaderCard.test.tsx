@@ -100,7 +100,7 @@ describe("HeaderCard title and description", () => {
       },
       terminal: true
     });
-    expect(screen.queryByRole("button", { name: "Merge" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Submit" })).not.toBeInTheDocument();
     expect(screen.getByText("base c9828db24968")).toBeInTheDocument();
   });
 });

@@ -370,7 +370,7 @@ export function AutomationsChecksPanel({
               : `${userUploadedCheckRuns.length} check results were uploaded from a local container.`}
           </p>
           <p className="text-amber-900/85 dark:text-amber-200/85">
-            Inspect the uploaded logs and approve to merge, or re-verify on Hosted CI.
+            Inspect the uploaded logs and approve to submit, or re-verify on Hosted CI.
           </p>
         </div>
         <Button

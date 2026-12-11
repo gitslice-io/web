@@ -272,7 +272,7 @@ function ChangesetRow({
           onClick={() => mergeMutation.mutate()}
           type="button"
         >
-          {busy ? "Merging..." : "Merge"}
+          {busy ? "Submitting..." : "Submit"}
         </button>
       );
     }
@@ -283,10 +283,10 @@ function ChangesetRow({
       <button
         className="rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-400 cursor-not-allowed dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-500"
         disabled
-        title={triage.blockedReason || "Not ready to merge"}
+        title={triage.blockedReason || "Not ready to submit"}
         type="button"
       >
-        Merge
+        Submit
       </button>
     );
   };

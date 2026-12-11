@@ -162,7 +162,7 @@ export function ChangesetsPage() {
 
   const triageChips = (
     [
-      { id: "ready", label: "Ready to merge", count: triageCounts.ready, show: triageCounts.ready > 0 || activeTriageFilter === "ready", tone: "emerald" },
+      { id: "ready", label: "Ready to submit", count: triageCounts.ready, show: triageCounts.ready > 0 || activeTriageFilter === "ready", tone: "emerald" },
       { id: "failing", label: "Failing CI", count: triageCounts.failing, show: triageCounts.failing > 0 || activeTriageFilter === "failing", tone: "rose" },
       { id: "needs_review", label: "Needs approval", count: triageCounts.needsReview, show: triageCounts.needsReview > 0 || activeTriageFilter === "needs_review", tone: "amber" },
       { id: "mine", label: "Mine", count: triageCounts.mine, show: triageCounts.mine > 0 || activeTriageFilter === "mine", tone: "neutral" }

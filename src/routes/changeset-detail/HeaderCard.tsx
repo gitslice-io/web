@@ -122,7 +122,7 @@ export function HeaderCard({
               aria-hidden="true"
               className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500"
             />
-            Publishing changeset…
+            Submitting changeset…
           </div>
         ) : null}
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-start lg:justify-between lg:gap-3">

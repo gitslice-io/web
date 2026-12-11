@@ -255,16 +255,16 @@ describe("changesets list", () => {
     expect(within(readyRow).getAllByText("PS 2").length).toBeGreaterThanOrEqual(1);
     expect(within(readyRow).getByText("core/treestore · 2 files")).toBeInTheDocument();
     expect(within(readyRow).getAllByText("10m ago").length).toBeGreaterThanOrEqual(1);
-    const readyMergeButtons = within(readyRow).getAllByRole("button", { name: "Merge" });
-    expect(readyMergeButtons.every((btn) => !btn.hasAttribute("disabled"))).toBe(true);
+    const readySubmitButtons = within(readyRow).getAllByRole("button", { name: "Submit" });
+    expect(readySubmitButtons.every((btn) => !btn.hasAttribute("disabled"))).toBe(true);
 
     const failingRow = screen.getByText("runner: fix timeout").closest("tr") as HTMLElement;
     expect(within(failingRow).getAllByText("1/4 CI failed").length).toBeGreaterThanOrEqual(1);
     expect(within(failingRow).getAllByText("Needs approval").length).toBeGreaterThanOrEqual(1);
-    // Only the desktop disabled Merge button renders when blocked; mobile hides it.
-    const failingMergeButtons = within(failingRow).getAllByRole("button", { name: "Merge" });
-    expect(failingMergeButtons).toHaveLength(1);
-    expect(failingMergeButtons[0]).toBeDisabled();
+    // Only the desktop disabled Submit button renders when blocked; mobile hides it.
+    const failingSubmitButtons = within(failingRow).getAllByRole("button", { name: "Submit" });
+    expect(failingSubmitButtons).toHaveLength(1);
+    expect(failingSubmitButtons[0]).toBeDisabled();
 
     // Quick triage chips drop the redundant "All open" pill and toggle cleanly on click.
     const triageGroup = screen.getByRole("group", { name: "Quick triage filters" });
@@ -285,7 +285,7 @@ describe("changesets list", () => {
     expect(screen.getByText("2 changesets")).toBeInTheDocument();
 
     // Switching to another chip and using the subtle Clear button resets to all open changesets.
-    fireEvent.click(within(triageGroup).getByRole("button", { name: /Ready to merge/i }));
+    fireEvent.click(within(triageGroup).getByRole("button", { name: /Ready to submit/i }));
     expect(screen.getByText("treestore: propagate rename errors")).toBeInTheDocument();
     expect(screen.queryByText("runner: fix timeout")).toBeNull();
 

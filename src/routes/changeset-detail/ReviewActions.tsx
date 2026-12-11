@@ -150,7 +150,7 @@ export function ReviewActions({
                         Approve
                       </span>
                       <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                        Approve current patchset for landing
+                        Approve current patchset to submit
                       </span>
                     </span>
                   </label>
@@ -248,7 +248,7 @@ export function ReviewActions({
           onClick={onMerge}
           type="button"
         >
-          {mergePending ? "Merging..." : "Merge"}
+          {mergePending ? "Submitting..." : "Submit"}
         </button>
       ) : null}
 

@@ -12,7 +12,7 @@ describe("mergeErrorMessage", () => {
       new RpcError(504, { code: 4, message: "timeout" }),
       new TypeError("Failed to fetch")
     ]) {
-      expect(mergeErrorMessage(error)).toContain("The merge request did not complete.");
+      expect(mergeErrorMessage(error)).toContain("The submit request did not complete.");
     }
   });
 
