@@ -98,7 +98,7 @@ export const commandGroups: CommandGroup[] = [
       ["gs context", "Show resolved CLI config, server, signed-in user, workspace, and active changeset."],
       [
         "gs config list | get <key> | set <key> <value>",
-        "Inspect or update ~/.gitslice/config.json settings (such as server_addr)."
+        "Inspect or update ~/.gitslice/config.json settings (server_addr, attach_conversation, conversation_mode, local_ci_cpus, local_ci_memory)."
       ],
       ["gs alias list | set <name> <expansion> | delete <name>", "Create or manage custom gs command aliases."],
       [
@@ -207,8 +207,8 @@ export const commandGroups: CommandGroup[] = [
         "Report a check status on the current patchset; account admins can pass --override and --reason to override a stuck or outage-blocked required check."
       ],
       [
-        "gs cs attach-conversation [changeset] [--patchset n|id] [--harness claude|codex|cursor|opencode|agy] [--transcript path] [--mode messages|full] [--dry-run]",
-        "Extract strictly the coding-agent conversation slice that generated a patchset (with harness version and per-reply model metadata), redact common secrets, and attach it for review. Also available inline via --attach-conversation on gs create / gs modify or by default via gs config set attach_conversation true."
+        "gs cs attach-conversation [changeset] [--patchset n|id] [--harness claude|codex|cursor|opencode|agy] [--transcript path | --from-stdin] [--mode messages|full] [--dry-run]",
+        "Extract strictly the coding-agent conversation slice that generated a patchset (with harness version and per-reply model metadata), redact common secrets, and attach it for review. Pass --from-stdin to pipe JSON, JSONL, or Markdown in headless environments (or set GS_TRANSCRIPT_PATH / GS_CONVERSATION_HARNESS). Also available inline via --attach-conversation on gs create / gs modify or by default via gs config set attach_conversation true."
       ],
       [
         "gs cs detach-conversation [changeset] [--patchset n|id]",
@@ -291,7 +291,14 @@ export const commandGroups: CommandGroup[] = [
         "gs policy [folder]",
         "Inspect effective path owners, projected CI checks (including required gates), automations, secrets, and runners for a folder (default: current directory)."
       ],
-      ["gs ci", "Run applicable .gitslice/automations.yaml changeset action.bash checks locally against pending workspace edits."],
+      [
+        "gs ci [--stream] [--cpus <n>] [--memory <size>]",
+        "Run applicable .gitslice/automations.yaml changeset action.bash checks locally against pending workspace edits, cache containerized results for gs create / gs modify (including stacked changesets), and automatically print failing check log tails (--stream streams output live; container resources default to min(host CPUs, 8) and can be configured via --cpus/--memory or gs config set local_ci_cpus/local_ci_memory)."
+      ],
+      [
+        "gs ci logs [check] [--all] [--tail n]",
+        "Print saved logs from the most recent local gs ci run in the current workspace (defaults to failed checks; pass --all for all checks or --tail n for the last n lines)."
+      ],
       [
         "gs account runners [account] | set-runner <account> <runner-id>",
         "List or configure an account's default runner pool (inherited by all slices; pass --add or --remove)."

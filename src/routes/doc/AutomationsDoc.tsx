@@ -657,7 +657,8 @@ automations:
       </DocSectionCard>
 
       <DocSectionCard id="inspect-run" title="Inspect, rerun, and allow">
-        <CommandBlock label="automation CLI commands" lang="bash">{`gs ci                                                    # run applicable changeset checks locally
+        <CommandBlock label="automation CLI commands" lang="bash">{`gs ci [--stream] [--cpus <n>] [--memory <size>]          # run applicable changeset checks locally (prints failure tails)
+gs ci logs [check] [--all] [--tail n]                    # inspect saved logs from the last local gs ci run
 gs auto ls [folder]                                      # automations applying at a folder
 gs auto validate [file|dir]                              # validate automations.yaml before uploading
 gs auto inspect /acme/platform/templates/deploy-cloudrun # inspect a reusable template & tags
