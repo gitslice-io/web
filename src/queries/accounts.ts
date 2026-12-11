@@ -16,10 +16,19 @@ export const accountGroupsKey = (account: string) => ["accountGroups", account] 
 
 export const accountInvitationsKey = (account: string) => ["accountInvitations", account] as const;
 
+export const githubIdentityKey = (host: string) => ["github-identity", host] as const;
+
 export const accountSlicesKeyPrefix = ["accountSlices"] as const;
 
 export const accountSlicesKey = (account: string, role: string, sort: SliceSort) =>
   [...accountSlicesKeyPrefix, account, role, sort] as const;
+
+export function githubIdentityQuery(api: Pick<ApiClient, "getGitHubIdentity">, host: string) {
+  return queryOptions({
+    queryKey: githubIdentityKey(host),
+    queryFn: () => api.getGitHubIdentity({ host })
+  });
+}
 
 export function accountCIDaemonsQuery(api: Pick<ApiClient, "getAccountCIDaemons">, account: string) {
   return queryOptions({

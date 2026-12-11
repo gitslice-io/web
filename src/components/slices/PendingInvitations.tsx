@@ -5,7 +5,7 @@ import { useApi } from "../../api/useApi";
 import { useAppAuth } from "../../auth/AppAuthProvider";
 import { AccountLink } from "../AccountAvatar";
 import { useSelection } from "../../state/selection";
-import { getErrorMessage } from "./SlicePageParts";
+import { SliceLoadingBlock, SliceNotice, getErrorMessage } from "./SlicePageParts";
 import { accountInvitationsKey, accountMembersKey } from "../../queries/accounts";
 import { authStatusKey, myInvitationsKey } from "../../queries/auth";
 import { notificationsKeyPrefix } from "../../queries/notifications";
@@ -64,6 +64,16 @@ export function PendingInvitations({ showEmpty = false }: { showEmpty?: boolean 
   if (invitations.length === 0 && !joined) {
     if (!showEmpty) {
       return null;
+    }
+    if (invitationsQuery.isPending) {
+      return <SliceLoadingBlock />;
+    }
+    if (invitationsQuery.isError) {
+      return (
+        <SliceNotice title="Could not load invitations" tone="error">
+          {getErrorMessage(invitationsQuery.error)}
+        </SliceNotice>
+      );
     }
     return (
       <section

@@ -11,6 +11,7 @@ import {
 import { runnersQuery } from "../../queries/runners";
 import { InfoPopover } from "../ui/InfoPopover";
 import { RunnerRow } from "./RunnerRow";
+import { SliceNotice, getErrorMessage } from "./SlicePageParts";
 import {
   collectRunnerFilterTags,
   filterRunners,
@@ -22,7 +23,7 @@ import {
 // `gs runner start --name <name>` (and those of agents/accounts
 // you administer), sorted online-first with purpose filters, server-managed
 // label editing, and offline runners tucked in a native <details> disclosure.
-export function RunnersList() {
+export function RunnersList({ scopeNote }: { scopeNote?: string } = {}) {
   const api = useApi();
   const { isLoaded, isSignedIn } = useAppAuth();
   const [filter, setFilter] = useState<RunnerFilter>({ kind: "all" });
@@ -32,8 +33,25 @@ export function RunnersList() {
     enabled,
     retry: false
   });
-  if (!enabled || query.isPending || query.isError) {
+  if (!enabled || query.isPending) {
     return null;
+  }
+  if (query.isError) {
+    return (
+      <section aria-labelledby="runners-heading">
+        <h2
+          className="text-sm font-semibold text-zinc-950 dark:text-zinc-50"
+          id="runners-heading"
+        >
+          Registered runners
+        </h2>
+        <div className="mt-3">
+          <SliceNotice title="Could not load registered runners" tone="error">
+            {getErrorMessage(query.error)}
+          </SliceNotice>
+        </div>
+      </section>
+    );
   }
 
   const sorted = sortDaemonsOnlineFirst(query.data ?? []);
@@ -49,22 +67,29 @@ export function RunnersList() {
   return (
     <section aria-labelledby="runners-heading">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <h2
-            className="text-sm font-semibold text-zinc-950 dark:text-zinc-50"
-            id="runners-heading"
-          >
-            Registered runners
-          </h2>
-          <InfoPopover docHash="install-runner" docSection="runners" label="About registered runners">
-            Machines running{" "}
-            <code className="font-mono text-[11px]">
-              gs runner start --name &lt;name&gt;
-            </code>{" "}
-            or <code className="font-mono text-[11px]">gs runner poll</code> — yours and those of
-            agents and accounts you administer. Assign labels inside Manage to route CI checks or
-            deploy automations to specific machines.
-          </InfoPopover>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <div className="flex items-center gap-1.5">
+            <h2
+              className="text-sm font-semibold text-zinc-950 dark:text-zinc-50"
+              id="runners-heading"
+            >
+              Registered runners
+            </h2>
+            <InfoPopover docHash="install-runner" docSection="runners" label="About registered runners">
+              Machines running{" "}
+              <code className="font-mono text-[11px]">
+                gs runner start --name &lt;name&gt;
+              </code>{" "}
+              or <code className="font-mono text-[11px]">gs runner poll</code> — yours and those of
+              agents and accounts you administer. Assign labels inside Manage to route CI checks or
+              deploy automations to specific machines.
+            </InfoPopover>
+          </div>
+          {scopeNote ? (
+            <span className="text-xs text-slate-500 dark:text-zinc-400">
+              {scopeNote}
+            </span>
+          ) : null}
         </div>
         {sorted.length > 0 ? (
           <span className="text-xs text-slate-500 dark:text-zinc-400">

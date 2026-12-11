@@ -75,8 +75,13 @@ export function SlicesList() {
             <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
               {isPersonalContext ? "Slices" : `Slices in ${effectiveAccount}`}
             </h2>
+            {!slicesQuery.isLoading && viewSlices.length > 0 ? (
+              <span className="rounded-full bg-slate-100 px-1.5 py-px text-[11px] font-medium tabular-nums text-slate-600 dark:bg-zinc-800 dark:text-zinc-400">
+                {viewSlices.length}
+              </span>
+            ) : null}
             {effectiveAccount ? (
-              <InfoPopover docSection="concepts" label="About Slices">
+              <InfoPopover docHash="core-primitives" docSection="concepts" label="About Slices">
                 Named views, checkouts, access boundaries, and Git mirrors over{" "}
                 <span className="whitespace-nowrap font-mono">/{effectiveAccount}</span>.
               </InfoPopover>
@@ -84,7 +89,7 @@ export function SlicesList() {
           </div>
           {canAdmin(activeMembership) ? (
             <Link
-              className="shrink-0 rounded-md border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-zinc-300 transition hover:border-slate-300 dark:hover:border-zinc-700 hover:bg-slate-50 dark:hover:bg-zinc-950 hover:text-zinc-950 dark:hover:text-zinc-50 active:scale-[0.98]"
+              className="inline-flex shrink-0 items-center justify-center rounded-md bg-zinc-950 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 active:scale-[0.98] dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:focus-visible:ring-offset-zinc-950"
               search={{ account: effectiveAccount }}
               to="/slices/new"
             >
@@ -93,7 +98,7 @@ export function SlicesList() {
           ) : null}
         </div>
 
-        <div className="mt-4">
+        <div className="mt-3">
           {selection.isLoading ? (
             <SliceLoadingBlock />
           ) : selection.error ? (
@@ -111,8 +116,8 @@ export function SlicesList() {
               {getErrorMessage(slicesQuery.error)}
             </SliceNotice>
           ) : slices.length === 0 ? (
-            <SliceNotice title="No slices returned">
-              The server did not return any slices for this account.
+            <SliceNotice title="No slices yet">
+              {effectiveAccount} has no slices yet.
             </SliceNotice>
           ) : viewSlices.length === 0 ? (
             <SliceNotice title="No additional slice views yet">
@@ -128,7 +133,7 @@ export function SlicesList() {
                 const paths = slice.definition?.includedPaths ?? [];
                 const body = (
                   <>
-                    <span className="min-w-0">
+                    <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-zinc-950 dark:text-zinc-50">
                         {name}
                       </span>
@@ -138,7 +143,17 @@ export function SlicesList() {
                         </span>
                       ) : null}
                     </span>
-                    <VisibilityBadge visibility={slice.definition?.visibility} />
+                    <span className="flex shrink-0 items-center gap-2">
+                      <VisibilityBadge visibility={slice.definition?.visibility} />
+                      {routeParams ? (
+                        <span
+                          aria-hidden="true"
+                          className="text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500 dark:text-zinc-700 dark:group-hover:text-zinc-400"
+                        >
+                          ›
+                        </span>
+                      ) : null}
+                    </span>
                   </>
                 );
 
@@ -146,7 +161,7 @@ export function SlicesList() {
                   <li key={sliceId || name}>
                     {routeParams ? (
                       <Link
-                        className="flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-zinc-950"
+                        className="group flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-zinc-950"
                         params={routeParams}
                         to="/slices/$account/$slice"
                       >

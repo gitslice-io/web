@@ -38,7 +38,7 @@ function resolveTargetPath(fallbackReturnTo: string | null): string {
 // never sent to servers, proxies, or logs, and is read in an effect after
 // hydration so SSR and initial client markup always match.
 export function AgentLoginPage() {
-  const { isLoaded, isSignedIn, signInWithAgentKey } = useAppAuth();
+  const { authProvider, isLoaded, isSignedIn, signInWithAgentKey } = useAppAuth();
   const [returnTo, setReturnTo] = useState<string | null>(null);
   const [clientReady, setClientReady] = useState(false);
   const [exchanging, setExchanging] = useState(false);
@@ -148,7 +148,7 @@ export function AgentLoginPage() {
           reloadDocument
           to="/login"
         >
-          Use email or GitHub
+          {authProvider === "oidc" ? "Sign in with SSO" : "Use email or GitHub"}
         </Link>
         .
       </p>

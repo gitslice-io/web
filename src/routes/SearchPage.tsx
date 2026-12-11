@@ -383,12 +383,18 @@ export function SearchPage() {
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="min-w-0">
-              <label
-                className="mb-1 block text-xs font-medium text-slate-600 dark:text-zinc-400"
-                htmlFor={scopeId}
-              >
-                Scope
-              </label>
+              {parsedSlice ? (
+                <span className="mb-1 block text-xs font-medium text-slate-600 dark:text-zinc-400">
+                  Scope
+                </span>
+              ) : (
+                <label
+                  className="mb-1 block text-xs font-medium text-slate-600 dark:text-zinc-400"
+                  htmlFor={scopeId}
+                >
+                  Scope
+                </label>
+              )}
               {parsedSlice ? (
                 <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs dark:border-zinc-800 dark:bg-zinc-950">
                   <span className="truncate font-mono font-medium text-zinc-900 dark:text-zinc-100">

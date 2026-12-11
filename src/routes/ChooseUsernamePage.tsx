@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { useApi } from "../api/useApi";
+import { useAppAuth } from "../auth/AppAuthProvider";
 import { BrandMark } from "../components/BrandMark";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { Button } from "../components/ui/Button";
@@ -10,6 +11,7 @@ import { authStatusKey, usernameAvailableQuery } from "../queries/auth";
 
 export function ChooseUsernamePage() {
   const api = useApi();
+  const { signOut } = useAppAuth();
   const queryClient = useQueryClient();
   const [username, setUsername] = useState("");
   const [debouncedUsername, setDebouncedUsername] = useState("");
@@ -113,11 +115,11 @@ export function ChooseUsernamePage() {
                   setSubmitError("");
                 }
               }}
-              placeholder="payment-api"
+              placeholder="alex-dev"
               spellCheck={false}
               value={username}
             />
-            <span className="text-xs font-normal leading-5 text-slate-500 dark:text-zinc-500">
+            <span className="text-xs font-normal leading-5 text-slate-500 dark:text-zinc-400">
               At least four characters. Lowercase letters, numbers, and hyphens
               only.
             </span>
@@ -176,6 +178,16 @@ export function ChooseUsernamePage() {
             {chooseUsernameMutation.isPending ? "Saving..." : "Continue"}
           </Button>
         </form>
+
+        <div className="mt-5 border-t border-slate-200 pt-4 text-center dark:border-zinc-800">
+          <button
+            className="text-xs font-medium text-slate-500 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
+            onClick={() => void signOut()}
+            type="button"
+          >
+            Wrong account? Sign out
+          </button>
+        </div>
       </section>
     </main>
   );

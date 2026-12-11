@@ -508,6 +508,8 @@ describe("home, account, and organization route pages", () => {
     );
 
     fireEvent.click(within(people).getAllByRole("button", { name: "Remove" })[1]);
+    const removeDialog = await screen.findByRole("dialog");
+    fireEvent.click(within(removeDialog).getByRole("button", { name: "Remove member" }));
     await waitFor(() => expect(api.removeAccountMember).toHaveBeenCalledWith({ account: "gitslice", username: "gitslice-mirror" }));
 
     // New people are invited, not added.

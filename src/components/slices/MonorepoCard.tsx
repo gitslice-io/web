@@ -60,7 +60,7 @@ export function MonorepoCard({ account, homeSlice, className }: MonorepoCardProp
               </span>
               <span
                 aria-hidden="true"
-                className="hidden shrink-0 text-xs font-medium text-slate-500 dark:text-zinc-400 sm:inline"
+                className="shrink-0 text-xs font-medium text-slate-500 dark:text-zinc-400"
               >
                 Monorepo
               </span>

@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 
 import type { Secret, SecretScope } from "../../api/types";
 import { useApi } from "../../api/useApi";
@@ -89,9 +89,11 @@ export function SecretForm({
   submitLabel: string;
 }) {
   const api = useApi();
+  const valueId = useId();
   const [draft, setDraft] = useState<SecretDraft>(initial);
   const [problem, setProblem] = useState("");
   const [showValue, setShowValue] = useState(false);
+  const [multiline, setMultiline] = useState(() => initial.value.includes("\n"));
   const [typed, setTyped] = useState("");
 
   // Shortcuts: the whole account, and the folders of each of its slices.
@@ -179,30 +181,60 @@ export function SecretForm({
 
       <div className="grid gap-1 text-xs font-medium text-slate-600 dark:text-zinc-400">
         <div className="flex items-center justify-between gap-2">
-          <label htmlFor="secret-value">Value</label>
-          <button
-            className="text-xs font-normal text-slate-500 underline-offset-2 hover:underline dark:text-zinc-400"
-            onClick={() => setShowValue(!showValue)}
-            type="button"
-          >
-            {showValue ? "Hide" : "Show"}
-          </button>
+          <label htmlFor={valueId}>Value</label>
+          <div className="flex items-center gap-3">
+            <button
+              className="text-xs font-normal text-slate-500 underline-offset-2 hover:underline dark:text-zinc-400"
+              onClick={() => setMultiline((current) => !current)}
+              type="button"
+            >
+              {multiline ? "Single line" : "Multiline"}
+            </button>
+            <button
+              className="text-xs font-normal text-slate-500 underline-offset-2 hover:underline dark:text-zinc-400"
+              onClick={() => setShowValue(!showValue)}
+              type="button"
+            >
+              {showValue ? "Hide" : "Show"}
+            </button>
+          </div>
         </div>
-        <textarea
-          autoComplete="off"
-          className={cn(
-            "min-h-[4.5rem] min-w-0 rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-zinc-950 outline-none transition focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:focus:ring-zinc-700",
-            !showValue && "[-webkit-text-security:disc]"
-          )}
-          data-1p-ignore
-          disabled={busy}
-          id="secret-value"
-          onChange={(event) => setDraft({ ...draft, value: event.target.value })}
-          placeholder={editing ? "unchanged" : ""}
-          rows={3}
-          spellCheck={false}
-          value={draft.value}
-        />
+        {multiline ? (
+          <textarea
+            autoComplete="off"
+            className={cn(
+              "min-h-[4.5rem] min-w-0 rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-base text-zinc-950 outline-none transition focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:focus:ring-zinc-700 sm:text-sm",
+              !showValue && "[-webkit-text-security:disc]"
+            )}
+            data-1p-ignore
+            disabled={busy}
+            id={valueId}
+            onChange={(event) => setDraft({ ...draft, value: event.target.value })}
+            placeholder={editing ? "unchanged" : ""}
+            rows={3}
+            spellCheck={false}
+            value={draft.value}
+          />
+        ) : (
+          <Input
+            autoComplete="off"
+            data-1p-ignore
+            disabled={busy}
+            id={valueId}
+            monospace
+            onChange={(event) => {
+              const next = event.target.value;
+              if (next.includes("\n")) {
+                setMultiline(true);
+              }
+              setDraft({ ...draft, value: next });
+            }}
+            placeholder={editing ? "unchanged" : ""}
+            spellCheck={false}
+            type={showValue ? "text" : "password"}
+            value={draft.value}
+          />
+        )}
         <span className="font-normal text-slate-500 dark:text-zinc-400">
           {editing
             ? "Leave empty to keep the current value. Values are never shown once saved."
@@ -312,7 +344,7 @@ export function SecretForm({
         <Button disabled={busy} size="md" type="submit" variant="primary">
           {busy ? "Saving..." : submitLabel}
         </Button>
-        <Button disabled={busy} onClick={onCancel}>
+        <Button disabled={busy} onClick={onCancel} size="md">
           Cancel
         </Button>
       </div>

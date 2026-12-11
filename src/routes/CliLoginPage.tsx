@@ -153,7 +153,7 @@ export function CliLoginPage() {
   if (invalidCallbackUrl) {
     return (
       <AuthFrame title="Authorizing CLI">
-        <p className="text-sm text-red-700">
+        <p className="text-sm text-rose-700 dark:text-rose-300">
           Invalid callback URL: only local HTTP loopback callbacks (127.0.0.1, localhost, [::1]) are allowed.
         </p>
       </AuthFrame>
@@ -177,9 +177,9 @@ export function CliLoginPage() {
           Authorization complete — return to your terminal.
         </p>
       ) : error ? (
-        <p className="text-sm text-red-700">{error}</p>
+        <p className="text-sm text-rose-700 dark:text-rose-300">{error}</p>
       ) : !code && !callbackUrl ? (
-        <p className="text-sm text-red-700">Missing code query parameter.</p>
+        <p className="text-sm text-rose-700 dark:text-rose-300">Missing code query parameter.</p>
       ) : (
         <p className="text-sm text-slate-600 dark:text-zinc-400">Authorizing CLI...</p>
       )}

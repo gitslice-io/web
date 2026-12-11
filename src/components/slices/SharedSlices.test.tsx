@@ -9,7 +9,11 @@ const api = vi.hoisted(() => ({ listSharedSlices: vi.fn() }));
 vi.mock("../../api/useApi", () => ({ useApi: () => api }));
 vi.mock("@clerk/tanstack-react-start", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: true }) }));
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children }: { children: ReactNode }) => <a href="#">{children}</a>
+  Link: ({ children, "aria-label": ariaLabel }: { children: ReactNode; "aria-label"?: string }) => (
+    <a aria-label={ariaLabel} href="#">
+      {children}
+    </a>
+  )
 }));
 
 import { SharedSlices } from "./SharedSlices";

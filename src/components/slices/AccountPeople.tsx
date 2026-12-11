@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useApi } from "../../api/useApi";
 import { canAdmin, type Membership } from "../../lib/accounts";
 import { AccountAvatar, AccountLink } from "../AccountAvatar";
+import { ConfirmDialog } from "../ConfirmDialog";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { Select } from "../ui/Select";
@@ -12,6 +13,7 @@ import { accountInvitationsKey, accountMembersKey } from "../../queries/accounts
 import { authStatusKey } from "../../queries/auth";
 
 const ROLES = ["owner", "admin", "writer", "member", "contributor", "reader"] as const;
+const INVITE_ROLES = ["owner", "admin", "writer", "contributor", "reader"] as const;
 
 const ROLE_HELP: Record<string, string> = {
   admin: "manages members and slices",
@@ -41,11 +43,13 @@ export function AccountPeople({
   const [username, setUsername] = useState("");
   const [role, setRole] = useState<string>("writer");
   const [error, setError] = useState("");
+  const [pendingRemove, setPendingRemove] = useState<string | null>(null);
 
   useEffect(() => {
     setUsername("");
     setRole("writer");
     setError("");
+    setPendingRemove(null);
   }, [account]);
 
   const membersQuery = useQuery({
@@ -88,9 +92,15 @@ export function AccountPeople({
   });
   const removeMember = useMutation({
     mutationFn: (name: string) => api.removeAccountMember({ account, username: name }),
-    onError: (err) => setError(getErrorMessage(err)),
+    onError: (err) => {
+      setPendingRemove(null);
+      setError(getErrorMessage(err));
+    },
     onMutate: () => setError(""),
-    onSuccess: refresh
+    onSuccess: async () => {
+      setPendingRemove(null);
+      await refresh();
+    }
   });
 
   function add(event: FormEvent<HTMLFormElement>) {
@@ -108,7 +118,14 @@ export function AccountPeople({
 
   return (
     <section aria-label="People" className={className || undefined}>
-      <h2 className="mb-3 text-sm font-semibold text-zinc-950 dark:text-zinc-50">People</h2>
+      <div className="mb-3 flex items-center gap-1.5">
+        <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">People</h2>
+        {!membersQuery.isPending && members.length > 0 ? (
+          <span className="rounded-full bg-slate-100 px-1.5 py-px text-[11px] font-medium tabular-nums text-slate-600 dark:bg-zinc-800 dark:text-zinc-400">
+            {members.length}
+          </span>
+        ) : null}
+      </div>
       {error ? (
         <div className="mb-4">
           <SliceNotice title="Could not update people" tone="error">
@@ -122,13 +139,20 @@ export function AccountPeople({
         <SliceNotice title="Could not load people" tone="error">
           {getErrorMessage(membersQuery.error)}
         </SliceNotice>
+      ) : members.length === 0 ? (
+        <SliceNotice title="No members yet">
+          {manage ? `Invite people below to join ${account}.` : `${account} has no members yet.`}
+        </SliceNotice>
       ) : (
         <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
           {members.map((member) => {
             const name = member.username || member.subjectId || "unknown";
             return (
               <li className="flex flex-wrap items-center gap-3 px-4 py-3" key={member.subjectId || name}>
-                <AccountAvatar account={name} kind="personal" />
+                <AccountAvatar
+                  account={name}
+                  kind={member.kind === "agent" ? "agent" : "personal"}
+                />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium text-zinc-950 dark:text-zinc-50">
                   <AccountLink account={name} />
                   {member.displayName ? (
@@ -149,7 +173,7 @@ export function AccountPeople({
                       size="sm"
                       value={member.role ?? ""}
                     >
-                      {ROLES.map((option) => (
+                      {ROLES.filter((option) => option !== "member" || member.role === "member").map((option) => (
                         <option key={option} value={option}>
                           {option}
                         </option>
@@ -157,7 +181,7 @@ export function AccountPeople({
                     </Select>
                     <Button
                       disabled={busy}
-                      onClick={() => removeMember.mutate(member.username ?? "")}
+                      onClick={() => setPendingRemove(member.username ?? "")}
                       variant="danger"
                     >
                       Remove
@@ -205,10 +229,10 @@ export function AccountPeople({
       ) : null}
       {manage ? (
         <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={add}>
-          <label className="grid gap-1 text-xs font-medium text-slate-600 dark:text-zinc-400">
+          <label className="grid w-full min-w-0 gap-1 text-xs font-medium text-slate-600 dark:text-zinc-400 sm:w-auto">
             Invite a person by username
             <Input
-              className="w-56"
+              className="w-full sm:w-56"
               disabled={busy}
               monospace
               onChange={(event) => setUsername(event.target.value)}
@@ -217,14 +241,15 @@ export function AccountPeople({
               value={username}
             />
           </label>
-          <label className="grid gap-1 text-xs font-medium text-slate-600 dark:text-zinc-400">
+          <label className="grid w-full min-w-0 gap-1 text-xs font-medium text-slate-600 dark:text-zinc-400 sm:w-auto">
             Role
             <Select
+              className="w-full max-w-full sm:w-auto"
               disabled={busy}
               onChange={(event) => setRole(event.target.value)}
               value={role}
             >
-              {ROLES.map((option) => (
+              {INVITE_ROLES.map((option) => (
                 <option key={option} value={option}>
                   {option} — {ROLE_HELP[option]}
                 </option>
@@ -242,6 +267,28 @@ export function AccountPeople({
           </Button>
         </form>
       ) : null}
+      <ConfirmDialog
+        busy={removeMember.isPending}
+        confirmLabel="Remove member"
+        message={
+          pendingRemove ? (
+            <>
+              Remove <span className="font-mono font-medium text-zinc-950 dark:text-zinc-50">@{pendingRemove}</span>{" "}
+              from <span className="font-mono font-medium text-zinc-950 dark:text-zinc-50">{account}</span>?
+              They will lose access to private slices owned by this organization.
+            </>
+          ) : null
+        }
+        onCancel={() => setPendingRemove(null)}
+        onConfirm={() => {
+          if (pendingRemove) {
+            removeMember.mutate(pendingRemove);
+          }
+        }}
+        open={pendingRemove !== null}
+        title="Remove member"
+        tone="danger"
+      />
     </section>
   );
 }

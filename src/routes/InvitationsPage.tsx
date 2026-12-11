@@ -1,3 +1,4 @@
+import { Breadcrumb } from "../components/Breadcrumb";
 import { PageHeader } from "../components/PageHeader";
 import { PendingInvitations } from "../components/slices/PendingInvitations";
 
@@ -5,8 +6,17 @@ import { PendingInvitations } from "../components/slices/PendingInvitations";
 // and any agents they co-own, with accept and decline actions.
 export function InvitationsPage() {
   return (
-    <section className="mx-auto w-full max-w-[100rem]">
+    <section className="mx-auto w-full max-w-5xl">
       <PageHeader
+        breadcrumb={
+          <Breadcrumb
+            items={[
+              { label: "Home", to: "/" },
+              { label: "Notifications", to: "/notifications" },
+              { label: "Invitations" }
+            ]}
+          />
+        }
         title={
           <h1 className="truncate text-base font-semibold tracking-normal text-zinc-950 dark:text-zinc-50 sm:text-lg">
             Invitations

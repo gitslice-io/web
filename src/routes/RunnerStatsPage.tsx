@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 
 import { useApi } from "../api/useApi";
@@ -26,6 +26,7 @@ export function RunnerStatsPage() {
   const query = useQuery({
     ...runnerStatsQuery(api, daemonId, window),
     enabled,
+    placeholderData: keepPreviousData,
     retry: false
   });
 
@@ -73,11 +74,13 @@ export function RunnerStatsPage() {
         {!isLoaded || query.isPending ? (
           <SliceLoadingBlock />
         ) : query.isError ? (
-          <SliceNotice title="Could not load runner stats">
+          <SliceNotice title="Could not load runner stats" tone="error">
             {getErrorMessage(query.error)}
           </SliceNotice>
         ) : (
-          <RunnerStatsView data={query.data} window={window} />
+          <div className={query.isPlaceholderData ? "opacity-60 transition-opacity" : "transition-opacity"}>
+            <RunnerStatsView data={query.data} window={window} />
+          </div>
         )}
       </div>
     </section>

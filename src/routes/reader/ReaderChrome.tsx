@@ -41,7 +41,7 @@ export function ReaderHeader({
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur transition-colors duration-200 dark:border-zinc-800/80 dark:bg-zinc-950/90">
-      <div className="mx-auto flex h-12 w-full max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+      <div className="mx-auto flex h-12 w-full max-w-5xl items-center justify-between gap-2 px-4 sm:gap-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-2 text-xs sm:text-sm">
           <Link
             aria-label="Gitslice home"
@@ -60,15 +60,15 @@ export function ReaderHeader({
           <Link
             className="min-w-0 truncate font-medium text-slate-600 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
             params={sliceRef}
-            search={sliceSearch}
-            title={`Open ${account}/${slice} in Gitslice`}
-            to="/slices/$account/$slice"
+            search={at ? { at } : {}}
+            title={`Reader home for ${account}/${slice}`}
+            to="/read/$account/$slice"
           >
             {account}/{slice}
           </Link>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {at ? (
             <span className="hidden items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200 md:inline-flex">
               <span className="font-mono">{shortHash(at)}</span>
@@ -96,7 +96,7 @@ export function ReaderHeader({
 
           <CopyButton
             ariaLabel="Copy reader link"
-            className="max-sm:hidden rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+            className="rounded-md px-2 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 sm:px-2.5"
             copiedLabel="Link copied"
             label="Copy link"
             title="Copy shareable reader link"
@@ -117,6 +117,32 @@ export function ReaderHeader({
           <ThemeToggle className="size-8" />
         </div>
       </div>
+      {at ? (
+        <div className="flex items-center justify-between gap-2 border-t border-amber-200/80 bg-amber-50/90 px-4 py-1.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-200 md:hidden">
+          <span className="truncate">
+            Viewing snapshot <span className="font-mono font-semibold">{shortHash(at)}</span>
+          </span>
+          {splat ? (
+            <Link
+              className="shrink-0 font-medium underline underline-offset-2 hover:opacity-80"
+              params={{ ...sliceRef, _splat: splat }}
+              search={{}}
+              to="/read/$account/$slice/$"
+            >
+              View latest
+            </Link>
+          ) : (
+            <Link
+              className="shrink-0 font-medium underline underline-offset-2 hover:opacity-80"
+              params={sliceRef}
+              search={{}}
+              to="/read/$account/$slice"
+            >
+              View latest
+            </Link>
+          )}
+        </div>
+      ) : null}
     </header>
   );
 }
@@ -144,14 +170,36 @@ export function ReaderPathTrail({
       aria-label="Document path"
       className="mb-4 flex flex-wrap items-center gap-1 font-mono text-xs text-slate-400 dark:text-zinc-500"
     >
+      <a
+        className="transition hover:text-zinc-950 hover:underline dark:hover:text-zinc-100"
+        href={readerHref(sliceRef, "", at)}
+        onClick={(event) => {
+          if (
+            event.defaultPrevented ||
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+          ) {
+            return;
+          }
+          event.preventDefault();
+          onSelectPath("");
+        }}
+      >
+        {sliceRef.slice}
+      </a>
       {parts.map((part, index) => {
         const segmentPath = `/${parts.slice(0, index + 1).join("/")}`;
         const isLast = index === parts.length - 1;
         return (
           <span className="inline-flex items-center gap-1" key={segmentPath}>
-            {index > 0 ? <span aria-hidden="true">/</span> : null}
+            <span aria-hidden="true">/</span>
             {isLast ? (
-              <span className="text-slate-600 dark:text-zinc-400">{part}</span>
+              <span aria-current="page" className="text-slate-600 dark:text-zinc-400">
+                {part}
+              </span>
             ) : (
               <a
                 className="transition hover:text-zinc-950 hover:underline dark:hover:text-zinc-100"
@@ -254,9 +302,34 @@ export function ReaderDirectoryIndex({
                   <span className="flex min-w-0 items-center gap-2.5">
                     <span
                       aria-hidden="true"
-                      className="shrink-0 text-slate-400 dark:text-zinc-500"
+                      className="shrink-0 text-slate-400 transition group-hover:text-slate-600 dark:text-zinc-500 dark:group-hover:text-zinc-300"
                     >
-                      {isDir ? "📁" : "📄"}
+                      {isDir ? (
+                        <svg
+                          className="size-4"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="1.75"
+                          viewBox="0 0 24 24"
+                        >
+                          <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+                        </svg>
+                      ) : (
+                        <svg
+                          className="size-4"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="1.75"
+                          viewBox="0 0 24 24"
+                        >
+                          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+                          <path d="M14 2v6h6" />
+                        </svg>
+                      )}
                     </span>
                     <span className="truncate font-medium text-zinc-900 group-hover:text-sky-700 dark:text-zinc-100 dark:group-hover:text-sky-300">
                       {isDir ? `${name}/` : name}

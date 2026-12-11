@@ -51,7 +51,7 @@ export function NotificationsPage() {
   const mutationError = markReadMutation.error ?? markAllReadMutation.error;
 
   return (
-    <section className="mx-auto w-full max-w-[100rem]">
+    <section className="mx-auto w-full max-w-5xl">
       <PageHeader
         primaryAction={
           <div className="flex flex-wrap items-center gap-2">

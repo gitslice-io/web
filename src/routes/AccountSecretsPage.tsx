@@ -1,48 +1,30 @@
-import { useParams } from "@tanstack/react-router";
+import { useNavigate, useParams } from "@tanstack/react-router";
+import { useEffect } from "react";
 
-import { Breadcrumb } from "../components/Breadcrumb";
-import { PageHeader } from "../components/PageHeader";
-import { AccountSecretsPanel } from "../components/secrets/AccountSecretsPanel";
-import { SliceLoadingBlock, SliceNotice } from "../components/slices/SlicePageParts";
-import { canAdmin, membershipFor } from "../lib/accounts";
-import { useSelection } from "../state/selection";
+import { SliceLoadingBlock } from "../components/slices/SlicePageParts";
 
-// An account's secrets (design/33_secrets.md), for its owners and admins.
+// Backwards-compatible redirect: account secrets now live in the Secrets tab
+// of AccountPage (/accounts/$account?tab=secrets).
 export function AccountSecretsPage() {
-  const { memberships, isLoading } = useSelection();
+  const navigate = useNavigate();
   const params = useParams({ strict: false }) as { account?: string };
   const account = params.account ?? "";
-  const membership = membershipFor(memberships, account);
+
+  useEffect(() => {
+    if (!account) {
+      return;
+    }
+    void navigate({
+      params: { account },
+      replace: true,
+      search: { tab: "secrets" },
+      to: "/accounts/$account"
+    });
+  }, [account, navigate]);
 
   return (
     <section className="mx-auto w-full max-w-[100rem]">
-      <PageHeader
-        breadcrumb={
-          <Breadcrumb
-            items={[
-              { label: "Home", to: "/" },
-              { label: `@${account}`, params: { account }, to: "/accounts/$account" },
-              { label: "Secrets" }
-            ]}
-          />
-        }
-        title={
-          <h1 className="truncate text-base font-semibold tracking-normal text-zinc-950 dark:text-zinc-50 sm:text-lg">
-            {`Secrets: ${account}`}
-          </h1>
-        }
-      />
-      <div className="mt-4">
-        {isLoading ? (
-          <SliceLoadingBlock />
-        ) : canAdmin(membership) ? (
-          <AccountSecretsPanel account={account} key={account} />
-        ) : (
-          <SliceNotice title="Secrets are managed by the account's owners and admins">
-            Ask an owner or admin of {account} to add or change its secrets.
-          </SliceNotice>
-        )}
-      </div>
+      <SliceLoadingBlock />
     </section>
   );
 }

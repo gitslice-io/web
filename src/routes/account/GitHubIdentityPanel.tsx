@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { useApi } from "../../api/useApi";
 import { SliceNotice, SlicePanel, getErrorMessage } from "../../components/slices/SlicePageParts";
 import { Button } from "../../components/ui/Button";
 import { InfoPopover } from "../../components/ui/InfoPopover";
 import { Input } from "../../components/ui/Input";
+import { githubIdentityKey, githubIdentityQuery } from "../../queries/accounts";
 
 const labelClass = "grid gap-1 text-xs font-medium text-slate-600 dark:text-zinc-400";
 
@@ -13,16 +14,19 @@ export function GitHubIdentityPanel() {
   const api = useApi();
   const queryClient = useQueryClient();
   const [host, setHost] = useState("github.com");
+  const [debouncedHost, setDebouncedHost] = useState("github.com");
   const [token, setToken] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   const trimmedHost = host.trim() || "github.com";
-  const queryKey = ["github-identity", trimmedHost] as const;
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedHost(trimmedHost), 350);
+    return () => window.clearTimeout(timer);
+  }, [trimmedHost]);
 
   const identityQuery = useQuery({
-    queryKey,
-    queryFn: () => api.getGitHubIdentity({ host: trimmedHost }),
+    ...githubIdentityQuery(api, debouncedHost),
     enabled: typeof api.getGitHubIdentity === "function"
   });
 
@@ -36,8 +40,9 @@ export function GitHubIdentityPanel() {
       setToken("");
       setError("");
       setMessage(`Linked GitHub (${saved.host || trimmedHost}) as @${saved.githubLogin}.`);
-      queryClient.setQueryData(queryKey, saved);
-      await queryClient.invalidateQueries({ queryKey });
+      setDebouncedHost(trimmedHost);
+      queryClient.setQueryData(githubIdentityKey(trimmedHost), saved);
+      await queryClient.invalidateQueries({ queryKey: githubIdentityKey(trimmedHost) });
     },
     onError: (err) => {
       setMessage("");
@@ -50,8 +55,9 @@ export function GitHubIdentityPanel() {
     onSuccess: async () => {
       setError("");
       setMessage(`Disconnected GitHub identity for ${trimmedHost}.`);
-      queryClient.setQueryData(queryKey, { host: trimmedHost, connected: false });
-      await queryClient.invalidateQueries({ queryKey });
+      setDebouncedHost(trimmedHost);
+      queryClient.setQueryData(githubIdentityKey(trimmedHost), { host: trimmedHost, connected: false });
+      await queryClient.invalidateQueries({ queryKey: githubIdentityKey(trimmedHost) });
     },
     onError: (err) => {
       setMessage("");
@@ -84,10 +90,20 @@ export function GitHubIdentityPanel() {
           <code className="font-mono text-xs">gs auth github --from-gh</code>).
         </p>
 
-        {identity?.connected ? (
+        {identityQuery.isPending && typeof api.getGitHubIdentity === "function" ? (
+          <p className="mt-3 text-xs text-slate-500 dark:text-zinc-400">
+            Checking connection for <code className="font-mono">{debouncedHost}</code>…
+          </p>
+        ) : identityQuery.isError ? (
+          <div className="mt-3">
+            <SliceNotice title="Could not check GitHub identity" tone="error">
+              {getErrorMessage(identityQuery.error)}
+            </SliceNotice>
+          </div>
+        ) : identity?.connected ? (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-emerald-200 bg-emerald-50/60 px-3 py-2.5 text-sm dark:border-emerald-900/60 dark:bg-emerald-950/30">
             <div className="text-zinc-800 dark:text-zinc-200">
-              <span className="font-medium">Connected on {identity.host || trimmedHost}</span> as{" "}
+              <span className="font-medium">Connected on {identity.host || debouncedHost}</span> as{" "}
               <code className="font-mono text-xs">@{identity.githubLogin}</code>
               {identity.githubEmail ? (
                 <span className="ml-1.5 text-xs text-slate-500 dark:text-zinc-400">
@@ -101,7 +117,7 @@ export function GitHubIdentityPanel() {
           </div>
         ) : (
           <p className="mt-3 text-xs text-slate-500 dark:text-zinc-400">
-            Not connected for <code className="font-mono">{trimmedHost}</code>.
+            Not connected for <code className="font-mono">{debouncedHost}</code>.
           </p>
         )}
 

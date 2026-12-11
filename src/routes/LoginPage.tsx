@@ -86,7 +86,7 @@ export function LoginPage() {
   if (isSignedIn && isHumanAuth && pendingCliLoginSearch) {
     return (
       <AuthFrame title="Authorizing CLI">
-        <p className="text-sm text-slate-600">Returning to CLI login...</p>
+        <p className="text-sm text-slate-600 dark:text-zinc-400">Returning to CLI login...</p>
       </AuthFrame>
     );
   }
@@ -94,7 +94,7 @@ export function LoginPage() {
   if (isSignedIn && returnTo) {
     return (
       <AuthFrame title="Signed in">
-        <p className="text-sm text-slate-600">Returning to your page...</p>
+        <p className="text-sm text-slate-600 dark:text-zinc-400">Returning to your page...</p>
       </AuthFrame>
     );
   }
@@ -115,23 +115,30 @@ export function LoginPage() {
     <AuthFrame
       reserve={mode === "human" ? "sign-in" : undefined}
       title="Sign in"
-      titleIsHeading={mode === "agent"}
+      titleIsHeading={mode === "agent" || authProvider === "oidc"}
     >
       <div
         aria-label="Sign-in method"
         className="mb-4 grid grid-cols-2 rounded-md border border-slate-200 bg-slate-100 p-1 text-xs font-semibold dark:border-zinc-800 dark:bg-zinc-950"
+        onKeyDown={(event) => {
+          if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+            event.preventDefault();
+            setMode((current) => (current === "human" ? "agent" : "human"));
+          }
+        }}
         role="tablist"
       >
         <button
           aria-selected={mode === "human"}
           className={cn(
-            "rounded px-3 py-1.5 transition",
+            "rounded px-3 py-1.5 outline-none transition focus-visible:ring-2 focus-visible:ring-sky-500",
             mode === "human"
               ? "bg-white text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-zinc-50"
               : "text-slate-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
           )}
           onClick={() => setMode("human")}
           role="tab"
+          tabIndex={mode === "human" ? 0 : -1}
           type="button"
         >
           Human
@@ -139,13 +146,14 @@ export function LoginPage() {
         <button
           aria-selected={mode === "agent"}
           className={cn(
-            "rounded px-3 py-1.5 transition",
+            "rounded px-3 py-1.5 outline-none transition focus-visible:ring-2 focus-visible:ring-sky-500",
             mode === "agent"
               ? "bg-white text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-zinc-50"
               : "text-slate-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
           )}
           onClick={() => setMode("agent")}
           role="tab"
+          tabIndex={mode === "agent" ? 0 : -1}
           type="button"
         >
           Agent API key

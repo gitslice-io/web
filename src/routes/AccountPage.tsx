@@ -424,7 +424,7 @@ export function AccountPage() {
                       key={account}
                     />
                     {membership.kind === "personal" || canAdmin(membership) ? (
-                      <RunnersList />
+                      <RunnersList scopeNote="Showing all runners across accounts you administer" />
                     ) : null}
                   </div>
                 ) : null}
