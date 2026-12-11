@@ -84,7 +84,10 @@ export function TopBar() {
   const pathname = useRouterState({
     select: (state) => state.location.pathname
   });
-  const isSlicesActive = pathname === "/" || pathname === "/slices";
+  const isSlicesActive =
+    pathname === "/" ||
+    pathname === "/slices" ||
+    Boolean(home.params?.account && pathname === `/accounts/${home.params.account}`);
   const isDocActive = pathname.startsWith("/doc");
   const isBlogActive = pathname.startsWith("/blogs");
 
@@ -98,7 +101,7 @@ export function TopBar() {
       <div className="mx-auto flex min-h-14 w-full max-w-[100rem] flex-nowrap items-center justify-between gap-1.5 py-1.5 sm:min-h-16 sm:gap-3 sm:py-0">
         <div className="flex min-w-0 shrink-0 items-center gap-3 sm:gap-5">
           <Link
-            className="-my-2 flex shrink-0 items-center gap-1.5 py-2 text-sm font-semibold tracking-normal text-zinc-950 dark:text-zinc-50 sm:gap-2"
+            className="-my-2 flex shrink-0 items-center gap-1.5 rounded-md py-2 text-sm font-semibold tracking-normal text-zinc-950 outline-none transition hover:text-zinc-700 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-50 dark:hover:text-zinc-200 sm:gap-2"
             params={home.params as never}
             to={home.to as never}
           >
@@ -106,7 +109,7 @@ export function TopBar() {
             <span className="sr-only min-[460px]:not-sr-only">Gitslice</span>
           </Link>
         </div>
-        <div className="flex min-w-0 items-center gap-1 sm:gap-3">
+        <div className="flex min-w-0 items-center gap-1 sm:gap-2.5">
           <TopBarSearch pathname={pathname} />
           <nav aria-label="Primary" className="flex items-center gap-0.5 sm:gap-1">
             {navItems
@@ -117,7 +120,7 @@ export function TopBar() {
               <Link
                 aria-current={isActive(item.section) ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-8 min-w-8 items-center justify-center gap-1 rounded-md px-1.5 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 sm:min-h-9 sm:min-w-9 sm:gap-2 sm:px-3 sm:py-2",
+                  "inline-flex min-h-8 min-w-8 items-center justify-center gap-1 rounded-md px-1.5 py-1.5 text-sm font-medium text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 sm:min-h-9 sm:min-w-9 sm:gap-2 sm:px-3 sm:py-2",
                   isActive(item.section) &&
                     "bg-zinc-950 text-white hover:bg-zinc-950 hover:text-white dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:hover:text-zinc-950"
                 )}
@@ -164,13 +167,22 @@ export function TopBar() {
               />
             </div>
           ) : (
-            <Link
-              className="shrink-0 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-[0.98] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 sm:px-3 sm:py-2 sm:text-sm"
-              reloadDocument
-              to="/login"
-            >
-              Sign in
-            </Link>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Link
+                className="shrink-0 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-500 active:scale-[0.98] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 sm:px-3 sm:py-2 sm:text-sm"
+                reloadDocument
+                to="/login"
+              >
+                Sign in
+              </Link>
+              <Link
+                className="hidden shrink-0 whitespace-nowrap rounded-md bg-zinc-950 px-3 py-2 text-sm font-semibold text-white outline-none transition hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 active:scale-[0.98] dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:focus-visible:ring-offset-zinc-950 sm:inline-flex"
+                reloadDocument
+                to="/signup"
+              >
+                Sign up
+              </Link>
+            </div>
           )}
         </div>
       </div>

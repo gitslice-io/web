@@ -197,6 +197,9 @@ function RootLayout() {
           return "index";
         }
       }
+      if (state.matches.length === 1 && state.matches[0]?.routeId === "__root__") {
+        return "public";
+      }
       return "none";
     }
   });

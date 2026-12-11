@@ -59,7 +59,7 @@ export function Drawer({
       aria-label={ariaLabel}
       aria-labelledby={ariaLabel ? undefined : headingId}
       className={cn(
-        "fixed inset-y-0 right-0 left-auto z-50 m-0 h-dvh max-h-none w-full min-w-0 border-0 bg-white p-0 text-zinc-950 outline-none shadow-xl backdrop:bg-black/35 open:flex open:flex-col dark:bg-zinc-900 dark:text-zinc-50",
+        "surface-drawer-enter fixed inset-y-0 right-0 left-auto z-50 m-0 h-dvh max-h-none w-full min-w-0 border-0 bg-white p-0 text-zinc-950 outline-none shadow-xl backdrop:bg-black/35 open:flex open:flex-col dark:bg-zinc-900 dark:text-zinc-50",
         SIZE_CLASSES[size]
       )}
       ref={dialogRef}

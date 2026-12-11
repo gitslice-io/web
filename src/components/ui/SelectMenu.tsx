@@ -11,7 +11,7 @@ import {
 import { createPortal } from "react-dom";
 
 import { cn } from "../../lib/cn";
-import { POPOVER_SURFACE_CLASS, topLayerPortalContainer } from "./OverlaySurface";
+import { MobileOverlayScrim, POPOVER_SURFACE_CLASS, topLayerPortalContainer } from "./OverlaySurface";
 
 export interface SelectMenuOption<T extends string = string> {
   value: T;
@@ -79,7 +79,12 @@ export function SelectMenu<T extends string>({
 
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const [coords, setCoords] = useState<{ top: number; left: number; minWidth: number } | null>(null);
+  const [coords, setCoords] = useState<{
+    top: number;
+    left: number;
+    minWidth: number;
+    side: "top" | "bottom";
+  } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
@@ -148,10 +153,17 @@ export function SelectMenu<T extends string>({
     let left = align === "left" ? trigger.left : trigger.right - width;
     left = Math.min(Math.max(margin, left), Math.max(margin, window.innerWidth - width - margin));
     let top = trigger.bottom + 4;
+    let side: "top" | "bottom" = "bottom";
     if (top + menu.height > window.innerHeight - margin) {
       top = Math.max(margin, trigger.top - menu.height - 4);
+      side = "top";
     }
-    setCoords({ top: Math.round(top), left: Math.round(left), minWidth: Math.round(trigger.width) });
+    setCoords({
+      top: Math.round(top),
+      left: Math.round(left),
+      minWidth: Math.round(trigger.width),
+      side
+    });
   }, [open, align]);
 
   // Move DOM focus into the listbox once it is open so keyboard input and
@@ -343,67 +355,71 @@ export function SelectMenu<T extends string>({
       {name ? <input name={name} type="hidden" value={value} /> : null}
       {open
         ? createPortal(
-            <ul
-              aria-activedescendant={activeIndex >= 0 ? optionId(activeIndex) : undefined}
-              aria-label={ariaLabel}
-              aria-labelledby={ariaLabel ? undefined : ariaLabelledBy ?? baseId}
-              className={cn(
-                "fixed z-[100] max-h-72 w-max max-w-[min(28rem,calc(100vw-1rem))] overflow-y-auto p-1 outline-none",
-                POPOVER_SURFACE_CLASS
-              )}
-              id={listboxId}
-              onKeyDown={onListKeyDown}
-              ref={listRef}
-              role="listbox"
-              style={{
-                top: coords?.top ?? 0,
-                left: coords?.left ?? 0,
-                minWidth: coords?.minWidth,
-                visibility: coords ? "visible" : "hidden"
-              }}
-              tabIndex={-1}
-            >
-              {options.map((option, index) => {
-                const isSelected = option.value === value;
-                const isActive = index === activeIndex;
-                return (
-                  <li
-                    aria-disabled={option.disabled || undefined}
-                    aria-selected={isSelected}
-                    className={cn(
-                      "flex cursor-pointer select-none items-start gap-2 rounded-md px-2.5 py-1.5 text-sm text-slate-700 dark:text-zinc-300",
-                      isActive && "bg-slate-100 text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50",
-                      isSelected && "font-semibold text-zinc-950 dark:text-zinc-50",
-                      option.disabled && "cursor-not-allowed opacity-50"
-                    )}
-                    data-value={option.value}
-                    id={optionId(index)}
-                    key={option.value}
-                    onClick={() => commit(index)}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onMouseMove={() => {
-                      if (!option.disabled && activeIndex !== index) {
-                        setActiveIndex(index);
-                      }
-                    }}
-                    role="option"
-                  >
-                    <CheckIcon visible={isSelected} />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-start justify-between gap-3">
-                        <span className="min-w-0 break-words">{option.label}</span>
-                        {option.count !== undefined ? <CountPill count={option.count} /> : null}
-                      </span>
-                      {option.description ? (
-                        <span className="mt-0.5 block text-xs font-normal text-slate-500 dark:text-zinc-400">
-                          {option.description}
+            <>
+              <MobileOverlayScrim onClose={() => closeMenu(false)} />
+              <ul
+                aria-activedescendant={activeIndex >= 0 ? optionId(activeIndex) : undefined}
+                aria-label={ariaLabel}
+                aria-labelledby={ariaLabel ? undefined : ariaLabelledBy ?? baseId}
+                className={cn(
+                  "fixed z-[100] max-h-72 w-max max-w-[min(28rem,calc(100vw-1rem))] overflow-y-auto p-1 outline-none",
+                  POPOVER_SURFACE_CLASS
+                )}
+                data-side={coords?.side ?? "bottom"}
+                id={listboxId}
+                onKeyDown={onListKeyDown}
+                ref={listRef}
+                role="listbox"
+                style={{
+                  top: coords?.top ?? 0,
+                  left: coords?.left ?? 0,
+                  minWidth: coords?.minWidth,
+                  visibility: coords ? "visible" : "hidden"
+                }}
+                tabIndex={-1}
+              >
+                {options.map((option, index) => {
+                  const isSelected = option.value === value;
+                  const isActive = index === activeIndex;
+                  return (
+                    <li
+                      aria-disabled={option.disabled || undefined}
+                      aria-selected={isSelected}
+                      className={cn(
+                        "flex cursor-pointer select-none items-start gap-2 rounded-md px-2.5 py-1.5 text-sm text-slate-700 dark:text-zinc-300",
+                        isActive && "bg-slate-100 text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50",
+                        isSelected && "font-semibold text-zinc-950 dark:text-zinc-50",
+                        option.disabled && "cursor-not-allowed opacity-50"
+                      )}
+                      data-value={option.value}
+                      id={optionId(index)}
+                      key={option.value}
+                      onClick={() => commit(index)}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onMouseMove={() => {
+                        if (!option.disabled && activeIndex !== index) {
+                          setActiveIndex(index);
+                        }
+                      }}
+                      role="option"
+                    >
+                      <CheckIcon visible={isSelected} />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-start justify-between gap-3">
+                          <span className="min-w-0 break-words">{option.label}</span>
+                          {option.count !== undefined ? <CountPill count={option.count} /> : null}
                         </span>
-                      ) : null}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>,
+                        {option.description ? (
+                          <span className="mt-0.5 block text-xs font-normal text-slate-500 dark:text-zinc-400">
+                            {option.description}
+                          </span>
+                        ) : null}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>,
             topLayerPortalContainer(triggerRef.current)
           )
         : null}

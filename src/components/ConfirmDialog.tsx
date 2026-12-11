@@ -58,15 +58,10 @@ export function ConfirmDialog({
             {cancelLabel}
           </Button>
           <Button
-            className={
-              tone === "danger"
-                ? "border-transparent bg-rose-600 font-semibold text-white hover:bg-rose-500 dark:bg-rose-600 dark:text-white dark:hover:bg-rose-500"
-                : "font-semibold"
-            }
             disabled={busy}
             onClick={onConfirm}
             size="md"
-            variant={tone === "danger" ? "danger" : "primary"}
+            variant={tone === "danger" ? "danger-solid" : "primary"}
           >
             {busy ? `${confirmLabel}...` : confirmLabel}
           </Button>

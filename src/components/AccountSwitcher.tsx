@@ -60,6 +60,7 @@ export function AccountSwitcher() {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         setOpen(false);
+        trigger.current?.focus();
       }
     }
     // Scrolling the page moves the button away from the menu; scrolling the
@@ -124,7 +125,7 @@ export function AccountSwitcher() {
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={`Switch account (current: ${activeAccount})`}
-        className="flex max-w-48 items-center gap-1 rounded-md border border-slate-200 px-1.5 py-1 text-left transition hover:bg-slate-50 dark:border-zinc-800 dark:hover:bg-zinc-900 sm:gap-2 sm:px-2 sm:py-1.5"
+        className="flex max-w-48 items-center gap-1 rounded-md border border-slate-200 px-1.5 py-1 text-left outline-none transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-zinc-800 dark:hover:bg-zinc-900 sm:gap-2 sm:px-2 sm:py-1.5"
         onClick={() => setOpen((current) => !current)}
         ref={trigger}
         type="button"
@@ -168,7 +169,7 @@ export function AccountSwitcher() {
                 <input
                   aria-label="Find an account"
                   autoFocus
-                  className="h-8 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-zinc-950 outline-none focus:border-slate-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
+                  className="h-8 w-full rounded-md border border-slate-300 bg-white px-2 text-base text-zinc-950 outline-none focus:border-slate-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 sm:text-sm"
                   onChange={(event) => setFilter(event.target.value)}
                   placeholder="Find an account"
                   type="search"

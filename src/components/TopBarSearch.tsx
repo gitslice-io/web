@@ -101,6 +101,12 @@ export function TopBarSearch({ pathname }: { pathname: string }) {
     }
   }, [pathname, currentSearch?.q]);
 
+  const isSearchActive = pathname === "/search";
+  const mobileSearchParams: SearchPageSearch = {
+    ...(scope.slice ? { slice: scope.slice } : {}),
+    ...(!scope.slice && scope.account ? { account: scope.account } : {})
+  };
+
   // Press "/" or Cmd/Ctrl+K outside editable fields to focus code search.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -116,16 +122,17 @@ export function TopBarSearch({ pathname }: { pathname: string }) {
         return;
       }
       const input = inputRef.current;
+      event.preventDefault();
       if (!input || input.offsetParent === null) {
+        void navigate({ to: "/search", search: mobileSearchParams });
         return;
       }
-      event.preventDefault();
       input.focus();
       input.select();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [navigate, scope.account, scope.slice]);
 
   function buildSearchParams(qText: string): SearchPageSearch {
     const trimmed = qText.trim();
@@ -150,19 +157,13 @@ export function TopBarSearch({ pathname }: { pathname: string }) {
     });
   }
 
-  const isSearchActive = pathname === "/search";
-  const mobileSearchParams: SearchPageSearch = {
-    ...(scope.slice ? { slice: scope.slice } : {}),
-    ...(!scope.slice && scope.account ? { account: scope.account } : {})
-  };
-
   return (
     <>
       <Link
         aria-current={isSearchActive ? "page" : undefined}
         aria-label="Search code"
         className={cn(
-          "inline-flex min-h-8 min-w-8 items-center justify-center rounded-md px-1.5 py-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 dark:focus-visible:outline-zinc-100 sm:hidden",
+          "inline-flex min-h-8 min-w-8 items-center justify-center rounded-md px-1.5 py-1.5 text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 sm:min-h-9 sm:min-w-9 md:hidden",
           isSearchActive &&
             "bg-zinc-950 text-white hover:bg-zinc-950 hover:text-white dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:hover:text-zinc-950"
         )}
@@ -171,7 +172,7 @@ export function TopBarSearch({ pathname }: { pathname: string }) {
       >
         <SearchIcon />
       </Link>
-      <div className="hidden min-w-0 sm:block sm:w-48 md:w-64 lg:w-80" role="search">
+      <div className="hidden min-w-0 md:block md:w-56 lg:w-72 xl:w-80" role="search">
         <form
           action="/search"
           className="group relative flex items-center"

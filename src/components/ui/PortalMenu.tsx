@@ -38,12 +38,16 @@ export function PortalMenu({
   renderTrigger
 }: PortalMenuProps) {
   const [open, setOpen] = useState(false);
-  const [coords, setCoords] = useState({ top: 0, left: 0 });
+  const [coords, setCoords] = useState<{ top: number; left: number; side: "top" | "bottom" } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
-    if (!open || !triggerRef.current || !menuRef.current) {
+    if (!open) {
+      setCoords(null);
+      return;
+    }
+    if (!triggerRef.current || !menuRef.current) {
       return;
     }
 
@@ -60,11 +64,16 @@ export function PortalMenu({
     );
 
     let top = trigger.bottom + 4;
-    if (top + menu.height > viewportHeight - margin) {
+    let side: "top" | "bottom" = "bottom";
+    if (top + menu.height > viewportHeight - margin && trigger.top - menu.height - 4 >= margin) {
       top = Math.max(margin, trigger.top - menu.height - 4);
+      side = "top";
+    } else if (top + menu.height > viewportHeight - margin) {
+      top = Math.max(margin, trigger.top - menu.height - 4);
+      side = "top";
     }
 
-    setCoords({ top: Math.round(top), left: Math.round(left) });
+    setCoords({ top: Math.round(top), left: Math.round(left), side });
   }, [open, align]);
 
   useEffect(() => {
@@ -72,7 +81,7 @@ export function PortalMenu({
       return;
     }
 
-    const onMouseDown = (event: MouseEvent) => {
+    const onOutsidePress = (event: Event) => {
       const target = event.target;
       if (
         target instanceof Node &&
@@ -85,6 +94,7 @@ export function PortalMenu({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);
+        triggerRef.current?.focus();
       }
     };
     const onReflow = (event: Event) => {
@@ -98,13 +108,15 @@ export function PortalMenu({
       setOpen(false);
     };
 
-    document.addEventListener("mousedown", onMouseDown);
+    document.addEventListener("pointerdown", onOutsidePress);
+    document.addEventListener("mousedown", onOutsidePress);
     document.addEventListener("keydown", onKeyDown);
     window.addEventListener("resize", onReflow);
     window.addEventListener("scroll", onReflow, true);
 
     return () => {
-      document.removeEventListener("mousedown", onMouseDown);
+      document.removeEventListener("pointerdown", onOutsidePress);
+      document.removeEventListener("mousedown", onOutsidePress);
       document.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("resize", onReflow);
       window.removeEventListener("scroll", onReflow, true);
@@ -127,9 +139,14 @@ export function PortalMenu({
                   POPOVER_SURFACE_CLASS,
                   panelClassName
                 )}
+                data-side={coords?.side ?? "bottom"}
                 ref={menuRef}
                 role="menu"
-                style={{ top: coords.top, left: coords.left }}
+                style={{
+                  top: coords?.top ?? 0,
+                  left: coords?.left ?? 0,
+                  visibility: coords ? "visible" : "hidden"
+                }}
               >
                 {typeof children === "function" ? children({ close }) : children}
               </div>

@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 
 import { BrandMark } from "../components/BrandMark";
 import { ThemeToggle } from "../components/ThemeToggle";
+import { PortalMenu } from "../components/ui/PortalMenu";
 import { ensureCopyCommandListener } from "../lib/copyCommand";
 import { LandingHeroTerminal } from "./LandingHeroTerminal";
 import {
@@ -106,6 +107,69 @@ export function LandingPage() {
             >
               Sign up
             </Link>
+            <div className="lg:hidden">
+              <PortalMenu
+                align="right"
+                panelClassName="w-48 p-1.5"
+                renderTrigger={({ open, ref, toggle }) => (
+                  <button
+                    aria-expanded={open}
+                    aria-haspopup="menu"
+                    aria-label="More navigation"
+                    className="inline-flex size-9 items-center justify-center rounded-full text-slate-600 outline-none transition hover:bg-slate-200/70 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-300 dark:hover:bg-white/[0.08] dark:hover:text-white"
+                    onClick={toggle}
+                    ref={ref}
+                    type="button"
+                  >
+                    <svg
+                      aria-hidden="true"
+                      className="size-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="1.8"
+                      viewBox="0 0 24 24"
+                    >
+                      <path d="M4 7h16M4 12h16M4 17h16" />
+                    </svg>
+                  </button>
+                )}
+              >
+                {({ close }) => {
+                  const itemClass =
+                    "flex w-full items-center rounded-md px-2.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-800 dark:hover:text-white";
+                  return (
+                    <div className="grid gap-0.5">
+                      <Link className={itemClass} onClick={close} role="menuitem" to="/doc">
+                        Docs
+                      </Link>
+                      <Link className={itemClass} onClick={close} role="menuitem" to="/pricing">
+                        Pricing
+                      </Link>
+                      <Link className={itemClass} onClick={close} role="menuitem" to="/security">
+                        Security
+                      </Link>
+                      <Link className={itemClass} onClick={close} role="menuitem" to="/blogs">
+                        Blog
+                      </Link>
+                      <Link
+                        className={itemClass}
+                        onClick={close}
+                        params={LANDING_SOURCE_SLICE}
+                        role="menuitem"
+                        to="/slices/$account/$slice"
+                      >
+                        Source
+                      </Link>
+                      <Link className={itemClass} onClick={close} role="menuitem" to="/changelog">
+                        Changelog
+                      </Link>
+                    </div>
+                  );
+                }}
+              </PortalMenu>
+            </div>
           </nav>
         </div>
       </header>
@@ -301,10 +365,9 @@ export function LandingPage() {
               </p>
               <div className="mt-4 flex flex-wrap items-center gap-3 text-xs">
                 <Link
-                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-medium text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-950/70"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 font-medium text-slate-700 transition hover:bg-slate-100 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800"
                   to="/status"
                 >
-                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                   System Status
                 </Link>
                 <span className="font-mono text-slate-500 dark:text-zinc-400">Apache 2.0</span>

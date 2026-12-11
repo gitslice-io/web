@@ -143,7 +143,7 @@ export function NotificationCenter() {
     const isInside = (target: EventTarget | null) =>
       target instanceof Node &&
       Boolean(containerRef.current?.contains(target) || panelRef.current?.contains(target));
-    const onPointerDown = (event: MouseEvent) => {
+    const onPointerDown = (event: PointerEvent) => {
       if (!isInside(event.target)) {
         setOpen(false);
       }
@@ -151,6 +151,7 @@ export function NotificationCenter() {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);
+        triggerRef.current?.focus();
       }
     };
     const onScroll = (event: Event) => {
@@ -158,11 +159,11 @@ export function NotificationCenter() {
         setOpen(false);
       }
     };
-    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
     window.addEventListener("scroll", onScroll, true);
     return () => {
-      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("scroll", onScroll, true);
     };
@@ -260,7 +261,7 @@ export function NotificationCenter() {
         aria-haspopup="dialog"
         aria-label={triggerLabel}
         className={cn(
-          "relative inline-flex min-h-8 min-w-8 items-center justify-center rounded-md px-1.5 py-1.5 text-slate-600 transition hover:bg-slate-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 sm:min-h-9 sm:min-w-9 sm:px-2",
+          "relative inline-flex min-h-8 min-w-8 items-center justify-center rounded-md px-1.5 py-1.5 text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 sm:min-h-9 sm:min-w-9 sm:px-2",
           open && "bg-slate-100 text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50"
         )}
         onClick={() => setOpen((prev) => !prev)}

@@ -6,7 +6,7 @@ export type InputSize = "sm" | "md";
 
 const SIZE_CLASSES: Record<InputSize, string> = {
   sm: "h-7 px-2 text-xs",
-  md: "h-9 px-3 text-sm"
+  md: "h-9 px-3 text-base sm:text-sm"
 };
 
 export interface InputClassOptions {

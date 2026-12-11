@@ -113,7 +113,7 @@ export function Popup({
       <div
         aria-hidden="true"
         className={cn(
-          "fixed inset-0 bg-black/30 transition-opacity duration-200",
+          "fixed inset-0 bg-black/35 transition-opacity duration-200 motion-reduce:transition-none",
           entered ? "opacity-100" : "opacity-0"
         )}
         onClick={onClose}
@@ -122,7 +122,7 @@ export function Popup({
         aria-label={title}
         aria-modal="true"
         className={cn(
-          "relative z-10 flex max-h-[calc(100dvh-2rem)] w-full max-w-md transform flex-col overflow-hidden rounded-lg bg-white dark:bg-zinc-900 shadow-xl transition duration-200 outline-none",
+          "relative z-10 flex max-h-[calc(100dvh-2rem)] w-full max-w-md transform flex-col overflow-hidden rounded-lg bg-white dark:bg-zinc-900 shadow-xl transition duration-200 outline-none motion-reduce:transition-none",
           entered ? "scale-100 opacity-100" : "scale-95 opacity-0"
         )}
         ref={panelRef}
@@ -135,7 +135,7 @@ export function Popup({
               {title}
             </h2>
             {description ? (
-              <p className="mt-1 truncate text-xs text-slate-500 dark:text-zinc-400">
+              <p className="mt-1 text-xs leading-5 text-slate-500 dark:text-zinc-400">
                 {description}
               </p>
             ) : null}

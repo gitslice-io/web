@@ -1,5 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
+
+import { AppAuthContext } from "../auth/AppAuthProvider";
 
 // What a page says when the thing it was opened for does not exist. The server
 // sends it with a 404 for a visitor with no session (crawlers, curl, agents),
@@ -11,6 +13,9 @@ export function NotFoundPage({
   children?: ReactNode;
   title?: string;
 }) {
+  const auth = useContext(AppAuthContext);
+  const isSignedIn = Boolean(auth?.isSignedIn);
+
   return (
     <section className="mx-auto w-full max-w-xl px-1 py-12 text-center sm:py-16">
       <p className="text-sm font-semibold text-slate-500 dark:text-zinc-400">404</p>
@@ -20,18 +25,27 @@ export function NotFoundPage({
       </p>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
         <Link
-          className="inline-flex min-h-9 items-center rounded-md bg-zinc-950 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
+          className="inline-flex min-h-9 items-center rounded-md bg-zinc-950 px-3 py-1.5 text-sm font-semibold text-white outline-none transition hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:focus-visible:ring-offset-zinc-950"
           to="/"
         >
           Go to Gitslice
         </Link>
-        <Link
-          className="inline-flex min-h-9 items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-950"
-          reloadDocument
-          to="/login"
-        >
-          Sign in
-        </Link>
+        {isSignedIn ? (
+          <Link
+            className="inline-flex min-h-9 items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 outline-none transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-950"
+            to="/doc"
+          >
+            Browse docs
+          </Link>
+        ) : (
+          <Link
+            className="inline-flex min-h-9 items-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 outline-none transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-950"
+            reloadDocument
+            to="/login"
+          >
+            Sign in
+          </Link>
+        )}
       </div>
     </section>
   );

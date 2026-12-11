@@ -78,6 +78,50 @@ dialog::backdrop {
   }
 }
 
+@keyframes surface-popover-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes surface-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes surface-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes surface-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @keyframes surface-scrim-in {
   from {
     opacity: 0;
@@ -92,14 +136,43 @@ dialog::backdrop {
   animation: surface-popover-in 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+.surface-popover-enter[data-side="top"] {
+  transform-origin: bottom center;
+  animation-name: surface-popover-in-up;
+}
+
+.surface-drawer-enter[open] {
+  animation: surface-drawer-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.surface-modal-enter[open] {
+  animation: surface-modal-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.surface-drawer-enter[open]::backdrop,
+.surface-modal-enter[open]::backdrop {
+  animation: surface-scrim-in 160ms ease-out;
+}
+
+.surface-panel-reveal {
+  animation: surface-panel-in 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 .surface-scrim-enter {
   animation: surface-scrim-in 140ms ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .surface-popover-enter,
-  .surface-scrim-enter {
-    animation: none;
+  .surface-drawer-enter[open],
+  .surface-modal-enter[open],
+  .surface-drawer-enter[open]::backdrop,
+  .surface-modal-enter[open]::backdrop,
+  .surface-panel-reveal,
+  .surface-scrim-enter,
+  .animate-pulse,
+  .animate-spin {
+    animation: none !important;
   }
 }
 

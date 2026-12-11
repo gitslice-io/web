@@ -26,7 +26,7 @@ export function Breadcrumb({ items }: { items: Crumb[] }): JSX.Element {
               ) : null}
               {item.to && !isLast ? (
                 <Link
-                  className="-my-1.5 min-w-0 truncate break-all py-1.5 font-medium text-slate-600 dark:text-zinc-400 transition hover:text-zinc-950 dark:hover:text-zinc-50"
+                  className="-my-1.5 min-w-0 truncate py-1.5 font-medium text-slate-600 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
                   params={(item.to === "/" ? home.params : item.params) as never}
                   search={item.search as never}
                   title={item.title}
@@ -36,7 +36,8 @@ export function Breadcrumb({ items }: { items: Crumb[] }): JSX.Element {
                 </Link>
               ) : (
                 <span
-                  className="min-w-0 truncate break-all font-semibold text-zinc-950 dark:text-zinc-50"
+                  aria-current={isLast ? "page" : undefined}
+                  className="min-w-0 truncate font-semibold text-zinc-950 dark:text-zinc-50"
                   title={item.title}
                 >
                   {item.label}

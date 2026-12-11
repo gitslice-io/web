@@ -41,7 +41,7 @@ export function ModalDialog({
       aria-label={ariaLabel}
       aria-labelledby={ariaLabel ? undefined : titleId}
       className={cn(
-        "fixed inset-0 z-[60] m-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white p-0 text-zinc-950 shadow-2xl backdrop:bg-black/45 open:flex open:flex-col dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50",
+        "surface-modal-enter fixed inset-0 z-[60] m-auto max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] rounded-lg border border-slate-200 bg-white p-0 text-zinc-950 shadow-2xl backdrop:bg-black/45 open:flex open:flex-col dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-50",
         maxWidthClassName
       )}
       ref={dialogRef}

@@ -49,11 +49,7 @@ export function AppFooter() {
           <Link className={footerLinkClass} to="/changelog">
             Changelog
           </Link>
-          <Link
-            className={`inline-flex items-center gap-1.5 ${footerLinkClass}`}
-            to="/status"
-          >
-            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+          <Link className={footerLinkClass} to="/status">
             Status
           </Link>
           <Link className={footerLinkClass} to="/security">
