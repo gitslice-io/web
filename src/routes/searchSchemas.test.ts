@@ -81,6 +81,7 @@ describe("validateAccountSearch", () => {
     expect(validateAccountSearch({ tab: "runners" })).toEqual({ tab: "runners" });
     expect(validateAccountSearch({ tab: "groups" })).toEqual({ tab: "groups" });
     expect(validateAccountSearch({ tab: "people" })).toEqual({ tab: "people" });
+    expect(validateAccountSearch({ tab: "secrets" })).toEqual({ tab: "secrets" });
     expect(validateAccountSearch({ tab: "overview" })).toEqual({});
     expect(validateAccountSearch({ tab: "unknown" })).toEqual({});
     expect(validateAccountSearch({ tab: 1 })).toEqual({});

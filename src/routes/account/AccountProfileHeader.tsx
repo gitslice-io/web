@@ -1,9 +1,7 @@
-import { Link } from "@tanstack/react-router";
-
 import type { AccountProfile } from "../../api/types";
 import { AccountAvatar } from "../../components/AccountAvatar";
-import { Button, buttonClassName } from "../../components/ui/Button";
-import { canAdmin, kindLabel, type Membership } from "../../lib/accounts";
+import { Button } from "../../components/ui/Button";
+import { kindLabel, type Membership } from "../../lib/accounts";
 
 function article(role: string) {
   return /^[aeiou]/.test(role) ? "an" : "a";
@@ -30,56 +28,64 @@ export function AccountProfileHeader({
   onSwitchAccount(account: string): void;
   profile: AccountProfile | undefined;
 }) {
+  const showSwitch = Boolean(membership && membership.account !== activeAccount);
+  const showEdit = Boolean(canEditProfile && !editing);
+
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3">
-      <AccountAvatar
-        account={account}
-        kind={displayKind}
-        size="xl"
-        version={profile ? (profile.avatarVersion ?? "") : undefined}
-      />
-      {/* At least this wide, so the buttons wrap below it on a phone
-          instead of squeezing the name into a sliver. */}
-      <div className="min-w-[12rem] flex-1">
-        <h1 className="truncate text-xl font-semibold text-zinc-950 dark:text-zinc-50">
-          {profile?.displayName || account}
-        </h1>
-        <p className="text-sm text-slate-600 dark:text-zinc-400">
-          {profile?.displayName ? `@${account} · ` : ""}
-          {displayKind ? kindLabel(displayKind) : "Account"}
-          {membership?.role ? ` · you are ${article(membership.role)} ${membership.role}` : ""}
-        </p>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+      <div className="flex min-w-0 flex-1 items-center gap-3.5 sm:gap-4">
+        <AccountAvatar
+          account={account}
+          kind={displayKind}
+          size="xl"
+          version={profile ? (profile.avatarVersion ?? "") : undefined}
+        />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+            {profile?.displayName || account}
+          </h1>
+          <p className="truncate text-sm text-slate-600 dark:text-zinc-400">
+            {profile?.displayName ? `@${account} · ` : ""}
+            {displayKind ? kindLabel(displayKind) : "Account"}
+            {membership?.role ? ` · you are ${article(membership.role)} ${membership.role}` : ""}
+          </p>
+        </div>
       </div>
-      <div className="flex basis-full flex-wrap items-center gap-2 sm:basis-auto">
-        {canEditProfile && !editing ? (
-          <Button onClick={onEdit} size="md" variant="secondary">
-            Edit profile
-          </Button>
-        ) : null}
-        {membership && membership.account !== activeAccount ? (
-          <Button onClick={() => onSwitchAccount(membership.account)} size="md" variant="secondary">
-            Switch to {account}
-          </Button>
-        ) : null}
-        {canAdmin(membership) ? (
-          <Link
-            className={buttonClassName({ size: "md", variant: "secondary" })}
-            params={{ account }}
-            to="/accounts/$account/secrets"
-          >
-            Secrets
-          </Link>
-        ) : null}
-        {canAdmin(membership) ? (
-          <Link
-            className={buttonClassName({ size: "md", variant: "primary" })}
-            search={{ account }}
-            to="/slices/new"
-          >
-            New slice
-          </Link>
-        ) : null}
-      </div>
+
+      {showSwitch || showEdit ? (
+        <div className="flex shrink-0 items-center gap-2">
+          {showSwitch && membership ? (
+            <Button onClick={() => onSwitchAccount(membership.account)} size="sm" variant="secondary">
+              Switch to {account}
+            </Button>
+          ) : null}
+          {showEdit ? (
+            <Button
+              aria-label="Edit profile"
+              className="gap-1.5 px-2 py-1.5 sm:px-2.5 sm:py-1"
+              onClick={onEdit}
+              size="sm"
+              title="Edit profile"
+              variant="secondary"
+            >
+              <svg
+                aria-hidden="true"
+                className="size-3.5 shrink-0"
+                fill="none"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth="1.75"
+                viewBox="0 0 24 24"
+              >
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
+              <span className="hidden sm:inline">Edit profile</span>
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

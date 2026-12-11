@@ -543,6 +543,44 @@ describe("home, account, and organization route pages", () => {
     expect(within(people).queryByPlaceholderText("username")).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "New slice" })).not.toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Runners" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Secrets" })).not.toBeInTheDocument();
+  });
+
+  it("unifies Secrets into the account tab bar for admins and keeps New slice in Overview", async () => {
+    selectionMock.current = {
+      ...selectionMock.current,
+      accounts: ["nic", "gitslice"],
+      activeAccount: "gitslice",
+      memberships: [...selectionMock.current.memberships, { account: "gitslice", kind: "organization", role: "owner" }]
+    };
+    routerMock.params = { account: "gitslice" };
+    const api = makeSlicePagesApi();
+    api.listSlices = vi.fn().mockResolvedValue({
+      slices: [
+        { id: "home", ref: { account: "gitslice", slice: "home" }, definition: { includedPaths: ["/gitslice"], visibility: "private" } },
+        { id: "web", ref: { account: "gitslice", slice: "web" }, definition: { includedPaths: ["/gitslice/web"], visibility: "public" } }
+      ],
+      accountKind: "organization"
+    });
+    api.listSecrets = vi.fn().mockResolvedValue({ secrets: [] });
+    apiMock.current = api;
+    renderSliceRoute(<AccountPage />);
+
+    expect(await screen.findByText("web")).toBeInTheDocument();
+    // Breadcrumb is omitted because the top bar and account header already show the active account.
+    expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "New slice" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Secrets" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Secrets" }));
+    expect(routerMock.navigate).toHaveBeenCalledWith({
+      params: { account: "gitslice" },
+      replace: true,
+      search: { tab: "secrets" },
+      to: "/accounts/$account"
+    });
+    expect(await screen.findByRole("heading", { name: "Secrets" })).toBeInTheDocument();
+    expect(api.listSecrets).toHaveBeenCalledWith({ account: "gitslice" });
   });
 
   it("lets an account owner create groups, manage members, and delete a group", async () => {

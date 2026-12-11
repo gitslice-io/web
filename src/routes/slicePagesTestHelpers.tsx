@@ -106,6 +106,7 @@ export type SlicePagesApiMock = Record<
   | "listSlices"
   | "listSharedSlices"
   | "listSliceMembers"
+  | "listSecrets"
   | "listSliceSecrets"
   | "getSliceGitMirror"
   | "pushSliceGitMirror"
@@ -167,6 +168,7 @@ export function makeSlicePagesApi(): SlicePagesApiMock {
     listSlices: vi.fn().mockResolvedValue({ slices: [slice], nextCursor: "" }),
     listSharedSlices: vi.fn().mockResolvedValue({ slices: [] }),
     listSliceMembers: vi.fn().mockResolvedValue({ members: [], groupMembers: [] }),
+    listSecrets: vi.fn().mockResolvedValue({ secrets: [] }),
     listSliceSecrets: vi.fn().mockResolvedValue({ secrets: [] }),
     getSliceGitMirror: vi.fn().mockRejectedValue(new RpcError(404, { code: "not_found" })),
     pushSliceGitMirror: vi.fn().mockResolvedValue({}),

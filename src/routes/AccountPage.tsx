@@ -7,7 +7,7 @@ import type { ListSlicesResponse } from "../api/types";
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { rememberAvatarVersion } from "../components/AccountAvatar";
-import { Breadcrumb } from "../components/Breadcrumb";
+import { AccountSecretsPanel } from "../components/secrets/AccountSecretsPanel";
 import { AccountRunnerPanel } from "../components/slices/AccountRunnerPanel";
 import { AccountGroups } from "../components/slices/AccountGroups";
 import { AccountPeople } from "../components/slices/AccountPeople";
@@ -22,7 +22,7 @@ import {
   getErrorMessage
 } from "../components/slices/SlicePageParts";
 import { Timestamp } from "../components/Timestamp";
-import { Button } from "../components/ui/Button";
+import { Button, buttonClassName } from "../components/ui/Button";
 import { InfoPopover } from "../components/ui/InfoPopover";
 import { canAdmin, membershipFor } from "../lib/accounts";
 import { safeDetailsUrl } from "../lib/checkStatus";
@@ -117,6 +117,9 @@ export function AccountPage() {
     if (kind === "organization") {
       tabs.push({ id: "people", label: "People" });
     }
+    if (canAdmin(membership)) {
+      tabs.push({ id: "secrets", label: "Secrets" });
+    }
   }
   const hasTabs = tabs.length > 1;
   const requestedTab: AccountTab =
@@ -168,12 +171,17 @@ export function AccountPage() {
   const overviewContent = (
     <>
       {homeSlice ? (
-        <MonorepoCard account={account} className={hasTabs ? "" : "mt-8"} homeSlice={homeSlice} />
+        <MonorepoCard account={account} className={hasTabs ? "" : "mt-5"} homeSlice={homeSlice} />
       ) : null}
 
-      <div className={`mb-3 ${homeSlice || !hasTabs ? "mt-8" : ""} flex items-center justify-between gap-3`}>
+      <div className={`mb-3 ${homeSlice || !hasTabs ? "mt-5" : ""} flex flex-wrap items-center justify-between gap-2.5`}>
         <div className="flex min-w-0 items-center gap-1.5">
           <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">Slices</h2>
+          {!slicesQuery.isPending && viewSlices.length > 0 && !slicesQuery.hasNextPage ? (
+            <span className="rounded-full bg-slate-100 px-1.5 py-px text-[11px] font-medium tabular-nums text-slate-600 dark:bg-zinc-800 dark:text-zinc-400">
+              {viewSlices.length}
+            </span>
+          ) : null}
           <InfoPopover docSection="concepts" label="About Slices">
             {membership ? (
               <>
@@ -186,26 +194,37 @@ export function AccountPage() {
             )}
           </InfoPopover>
         </div>
-        <label className="flex shrink-0 items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400">
-          Sort
-          <Select
-            align="right"
-            size="sm"
-            onChange={(event) => {
-              if (isSliceSort(event.target.value)) {
-                setSort(event.target.value);
-                saveSliceSort(event.target.value);
-              }
-            }}
-            value={sort}
-          >
-            {sliceSorts.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </Select>
-        </label>
+        <div className="flex shrink-0 items-center gap-2">
+          <label className="flex shrink-0 items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400">
+            <span className="sr-only sm:not-sr-only">Sort</span>
+            <Select
+              align="right"
+              size="sm"
+              onChange={(event) => {
+                if (isSliceSort(event.target.value)) {
+                  setSort(event.target.value);
+                  saveSliceSort(event.target.value);
+                }
+              }}
+              value={sort}
+            >
+              {sliceSorts.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </label>
+          {canAdmin(membership) ? (
+            <Link
+              className={buttonClassName({ size: "sm", variant: "primary" })}
+              search={{ account }}
+              to="/slices/new"
+            >
+              New slice
+            </Link>
+          ) : null}
+        </div>
       </div>
       {slicesQuery.isPending ? (
         <SliceLoadingBlock />
@@ -232,30 +251,49 @@ export function AccountPage() {
             const when = sort === "active" ? slice.lastActivityAt || slice.createdAt : sort === "newest" ? slice.createdAt : "";
             const body = (
               <>
-                <span className="min-w-0">
+                <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <span className="truncate font-medium text-zinc-950 dark:text-zinc-50">{name}</span>
                   </span>
-                  {paths.length > 0 ? (
-                    <span className="block truncate font-mono text-xs text-slate-500 dark:text-zinc-400">
-                      {formatPathPreview(paths)}
-                    </span>
-                  ) : null}
-                  {when ? (
-                    <span className="block text-xs text-slate-500 dark:text-zinc-400">
-                      {sort === "active" ? "Active " : "Created "}
-                      <Timestamp relative value={when} />
+                  {paths.length > 0 || when ? (
+                    <span className="mt-0.5 flex flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2">
+                      {paths.length > 0 ? (
+                        <span className="truncate font-mono text-xs text-slate-500 dark:text-zinc-400">
+                          {formatPathPreview(paths)}
+                        </span>
+                      ) : null}
+                      {paths.length > 0 && when ? (
+                        <span aria-hidden="true" className="hidden text-xs text-slate-300 dark:text-zinc-700 sm:inline">
+                          ·
+                        </span>
+                      ) : null}
+                      {when ? (
+                        <span className="shrink-0 text-xs text-slate-500 dark:text-zinc-400">
+                          {sort === "active" ? "Active " : "Created "}
+                          <Timestamp relative value={when} />
+                        </span>
+                      ) : null}
                     </span>
                   ) : null}
                 </span>
-                <VisibilityBadge visibility={slice.definition?.visibility} />
+                <span className="flex shrink-0 items-center gap-2">
+                  <VisibilityBadge visibility={slice.definition?.visibility} />
+                  {routeParams ? (
+                    <span
+                      aria-hidden="true"
+                      className="text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500 dark:text-zinc-700 dark:group-hover:text-zinc-400"
+                    >
+                      ›
+                    </span>
+                  ) : null}
+                </span>
               </>
             );
             return (
               <li key={slice.id ?? name}>
                 {routeParams ? (
                   <Link
-                    className="flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-zinc-950"
+                    className="group flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-zinc-950"
                     params={routeParams}
                     to="/slices/$account/$slice"
                   >
@@ -293,9 +331,8 @@ export function AccountPage() {
 
   return (
     <section className="mx-auto w-full max-w-[100rem]">
-      <Breadcrumb items={[{ label: "Home", to: "/" }, { label: `@${account}` }]} />
       {notFound ? (
-        <div className="mt-4">
+        <div className="mt-2">
           <SliceNotice title="No such account">There is no account named {account}.</SliceNotice>
         </div>
       ) : (
@@ -320,7 +357,7 @@ export function AccountPage() {
               profile={profile}
             />
           ) : profile && (profile.description || safeDetailsUrl(profile.website)) ? (
-            <div className="mt-4 max-w-3xl space-y-1 text-sm leading-6 text-slate-700 dark:text-zinc-300">
+            <div className="mt-3 max-w-3xl space-y-1 text-sm leading-6 text-slate-700 dark:text-zinc-300">
               {profile.description ? <p className="whitespace-pre-line">{profile.description}</p> : null}
               {(() => {
                 const safeWebsite = safeDetailsUrl(profile.website);
@@ -345,7 +382,7 @@ export function AccountPage() {
             <>
               <div
                 aria-label="Account sections"
-                className="mt-6 flex flex-nowrap gap-1 overflow-x-auto border-b border-slate-200 dark:border-zinc-800"
+                className="mt-4 flex flex-nowrap gap-1 overflow-x-auto border-b border-slate-200 dark:border-zinc-800"
                 role="tablist"
               >
                 {tabs.map((tab, index) => {
@@ -353,7 +390,7 @@ export function AccountPage() {
                   return (
                     <button
                       aria-selected={selected}
-                      className="relative flex-none cursor-pointer px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-zinc-950 aria-selected:text-zinc-950 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-transparent aria-selected:after:border-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50 dark:focus-visible:outline-zinc-100 dark:aria-selected:text-zinc-50 dark:aria-selected:after:border-zinc-50"
+                      className="relative flex-none cursor-pointer px-3 py-2 text-sm font-medium text-slate-600 transition hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-zinc-950 aria-selected:text-zinc-950 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-transparent aria-selected:after:border-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50 dark:focus-visible:outline-zinc-100 dark:aria-selected:text-zinc-50 dark:aria-selected:after:border-zinc-50"
                       id={`account-tab-${tab.id}`}
                       key={tab.id}
                       onClick={() => selectTab(tab.id)}
@@ -373,7 +410,7 @@ export function AccountPage() {
 
               <div
                 aria-labelledby={`account-tab-${resolvedTab}`}
-                className="mt-6"
+                className="mt-4"
                 role="tabpanel"
               >
                 {resolvedTab === "overview" ? overviewContent : null}
@@ -396,6 +433,9 @@ export function AccountPage() {
                 ) : null}
                 {resolvedTab === "people" && membership && kind === "organization" ? (
                   <AccountPeople account={account} className="" key={account} membership={membership} />
+                ) : null}
+                {resolvedTab === "secrets" && canAdmin(membership) ? (
+                  <AccountSecretsPanel account={account} key={account} />
                 ) : null}
               </div>
             </>

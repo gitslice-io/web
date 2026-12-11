@@ -159,7 +159,7 @@ export function validateSliceIssuesSearch(search: Record<string, unknown>): Slic
   };
 }
 
-export type AccountTab = "overview" | "agents" | "runners" | "groups" | "people";
+export type AccountTab = "overview" | "agents" | "runners" | "groups" | "people" | "secrets";
 
 export interface AccountSearch {
   // The active tab on an account page; overview is the default and stays out of the address.
@@ -168,7 +168,7 @@ export interface AccountSearch {
 
 export function validateAccountSearch(search: Record<string, unknown>): AccountSearch {
   const raw = text(search.tab);
-  if (raw === "agents" || raw === "runners" || raw === "groups" || raw === "people") {
+  if (raw === "agents" || raw === "runners" || raw === "groups" || raw === "people" || raw === "secrets") {
     return { tab: raw };
   }
   return {};
