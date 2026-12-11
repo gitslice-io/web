@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
 import type { Issue } from "../api/types";
 import { useApi } from "../api/useApi";
@@ -64,6 +64,8 @@ export function SliceIssuesPage() {
   const status: IssueStatusFilter = search.status ?? "open";
   const selectedLabel = search.label ?? "";
   const searchText = search.q ?? "";
+  const [debouncedSearchText, setDebouncedSearchText] = useState(searchText);
+  const seenLabelsRef = useRef<Set<string>>(new Set());
   const [composerOpen, setComposerOpen] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newBody, setNewBody] = useState("");
@@ -72,13 +74,25 @@ export function SliceIssuesPage() {
   const [formError, setFormError] = useState("");
 
   useEffect(() => {
+    seenLabelsRef.current = new Set();
+    setDebouncedSearchText(searchText);
     setComposerOpen(false);
     setNewTitle("");
     setNewBody("");
     setNewLabels("");
     setNewAssignees("");
     setFormError("");
+    // Reset only when switching slices.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [account, slice]);
+
+  useEffect(() => {
+    if (searchText === debouncedSearchText) {
+      return;
+    }
+    const timer = window.setTimeout(() => setDebouncedSearchText(searchText), 250);
+    return () => window.clearTimeout(timer);
+  }, [searchText, debouncedSearchText]);
 
   // Filter choices live in the URL so navigating into an issue and back returns
   // to the same status/label/search view. Status and label changes push a
@@ -117,7 +131,7 @@ export function SliceIssuesPage() {
     ...issuesListQuery(api, sliceRef, {
       status,
       label: selectedLabel,
-      query: searchText.trim()
+      query: debouncedSearchText.trim()
     }),
     enabled: Boolean(isLoaded && account && slice),
     placeholderData: (previousData, previousQuery) =>
@@ -170,7 +184,7 @@ export function SliceIssuesPage() {
   const openCount = issuesQ.data?.openCount ?? 0;
   const closedCount = issuesQ.data?.closedCount ?? 0;
   const allLabels = useMemo(() => {
-    const set = new Set<string>();
+    const set = seenLabelsRef.current;
     for (const iss of issues) {
       for (const l of iss.labels ?? []) {
         if (l) set.add(l);

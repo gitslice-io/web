@@ -170,6 +170,7 @@ export function FileVersionDrawer({
         ) : (
           <SourceCodeViewer
             code={decodeBase64File(data)}
+            hidePath
             path={path}
             repo={
               slice?.account && slice.slice

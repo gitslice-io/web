@@ -82,7 +82,7 @@ export function ReleaseComposerForm({
         </div>
         <textarea
           aria-label="Release notes"
-          className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-zinc-950 outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:focus:ring-zinc-800"
+          className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm text-zinc-950 outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:focus:ring-zinc-800"
           onChange={(e) => setBody(e.target.value)}
           placeholder="Write release notes (Markdown supported)..."
           rows={5}
@@ -92,7 +92,7 @@ export function ReleaseComposerForm({
           <label className="inline-flex cursor-pointer items-center gap-1.5">
             <input
               checked={prerelease}
-              className="accent-zinc-950"
+              className="accent-zinc-950 dark:accent-zinc-100"
               onChange={(e) => setPrerelease(e.target.checked)}
               type="checkbox"
             />
@@ -101,7 +101,7 @@ export function ReleaseComposerForm({
           <label className="inline-flex cursor-pointer items-center gap-1.5">
             <input
               checked={draft}
-              className="accent-zinc-950"
+              className="accent-zinc-950 dark:accent-zinc-100"
               onChange={(e) => setDraft(e.target.checked)}
               type="checkbox"
             />

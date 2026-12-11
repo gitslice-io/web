@@ -65,7 +65,7 @@ export function SliceDirectoryTable({
     return (
       <div className="p-6 sm:p-8">
         <p className="text-sm font-medium text-zinc-950 dark:text-zinc-50">
-          This slice-projected directory is empty.
+          This folder is empty.
         </p>
         <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">
           Add your first file directly here or check out this slice with the CLI.
@@ -120,7 +120,9 @@ export function SliceDirectoryTable({
               <th className="hidden px-4 py-3 md:table-cell">Size</th>
               <th className="hidden px-4 py-3 md:table-cell">Content hash</th>
               {showActions ? (
-                <th className="px-4 py-3 text-right sm:px-5">Actions</th>
+                <th className="w-12 px-4 py-3 text-right sm:px-5">
+                  <span className="sr-only">Actions</span>
+                </th>
               ) : null}
             </tr>
           </thead>
@@ -173,7 +175,7 @@ export function SliceDirectoryTable({
                   </>
                 )}
                 {showActions ? (
-                  <td className={compact ? "px-3 py-2 text-right" : "min-w-40 px-4 py-3 text-right sm:min-w-48 sm:px-5"}>
+                  <td className={compact ? "px-3 py-2 text-right" : isRenaming ? "min-w-44 px-4 py-3 text-right sm:min-w-52 sm:px-5" : "w-12 px-4 py-3 text-right sm:px-5"}>
                     {isRenaming && canModifyEntryPath ? (
                       <InlineRenameForm
                         directoryPath={parentRepositoryPath(path)}

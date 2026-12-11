@@ -159,6 +159,15 @@ export function validateSliceIssuesSearch(search: Record<string, unknown>): Slic
   };
 }
 
+export interface SliceReleasesSearch {
+  // The active sub-view on the Releases page; releases is the default and stays out of the address.
+  view?: "tags";
+}
+
+export function validateSliceReleasesSearch(search: Record<string, unknown>): SliceReleasesSearch {
+  return text(search.view)?.toLowerCase() === "tags" ? { view: "tags" } : {};
+}
+
 export type AccountTab = "overview" | "agents" | "runners" | "groups" | "people" | "secrets";
 
 export interface AccountSearch {

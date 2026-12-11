@@ -289,7 +289,7 @@ export function DiffViewer({
               isRefreshing && "opacity-65"
             )}
           >
-            <aside className="hidden lg:sticky lg:top-20 lg:block lg:self-start">
+            <aside className="hidden lg:sticky lg:top-[calc(var(--page-header-height,3.25rem)+0.75rem)] lg:block lg:self-start">
               <ChangedFilesTree
                 activeId={activeId}
                 files={files}

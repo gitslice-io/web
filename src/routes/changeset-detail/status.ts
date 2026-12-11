@@ -57,4 +57,4 @@ export function errorMessage(error: unknown) {
 }
 
 export const dangerButtonClass =
-  "self-end rounded-md border border-rose-300 bg-white px-4 py-2.5 text-sm font-medium text-rose-700 transition hover:border-rose-500 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60";
+  "self-end rounded-md border border-rose-300 dark:border-rose-900/60 bg-white dark:bg-zinc-900 px-4 py-2.5 text-sm font-medium text-rose-700 dark:text-rose-300 transition hover:border-rose-500 hover:bg-rose-50 dark:hover:border-rose-700 dark:hover:bg-rose-950/40 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60";

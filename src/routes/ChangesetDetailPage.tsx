@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import type { CodeIntelLocation } from "../api/types";
@@ -251,6 +251,18 @@ export function ChangesetDetailPage() {
             />
           }
         />
+        {!detailsOpen && sliceSearch ? (
+          <div className="mb-2 flex items-center lg:hidden">
+            <Link
+              className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
+              search={{ slice: sliceSearch }}
+              to="/changesets"
+            >
+              <span aria-hidden="true">←</span>
+              <span>{sliceSearch} changesets</span>
+            </Link>
+          </div>
+        ) : null}
 
         <HeaderCard
           abandonReason={actions.abandonReason}

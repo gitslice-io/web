@@ -154,7 +154,10 @@ export function HeaderCard({
               </h1>
               {canEditInfo ? (
                 <Button
-                  className="shrink-0 bg-transparent text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-zinc-700 hover:bg-transparent hover:text-zinc-950 dark:hover:text-zinc-50 max-lg:hidden"
+                  className={cn(
+                    "shrink-0 bg-transparent text-slate-600 dark:text-zinc-400 hover:border-slate-300 dark:hover:border-zinc-700 hover:bg-transparent hover:text-zinc-950 dark:hover:text-zinc-50",
+                    !showDetails && "max-lg:hidden"
+                  )}
                   onClick={() => {
                     setLocalDetails(true);
                     setEditing(true);
@@ -340,7 +343,7 @@ export function HeaderCard({
         </div>
 
         {changeset.submitBlockedReason ? (
-          <div className={cn("mt-2.5 rounded-md border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 md:mt-3 md:text-sm", folded)}>
+          <div className="mt-2.5 rounded-md border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 md:mt-3 md:text-sm">
             {displaySubmitBlockedReason(changeset.submitBlockedReason)}
           </div>
         ) : null}

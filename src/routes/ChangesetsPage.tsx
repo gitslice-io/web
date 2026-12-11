@@ -14,6 +14,7 @@ import {
 } from "../components/slices/SlicePageParts";
 import { Button } from "../components/ui/Button";
 import { cn } from "../lib/cn";
+import { useSlicePermissions } from "../lib/permissions";
 import { sliceBreadcrumbItems } from "../lib/sliceRoutes";
 import { changesetsListQuery } from "../queries/changesets";
 import { useSelection } from "../state/selection";
@@ -44,6 +45,7 @@ export function ChangesetsPage() {
   // when absent) and the typed text.
   const search = useSearch({ from: "/publicApp/changesets" });
   const sliceRef = parseSliceSearch(search.slice);
+  const slicePermissions = useSlicePermissions(sliceRef ?? undefined);
   const account = sliceRef?.account ?? "";
   const slice = sliceRef?.slice ?? "";
   // Which changesets to list lives in the URL, so a view can be shared.
@@ -189,7 +191,7 @@ export function ChangesetsPage() {
         <SliceNavBar
           account={account}
           active="changesets"
-          showSettings={canManage}
+          showSettings={slicePermissions.canAdmin}
           slice={slice}
         />
       ) : null}

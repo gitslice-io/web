@@ -198,7 +198,7 @@ function FileRow({
       className={cn(
         "grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2 py-1 text-left transition",
         active
-          ? "bg-slate-900 text-white"
+          ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950"
           : "text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-950 hover:text-zinc-950 dark:hover:text-zinc-50"
       )}
       onClick={() => onSelect(file.id)}
@@ -220,28 +220,28 @@ function FileRow({
       <span
         className={cn(
           "flex shrink-0 gap-1 text-[11px]",
-          active ? "text-slate-200" : "text-slate-500 dark:text-zinc-400"
+          active ? "text-slate-200 dark:text-zinc-700" : "text-slate-500 dark:text-zinc-400"
         )}
       >
         {viewed ? (
-          <span aria-label="viewed" className={active ? "text-emerald-200" : "text-emerald-700 dark:text-emerald-300"} role="img">
+          <span aria-label="viewed" className={active ? "text-emerald-200 dark:text-emerald-700" : "text-emerald-700 dark:text-emerald-300"} role="img">
             ✓
           </span>
         ) : null}
         {unloaded ? (
           <span
             aria-label="Diff not loaded yet"
-            className={active ? "text-slate-300" : "text-slate-400 dark:text-zinc-500"}
+            className={active ? "text-slate-300 dark:text-zinc-600" : "text-slate-400 dark:text-zinc-500"}
             title="Diff loads on scroll or click"
           >
             …
           </span>
         ) : (
           <>
-            <span className={active ? "text-emerald-200" : "text-emerald-700 dark:text-emerald-300"}>
+            <span className={active ? "text-emerald-200 dark:text-emerald-700" : "text-emerald-700 dark:text-emerald-300"}>
               +{file.additions}
             </span>
-            <span className={active ? "text-rose-200" : "text-rose-700 dark:text-rose-300"}>
+            <span className={active ? "text-rose-200 dark:text-rose-700" : "text-rose-700 dark:text-rose-300"}>
               -{file.deletions}
             </span>
           </>
@@ -353,7 +353,7 @@ function statusGlyphClass(kind: FileChangeKind) {
     case "deleted":
       return "bg-rose-100 dark:bg-rose-950/45 text-rose-800 dark:text-rose-200";
     case "renamed":
-      return "bg-violet-100 text-violet-800";
+      return "bg-violet-100 dark:bg-violet-950/45 text-violet-800 dark:text-violet-200";
     case "modified":
       return "bg-amber-100 dark:bg-amber-950/45 text-amber-900 dark:text-amber-200";
     case "pending":

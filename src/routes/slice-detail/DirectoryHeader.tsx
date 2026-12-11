@@ -11,6 +11,8 @@ import {
 } from "../../components/source/SliceEditing";
 import { ActionMenu, type ActionMenuItem } from "../../components/source/ActionMenu";
 import { canCreateInPath, canModifyPath } from "../../components/source/sourceUtils";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { Button, buttonClassName } from "../../components/ui/Button";
 import { shortHash } from "../../lib/objectId";
 import { cn } from "../../lib/cn";
 import { useMobileDetailsClass } from "../../components/MobileDetails";
@@ -55,6 +57,7 @@ export function DirectoryHeader({
   children
 }: DirectoryHeaderProps) {
   const [mode, setMode] = useState<DirectoryActionMode>("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const copyMove = useCopyMove();
   const foldedOnPhone = useMobileDetailsClass();
   const targetCreateDir = createDirectory ?? selectedPath;
@@ -69,6 +72,7 @@ export function DirectoryHeader({
 
   useEffect(() => {
     setMode("");
+    setConfirmDelete(false);
   }, [selectedPath, targetCreateDir]);
 
   function stageRename(name: string) {
@@ -91,48 +95,73 @@ export function DirectoryHeader({
     setMode("");
   }
 
-  const menuItems: ActionMenuItem[] = [
-    ...(canCreate
-      ? [
-          { label: "New file", onSelect: () => setMode("new-file") },
-          { label: "New folder", onSelect: () => setMode("new-folder") }
-        ]
-      : []),
-    ...(canRename
-      ? [
-          {
-            label: "Rename",
-            disabled: !canModifySelectedPath,
-            onSelect: () => setMode("rename"),
-            title: modifyDisabledTitle
-          },
-          ...copyMoveMenuItems(
-            copyMove,
-            { path: selectedPath, isDirectory: true },
-            {
-              canModifySource: canModifySelectedPath,
-              disabledTitle: TOP_LEVEL_SLICE_FOLDER_TITLE
-            }
-          ),
-          {
-            label: "Delete",
-            disabled: !canModifySelectedPath,
-            onSelect: () => onStageEdit?.({ kind: "delete", path: selectedPath }),
-            title: modifyDisabledTitle,
-            tone: "danger" as const
-          }
-        ]
-      : [])
-  ];
+  const hasEditActions = canCreate || canRename;
+  const menuItems: ActionMenuItem[] = hasEditActions
+    ? [
+        ...(readerUrl
+          ? [
+              {
+                label: "Reader",
+                onSelect: () => {
+                  if (onOpenReader) {
+                    onOpenReader();
+                  } else if (typeof window !== "undefined") {
+                    window.location.assign(readerUrl);
+                  }
+                },
+                phoneOnly: true
+              }
+            ]
+          : []),
+        ...(onOpenPolicy ? [{ label: "Folder policy", onSelect: onOpenPolicy, phoneOnly: true }] : []),
+        ...(onOpenHistory ? [{ label: "History", onSelect: onOpenHistory, phoneOnly: true }] : []),
+        ...(canCreate
+          ? [
+              { label: "New file", onSelect: () => setMode("new-file") },
+              { label: "New folder", onSelect: () => setMode("new-folder") }
+            ]
+          : []),
+        ...(canRename
+          ? [
+              {
+                label: "Rename",
+                disabled: !canModifySelectedPath,
+                onSelect: () => setMode("rename"),
+                title: modifyDisabledTitle
+              },
+              ...copyMoveMenuItems(
+                copyMove,
+                { path: selectedPath, isDirectory: true },
+                {
+                  canModifySource: canModifySelectedPath,
+                  disabledTitle: TOP_LEVEL_SLICE_FOLDER_TITLE
+                }
+              ),
+              {
+                label: "Delete",
+                disabled: !canModifySelectedPath,
+                onSelect: () => setConfirmDelete(true),
+                title: modifyDisabledTitle,
+                tone: "danger" as const
+              }
+            ]
+          : [])
+      ]
+    : [];
 
   const ownMenu =
     menuItems.length > 0 ? (
       <ActionMenu items={menuItems} label="Directory actions" />
     ) : null;
   const rightActions = actions !== undefined ? actions : ownMenu;
+  const hideActionOnPhone = hasEditActions && actions === undefined ? "max-sm:hidden" : "";
   const readerButton = readerUrl ? (
     <a
-      className="rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-zinc-300 transition hover:bg-slate-50 dark:hover:bg-zinc-950 active:scale-[0.98]"
+      className={buttonClassName({
+        className: cn("py-1.5 font-semibold", hideActionOnPhone),
+        size: "sm",
+        variant: "secondary"
+      })}
       href={readerUrl}
       onClick={(event) => {
         if (
@@ -155,23 +184,25 @@ export function DirectoryHeader({
     </a>
   ) : null;
   const policyButton = onOpenPolicy ? (
-    <button
-      className="rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-zinc-300 transition hover:bg-slate-50 dark:hover:bg-zinc-950 active:scale-[0.98]"
+    <Button
+      className={cn("py-1.5 font-semibold", hideActionOnPhone)}
       onClick={onOpenPolicy}
+      size="sm"
       title="Owners, checks, automations, and secrets for this folder"
-      type="button"
+      variant="secondary"
     >
       Policy
-    </button>
+    </Button>
   ) : null;
   const historyButton = onOpenHistory ? (
-    <button
-      className="rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-zinc-300 transition hover:bg-slate-50 dark:hover:bg-zinc-950 active:scale-[0.98]"
+    <Button
+      className={cn("py-1.5 font-semibold", hideActionOnPhone)}
       onClick={onOpenHistory}
-      type="button"
+      size="sm"
+      variant="secondary"
     >
       History
-    </button>
+    </Button>
   ) : null;
   const Heading = headingAs;
 
@@ -203,6 +234,24 @@ export function DirectoryHeader({
           </div>
         ) : null}
       </div>
+      <ConfirmDialog
+        confirmLabel="Stage delete"
+        message={
+          <>
+            This stages deletion of the folder{" "}
+            <code className="font-mono text-xs">{selectedPath}</code> and its contents into your
+            draft changeset. Nothing changes on main until you submit.
+          </>
+        }
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          onStageEdit?.({ kind: "delete", path: selectedPath });
+          setConfirmDelete(false);
+        }}
+        open={confirmDelete}
+        title={`Delete ${selectedPath}?`}
+        tone="danger"
+      />
       {children}
       {actions === undefined && mode === "rename" && canModifySelectedPath ? (
         <div className="mt-3">

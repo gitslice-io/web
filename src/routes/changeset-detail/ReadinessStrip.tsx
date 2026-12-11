@@ -193,108 +193,123 @@ export function ReadinessStrip({
     return null;
   }
 
+  const hasExpandableDetails = showApprovals || showChecks;
+  const summaryBadges = (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+      {hasExpandableDetails ? (
+        <svg
+          aria-hidden="true"
+          className="readiness-chevron h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-zinc-500"
+          fill="none"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth="2.2"
+          viewBox="0 0 16 16"
+        >
+          <path d="m6 4 4 4-4 4" />
+        </svg>
+      ) : null}
+
+      {showApprovals ? (
+        <span
+          className={cn(
+            "inline-flex items-center gap-1.5 font-medium",
+            approvalSummary.badgeTone === "met" || approvalSummary.badgeTone === "approved"
+              ? "text-emerald-700 dark:text-emerald-300"
+              : approvalSummary.badgeTone === "needed"
+                ? "text-amber-800 dark:text-amber-200"
+                : "text-slate-600 dark:text-zinc-400"
+          )}
+        >
+          <StatusGlyph
+            tone={
+              approvalSummary.badgeTone === "met" || approvalSummary.badgeTone === "approved"
+                ? "passed"
+                : approvalSummary.badgeTone === "needed"
+                  ? "needed"
+                  : "muted"
+            }
+          />
+          <span>{approvalSummary.badgeLabel}</span>
+        </span>
+      ) : null}
+
+      {showApprovals && checksSummary ? (
+        <span aria-hidden="true" className="text-slate-400 dark:text-zinc-600">
+          ·
+        </span>
+      ) : null}
+
+      {checksSummary ? (
+        <span
+          className={cn(
+            "inline-flex items-center gap-1.5 font-medium",
+            checksSummary.tone === "passed" && "text-emerald-700 dark:text-emerald-300",
+            checksSummary.tone === "running" && "text-amber-800 dark:text-amber-200",
+            checksSummary.tone === "failed" && "text-rose-700 dark:text-rose-300",
+            checksSummary.tone === "muted" && "text-slate-500 dark:text-zinc-400"
+          )}
+        >
+          <StatusGlyph
+            live={checksSummary.live}
+            tone={checksSummary.tone === "running" ? "needed" : checksSummary.tone}
+          />
+          <span>{checksSummary.label}</span>
+        </span>
+      ) : null}
+
+      {!terminal && changesRequestedCount > 0 ? (
+        <>
+          {(showApprovals || checksSummary) ? (
+            <span aria-hidden="true" className="text-slate-400 dark:text-zinc-600">
+              ·
+            </span>
+          ) : null}
+          <span className="inline-flex items-center gap-1 font-medium text-rose-700 dark:text-rose-300">
+            <StatusGlyph tone="failed" />
+            <span>
+              {changesRequestedCount === 1
+                ? "Changes requested"
+                : `${changesRequestedCount} requested changes`}
+            </span>
+          </span>
+        </>
+      ) : null}
+
+      {!terminal && unresolvedThreadCount > 0 ? (
+        <>
+          {(showApprovals || checksSummary || changesRequestedCount > 0) ? (
+            <span aria-hidden="true" className="text-slate-400 dark:text-zinc-600">
+              ·
+            </span>
+          ) : null}
+          <span className="inline-flex items-center gap-1 font-medium text-amber-800 dark:text-amber-200">
+            <span>
+              {unresolvedThreadCount} unresolved{" "}
+              {unresolvedThreadCount === 1 ? "thread" : "threads"}
+            </span>
+          </span>
+        </>
+      ) : null}
+    </div>
+  );
+
+  if (!hasExpandableDetails) {
+    return (
+      <div className="border-t border-slate-100 px-3 py-2 text-xs dark:border-zinc-800 md:px-5">
+        {summaryBadges}
+      </div>
+    );
+  }
+
   return (
     <details
       className="readiness-details border-t border-slate-100 dark:border-zinc-800"
       open={ciApprovalPending || undefined}
     >
       <summary className="flex cursor-pointer select-none items-center justify-between gap-2 px-3 py-2 text-xs transition hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 md:px-5">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-          <svg
-            aria-hidden="true"
-            className="readiness-chevron h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-zinc-500"
-            fill="none"
-            stroke="currentColor"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth="2.2"
-            viewBox="0 0 16 16"
-          >
-            <path d="m6 4 4 4-4 4" />
-          </svg>
-
-          {showApprovals ? (
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5 font-medium",
-                approvalSummary.badgeTone === "met" || approvalSummary.badgeTone === "approved"
-                  ? "text-emerald-700 dark:text-emerald-300"
-                  : approvalSummary.badgeTone === "needed"
-                    ? "text-amber-800 dark:text-amber-200"
-                    : "text-slate-600 dark:text-zinc-400"
-              )}
-            >
-              <StatusGlyph
-                tone={
-                  approvalSummary.badgeTone === "met" || approvalSummary.badgeTone === "approved"
-                    ? "passed"
-                    : approvalSummary.badgeTone === "needed"
-                      ? "needed"
-                      : "muted"
-                }
-              />
-              <span>{approvalSummary.badgeLabel}</span>
-            </span>
-          ) : null}
-
-          {showApprovals && checksSummary ? (
-            <span aria-hidden="true" className="text-slate-400 dark:text-zinc-600">
-              ·
-            </span>
-          ) : null}
-
-          {checksSummary ? (
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5 font-medium",
-                checksSummary.tone === "passed" && "text-emerald-700 dark:text-emerald-300",
-                checksSummary.tone === "running" && "text-amber-800 dark:text-amber-200",
-                checksSummary.tone === "failed" && "text-rose-700 dark:text-rose-300",
-                checksSummary.tone === "muted" && "text-slate-500 dark:text-zinc-400"
-              )}
-            >
-              <StatusGlyph
-                live={checksSummary.live}
-                tone={checksSummary.tone === "running" ? "needed" : checksSummary.tone}
-              />
-              <span>{checksSummary.label}</span>
-            </span>
-          ) : null}
-
-          {!terminal && changesRequestedCount > 0 ? (
-            <>
-              {(showApprovals || checksSummary) ? (
-                <span aria-hidden="true" className="text-slate-400 dark:text-zinc-600">
-                  ·
-                </span>
-              ) : null}
-              <span className="inline-flex items-center gap-1 font-medium text-rose-700 dark:text-rose-300">
-                <StatusGlyph tone="failed" />
-                <span>
-                  {changesRequestedCount === 1
-                    ? "Changes requested"
-                    : `${changesRequestedCount} requested changes`}
-                </span>
-              </span>
-            </>
-          ) : null}
-
-          {!terminal && unresolvedThreadCount > 0 ? (
-            <>
-              {(showApprovals || checksSummary || changesRequestedCount > 0) ? (
-                <span aria-hidden="true" className="text-slate-400 dark:text-zinc-600">
-                  ·
-                </span>
-              ) : null}
-              <span className="inline-flex items-center gap-1 font-medium text-amber-800 dark:text-amber-200">
-                <span>
-                  {unresolvedThreadCount} unresolved{" "}
-                  {unresolvedThreadCount === 1 ? "thread" : "threads"}
-                </span>
-              </span>
-            </>
-          ) : null}
-        </div>
+        {summaryBadges}
       </summary>
 
       <div className="border-t border-slate-100 bg-slate-50/40 dark:border-zinc-800 dark:bg-zinc-950/30">

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import type { ChangesetReview, ReviewThread } from "../../api/types";
 import { AuthorLabel } from "../../components/AccountAvatar";
@@ -41,9 +41,16 @@ export function ReviewDiscussionPanel({
   const openInlineThreads = inlineThreads.filter((t) => t.status !== "resolved");
   const allOpenThreads = threads.filter((t) => t.status !== "resolved");
   const hasContent = reviews.length > 0 || threads.length > 0;
-  const [detailsOpen, setDetailsOpen] = useState(
-    () => allOpenThreads.length > 0 || reviews.some((r) => r.verdict === "changes_requested")
-  );
+  const hasAttentionItems =
+    allOpenThreads.length > 0 || reviews.some((r) => r.verdict === "changes_requested");
+  const userToggledRef = useRef(false);
+  const [detailsOpen, setDetailsOpen] = useState(() => hasAttentionItems);
+
+  useEffect(() => {
+    if (!userToggledRef.current && hasAttentionItems) {
+      setDetailsOpen(true);
+    }
+  }, [hasAttentionItems]);
 
   if (!hasContent && !canComment) {
     return null;
@@ -85,13 +92,13 @@ export function ReviewDiscussionPanel({
 
   if (!hasContent) {
     return (
-      <div className="mb-3 rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 md:mb-4 md:px-4">
+      <div className="mt-3 mb-3 rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 md:mt-4 md:mb-4 md:px-4">
         {composerOpen ? (
           <form className="space-y-2" onSubmit={(e) => void handleCreateGeneral(e)}>
             <textarea
               aria-label="Start a discussion"
               autoFocus
-              className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm text-zinc-950 outline-none focus:border-sky-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
+              className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-base sm:text-sm text-zinc-950 outline-none focus:border-sky-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
               onChange={(e) => setDraftBody(e.target.value)}
               placeholder="Write a comment on this changeset (Markdown supported)..."
               rows={2}
@@ -137,14 +144,27 @@ export function ReviewDiscussionPanel({
 
   return (
     <details
-      className="mb-3 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900 md:mb-4"
+      className="group mt-3 mb-3 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xs dark:border-zinc-800 dark:bg-zinc-900 md:mt-4 md:mb-4"
       onToggle={(event) => {
+        userToggledRef.current = true;
         setDetailsOpen(event.currentTarget.open);
       }}
       open={detailsOpen || composerOpen}
     >
-      <summary className="flex cursor-pointer select-none flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs transition hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 md:px-5">
+      <summary className="flex cursor-pointer list-none select-none flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs transition hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 md:px-5 [&::-webkit-details-marker]:hidden">
         <div className="flex flex-wrap items-center gap-2">
+          <svg
+            aria-hidden="true"
+            className="h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none dark:text-zinc-500"
+            fill="none"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="2.2"
+            viewBox="0 0 16 16"
+          >
+            <path d="m6 4 4 4-4 4" />
+          </svg>
           <span className="font-semibold text-zinc-950 dark:text-zinc-50">
             Discussion &amp; reviews
           </span>

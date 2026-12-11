@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import type { Release } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { AuthorLabel } from "../../components/AccountAvatar";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { getErrorMessage } from "../../components/slices/SlicePageParts";
 import { MarkdownViewer } from "../../components/source/MarkdownViewer";
 import { Button } from "../../components/ui/Button";
@@ -33,8 +34,10 @@ export function ReleaseCard({
 }: ReleaseCardProps) {
   const api = useApi();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [pendingAction, setPendingAction] = useState<"idle" | "publishing" | "uploading" | "deleting">("idle");
+  const [pendingDeleteAsset, setPendingDeleteAsset] = useState<{ id: string; name: string } | null>(null);
   const [error, setError] = useState("");
+  const busy = pendingAction !== "idle";
 
   const releaseId = release.id ?? "";
   const assets = release.assets ?? [];
@@ -42,7 +45,7 @@ export function ReleaseCard({
 
   const handleUploadAsset = async (file: File) => {
     if (!releaseId) return;
-    setBusy(true);
+    setPendingAction("uploading");
     setError("");
     try {
       const token = getToken ? await getToken() : null;
@@ -64,13 +67,13 @@ export function ReleaseCard({
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not upload asset.");
     } finally {
-      setBusy(false);
+      setPendingAction("idle");
     }
   };
 
   const handlePublishDraft = async () => {
     if (!releaseId) return;
-    setBusy(true);
+    setPendingAction("publishing");
     setError("");
     try {
       await api.updateRelease({ id: releaseId, draft: false });
@@ -78,13 +81,13 @@ export function ReleaseCard({
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
-      setBusy(false);
+      setPendingAction("idle");
     }
   };
 
   const handleDeleteAsset = async (assetId: string) => {
     if (!releaseId || !assetId) return;
-    setBusy(true);
+    setPendingAction("deleting");
     setError("");
     try {
       await api.deleteReleaseAsset({ releaseId, assetId });
@@ -92,7 +95,8 @@ export function ReleaseCard({
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
-      setBusy(false);
+      setPendingAction("idle");
+      setPendingDeleteAsset(null);
     }
   };
 
@@ -155,7 +159,7 @@ export function ReleaseCard({
                 size="xs"
                 variant="primary"
               >
-                Publish
+                {pendingAction === "publishing" ? "Publishing..." : "Publish"}
               </Button>
             ) : null}
             <input
@@ -176,7 +180,7 @@ export function ReleaseCard({
               size="xs"
               variant="secondary"
             >
-              {busy ? "Uploading..." : "Upload asset"}
+              {pendingAction === "uploading" ? "Uploading..." : "Upload asset"}
             </Button>
           </div>
         ) : null}
@@ -244,7 +248,12 @@ export function ReleaseCard({
                           "text-[11px] font-medium text-rose-700 hover:underline dark:text-rose-300"
                         )}
                         disabled={busy}
-                        onClick={() => void handleDeleteAsset(asset.id!)}
+                        onClick={() =>
+                          setPendingDeleteAsset({
+                            id: asset.id!,
+                            name: asset.name || "this asset"
+                          })
+                        }
                         type="button"
                       >
                         Remove
@@ -257,6 +266,26 @@ export function ReleaseCard({
           </div>
         ) : null}
       </div>
+      <ConfirmDialog
+        busy={pendingAction === "deleting"}
+        confirmLabel="Remove asset"
+        message={
+          <>
+            This permanently deletes the asset from release{" "}
+            <code className="font-mono text-xs">{release.tagName}</code>. Existing download links
+            for this file will stop working.
+          </>
+        }
+        onCancel={() => setPendingDeleteAsset(null)}
+        onConfirm={() => {
+          if (pendingDeleteAsset) {
+            void handleDeleteAsset(pendingDeleteAsset.id);
+          }
+        }}
+        open={Boolean(pendingDeleteAsset)}
+        title={`Remove ${pendingDeleteAsset?.name ?? "asset"}?`}
+        tone="danger"
+      />
     </article>
   );
 }

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useParams } from "@tanstack/react-router";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 
 import { useApi } from "../api/useApi";
@@ -28,15 +28,17 @@ import { TagComposerForm } from "./slice-releases/TagComposerForm";
 export function SliceReleasesPage() {
   const api = useApi();
   const queryClient = useQueryClient();
+  const navigate = useNavigate({ from: "/slices/$account/$slice/releases" });
   const { getToken, isLoaded, isSignedIn } = useAppAuth();
   const { accounts: viewerAccounts } = useSelection();
   const params = useParams({ from: "/publicApp/slices/$account/$slice/releases" });
+  const search = useSearch({ from: "/publicApp/slices/$account/$slice/releases" });
   const account = params.account ?? "";
   const slice = params.slice ?? "";
   const sliceRef = useMemo(() => ({ account, slice }), [account, slice]);
   const sliceRouteKey = `${account}:${slice}`;
 
-  const [view, setView] = useState<ReleasesView>("releases");
+  const view: ReleasesView = search.view === "tags" ? "tags" : "releases";
   const [composerOpen, setComposerOpen] = useState(false);
   const [tagComposerOpen, setTagComposerOpen] = useState(false);
 
@@ -86,12 +88,18 @@ export function SliceReleasesPage() {
   const sliceCrumbs = sliceBreadcrumbItems(sliceRef, viewerAccounts);
 
   const handleSelectView = (nextView: ReleasesView) => {
-    setView(nextView);
     if (nextView === "releases") {
       setTagComposerOpen(false);
     } else {
       setComposerOpen(false);
     }
+    void navigate({
+      params: { account, slice },
+      replace: false,
+      resetScroll: false,
+      search: nextView === "tags" ? { view: "tags" } : {},
+      to: "/slices/$account/$slice/releases"
+    });
   };
 
   return (

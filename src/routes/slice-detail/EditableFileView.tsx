@@ -21,6 +21,7 @@ import { BinaryViewer } from "../../components/source/BinaryViewer";
 import { SourceCodeViewer, type BlameControl } from "../../components/source/SourceCodeViewer";
 import { binaryKindFromPath } from "../../components/source/sourceUtils";
 import { SlicePanel } from "../../components/slices/SlicePageParts";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Button, buttonClassName } from "../../components/ui/Button";
 import { CopyButton } from "../../components/ui/CopyButton";
 import { useMobileDetailsClass } from "../../components/MobileDetails";
@@ -84,6 +85,8 @@ export function EditableFileView({
   const isRenaming = mode === "rename";
   const [draft, setDraft] = useState(displayedContent);
   const [renameError, setRenameError] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [readerLinkCopied, setReaderLinkCopied] = useState(false);
   const copyMove = useCopyMove();
   const api = useApi();
   const queryClient = useContext(QueryClientContext);
@@ -96,6 +99,8 @@ export function EditableFileView({
   useEffect(() => {
     setMode("view");
     setRenameError("");
+    setConfirmDelete(false);
+    setReaderLinkCopied(false);
     setDraft(displayedContent);
     // Only exit edit/rename mode when navigating to a different file; background
     // refetches of the same file must not discard the user's in-progress draft.
@@ -107,6 +112,14 @@ export function EditableFileView({
       setDraft(displayedContent);
     }
   }, [displayedContent, mode]);
+
+  useEffect(() => {
+    if (!readerLinkCopied) {
+      return;
+    }
+    const timer = window.setTimeout(() => setReaderLinkCopied(false), 1800);
+    return () => window.clearTimeout(timer);
+  }, [readerLinkCopied]);
 
   function saveEdit() {
     if (!onStageEdit) {
@@ -183,6 +196,7 @@ export function EditableFileView({
                   ? `${window.location.origin}${readerUrl}`
                   : readerUrl;
               void navigator.clipboard?.writeText(fullUrl);
+              setReaderLinkCopied(true);
             }
           }
         ]
@@ -223,7 +237,7 @@ export function EditableFileView({
           {
             label: "Delete",
             disabled: !canModifySelectedPath,
-            onSelect: () => onStageEdit({ kind: "delete", path: selectedPath }),
+            onSelect: () => setConfirmDelete(true),
             title: modifyDisabledTitle,
             tone: "danger" as const
           }
@@ -252,6 +266,14 @@ export function EditableFileView({
                     value={selectedPath}
                     variant="unstyled"
                   />
+                ) : null}
+                {readerLinkCopied ? (
+                  <span
+                    className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+                    role="status"
+                  >
+                    Reader link copied
+                  </span>
                 ) : null}
               </div>
               <p className="mt-1 hidden text-xs text-slate-500 dark:text-zinc-400 sm:block">
@@ -336,33 +358,55 @@ export function EditableFileView({
             <label className="grid gap-2 text-sm font-medium text-zinc-800 dark:text-zinc-200">
               File content
               <textarea
-                className="min-h-80 w-full min-w-0 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 font-mono text-sm leading-6 text-zinc-950 dark:text-zinc-50 outline-none transition placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:focus:ring-zinc-700 sm:min-h-[28rem]"
+                className="min-h-80 w-full min-w-0 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 font-mono text-base sm:text-sm leading-6 text-zinc-950 dark:text-zinc-50 outline-none transition placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:focus:ring-zinc-700 sm:min-h-[28rem]"
                 onChange={(event) => setDraft(event.target.value)}
                 value={draft}
               />
             </label>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button
-                className="rounded-md bg-zinc-950 dark:bg-zinc-100 px-3 py-2 text-sm font-semibold text-white dark:text-zinc-950 transition hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98]"
+            <div className="mt-4 flex flex-wrap items-center gap-2">
+              <Button
                 onClick={saveEdit}
+                size="md"
                 type="button"
+                variant="primary"
               >
                 Save
-              </button>
-              <button
-                className="rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm font-semibold text-slate-700 dark:text-zinc-300 transition hover:bg-slate-50 dark:hover:bg-zinc-950 active:scale-[0.98]"
+              </Button>
+              <Button
                 onClick={() => {
                   setDraft(displayedContent);
                   setMode("view");
                 }}
+                size="md"
                 type="button"
+                variant="secondary"
               >
                 Cancel
-              </button>
+              </Button>
+              <span className="text-xs text-slate-500 dark:text-zinc-400">
+                Stages into a draft changeset — nothing lands until you submit.
+              </span>
             </div>
           </div>
         ) : null}
       </SlicePanel>
+      <ConfirmDialog
+        confirmLabel="Stage delete"
+        message={
+          <>
+            This stages deletion of <code className="font-mono text-xs">{selectedPath}</code> into
+            your draft changeset. Nothing changes on main until you submit.
+          </>
+        }
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={() => {
+          onStageEdit?.({ kind: "delete", path: selectedPath });
+          setConfirmDelete(false);
+        }}
+        open={confirmDelete}
+        title={`Delete ${selectedPath}?`}
+        tone="danger"
+      />
       {!isEditing ? (
         isImage ? (
           <ImageViewer data={fileData} path={selectedPath} />

@@ -137,7 +137,7 @@ export function SliceFolderNavigator({
           <div className="min-w-0">
             <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">Files</h2>
             <p className="mt-1 truncate text-xs leading-5 text-slate-500 dark:text-zinc-400">
-              Slice-projected source tree
+              Slice files
             </p>
           </div>
           <div className="flex items-center gap-2">

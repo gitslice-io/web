@@ -122,13 +122,15 @@ export function SliceConfigFilesPanel({
               <Link
                 className="shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-950"
                 params={{ account }}
-                to="/accounts/$account/secrets"
+                search={{ tab: "secrets" }}
+                to="/accounts/$account"
               >
                 Manage folder secrets
               </Link>
               <Link
                 className="shrink-0 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-950"
                 params={{ account }}
+                search={{ tab: "runners" }}
                 to="/accounts/$account"
               >
                 Account runners
@@ -232,7 +234,11 @@ export function SliceConfigFilesPanel({
                 size="sm"
                 variant="secondary"
               >
-                {pushMutation.isPending ? "Syncing..." : "Push now"}
+                {pushMutation.isPending
+                  ? "Syncing..."
+                  : mirror.mode === "follow"
+                    ? "Sync now"
+                    : "Push now"}
               </Button>
             </div>
             {mirror.lastError ? (

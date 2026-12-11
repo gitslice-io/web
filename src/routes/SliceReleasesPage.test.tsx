@@ -22,6 +22,11 @@ const selection = vi.hoisted(() => ({
   accounts: [] as string[]
 }));
 
+const routerState = vi.hoisted(() => ({
+  search: {} as { view?: "tags" },
+  navigate: vi.fn()
+}));
+
 vi.mock("@clerk/tanstack-react-start", () => ({
   useAuth: () => auth
 }));
@@ -47,7 +52,9 @@ vi.mock("@tanstack/react-router", () => ({
       {children}
     </a>
   ),
-  useParams: () => ({ account: "gitslice", slice: "gitslice" })
+  useNavigate: () => routerState.navigate,
+  useParams: () => ({ account: "gitslice", slice: "gitslice" }),
+  useSearch: () => routerState.search
 }));
 
 import { SliceReleasesPage } from "./SliceReleasesPage";
@@ -56,6 +63,7 @@ beforeEach(() => {
   auth.isLoaded = true;
   auth.isSignedIn = false;
   selection.accounts = [];
+  routerState.search = {};
 });
 
 afterEach(() => {
@@ -142,11 +150,17 @@ describe("SliceReleasesPage", () => {
       message: "Patch release"
     });
 
-    render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const renderPage = () => (
+      <QueryClientProvider client={queryClient}>
         <SliceReleasesPage />
       </QueryClientProvider>
     );
+    const view = render(renderPage());
+    routerState.navigate.mockImplementation((opts: { search?: { view?: "tags" } }) => {
+      routerState.search = opts.search?.view === "tags" ? { view: "tags" } : {};
+      view.rerender(renderPage());
+    });
 
     const viewSwitcher = await screen.findByRole("group", { name: "Releases and tags view" });
     const tagsTab = within(viewSwitcher).getByRole("button", { name: /Tags/i });

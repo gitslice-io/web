@@ -148,6 +148,9 @@ export function SliceIssueDetailPage() {
 
   return (
     <section className="mx-auto w-full max-w-[100rem]">
+      <h1 className="sr-only">
+        {issue ? `${issue.title} #${issue.number}` : `Issue ${issueNumberLabel}`}
+      </h1>
       <PageHeader
         breadcrumb={
           <Breadcrumb
@@ -159,11 +162,7 @@ export function SliceIssueDetailPage() {
             ]}
           />
         }
-        title={
-          <h1 className="truncate text-base font-semibold tracking-normal text-zinc-950 dark:text-zinc-50 sm:text-lg">
-            {issue ? `${issue.title} #${issue.number}` : `Issue ${issueNumberLabel}`}
-          </h1>
-        }
+        layout="tabs"
       />
 
       <SliceNavBar

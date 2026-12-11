@@ -123,7 +123,7 @@ export function FileFinder({ api, commitId, includedPaths, onClose, onSelectPath
       <div
         aria-label="Find file"
         aria-modal="true"
-        className="flex max-h-[80dvh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
+        className="surface-panel-reveal flex max-h-[80dvh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
         role="dialog"
       >
         <div className="flex items-center gap-2 border-b border-slate-200 p-2 dark:border-zinc-800">
@@ -135,7 +135,7 @@ export function FileFinder({ api, commitId, includedPaths, onClose, onSelectPath
             aria-label="Find a file by name"
             autoComplete="off"
             autoFocus
-            className="h-10 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 text-sm text-zinc-950 outline-none focus:border-slate-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
+            className="h-10 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 text-base sm:text-sm text-zinc-950 outline-none focus:border-slate-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={onKeyDown}
             placeholder="Go to file…"
