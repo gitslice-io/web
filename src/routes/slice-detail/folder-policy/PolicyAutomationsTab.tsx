@@ -272,7 +272,17 @@ function AutomationRunRow({ open, onToggle, run }: { open: boolean; onToggle(): 
         <span className="text-slate-500 dark:text-zinc-400">
           <Timestamp relative value={run.createdAt} />
         </span>
-        {run.error ? <span className="w-full text-rose-700 dark:text-rose-300">{run.error}</span> : null}
+        {run.error ? (
+          <span
+            className={
+              (run.status ?? "").toLowerCase() === "canceled"
+                ? "w-full text-slate-600 dark:text-zinc-400"
+                : "w-full text-rose-700 dark:text-rose-300"
+            }
+          >
+            {run.error}
+          </span>
+        ) : null}
       </div>
       {open ? <AutomationRunLog run={run} /> : null}
     </li>

@@ -38,11 +38,11 @@ export function summarizeChecksAndAutomations(
 
   const failedChecks = checkRuns.filter((run) => {
     const s = (run.status ?? "").toLowerCase();
-    return s === "failed" || s === "errored" || s === "timed_out" || s === "canceled";
+    return s === "failed" || s === "errored" || s === "timed_out";
   }).length;
   const failedAutomations = primaryAutomations.filter(({ automation }) => {
     const s = (automation.status ?? "").toLowerCase();
-    return s === "failed" || s === "errored" || s === "timed_out" || s === "canceled";
+    return s === "failed" || s === "errored" || s === "timed_out";
   }).length;
   const runningChecks = checkRuns.filter((run) => !isTerminalCheckStatus(run.status)).length;
   const runningAutomations = primaryAutomations.filter(
@@ -51,6 +51,18 @@ export function summarizeChecksAndAutomations(
   const passedChecks = checkRuns.filter((run) => {
     const s = (run.status ?? "").toLowerCase();
     return s === "passed" || s === "succeeded";
+  }).length;
+  const canceledChecks = checkRuns.filter((run) => {
+    const s = (run.status ?? "").toLowerCase();
+    return s === "canceled";
+  }).length;
+  const succeededAutomations = primaryAutomations.filter(({ automation }) => {
+    const s = (automation.status ?? "").toLowerCase();
+    return s === "succeeded" || s === "passed";
+  }).length;
+  const canceledAutomations = primaryAutomations.filter(({ automation }) => {
+    const s = (automation.status ?? "").toLowerCase();
+    return s === "canceled";
   }).length;
 
   const live = runningChecks > 0 || runningAutomations > 0;
@@ -80,14 +92,32 @@ export function summarizeChecksAndAutomations(
     return { label: "Automations running", tone: "running", live: true };
   }
   if (totalChecks > 0) {
+    if (canceledChecks > 0) {
+      return {
+        label:
+          passedChecks > 0
+            ? `${passedChecks}/${totalChecks} check${totalChecks === 1 ? "" : "s"} passed · ${canceledChecks} canceled`
+            : `${canceledChecks}/${totalChecks} check${totalChecks === 1 ? "" : "s"} canceled`,
+        tone: "muted",
+        live: false
+      };
+    }
     return {
       label: `${passedChecks}/${totalChecks} check${totalChecks === 1 ? "" : "s"} passed`,
       tone: "passed",
       live: false
     };
   }
+  if (succeededAutomations === 0 && canceledAutomations > 0) {
+    return {
+      label: `${canceledAutomations} automation${canceledAutomations === 1 ? "" : "s"} canceled`,
+      tone: "muted",
+      live: false
+    };
+  }
+  const completedCount = succeededAutomations > 0 ? succeededAutomations : totalAutomations;
   return {
-    label: `${totalAutomations} automation${totalAutomations === 1 ? "" : "s"} succeeded`,
+    label: `${completedCount} automation${completedCount === 1 ? "" : "s"} succeeded`,
     tone: "passed",
     live: false
   };

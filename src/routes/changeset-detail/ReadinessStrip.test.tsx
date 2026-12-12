@@ -96,6 +96,50 @@ describe("summarizeChecksAndAutomations & ReadinessStrip", () => {
       tone: "failed",
       live: false
     });
+    // Canceled/superseded automations are neutral, never red failures.
+    expect(
+      summarizeChecksAndAutomations(
+        [{ id: "c1", status: "passed" }],
+        [
+          {
+            automation: { id: "arun_ok", automationId: "web/build", status: "succeeded" },
+            checks: [{ id: "c1", status: "passed" }]
+          },
+          {
+            automation: { id: "arun_sup", automationId: "web/deploy-web", status: "canceled" },
+            checks: []
+          }
+        ],
+        false
+      )
+    ).toEqual({
+      label: "1/1 check passed",
+      tone: "passed",
+      live: false
+    });
+    expect(
+      summarizeChecksAndAutomations(
+        [],
+        [
+          {
+            automation: { id: "arun_sup", automationId: "web/deploy-web", status: "canceled" },
+            checks: []
+          }
+        ],
+        false
+      )
+    ).toEqual({
+      label: "1 automation canceled",
+      tone: "muted",
+      live: false
+    });
+    expect(
+      summarizeChecksAndAutomations([{ id: "c1", status: "canceled" }], [], false)
+    ).toEqual({
+      label: "1/1 check canceled",
+      tone: "muted",
+      live: false
+    });
   });
 
   it("combines approvals and checks into one collapsible disclosure without duplicate Approve buttons", async () => {

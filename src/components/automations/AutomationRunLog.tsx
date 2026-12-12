@@ -137,7 +137,12 @@ export function AutomationRunLog({ run }: { run: AutomationRun }) {
                       </div>
                     ) : null}
                     {step.error ? (
-                      <p className="px-3 pb-2 font-mono text-xs text-rose-300">
+                      <p
+                        className={cn(
+                          "px-3 pb-2 font-mono text-xs",
+                          stepStatus === "canceled" ? "text-slate-400" : "text-rose-300"
+                        )}
+                      >
                         {step.error}
                       </p>
                     ) : null}

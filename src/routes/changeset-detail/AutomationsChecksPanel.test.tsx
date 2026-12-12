@@ -427,4 +427,44 @@ describe("AutomationsChecksPanel", () => {
     fireEvent.click(within(testRow).getByRole("button", { name: "Rerun" }));
     await waitFor(() => expect(rerunCheck).toHaveBeenCalledWith({ runId: "chk_test" }));
   });
+
+  it("renders canceled automation reason neutrally instead of red", async () => {
+    apiMock.current = {
+      listAutomationRuns: vi.fn().mockResolvedValue({
+        runs: [
+          {
+            id: "arun_canceled",
+            automationId: "web/deploy-web",
+            status: "canceled",
+            eventKind: "changeset.submitted",
+            action: "run",
+            error: "superseded by newer queued run arun_next",
+            patchsetId: "ps_1"
+          },
+          {
+            id: "arun_failed",
+            automationId: "web/publish",
+            status: "failed",
+            eventKind: "changeset.submitted",
+            action: "run",
+            error: "deploy command exited 1",
+            patchsetId: "ps_1"
+          }
+        ]
+      }),
+      listCheckRuns: vi.fn().mockResolvedValue({ runs: [] }),
+      rerunCheck: vi.fn(),
+      rerunAutomationRun: vi.fn(),
+      streamCheckRun: vi.fn(async function* () {})
+    };
+
+    renderWithQuery(<AutomationsChecksPanel changesetId="cs_1" patchsetId="ps_1" />);
+
+    const canceledMsg = await screen.findByText("superseded by newer queued run arun_next");
+    expect(canceledMsg).toHaveClass("text-slate-600");
+    expect(canceledMsg).not.toHaveClass("text-rose-700");
+
+    const failedMsg = screen.getByText("deploy command exited 1");
+    expect(failedMsg).toHaveClass("text-rose-700");
+  });
 });

@@ -174,7 +174,14 @@ function MergedAutomationCheckRow({
             </p>
           ) : null}
           {showDistinctAutoError ? (
-            <p className="mt-1 line-clamp-2 text-sm text-rose-700 dark:text-rose-300">
+            <p
+              className={cn(
+                "mt-1 line-clamp-2 text-sm",
+                (automation.status ?? "").toLowerCase() === "canceled"
+                  ? "text-slate-600 dark:text-zinc-400"
+                  : "text-rose-700 dark:text-rose-300"
+              )}
+            >
               {automation.error}
             </p>
           ) : null}
@@ -328,7 +335,14 @@ function NestedAutomationGroupRow({
             </span>
           </div>
           {automation.error ? (
-            <p className="mt-1 line-clamp-2 text-sm text-rose-700 dark:text-rose-300">
+            <p
+              className={cn(
+                "mt-1 line-clamp-2 text-sm",
+                (automation.status ?? "").toLowerCase() === "canceled"
+                  ? "text-slate-600 dark:text-zinc-400"
+                  : "text-rose-700 dark:text-rose-300"
+              )}
+            >
               {automation.error}
             </p>
           ) : null}
