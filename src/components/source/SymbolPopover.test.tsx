@@ -123,12 +123,15 @@ describe("SymbolPopover", () => {
     expect(within(dialog).getByText("method")).toBeInTheDocument();
     expect(within(dialog).getByText("scip-go 0.1.24")).toBeInTheDocument();
 
-    // Hover markdown renders via DOMPurify with scripts and event handlers stripped.
+    // Hover markdown renders via DOMPurify with scripts and event handlers stripped,
+    // and sets high-contrast code block text in both light and dark modes.
     await waitFor(() => {
       const hover = screen.getByTestId("symbol-hover-markdown");
       expect(hover.textContent).toContain("func ResolveSymbol()");
       expect(hover.innerHTML).not.toContain("<script");
       expect(hover.innerHTML).not.toContain("onerror");
+      expect(hover).toHaveClass("prose-pre:text-slate-900");
+      expect(hover).toHaveClass("dark:prose-pre:text-zinc-100");
     });
 
     rerender(
