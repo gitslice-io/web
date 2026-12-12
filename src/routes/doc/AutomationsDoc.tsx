@@ -46,7 +46,7 @@ export function AutomationsDoc() {
             requires approval from an account owner or admin.
           </BulletPoint>
         </ul>
-        <p>Choose from five action types depending on where and how the workflow should run:</p>
+        <p>Choose from six action types depending on where and how the workflow should run:</p>
         <DocTable
           ariaLabel="Automation action types"
           firstColMono
@@ -657,6 +657,56 @@ automations:
           if: always
           http:
             url: https://hooks.slack.com/services/\${{ secrets.SLACK_WEBHOOK }}`}</CommandBlock>
+      </DocSectionCard>
+
+      <DocSectionCard id="agent-automations" title="Event-driven agent automations, schemas & merge queue">
+        <p>
+          Trigger local coding or business agents automatically on issue lifecycle events (
+          <InlineCode>issue.labeled</InlineCode>, <InlineCode>issue.created</InlineCode>,{" "}
+          <InlineCode>issue.commented</InlineCode>), cron <InlineCode>schedule</InlineCode> ticks,
+          or signed inbound <InlineCode>webhook</InlineCode> deliveries using{" "}
+          <InlineCode>action.agent</InlineCode>. Dispatched runs auto-claim the triggering issue
+          lease, execute on an opted-in{" "}
+          <DocLink hash="byoa-agent-runners" section="runners">
+            BYOA agent runner
+          </DocLink>
+          , and open a draft changeset with an attached conversation transcript:
+        </p>
+        <CommandBlock label="action.agent example" lang="yaml" title=".gitslice/automations.yaml">{`version: 1
+automations:
+  auto-fix-issue:
+    description: Dispatch a local coding agent when an issue is labeled auto-fix
+    on: [issue.labeled, manual]
+    filter:
+      labels: [auto-fix]
+      actor_roles: [admin, writer]
+    concurrency_group: "issue-{{event.issue.number}}"
+    timeout: 30m
+    action:
+      agent:
+        runs_on: [coding-agent]
+        harness: auto              # auto | claude | codex | opencode | agy | custom
+        slice: acme/app
+        role: contributor          # reader | contributor (default) | writer
+        max_changesets: 3
+        prompt_file: .gitslice/prompts/auto-fix-issue.md`}</CommandBlock>
+        <p>
+          To keep high-throughput agent swarms safe and conflict-free, pair{" "}
+          <InlineCode>action.agent</InlineCode> with two opt-in repository guardrails:
+        </p>
+        <ul className="space-y-2.5">
+          <BulletPoint label="Folder file-schema validation (.gitslice/schemas.yaml):">
+            Map path globs to JSON Schema files validating JSON, YAML, or Markdown YAML frontmatter.
+            Enforced both locally via <InlineCode>gs validate</InlineCode> and server-side on{" "}
+            <InlineCode>gs submit</InlineCode> so agent-authored specs and state files always
+            conform to schema.
+          </BulletPoint>
+          <BulletPoint label="Path-disjoint speculative merge queue:">
+            Enable <InlineCode>gs slice update acme/app --merge-queue-mode path_disjoint_auto_rebase</InlineCode>{" "}
+            so concurrent agents editing non-overlapping paths land immediately without re-syncing or
+            re-running CI, while overlapping edits fail fast with exact conflicting paths.
+          </BulletPoint>
+        </ul>
       </DocSectionCard>
 
       <DocSectionCard id="inspect-run" title="Inspect, rerun, and allow">

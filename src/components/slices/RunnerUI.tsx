@@ -70,8 +70,10 @@ export function RunnerSpecBadges({
   const version = formatDaemonVersion(daemon.version);
   const groups = runnerGroups(daemon);
   const labels = runnerLabels(daemon);
+  const harnesses = (daemon.metadata?.agentHarnesses ?? []).filter(Boolean);
+  const sandbox = harnesses.length > 0 ? (daemon.metadata?.agentSandbox || "host") : "";
 
-  if (chips.length === 0 && !version && groups.length === 0 && labels.length === 0) {
+  if (chips.length === 0 && !version && groups.length === 0 && labels.length === 0 && harnesses.length === 0) {
     return null;
   }
 
@@ -89,6 +91,23 @@ export function RunnerSpecBadges({
       {version ? (
         <span className="inline-flex items-center rounded-md border border-slate-200/80 bg-white px-1.5 py-0.5 font-mono text-[11px] text-slate-600 dark:border-zinc-700/80 dark:bg-zinc-900 dark:text-zinc-400">
           {version}
+        </span>
+      ) : null}
+      {harnesses.map((harness) => (
+        <span
+          className="inline-flex items-center rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+          key={`harness:${harness}`}
+          title="Opted-in BYOA agent harness"
+        >
+          harness:{harness}
+        </span>
+      ))}
+      {sandbox ? (
+        <span
+          className="inline-flex items-center rounded bg-amber-50 px-1.5 py-0.5 font-mono text-[11px] text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+          title="BYOA agent execution sandbox mode"
+        >
+          sandbox:{sandbox}
         </span>
       ) : null}
       {groups.map((group) => (

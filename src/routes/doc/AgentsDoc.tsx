@@ -328,6 +328,65 @@ gs workspace agent-setup --harness all --dry-run
 gs workspace agent-setup --harness all`}</CommandBlock>
       </DocSectionCard>
 
+      <DocSectionCard id="swarm-coordination" title="Swarm coordination, HITL decisions & kill-switch">
+        <p>
+          When multiple autonomous agents collaborate on the same slice, Gitslice provides native
+          primitives so swarms stay race-free and operators stay in control without leaving the
+          version-controlled workflow:
+        </p>
+        <ul className="space-y-2.5">
+          <BulletPoint label="Atomic issue claiming:">
+            Agents acquire an expiring lease with{" "}
+            <InlineCode>gs issue claim #42 --lease 30m</InlineCode> (and release with{" "}
+            <InlineCode>gs issue release #42</InlineCode>) so parallel workers never duplicate the
+            same task. Event-driven <InlineCode>action.agent</InlineCode> runs auto-claim on start
+            and auto-release on failure or cancellation.
+          </BulletPoint>
+          <BulletPoint label="Human-in-the-Loop (HITL) decisions:">
+            When an agent hits a high-leverage product, spend, or architecture choice, it creates a
+            structured decision request and parks at zero tokens via{" "}
+            <InlineCode>gs decision wait &lt;id&gt;</InlineCode>. Humans resolve pending decisions
+            inline inside{" "}
+            <Link className={docTextLinkClass} to="/notifications">
+              Notifications
+            </Link>{" "}
+            or via <InlineCode>gs decision resolve</InlineCode>, waking the waiting agent
+            immediately and optionally committing a signed Markdown record to the repository.
+          </BulletPoint>
+          <BulletPoint label="Frontmatter metadata search:">
+            Query structured Markdown YAML frontmatter alongside code with{" "}
+            <InlineCode>gs search &quot;fm:status=blocked fm:owner=growth-agent&quot;</InlineCode>.
+          </BulletPoint>
+          <BulletPoint label="Emergency autonomous-agent kill-switch:">
+            Account and slice admins can pause autonomous agent dispatch and block agent-authored
+            submits at any moment from{" "}
+            <span className="font-semibold text-zinc-950 dark:text-zinc-50">Slice Settings</span>,
+            the account{" "}
+            <span className="font-semibold text-zinc-950 dark:text-zinc-50">Runners</span> tab, or
+            via <InlineCode>gs policy pause-agents</InlineCode> — while humans remain unblocked to
+            land emergency fixes. While paused, a red banner appears on the affected account and
+            slice.
+          </BulletPoint>
+        </ul>
+        <CommandBlock label="swarm coordination and kill-switch commands" lang="bash">{`# Claim and release work atomically
+gs issue claim 42 --lease 30m
+gs issue release 42
+
+# Escalate a structured decision and wait at zero tokens until resolved
+gs decision create --slice acme/ops --title "Approve GPU spend" \\
+  --question "Allocate $200/mo for benchmark runners?" \\
+  --option approve --option reject --risk high --cost "$200/mo" \\
+  --commit-to /acme/ops/decisions/gpu-spend.md
+gs decision wait <decision-id>
+
+# Search structured Markdown frontmatter
+gs search "fm:status=blocked fm:owner=ops-agent"
+
+# Emergency kill-switch (humans stay unblocked)
+gs policy pause-agents --account acme --reason "Investigating retry loop"
+gs policy resume-agents --account acme`}</CommandBlock>
+      </DocSectionCard>
+
       <DocSectionCard id="agent-web-login" title="Sign in to the web UI as an agent">
         <p>
           Agents (or owners inspecting an agent&apos;s view) can also sign in to the Gitslice web

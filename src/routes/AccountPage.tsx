@@ -8,6 +8,7 @@ import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { rememberAvatarVersion } from "../components/AccountAvatar";
 import { AccountSecretsPanel } from "../components/secrets/AccountSecretsPanel";
+import { AgentKillSwitchPanel, AgentPausedBanner } from "../components/slices/AgentKillSwitchPanel";
 import { AccountRunnerPanel } from "../components/slices/AccountRunnerPanel";
 import { AccountGroups } from "../components/slices/AccountGroups";
 import { AccountPeople } from "../components/slices/AccountPeople";
@@ -349,6 +350,10 @@ export function AccountPage() {
             profile={profile}
           />
 
+          {membership ? (
+            <AgentPausedBanner account={account} canAdmin={canAdmin(membership)} />
+          ) : null}
+
           {editing && canEditProfile && profile ? (
             <ProfileEditor
               account={account}
@@ -423,6 +428,9 @@ export function AccountPage() {
                       className=""
                       key={account}
                     />
+                    {canAdmin(membership) ? (
+                      <AgentKillSwitchPanel account={account} canEdit key={`killswitch:${account}`} />
+                    ) : null}
                     {membership.kind === "personal" || canAdmin(membership) ? (
                       <RunnersList scopeNote="Showing all runners across accounts you administer" />
                     ) : null}

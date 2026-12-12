@@ -23,6 +23,11 @@ export const actionTypeRows: Array<[string, string, string]> = [
     "steps",
     "Sequential pipeline (up to 20 steps)",
     "Chain build, deploy, and notify actions passing outputs via ${{ steps.<id>.outputs.<key> }}."
+  ],
+  [
+    "agent",
+    "Opted-in BYOA local runner (--agent-harness)",
+    "Event-driven coding/business agents (claude, codex, opencode, agy, custom) with ephemeral scoped tokens and auto-attached transcripts."
   ]
 ];
 
@@ -33,7 +38,19 @@ export const fieldRows: Array<[string, string]> = [
   ],
   [
     "on",
-    "Events that start the automation: push, tag.created, changeset.created, changeset.updated, changeset.approved, changeset.submitted, changeset.abandoned, changeset.mirrored, check_run.completed, or manual."
+    "Events that start the automation: push, tag.created, changeset.created, changeset.updated, changeset.approved, changeset.submitted, changeset.abandoned, changeset.mirrored, check_run.completed, issue.created, issue.updated, issue.commented, issue.labeled, issue.assigned, issue.closed, issue.reopened, schedule, webhook, or manual."
+  ],
+  [
+    "filter",
+    "Optional event filters: labels (match added/present issue labels), slices (account/slice scope), and actor_roles (e.g. [admin, writer])."
+  ],
+  [
+    "schedule",
+    "For on: [schedule]: 5-field cron expression (>= 15m interval) and optional IANA timezone synced automatically on landing."
+  ],
+  [
+    "webhook",
+    "For on: [webhook]: inbound POST /inbound-webhooks/<account>/<folder>/<automation> with secret, signature_header, and signature_scheme (hmac-sha256, stripe-v1, github-sha256, bearer)."
   ],
   [
     "paths",
@@ -86,11 +103,11 @@ export const fieldRows: Array<[string, string]> = [
   ],
   [
     "concurrency_group",
-    "Applies to worker, bash, uses, steps, and wait_for_callback HTTP actions: a shared lock name across the account's automations (such as prod-server for deploy and rollback). Pairs with serial (implied when omitted) or collapse-queued."
+    "Applies to worker, bash, agent, uses, steps, and wait_for_callback HTTP actions: a shared lock name across the account's automations (such as prod-server for deploy and rollback). Pairs with serial (implied when omitted) or collapse-queued."
   ],
   [
     "timeout",
-    "Maximum run duration. Default 5m (max 15m) for Cloudflare Container bash actions, up to 1h for self-hosted bash jobs, and default 1h (max 7d) for worker, http, uses, and steps runs."
+    "Maximum run duration. Default 5m (max 15m) for Cloudflare Container bash actions, up to 1h for self-hosted bash/agent jobs, and default 1h (max 7d) for worker, http, uses, and steps runs."
   ],
   [
     "retry",
@@ -98,7 +115,7 @@ export const fieldRows: Array<[string, string]> = [
   ],
   [
     "action",
-    "bash (self-hosted runner container, targeted runs_on runner, or Cloudflare Container shell run/script), worker (.js/.mjs module under .gitslice/), http (url, headers, sign, wait_for_callback), uses (call a standalone reusable template YAML file outside .gitslice/), or steps (sequential multi-step pipeline)."
+    "bash (self-hosted runner container, targeted runs_on runner, or Cloudflare Container shell run/script), agent (opted-in BYOA local harness with ephemeral token), worker (.js/.mjs module under .gitslice/), http (url, headers, sign, wait_for_callback), uses (call a standalone reusable template YAML file outside .gitslice/), or steps (sequential multi-step pipeline)."
   ]
 ];
 

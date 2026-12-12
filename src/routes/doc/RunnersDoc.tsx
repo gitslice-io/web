@@ -201,6 +201,48 @@ automations:
         </p>
       </DocSectionCard>
 
+      <DocSectionCard id="byoa-agent-runners" title="Bring-Your-Own-Agent (BYOA) runners">
+        <p>
+          Opt a local runner into executing <InlineCode>action.agent</InlineCode> automations on
+          your own workstation or VM using your existing coding-agent harnesses — with zero LLM
+          hosting or billing on Gitslice. Runners never claim <InlineCode>action.agent</InlineCode>{" "}
+          jobs unless explicitly started with <InlineCode>--agent-harness</InlineCode>:
+        </p>
+        <CommandBlock label="BYOA agent runner commands" lang="bash">{`# Opt in with built-in harnesses (claude, codex, opencode, agy) or custom (--agent-cmd)
+gs runner start --account <account> --name my-coding-agent \\
+  --agent-harness claude,codex,opencode,agy \\
+  --label coding-agent
+
+# Optional: run harnesses inside Docker/Podman instead of default host execution
+gs runner start --account <account> --name my-coding-agent \\
+  --agent-harness claude,codex \\
+  --agent-sandbox container \\
+  --label coding-agent`}</CommandBlock>
+        <ul className="space-y-2.5">
+          <BulletPoint label="Credential isolation:">
+            For each claimed run, Gitslice mints a short-lived single-slice{" "}
+            <InlineCode>GS_TOKEN</InlineCode> (default role <InlineCode>contributor</InlineCode>,
+            bounded by <InlineCode>write_paths</InlineCode> and{" "}
+            <InlineCode>max_changesets</InlineCode>) and launches the harness inside a disposable
+            workspace with an isolated <InlineCode>GS_CONFIG_DIR</InlineCode>. The ephemeral key is
+            revoked automatically the instant the run finishes or is canceled.
+          </BulletPoint>
+          <BulletPoint label="Live streaming & transcripts:">
+            Harness output streams to <InlineCode>gs auto logs --follow</InlineCode> with secret
+            redaction, cancellation sends <InlineCode>SIGTERM</InlineCode> to the subprocess group
+            immediately, and generated conversation transcripts attach automatically to any draft
+            changeset opened during the run.
+          </BulletPoint>
+          <BulletPoint label="Visible on the Runners tab:">
+            Advertised harnesses (<InlineCode>harness:claude</InlineCode>,{" "}
+            <InlineCode>harness:codex</InlineCode>, etc.) and sandbox mode (
+            <InlineCode>sandbox:host</InlineCode> / <InlineCode>sandbox:container</InlineCode>)
+            appear directly as badges on each runner row in your account&apos;s{" "}
+            <span className="font-semibold text-zinc-950 dark:text-zinc-50">Runners</span> tab.
+          </BulletPoint>
+        </ul>
+      </DocSectionCard>
+
       <DocSectionCard id="standby-doorbell" title="Idle standby & wake signals">
         <p>
           In full CI mode, an idle runner detaches its stream after two minutes (when no checks or

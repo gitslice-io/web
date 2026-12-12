@@ -1,5 +1,3 @@
-import { Link } from "@tanstack/react-router";
-
 import type { AccountProfile } from "../../api/types";
 import { AccountAvatar } from "../../components/AccountAvatar";
 import { Button } from "../../components/ui/Button";
@@ -31,7 +29,6 @@ export function AccountProfileHeader({
   profile: AccountProfile | undefined;
 }) {
   const showSwitch = Boolean(membership && membership.account !== activeAccount);
-  const showControlCenter = Boolean(membership && !editing);
   const showEdit = Boolean(canEditProfile && !editing);
 
   return (
@@ -55,17 +52,8 @@ export function AccountProfileHeader({
         </div>
       </div>
 
-      {showControlCenter || showSwitch || showEdit ? (
+      {showSwitch || showEdit ? (
         <div className="flex shrink-0 items-center gap-2">
-          {showControlCenter ? (
-            <Link
-              className="rounded-md px-2 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
-              params={{ account }}
-              to="/accounts/$account/factory"
-            >
-              Control center
-            </Link>
-          ) : null}
           {showSwitch && membership ? (
             <Button onClick={() => onSwitchAccount(membership.account)} size="sm" variant="secondary">
               Switch to {account}

@@ -7,6 +7,7 @@ import { useAppAuth } from "../auth/AppAuthProvider";
 import { notificationKindMeta } from "../components/NotificationCenter";
 import { PageHeader } from "../components/PageHeader";
 import { PendingClaims } from "../components/slices/PendingClaims";
+import { PendingDecisions } from "../components/slices/PendingDecisions";
 import { PendingInvitations } from "../components/slices/PendingInvitations";
 import { getErrorMessage } from "../components/slices/SlicePageParts";
 import { Button } from "../components/ui/Button";
@@ -106,6 +107,7 @@ export function NotificationsPage() {
       />
 
       <div className="mt-2 grid gap-6">
+        <PendingDecisions />
         <PendingClaims />
         <PendingInvitations />
 

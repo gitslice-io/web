@@ -130,6 +130,10 @@ function AutomationCard({
       return queryClient.invalidateQueries({ queryKey: runsKey });
     }
   });
+  const cancel = useMutation({
+    mutationFn: (runId: string) => api.cancelAutomationRun({ runId }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: runsKey })
+  });
   const stepCount = (automation.steps ?? []).length;
   const what =
     automation.action === "http"
@@ -140,9 +144,17 @@ function AutomationCard({
           ? automation.uses?.ref ?? ""
           : automation.action === "steps"
             ? `${stepCount} step${stepCount === 1 ? "" : "s"}`
-            : automation.action === "bash"
-              ? [automation.bash?.runtime || "base", automation.egress || "offline", automation.bash?.script].filter(Boolean).join(" · ")
-              : automation.worker;
+            : automation.action === "agent"
+              ? [
+                  automation.agent?.harness || "auto",
+                  automation.agent?.role || "contributor",
+                  (automation.agent?.runsOn ?? []).join(", ")
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              : automation.action === "bash"
+                ? [automation.bash?.runtime || "base", automation.egress || "offline", automation.bash?.script].filter(Boolean).join(" · ")
+                : automation.worker;
   const manual = (automation.on ?? []).includes("manual");
   const runs = runsQuery.data ?? [];
 
@@ -194,6 +206,7 @@ function AutomationCard({
         ) : null}
       </div>
       {!modalOpen && run.error ? <p className="px-3 pb-2 text-xs text-rose-700 dark:text-rose-300">{run.error.message}</p> : null}
+      {cancel.error ? <p className="px-3 pb-2 text-xs text-rose-700 dark:text-rose-300">{cancel.error.message}</p> : null}
       <div className="border-t border-slate-100 dark:border-zinc-800">
         {runsQuery.isPending ? null : runs.length === 0 ? (
           <p className="px-3 py-2 text-xs text-slate-500 dark:text-zinc-400">No runs yet.</p>
@@ -201,7 +214,9 @@ function AutomationCard({
           <ul className="divide-y divide-slate-100 dark:divide-zinc-800">
             {runs.map((r) => (
               <AutomationRunRow
+                canceling={cancel.isPending}
                 key={r.id}
+                onCancel={r.id ? () => cancel.mutate(r.id!) : undefined}
                 onToggle={() => setOpenRun(openRun === r.id ? "" : (r.id ?? ""))}
                 open={openRun === r.id}
                 run={r}
@@ -222,9 +237,22 @@ function AutomationCard({
   );
 }
 
-function AutomationRunRow({ open, onToggle, run }: { open: boolean; onToggle(): void; run: AutomationRun }) {
+function AutomationRunRow({
+  canceling,
+  onCancel,
+  open,
+  onToggle,
+  run
+}: {
+  canceling: boolean;
+  onCancel?: () => void;
+  open: boolean;
+  onToggle(): void;
+  run: AutomationRun;
+}) {
   const handle = shortChangesetId(run.changesetId ?? "");
   const status = (run.status ?? "").toLowerCase();
+  const active = !isFinalAutomationStatus(status);
   const duration = formatDuration(
     run.startedAt || run.createdAt,
     run.finishedAt,
@@ -272,6 +300,17 @@ function AutomationRunRow({ open, onToggle, run }: { open: boolean; onToggle(): 
         <span className="text-slate-500 dark:text-zinc-400">
           <Timestamp relative value={run.createdAt} />
         </span>
+        {active && onCancel ? (
+          <Button
+            className="ml-auto"
+            disabled={canceling}
+            onClick={onCancel}
+            size="xs"
+            variant="danger"
+          >
+            Cancel
+          </Button>
+        ) : null}
         {run.error ? (
           <span
             className={

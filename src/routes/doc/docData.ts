@@ -131,6 +131,7 @@ export const docNavGroups: DocNavGroup[] = [
           { id: "guardrails", title: "Keep agents safe" },
           { id: "mcp", title: "MCP server" },
           { id: "agent-harness", title: "Ancestor guides & agent.yaml" },
+          { id: "swarm-coordination", title: "Swarm coordination, decisions & kill-switch" },
           { id: "agent-web-login", title: "Sign in to the web UI" }
         ]
       }
@@ -145,7 +146,7 @@ export const docNavGroups: DocNavGroup[] = [
         groupId: "delivery-security",
         groupTitle: "Delivery & security",
         title: "Automations & CI",
-        description: "Define CI checks, Dockerfile builds, sidecar services, bash containers, JS workers, webhooks, templates, pipelines, and SCIP code-intel uploads in .gitslice/automations.yaml.",
+        description: "Define CI checks, Dockerfile builds, sidecar services, bash containers, BYOA agent automations, JS workers, webhooks, templates, pipelines, and SCIP code-intel uploads in .gitslice/automations.yaml.",
         toc: [
           { id: "how-automations-work", title: "How automations work" },
           { id: "automations-yaml", title: "Write an automations.yaml" },
@@ -156,6 +157,7 @@ export const docNavGroups: DocNavGroup[] = [
           { id: "reusable-templates", title: "Reusable templates" },
           { id: "official-templates", title: "Official catalog" },
           { id: "pipelines", title: "Multi-step pipelines" },
+          { id: "agent-automations", title: "Agent automations, schemas & merge queue" },
           { id: "inspect-run", title: "Inspect, rerun, and allow" },
           { id: "try-before-landing", title: "Try before landing" }
         ]
@@ -165,13 +167,14 @@ export const docNavGroups: DocNavGroup[] = [
         groupId: "delivery-security",
         groupTitle: "Delivery & security",
         title: "Runners",
-        description: "Run the Gitslice runner daemon for instant local push events (--events-only) and optional containerized CI checks and targeted runs_on jobs.",
+        description: "Run the Gitslice runner daemon for instant local push events (--events-only), containerized CI checks, targeted runs_on jobs, and opted-in BYOA agent harnesses.",
         toc: [
           { id: "runner-daemon", title: "The runner daemon" },
           { id: "how-runners-work", title: "How CI execution works" },
           { id: "install-runner", title: "Install and start a runner" },
           { id: "pools-and-exposure", title: "Account pools, failover & exposure" },
           { id: "runs-on-targeting", title: "Labels & runs_on targeting" },
+          { id: "byoa-agent-runners", title: "BYOA agent runners" },
           { id: "standby-doorbell", title: "Idle standby & wake signals" }
         ]
       },

@@ -46,6 +46,20 @@ function notificationKindMeta(kind?: string): { label: string; dotClass: string;
         badgeClass:
           "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
       };
+    case "decision.requested":
+      return {
+        label: "Decision",
+        dotClass: "bg-amber-500",
+        badgeClass:
+          "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+      };
+    case "decision.resolved":
+      return {
+        label: "Decision resolved",
+        dotClass: "bg-emerald-500",
+        badgeClass:
+          "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+      };
     default:
       return {
         label: "Update",
