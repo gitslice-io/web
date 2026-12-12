@@ -861,6 +861,96 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
     ]
   },
   {
+    "filename": "cache.yaml",
+    "slug": "cache",
+    "title": ".gitslice/cache.yaml",
+    "summary": "Configures declarative warm build-cache directory mounts hydrated via CoW or lazy mounts.",
+    "resolution": "Nearest .gitslice/cache.yaml above a workspace folder configures warm build-cache mounts for that folder.",
+    "guideSection": "concepts",
+    "guideLabel": "Concepts guide",
+    "protoFile": "proto/config/v1/cache.proto",
+    "rootMessage": "CacheFile",
+    "objects": [
+      {
+        "id": "cache-cachefile",
+        "path": "Top-level",
+        "messageName": "CacheFile",
+        "description": "Configures declarative warm build-cache directory mounts hydrated via CoW or lazy mounts.",
+        "fields": [
+          {
+            "key": "version",
+            "type": "integer",
+            "required": true,
+            "allowedValues": [
+              "1"
+            ],
+            "description": "Schema version; must be 1."
+          },
+          {
+            "key": "mounts",
+            "type": "CacheMount[]",
+            "required": true,
+            "description": "Warm build-cache directory mounts configured for this folder.",
+            "refObjectId": "cache-cachemount"
+          }
+        ]
+      },
+      {
+        "id": "cache-cachemount",
+        "path": "mounts[]",
+        "messageName": "CacheMount",
+        "description": "One warm build-cache directory and its snapshot retention policy.",
+        "fields": [
+          {
+            "key": "name",
+            "type": "string",
+            "required": true,
+            "description": "Unique mount identifier (for example, \"cargo-target\" or \"node-modules\")."
+          },
+          {
+            "key": "mount_path",
+            "type": "string",
+            "required": true,
+            "description": "Relative workspace path where the cache tree is mounted (for example, \"target\" or \"node_modules\"). Must not be absolute or traverse outside the workspace."
+          },
+          {
+            "key": "key",
+            "type": "string",
+            "required": true,
+            "description": "Primary cache key template supporting {{os}}, {{arch}}, and {{hash('path')}}."
+          },
+          {
+            "key": "fallback_keys",
+            "type": "string[]",
+            "description": "Ordered fallback key prefixes tried when an exact match for key is missing (newest matching snapshot wins)."
+          },
+          {
+            "key": "retention",
+            "type": "duration",
+            "defaultValue": "7d",
+            "description": "Snapshot retention TTL (for example, \"7d\", \"14d\", or \"24h\")."
+          },
+          {
+            "key": "max_snapshots",
+            "type": "integer",
+            "defaultValue": "20",
+            "description": "Maximum number of live snapshots retained per mount and scope before oldest snapshots are evicted."
+          },
+          {
+            "key": "write_on",
+            "type": "string[]",
+            "defaultValue": "[pass, manual]",
+            "allowedValues": [
+              "pass",
+              "manual"
+            ],
+            "description": "Events that commit updated build-cache snapshots: \"pass\" (after green CI checks) and/or \"manual\" (explicit gs cache push)."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "filename": "hooks.yaml",
     "slug": "hooks",
     "title": ".gitslice/hooks.yaml",

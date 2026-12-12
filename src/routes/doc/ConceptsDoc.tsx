@@ -86,7 +86,8 @@ Changeset:            edits inside acme/payments -> patchset 1, 2, ... -> native
           <BulletPoint label="Folder policy (<dir>/.gitslice/*.yaml):">
             Governs every changeset that touches a path under that folder, regardless of authoring
             slice: <InlineCode>automations.yaml</InlineCode> (CI checks, deploys,{" "}
-            <InlineCode>runs_on</InlineCode> runner labels), <InlineCode>owners.yaml</InlineCode>,{" "}
+            <InlineCode>runs_on</InlineCode> runner labels), <InlineCode>cache.yaml</InlineCode>{" "}
+            (warm build-cache mounts), <InlineCode>owners.yaml</InlineCode>,{" "}
             <InlineCode>hooks.yaml</InlineCode>, <InlineCode>agent.yaml</InlineCode>, and{" "}
             <InlineCode>merge.yaml</InlineCode> (including top-level{" "}
             <InlineCode>merge_on_submit: true | false</InlineCode>).
@@ -146,6 +147,78 @@ mirror:
             Config Reference
           </DocLink>
           .
+        </p>
+      </DocSectionCard>
+
+      <DocSectionCard id="warm-build-caches" title="Warm build-cache slices (.gitslice/cache.yaml)">
+        <p>
+          Source checkouts stay fast because Gitslice separates durable source history from
+          ephemeral build artifacts. Declare warm build-cache mounts (such as Rust{" "}
+          <InlineCode>target/</InlineCode>, JavaScript <InlineCode>node_modules/</InlineCode>, or Go
+          build caches) in <InlineCode>.gitslice/cache.yaml</InlineCode> so local workspaces, coding
+          agent sandboxes, and <DocLink hash="warm-build-caches" section="runners">gs runner</DocLink>{" "}
+          CI jobs hydrate pre-warmed artifact trees on checkout without polluting source commits:
+        </p>
+        <CommandBlock
+          label="cache.yaml warm build-cache example"
+          lang="yaml"
+          title=".gitslice/cache.yaml"
+        >{`version: 1
+mounts:
+  - name: cargo-target
+    mount_path: target
+    key: "rust-{{os}}-{{arch}}-{{hash('Cargo.lock')}}"
+    fallback_keys:
+      - "rust-{{os}}-{{arch}}-"
+    retention: 7d
+    max_snapshots: 20
+    write_on: [pass, manual]`}</CommandBlock>
+        <ul className="space-y-2.5">
+          <BulletPoint label="Key templates & fallback prefixes:">
+            <InlineCode>key</InlineCode> and <InlineCode>fallback_keys</InlineCode> support{" "}
+            <InlineCode>{"{{os}}"}</InlineCode>, <InlineCode>{"{{arch}}"}</InlineCode>, and{" "}
+            <InlineCode>{"{{hash('path')}}"}</InlineCode> (SHA-256 of any workspace-relative
+            lockfile). Resolution checks the exact expanded <InlineCode>key</InlineCode> first, then
+            walks <InlineCode>fallback_keys</InlineCode> in order and picks the newest matching
+            prefix snapshot.
+          </BulletPoint>
+          <BulletPoint label="Draft-vs-main cache-poisoning isolation:">
+            Build-cache snapshots are scoped by branch/draft state. Draft changesets resolve against
+            their own <InlineCode>draft:&lt;changeset-id&gt;</InlineCode> scope with read-only
+            fallback to <InlineCode>main</InlineCode>, and write back only to{" "}
+            <InlineCode>draft:&lt;changeset-id&gt;</InlineCode> — untrusted drafts can never pollute
+            shared <InlineCode>main</InlineCode> caches or read another draft&apos;s outputs. Only
+            landed commits on <InlineCode>main</InlineCode> (or authorized{" "}
+            <InlineCode>main</InlineCode>-scope pushes) update shared <InlineCode>main</InlineCode>{" "}
+            snapshots.
+          </BulletPoint>
+          <BulletPoint label="Retention, ACLs & secret safety:">
+            Each mount enforces <InlineCode>retention</InlineCode> (default{" "}
+            <InlineCode>7d</InlineCode>, up to <InlineCode>365d</InlineCode>) and{" "}
+            <InlineCode>max_snapshots</InlineCode> (default <InlineCode>20</InlineCode>); expired
+            snapshots are reclaimed by{" "}
+            <DocLink hash="cache-and-gc" section="lazy">
+              object-store GC
+            </DocLink>
+            . Snapshots inherit the owning slice&apos;s read/write ACLs, never cross account
+            boundaries, and never record injected CI secrets or env vars in cache keys or metadata.
+          </BulletPoint>
+        </ul>
+        <CommandBlock label="warm build-cache CLI commands" lang="bash">{`# Hydrate .gitslice/cache.yaml mounts automatically during workspace init
+gs init acme/app ./work-app --warm-cache
+
+# Or hydrate / upload / inspect / delete warm build-cache snapshots inside a workspace
+gs cache mount
+gs cache push --name cargo-target
+gs cache list
+gs cache delete <snapshot-id>`}</CommandBlock>
+        <p>
+          See every field and default in{" "}
+          <DocLink hash="cache" section="config">
+            Config Reference (.gitslice/cache.yaml)
+          </DocLink>
+          , or learn how <DocLink hash="warm-build-caches" section="runners">Runners</DocLink>{" "}
+          automate hydration and green-build writeback.
         </p>
       </DocSectionCard>
 

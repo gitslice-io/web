@@ -75,6 +75,35 @@ automations:
         checkout: folder
         run: ./scripts/deploy.sh "$INPUT_ENV"`,
 
+  cache: `version: 1
+mounts:
+  - name: cargo-target
+    mount_path: target
+    key: "rust-{{os}}-{{arch}}-{{hash('Cargo.lock')}}"
+    fallback_keys:
+      - "rust-{{os}}-{{arch}}-"
+    retention: 7d
+    max_snapshots: 20
+    write_on: [pass, manual]
+
+  - name: node-modules
+    mount_path: web/node_modules
+    key: "pnpm-{{os}}-{{arch}}-{{hash('web/pnpm-lock.yaml')}}"
+    fallback_keys:
+      - "pnpm-{{os}}-{{arch}}-"
+    retention: 14d
+    max_snapshots: 10
+    write_on: [pass, manual]
+
+  - name: go-build
+    mount_path: .cache/go-build
+    key: "go-{{os}}-{{arch}}-{{hash('go.sum')}}"
+    fallback_keys:
+      - "go-{{os}}-{{arch}}-"
+    retention: 7d
+    max_snapshots: 15
+    write_on: [pass]`,
+
   hooks: `version: 1
 hooks:
   - name: format-go

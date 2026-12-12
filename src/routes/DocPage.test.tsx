@@ -251,6 +251,7 @@ describe("DocPage", () => {
     for (const heading of [
       ".gitslice/agent.yaml",
       ".gitslice/automations.yaml",
+      ".gitslice/cache.yaml",
       ".gitslice/hooks.yaml",
       ".gitslice/merge.yaml",
       ".gitslice/owners.yaml",
@@ -259,12 +260,65 @@ describe("DocPage", () => {
       expect(screen.getByRole("heading", { level: 2, name: heading })).toBeInTheDocument();
     }
     expect(screen.getByText("proto/config/v1/automations.proto")).toBeInTheDocument();
+    expect(screen.getByText("proto/config/v1/cache.proto")).toBeInTheDocument();
     expect(screen.getAllByText("AutomationDefaults").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("CacheMount").length).toBeGreaterThan(0);
     expect(screen.getByText("regenerate:<check>")).toBeInTheDocument();
     expect(screen.queryByText("timeout_ms")).not.toBeInTheDocument();
     expect(screen.queryByText("timeout_explicit")).not.toBeInTheDocument();
     expect(screen.queryByText("has_default")).not.toBeInTheDocument();
     expect(screen.queryByText("secret_bindings")).not.toBeInTheDocument();
+    expect(screen.queryByText("retention_seconds")).not.toBeInTheDocument();
+  });
+
+  it("documents RFC 45 warm build caches, local cache commands, FastCDC, runner hydration, and gitslice-admin gc", async () => {
+    params.current = { section: "cli" };
+    render(<DocPage />);
+    expect(await screen.findByText("gs cache stats [--json]")).toBeInTheDocument();
+    expect(
+      screen.getByText("gs cache prune [--max-size <size>] [--older-than <duration>] [--dry-run] [--json]")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("gs cache mount [--name <name>] [--scope main|draft:<id>] [--json]")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("gs cache push [--name <name>] [--scope main|draft:<id>] [--changeset <id>] [--force] [--json]")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "gs cache list [--name <name>] [--scope <scope>] [--slice <slice>] [--limit <n>] [--include-expired] [--json]"
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByText("gs cache delete <snapshot-id> [--slice <slice>] [--json]")).toBeInTheDocument();
+    expect(screen.getByText("gs init <account>/<slice> [dir] [--warm-cache]")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "gitslice-admin gc (--dry-run | --apply) [--grace 24h] [--batch-size 500] [--max-objects 0] [--json]"
+      )
+    ).toBeInTheDocument();
+
+    cleanup();
+    params.current = { section: "concepts" };
+    render(<DocPage />);
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Warm build-cache slices (.gitslice/cache.yaml)" })
+    ).toBeInTheDocument();
+
+    cleanup();
+    params.current = { section: "runners" };
+    render(<DocPage />);
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Warm build-cache hydration & writeback" })
+    ).toBeInTheDocument();
+
+    cleanup();
+    params.current = { section: "lazy" };
+    render(<DocPage />);
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Local cache, FastCDC chunking & object-store GC" })
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("GITSLICE_CACHE_MAX_BYTES").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/gitslice-admin gc --apply/).length).toBeGreaterThan(0);
   });
 
   it(

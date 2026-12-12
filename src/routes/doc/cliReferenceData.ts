@@ -81,7 +81,7 @@ export const commandGroups: CommandGroup[] = [
       ],
       [
         "gs validate [path...]",
-        "Validate .gitslice/{agent,automations,checks,hooks,owners,merge}.yaml and standalone templates locally and against the server (alias: gs lint)."
+        "Validate .gitslice/{agent,automations,cache,checks,hooks,owners,merge}.yaml and standalone templates locally and against the server (alias: gs lint)."
       ],
       [
         "gs schema [command...]",
@@ -121,17 +121,17 @@ export const commandGroups: CommandGroup[] = [
     title: "Workspace & lazy mounts",
     commands: [
       [
-        "gs init <account>/<slice> [dir]",
-        "Create a workspace checkout in dir (created if missing) or the current empty directory, using copy-on-write cloning from the shared local cache when supported."
+        "gs init <account>/<slice> [dir] [--warm-cache]",
+        "Create a workspace checkout in dir (created if missing) or the current empty directory, using copy-on-write cloning from the shared local cache when supported. Pass --warm-cache to hydrate .gitslice/cache.yaml mounts automatically (best-effort on cache miss; uses draft:<cs> when paired with --changeset, else main)."
       ],
       [
         "gs init [account/slice] [dir] --changeset <id-or-handle>",
-        "Materialize an open changeset (and its stack base/ancestors) directly into a fresh workspace and activate it (infers the slice when omitted; also works with --lazy)."
+        "Materialize an open changeset (and its stack base/ancestors) directly into a fresh workspace and activate it (infers the slice when omitted; also works with --lazy and --warm-cache)."
       ],
       ["gs -C <dir> <command>", "Run any gs command as if it started in dir, like git -C."],
       [
         "gs init --lazy <account>/<slice> [dir]",
-        "Mount a slice on demand (kext-less local NFSv3 on macOS, FUSE 3 on Linux). Fetches file contents on first read; supports --lazy-tree, --backend auto|nfs|fuse, --prefetch <glob>, --redirect <path>, --read-only, and --changeset <id-or-handle>."
+        "Mount a slice on demand (kext-less local NFSv3 on macOS, FUSE 3 on Linux). Fetches file contents on first read; supports --lazy-tree, --backend auto|nfs|fuse, --prefetch <glob>, --redirect <path>, --read-only, --warm-cache, and --changeset <id-or-handle>."
       ],
       ["gs sync", "Sync the workspace to the latest remote base commit and advance open stack entries (--merge line|manual|ours|theirs, --no-regenerate)."],
       ["gs status", "Show pending local workspace edits against the base snapshot."],
@@ -175,8 +175,37 @@ export const commandGroups: CommandGroup[] = [
       [
         "gs fork <checkpoint> <dir>",
         "Mount a new lazy workspace showing a checkpoint on its original base to explore two approaches side by side."
+      ]
+    ]
+  },
+  {
+    id: "cache",
+    title: "Build & local cache",
+    commands: [
+      [
+        "gs cache stats [--json]",
+        "Show local object cache path (~/.cache/gitslice on Linux, ~/Library/Caches/gitslice on macOS), object count, bytes, pack stats, configured max size (GITSLICE_CACHE_MAX_BYTES / GS_CACHE_MAX, default 10GiB), access time bounds, and pinned count (alias: gs cache status)."
       ],
-      ["gs cache status | prune", "Inspect or prune the shared local object cache (~/.cache/gitslice on Linux, ~/Library/Caches/gitslice on macOS, bounded by GS_CACHE_MAX)."]
+      [
+        "gs cache prune [--max-size <size>] [--older-than <duration>] [--dry-run] [--json]",
+        "Evict least-recently-used unpinned objects from the shared local cache by size cap (--max-size / legacy --max, e.g. 2GiB) or age cutoff (--older-than, e.g. 24h, 7d); CoW/hardlink-safe unlink preserves active workspaces, checkpoints, sync conflicts, active lazyfs references, and .tmp files."
+      ],
+      [
+        "gs cache mount [--name <name>] [--scope main|draft:<id>] [--json]",
+        "Hydrate warm build-cache mount(s) declared in .gitslice/cache.yaml into the current workspace (default --scope: draft:<active-cs> when an active changeset is checked out, else main; best-effort on cache miss)."
+      ],
+      [
+        "gs cache push [--name <name>] [--scope main|draft:<id>] [--changeset <id>] [--force] [--json]",
+        "Upload changed blobs and commit a warm build-cache snapshot for .gitslice/cache.yaml mount(s) whose write_on includes manual (override with --force); defaults to draft:<id> when --changeset or an active changeset is set, else main."
+      ],
+      [
+        "gs cache list [--name <name>] [--scope <scope>] [--slice <slice>] [--limit <n>] [--include-expired] [--json]",
+        "List remote warm build-cache snapshots for the current workspace's slice (or --slice)."
+      ],
+      [
+        "gs cache delete <snapshot-id> [--slice <slice>] [--json]",
+        "Delete a remote warm build-cache snapshot by ID."
+      ]
     ]
   },
   {
@@ -421,6 +450,16 @@ export const commandGroups: CommandGroup[] = [
       ["gs runner rename <runner> <name>", "Set a friendly name shown in the web UI, slice settings, and check runs (--clear removes it)."],
       ["gs runner label <runner> <label>... [--add|--remove|--clear]", "Set, add, remove, or clear server-managed purpose labels on a runner."],
       ["gs runner stop", "Show how to stop a running local runner."]
+    ]
+  },
+  {
+    id: "admin",
+    title: "Server admin",
+    commands: [
+      [
+        "gitslice-admin gc (--dry-run | --apply) [--grace 24h] [--batch-size 500] [--max-objects 0] [--json]",
+        "Run reachable-graph mark-and-sweep garbage collection over server object storage, preserving refs/global/main, slice tags, releases, open/recent changesets, pending_publish, active warm build-cache root trees, and objects within --grace (requires GITSLICE_DATABASE_URL and GITSLICE_OBJECT_STORE_ROOT)."
+      ]
     ]
   }
 ];

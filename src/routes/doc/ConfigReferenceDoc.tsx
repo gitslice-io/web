@@ -110,6 +110,7 @@ function ConfigObjectBlock({
 const GUIDE_HASH_BY_SLUG: Partial<Record<string, string>> = {
   agent: "agent-harness",
   automations: "automations-yaml",
+  cache: "warm-build-caches",
   hooks: "local-hooks",
   merge: "submit-lifecycle",
   owners: "slice-roles",
@@ -167,8 +168,8 @@ export function ConfigReferenceDoc() {
 
       <DocSectionCard id="overview" title="Overview & shared rules">
         <p>
-          Repository policies, CI checks, automations, local hooks, merge rules, and agent harness
-          settings live in versioned YAML files inside a folder&apos;s{" "}
+          Repository policies, CI checks, automations, warm build-cache mounts, local hooks, merge
+          rules, and agent harness settings live in versioned YAML files inside a folder&apos;s{" "}
           <InlineCode>.gitslice/</InlineCode> directory. All schemas below are generated from the
           canonical protobuf definitions in <InlineCode>proto/config/v1/*.proto</InlineCode>.
         </p>
@@ -205,7 +206,10 @@ export function ConfigReferenceDoc() {
           <BulletPoint label="Duration syntax:">
             Fields typed <InlineCode>duration</InlineCode> accept Go duration strings such as{" "}
             <InlineCode>30s</InlineCode>, <InlineCode>15m</InlineCode>, or{" "}
-            <InlineCode>1h30m</InlineCode>.
+            <InlineCode>1h30m</InlineCode> (and <InlineCode>cache.yaml</InlineCode>{" "}
+            <InlineCode>retention</InlineCode> also supports day and week suffixes such as{" "}
+            <InlineCode>7d</InlineCode>, <InlineCode>14d</InlineCode>, or{" "}
+            <InlineCode>2w</InlineCode>, up to <InlineCode>365d</InlineCode>).
           </BulletPoint>
         </ul>
       </DocSectionCard>
@@ -222,7 +226,8 @@ gs validate
 gs validate --local
 
 # Validate a specific config file
-gs validate .gitslice/automations.yaml`}</CommandBlock>
+gs validate .gitslice/automations.yaml
+gs validate .gitslice/cache.yaml`}</CommandBlock>
         <p>
           When updating any schema in <InlineCode>proto/config/v1/*.proto</InlineCode>, regenerate
           Go stubs and this reference page together with <InlineCode>make proto</InlineCode> (or{" "}

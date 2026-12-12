@@ -156,13 +156,17 @@ gs create --all --message "payments: retry declined charges" --submit`}</Command
           <BulletPoint label="Shared machine cache:">
             Fetched blobs live in your OS cache directory (<InlineCode>~/.cache/gitslice</InlineCode>{" "}
             on Linux, <InlineCode>~/Library/Caches/gitslice</InlineCode> on macOS, or{" "}
+            <InlineCode>GITSLICE_CACHE_DIR</InlineCode> /{" "}
             <InlineCode>GS_CLIENT_CACHE_DIR</InlineCode>) and are shared across every workspace
             (both CoW and lazy) on the machine, so a second workspace reads what the first already
-            fetched. Once the cache exceeds <InlineCode>GS_CACHE_MAX</InlineCode> (default{" "}
-            <InlineCode>10G</InlineCode>; <InlineCode>off</InlineCode> disables pruning),
-            least-recently-used blobs are evicted while preserving checkpoints, sync conflicts, and
-            anything used in the last six hours. Inspect with <InlineCode>gs cache status</InlineCode>{" "}
-            or prune immediately with <InlineCode>gs cache prune</InlineCode>.
+            fetched. Once the cache exceeds <InlineCode>GITSLICE_CACHE_MAX_BYTES</InlineCode> (or{" "}
+            <InlineCode>GS_CACHE_MAX</InlineCode>; default <InlineCode>10GiB</InlineCode>;{" "}
+            <InlineCode>off</InlineCode> disables automatic pruning), least-recently-used unpinned
+            blobs are evicted while preserving checkpoints, sync conflicts, active{" "}
+            <InlineCode>lazyfs</InlineCode> references, and in-progress <InlineCode>.tmp</InlineCode>{" "}
+            files. Inspect with <InlineCode>gs cache stats</InlineCode> (or{" "}
+            <InlineCode>gs cache status</InlineCode>) and prune immediately with{" "}
+            <InlineCode>gs cache prune</InlineCode>.
           </BulletPoint>
         </ul>
       </DocSectionCard>
@@ -221,6 +225,77 @@ gs fork 3 ~/work/payments-b  # mount checkpoint 3 as a second workspace`}</Comma
           </BulletPoint>
         </ul>
         <p>Checkpoints are currently supported in lazy workspaces only.</p>
+      </DocSectionCard>
+
+      <DocSectionCard id="cache-and-gc" title="Local cache, FastCDC chunking & object-store GC">
+        <p>
+          Gitslice combines a bounded local object cache, hybrid FastCDC large-blob chunking, warm
+          build-cache mounts, and lease-coordinated server garbage collection so both developer
+          workstations and server object stores stay fast and bounded at monorepo scale:
+        </p>
+        <ul className="space-y-2.5">
+          <BulletPoint label="Local cache management (gs cache stats & prune):">
+            Set <InlineCode>GITSLICE_CACHE_MAX_BYTES</InlineCode> (or{" "}
+            <InlineCode>GS_CACHE_MAX</InlineCode>, default <InlineCode>10GiB</InlineCode>) to cap
+            the shared local object cache. Run <InlineCode>gs cache stats</InlineCode> for object
+            counts, pack bytes, access time bounds, and pinned counts, or{" "}
+            <InlineCode>gs cache prune</InlineCode> with <InlineCode>--max-size</InlineCode>,{" "}
+            <InlineCode>--older-than</InlineCode>, and <InlineCode>--dry-run</InlineCode>. Unlinking
+            cached entries is CoW/hardlink-safe on APFS, XFS, Btrfs, and ext4, leaving active
+            workspaces intact.
+          </BulletPoint>
+          <BulletPoint label="Warm build-cache mounts (--warm-cache):">
+            Pass <InlineCode>--warm-cache</InlineCode> to <InlineCode>gs init</InlineCode> (or run{" "}
+            <InlineCode>gs cache mount</InlineCode> inside an existing workspace) to hydrate build
+            directories declared in{" "}
+            <DocLink hash="cache" section="config">
+              .gitslice/cache.yaml
+            </DocLink>
+            , and upload updated build outputs with <InlineCode>gs cache push</InlineCode>.
+          </BulletPoint>
+          <BulletPoint label="FastCDC large-blob chunking & range streaming:">
+            Small source files (<InlineCode>&lt; 256 KiB</InlineCode>) stay on the zero-overhead
+            single raw-blob path (<InlineCode>sha256:&lt;hex&gt;</InlineCode>). Large binary
+            artifacts (<InlineCode>&gt;= 256 KiB</InlineCode>, such as Rust{" "}
+            <InlineCode>.rlib</InlineCode> archives, incremental compiler caches, and JS bundles)
+            split via FastCDC rolling hashes (min 16 KiB, avg 64 KiB, max 256 KiB) into
+            content-addressed chunks (<InlineCode>cdc:sha256:&lt;hex&gt;</InlineCode>).{" "}
+            <InlineCode>vfs</InlineCode> and <InlineCode>lazyfs</InlineCode> stream only the
+            covering 64 KiB chunk(s) on byte-range reads instead of downloading an entire artifact,
+            and uploads deduplicate at the chunk level so small incremental rebuilds transfer only
+            changed chunks.
+          </BulletPoint>
+          <BulletPoint label="Online & admin object-store GC (gitslice-admin gc):">
+            Self-hosted deployments reclaim unreachable blobs from expired build-cache snapshots,
+            superseded patchsets, and abandoned drafts via reachable-graph mark-and-sweep GC. Every
+            pass protects commits reachable from <InlineCode>refs/global/main</InlineCode>, slice
+            tags, releases, open/recent changesets, <InlineCode>pending_publish</InlineCode>, and
+            active warm build-cache root trees, plus a default <InlineCode>24h</InlineCode> grace
+            window (<InlineCode>--grace</InlineCode>) so in-flight uploads are never swept. Run
+            manually with <InlineCode>gitslice-admin gc --dry-run</InlineCode> or{" "}
+            <InlineCode>gitslice-admin gc --apply</InlineCode>, or enable periodic lease-coordinated
+            background passes on <InlineCode>gitslice-server</InlineCode> with{" "}
+            <InlineCode>GITSLICE_OBJECT_GC_ENABLED=1</InlineCode> (stays dry-run until{" "}
+            <InlineCode>GITSLICE_OBJECT_GC_APPLY=1</InlineCode>; tunable via{" "}
+            <InlineCode>GITSLICE_OBJECT_GC_INTERVAL</InlineCode>,{" "}
+            <InlineCode>GITSLICE_OBJECT_GC_GRACE_PERIOD</InlineCode>,{" "}
+            <InlineCode>GITSLICE_OBJECT_GC_BATCH_SIZE</InlineCode>, and{" "}
+            <InlineCode>GITSLICE_OBJECT_GC_MAX_OBJECTS</InlineCode>).
+          </BulletPoint>
+        </ul>
+        <CommandBlock label="local cache and server GC commands" lang="bash">{`# Inspect local cache and preview/apply LRU eviction
+gs cache stats
+gs cache prune --max-size 2GiB --older-than 7d --dry-run
+gs cache prune --max-size 2GiB
+
+# Hydrate and manage remote warm build-cache mounts
+gs init acme/app ./work-app --warm-cache
+gs cache mount
+gs cache list --scope main
+
+# Server operator: preview and apply reachable-graph object-store GC
+gitslice-admin gc --dry-run --json
+gitslice-admin gc --apply --grace 24h --batch-size 500`}</CommandBlock>
       </DocSectionCard>
 
       <DocSectionCard id="requirements" title="Requirements">

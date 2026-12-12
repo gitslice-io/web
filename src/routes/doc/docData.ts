@@ -57,6 +57,7 @@ export const docNavGroups: DocNavGroup[] = [
           { id: "core-primitives", title: "Core primitives" },
           { id: "how-pieces-line-up", title: "How the pieces line up" },
           { id: "slice-config", title: "File-backed slice config" },
+          { id: "warm-build-caches", title: "Warm build-cache slices" },
           { id: "submit-lifecycle", title: "Submit lifecycle" },
           { id: "stacked-changesets", title: "Stacked changeset workflow" },
           { id: "slice-roles", title: "Slice roles and approver groups" },
@@ -105,13 +106,14 @@ export const docNavGroups: DocNavGroup[] = [
         groupId: "workspaces-agents",
         groupTitle: "Workspaces & agents",
         title: "Lazy Workspaces",
-        description: "Compare CoW checkouts vs. on-demand --lazy mounts (macOS NFSv3, Linux FUSE 3), checkpoints, rewind, and fork.",
+        description: "Compare CoW checkouts vs. on-demand --lazy mounts (macOS NFSv3, Linux FUSE 3), checkpoints, FastCDC chunking, local cache pruning, and object-store GC.",
         toc: [
           { id: "when-to-use", title: "When to use one" },
           { id: "start", title: "Start" },
           { id: "fetching", title: "How files are fetched" },
           { id: "edits", title: "Where your edits live" },
           { id: "checkpoints", title: "Checkpoints, rewind and fork" },
+          { id: "cache-and-gc", title: "Local cache, FastCDC & GC" },
           { id: "requirements", title: "Requirements" },
           { id: "troubleshooting", title: "Troubleshooting" }
         ]
@@ -167,7 +169,7 @@ export const docNavGroups: DocNavGroup[] = [
         groupId: "delivery-security",
         groupTitle: "Delivery & security",
         title: "Runners",
-        description: "Run the Gitslice runner daemon for instant local push events (--events-only), containerized CI checks, targeted runs_on jobs, and opted-in BYOA agent harnesses.",
+        description: "Run the Gitslice runner daemon for instant local push events (--events-only), containerized CI checks, warm build-cache hydration, targeted runs_on jobs, and opted-in BYOA agent harnesses.",
         toc: [
           { id: "runner-daemon", title: "The runner daemon" },
           { id: "how-runners-work", title: "How CI execution works" },
@@ -175,6 +177,7 @@ export const docNavGroups: DocNavGroup[] = [
           { id: "pools-and-exposure", title: "Account pools, failover & exposure" },
           { id: "runs-on-targeting", title: "Labels & runs_on targeting" },
           { id: "byoa-agent-runners", title: "BYOA agent runners" },
+          { id: "warm-build-caches", title: "Warm build caches" },
           { id: "standby-doorbell", title: "Idle standby & wake signals" }
         ]
       },
@@ -230,6 +233,7 @@ export const docNavGroups: DocNavGroup[] = [
           { id: "validate", title: "Validate locally & in CI" },
           { id: "agent", title: ".gitslice/agent.yaml" },
           { id: "automations", title: ".gitslice/automations.yaml" },
+          { id: "cache", title: ".gitslice/cache.yaml" },
           { id: "hooks", title: ".gitslice/hooks.yaml" },
           { id: "merge", title: ".gitslice/merge.yaml" },
           { id: "owners", title: ".gitslice/owners.yaml" },
@@ -248,6 +252,7 @@ export const docNavGroups: DocNavGroup[] = [
           { id: "auth", title: "Auth & accounts" },
           { id: "setup", title: "Setup & troubleshooting" },
           { id: "workspace", title: "Workspace & lazy mounts" },
+          { id: "cache", title: "Build & local cache" },
           { id: "changesets", title: "Changesets & stacks" },
           { id: "history", title: "History, browse & files" },
           { id: "checks", title: "Folder policy & CI checks" },
@@ -256,7 +261,8 @@ export const docNavGroups: DocNavGroup[] = [
           { id: "automations", title: "Automations" },
           { id: "mirrors", title: "Git mirrors" },
           { id: "agents", title: "Agents & MCP" },
-          { id: "runners", title: "Runners" }
+          { id: "runners", title: "Runners" },
+          { id: "admin", title: "Server admin" }
         ]
       }
     ]

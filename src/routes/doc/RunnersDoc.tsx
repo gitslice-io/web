@@ -246,6 +246,62 @@ gs runner start --account <account> --name my-coding-agent \\
         </ul>
       </DocSectionCard>
 
+      <DocSectionCard id="warm-build-caches" title="Warm build-cache hydration & writeback">
+        <p>
+          When a slice or folder declares{" "}
+          <DocLink hash="cache" section="config">
+            .gitslice/cache.yaml
+          </DocLink>
+          , <InlineCode>gs runner</InlineCode> automatically hydrates warm build-cache directories
+          before executing checks and commits updated build outputs back on green builds — keeping
+          ephemeral (<InlineCode>--once</InlineCode>) and autoscaled runners fast even on first
+          boot:
+        </p>
+        <ul className="space-y-2.5">
+          <BulletPoint label="Automatic pre-check hydration:">
+            Before running checks, the runner expands each mount&apos;s{" "}
+            <InlineCode>key</InlineCode> (<InlineCode>{"{{os}}"}</InlineCode>,{" "}
+            <InlineCode>{"{{arch}}"}</InlineCode>,{" "}
+            <InlineCode>{"{{hash('...')}}"}</InlineCode>) and <InlineCode>fallback_keys</InlineCode>
+            , resolves the newest matching snapshot, and materializes it into{" "}
+            <InlineCode>mount_path</InlineCode> inside the workspace (best-effort on cache miss).
+          </BulletPoint>
+          <BulletPoint label="Automatic container visibility:">
+            Because hydrated mounts live at their declared relative{" "}
+            <InlineCode>mount_path</InlineCode> inside the job workspace (for example{" "}
+            <InlineCode>target</InlineCode> or <InlineCode>node_modules</InlineCode>), containerized
+            checks running under Docker, Podman, or Apple <InlineCode>container</InlineCode> see
+            warmed build artifacts immediately with zero extra bind-mount configuration.
+          </BulletPoint>
+          <BulletPoint label="Green-build writeback & cleanup safety:">
+            After checks pass, mounts whose <InlineCode>write_on</InlineCode> list includes{" "}
+            <InlineCode>pass</InlineCode> diff and upload only changed blobs/chunks as a new
+            snapshot (benefiting from{" "}
+            <DocLink hash="cache-and-gc" section="lazy">
+              FastCDC chunk-level deduplication
+            </DocLink>
+            ). Writeback flushes cleanly before ephemeral runner workspace teardown so updated caches
+            are never lost on <InlineCode>--once</InlineCode> exits.
+          </BulletPoint>
+          <BulletPoint label="Draft-vs-main isolation & secret hygiene:">
+            Landed <InlineCode>main</InlineCode> runs read and write the shared{" "}
+            <InlineCode>main</InlineCode> cache scope. Draft changeset runs resolve{" "}
+            <InlineCode>draft:&lt;changeset-id&gt;</InlineCode> with read-only fallback to{" "}
+            <InlineCode>main</InlineCode> and write back strictly to{" "}
+            <InlineCode>draft:&lt;changeset-id&gt;</InlineCode>, preventing cache poisoning across
+            drafts or into <InlineCode>main</InlineCode>. Injected CI secrets and environment
+            variables are never included in cache keys or snapshot metadata.
+          </BulletPoint>
+        </ul>
+        <p>
+          Read the full design and local workflow in{" "}
+          <DocLink hash="warm-build-caches" section="concepts">
+            Concepts: Warm build-cache slices
+          </DocLink>
+          .
+        </p>
+      </DocSectionCard>
+
       <DocSectionCard id="standby-doorbell" title="Idle standby & wake signals">
         <p>
           In full CI mode, an idle runner detaches its stream after two minutes (when no checks or
