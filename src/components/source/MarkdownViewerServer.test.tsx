@@ -101,3 +101,25 @@ describe("resolvePictures with server-rendered sources", () => {
     expect(resolvePictures(directPicture, false)).toContain('src="/repo-images/acme/app/c1/acme/app/logo.png"');
   });
 });
+
+describe("MarkdownViewer client-side anchor links and heading IDs", () => {
+  it("generates GitHub-style heading IDs and keeps #anchor links in the same tab", async () => {
+    render(
+      <MarkdownViewer
+        source={`[Jump](#self-hosting) and [Site](https://gitslice.io)\n\n## Self-Hosting\n\n## Self-Hosting\n\n## Install`}
+      />
+    );
+
+    const anchor = await screen.findByRole("link", { name: "Jump" });
+    expect(anchor).toHaveAttribute("href", "#self-hosting");
+    expect(anchor).not.toHaveAttribute("target");
+
+    const external = screen.getByRole("link", { name: "Site" });
+    expect(external).toHaveAttribute("target", "_blank");
+    expect(external).toHaveAttribute("rel", "noopener noreferrer");
+
+    const headings = screen.getAllByRole("heading", { level: 2 });
+    expect(headings.map((h) => h.getAttribute("id"))).toEqual(["self-hosting", "self-hosting-1", "install"]);
+  });
+});
+

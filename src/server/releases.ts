@@ -30,8 +30,8 @@ const segment = RELEASE_SEGMENT_RE;
 
 // releasePath reports whether a request is for the releases tree, and its
 // path segments after /releases when they name something it can serve:
-// [], ["latest"], ["tag", tag], ["latest", "download", asset] or
-// ["download", tag, asset]. Anything else under /releases is not a release.
+// [], ["latest"], ["badge.json"], ["tag", tag], ["latest", "download", asset]
+// or ["download", tag, asset]. Anything else under /releases is not a release.
 export function releasePath(request: Request): string[] | null {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return null;
@@ -44,7 +44,7 @@ export function releasePath(request: Request): string[] | null {
   if (parts.length === 0) {
     return parts;
   }
-  if (parts.length === 1 && parts[0] === "latest") {
+  if (parts.length === 1 && (parts[0] === "latest" || parts[0] === "badge.json")) {
     return parts;
   }
   if (parts.length === 3 && parts[0] === "latest" && parts[1] === "download" && segment.test(parts[2])) {
@@ -228,6 +228,7 @@ const unavailable = () => plain(503, "gs releases are unavailable right now; try
 // releaseResponse answers /releases URLs from native gitslice:cli Releases
 // first, falling back to R2 for historical releases:
 //   /releases, /releases/latest          -> /releases/tag/<latest>
+//   /releases/badge.json                 -> Shields.io endpoint JSON for latest
 //   /releases/tag/<tag>                  -> a page listing the files
 //   /releases/latest/download/<asset>    -> the latest release's file
 //   /releases/download/<tag>/<asset>     -> that release's file
@@ -251,6 +252,24 @@ export async function releaseResponse(
     if (parts.length === 0 || (parts.length === 1 && parts[0] === "latest")) {
       const tag = await latestTag(bucket, apiBaseUrl, fetchFn);
       return tag ? redirectTo(`/releases/tag/${tag}`) : notFound();
+    }
+    if (parts.length === 1 && parts[0] === "badge.json") {
+      const tag = await latestTag(bucket, apiBaseUrl, fetchFn);
+      if (!tag) {
+        return notFound();
+      }
+      const payload = JSON.stringify({
+        schemaVersion: 1,
+        label: "release",
+        message: tag,
+        color: "0369a1"
+      });
+      return new Response(request.method === "HEAD" ? null : payload, {
+        headers: {
+          "Cache-Control": "public, max-age=300",
+          "Content-Type": "application/json; charset=utf-8"
+        }
+      });
     }
     if (parts.length === 2 && parts[0] === "tag") {
       return (await tagPage(request, bucket, apiBaseUrl, fetchFn, parts[1])) ?? notFound();

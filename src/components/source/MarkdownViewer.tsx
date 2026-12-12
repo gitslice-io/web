@@ -42,6 +42,38 @@ interface MarkdownViewerProps {
   variant?: "compact" | "reader";
 }
 
+function addHeadingIds(html: string): string {
+  if (typeof DOMParser === "undefined" || !/<h[1-6]\b/i.test(html)) {
+    return html;
+  }
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  const used = new Set<string>();
+  let changed = false;
+  for (const heading of Array.from(doc.querySelectorAll("h1, h2, h3, h4, h5, h6"))) {
+    const existing = heading.getAttribute("id")?.trim();
+    if (existing) {
+      used.add(existing);
+      continue;
+    }
+    const base =
+      (heading.textContent ?? "")
+        .trim()
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+        .replace(/\s/g, "-") || "heading";
+    let slug = base;
+    let suffix = 1;
+    while (used.has(slug)) {
+      slug = `${base}-${suffix}`;
+      suffix += 1;
+    }
+    used.add(slug);
+    heading.setAttribute("id", slug);
+    changed = true;
+  }
+  return changed ? doc.body.innerHTML : html;
+}
+
 export function MarkdownViewer({
   source = "",
   html: serverHtml,
@@ -84,7 +116,7 @@ export function MarkdownViewer({
       try {
         const { marked } = await import("marked");
         const parsed = marked(source, { async: false });
-        const sanitized = resolvePictures(await sanitizeHtml(parsed), effectiveDark);
+        const sanitized = addHeadingIds(resolvePictures(await sanitizeHtml(parsed), effectiveDark));
         // The browser must not request a repository image from the page's own
         // address, where it does not exist: mark it before it is inserted.
         const html = imageDirectory === undefined ? sanitized : markRepoImages(sanitized, imageDirectory, imageRoot);

@@ -5,8 +5,14 @@ export async function sanitizeHtml(html: string, profile: "html" | "svg" = "html
   const purifier = createDOMPurify(window);
   purifier.addHook("afterSanitizeAttributes", (node) => {
     if (node.tagName === "A" && node.hasAttribute("href")) {
-      node.setAttribute("target", "_blank");
-      node.setAttribute("rel", "noopener noreferrer");
+      const href = (node.getAttribute("href") ?? "").trim();
+      if (href.startsWith("#")) {
+        node.removeAttribute("target");
+        node.removeAttribute("rel");
+      } else {
+        node.setAttribute("target", "_blank");
+        node.setAttribute("rel", "noopener noreferrer");
+      }
     }
   });
   return purifier.sanitize(html, { USE_PROFILES: profile === "svg" ? { svg: true, svgFilters: true } : { html: true } });

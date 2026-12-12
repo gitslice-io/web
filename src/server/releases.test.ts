@@ -15,6 +15,8 @@ describe("releasePath", () => {
     expect(path("/releases/download/v0.2.0/gs_darwin_arm64.tar.gz")).toEqual(["download", "v0.2.0", "gs_darwin_arm64.tar.gz"]);
     expect(path("/releases/tag/v0.2.0")).toEqual(["tag", "v0.2.0"]);
     expect(path("/releases/latest", "HEAD")).toEqual(["latest"]);
+    expect(path("/releases/badge.json")).toEqual(["badge.json"]);
+    expect(path("/releases/badge.json", "HEAD")).toEqual(["badge.json"]);
   });
 
   it("rejects anything that could escape the releases tree", () => {
@@ -76,6 +78,22 @@ describe("releaseResponse", () => {
     expect(html).toContain("checksums.txt");
     expect(html).toContain('aria-label="Footer"');
     expect((await serve("/releases/latest", stored, "HEAD"))?.headers.get("Location")).toBe("/releases/tag/v0.4.2");
+  });
+
+  it("serves Shields.io endpoint JSON for the latest release at /releases/badge.json", async () => {
+    const response = await serve("/releases/badge.json");
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get("Content-Type")).toBe("application/json; charset=utf-8");
+    expect(await response!.json()).toEqual({
+      schemaVersion: 1,
+      label: "release",
+      message: "v0.4.2",
+      color: "0369a1"
+    });
+    const head = await serve("/releases/badge.json", stored, "HEAD");
+    expect(head?.status).toBe(200);
+    expect(await head!.text()).toBe("");
+    expect((await serve("/releases/badge.json", {}))?.status).toBe(404);
   });
 
   it("serves a release's files from R2", async () => {
