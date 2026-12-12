@@ -149,7 +149,7 @@ export function FolderPolicyDrawer({
     >
       <div
         aria-label="Folder policy sections"
-        className="flex shrink-0 overflow-x-auto border-b border-slate-200 px-4 dark:border-zinc-800"
+        className="flex shrink-0 overflow-x-auto overscroll-x-contain border-b border-slate-200 px-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-zinc-800 sm:px-4"
         role="tablist"
       >
         {tabMeta.map((tab) => {
@@ -158,7 +158,7 @@ export function FolderPolicyDrawer({
             <button
               aria-selected={selected}
               className={cn(
-                "relative flex-none whitespace-nowrap px-3 py-2.5 text-xs font-semibold transition",
+                "relative flex-none whitespace-nowrap px-2.5 py-2.5 text-xs font-semibold transition sm:px-3",
                 "text-slate-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100",
                 "aria-selected:text-zinc-950 dark:aria-selected:text-zinc-50",
                 "aria-selected:after:absolute aria-selected:after:inset-x-0 aria-selected:after:bottom-0 aria-selected:after:border-b-2 aria-selected:after:border-zinc-950 dark:aria-selected:after:border-zinc-100"

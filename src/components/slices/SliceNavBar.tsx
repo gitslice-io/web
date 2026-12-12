@@ -46,7 +46,7 @@ export function SliceNavBar({
 
   const tabClass = (isActive: boolean) =>
     cn(
-      "inline-flex shrink-0 items-center gap-1.5 border-b-2 px-2.5 py-2 text-sm font-medium transition whitespace-nowrap sm:px-3",
+      "inline-flex shrink-0 items-center gap-1.5 border-b-2 px-1.5 py-2 text-[13px] font-medium transition whitespace-nowrap sm:px-3 sm:text-sm",
       isActive
         ? "border-zinc-950 text-zinc-950 dark:border-zinc-50 dark:text-zinc-50"
         : "border-transparent text-slate-600 hover:border-slate-300 hover:text-zinc-950 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
@@ -57,7 +57,7 @@ export function SliceNavBar({
       aria-label="Slice navigation"
       ref={navRef}
       className={cn(
-        "mb-3 flex items-center gap-0.5 overflow-x-auto border-b border-slate-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-zinc-800 sm:gap-1",
+        "mb-3 flex items-center gap-0.5 overflow-x-auto overscroll-x-contain border-b border-slate-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-zinc-800 sm:gap-1",
         className
       )}
     >

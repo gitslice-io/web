@@ -387,7 +387,7 @@ export function AccountPage() {
             <>
               <div
                 aria-label="Account sections"
-                className="mt-4 flex flex-nowrap gap-1 overflow-x-auto border-b border-slate-200 dark:border-zinc-800"
+                className="mt-4 flex flex-nowrap items-center gap-0.5 overflow-x-auto overscroll-x-contain border-b border-slate-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-zinc-800 sm:gap-1"
                 role="tablist"
               >
                 {tabs.map((tab, index) => {
@@ -395,7 +395,7 @@ export function AccountPage() {
                   return (
                     <button
                       aria-selected={selected}
-                      className="relative flex-none cursor-pointer px-3 py-2 text-sm font-medium text-slate-600 transition hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-zinc-950 aria-selected:text-zinc-950 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-transparent aria-selected:after:border-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50 dark:focus-visible:outline-zinc-100 dark:aria-selected:text-zinc-50 dark:aria-selected:after:border-zinc-50"
+                      className="relative flex-none whitespace-nowrap cursor-pointer px-1.5 py-2 text-[13px] font-medium text-slate-600 transition hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-zinc-950 aria-selected:text-zinc-950 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:border-b-2 after:border-transparent aria-selected:after:border-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50 dark:focus-visible:outline-zinc-100 dark:aria-selected:text-zinc-50 dark:aria-selected:after:border-zinc-50 sm:px-3 sm:text-sm"
                       id={`account-tab-${tab.id}`}
                       key={tab.id}
                       onClick={() => selectTab(tab.id)}
