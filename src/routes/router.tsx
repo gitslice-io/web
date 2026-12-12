@@ -61,7 +61,6 @@ const lazyPages = {
   ClaimsPage: lazyRouteComponent(() => import("./ClaimsPage"), "ClaimsPage"),
   CliLoginPage: lazyRouteComponent(() => import("./CliLoginPage"), "CliLoginPage"),
   DocPage: lazyRouteComponent(() => import("./DocPage"), "DocPage"),
-  FactoryPage: lazyRouteComponent(() => import("./FactoryPage"), "FactoryPage"),
   HomePage: lazyRouteComponent(() => import("./HomePage"), "HomePage"),
   IndexPage: lazyRouteComponent(() => import("./IndexPage"), "IndexPage"),
   InvitationsPage: lazyRouteComponent(() => import("./InvitationsPage"), "InvitationsPage"),
@@ -234,12 +233,6 @@ const slicesRoute = createRoute({ getParentRoute: () => appRoute, path: "slices"
 const organizationCreateRoute = createRoute({ getParentRoute: () => appRoute, path: "organizations/new", component: lazyPages.NewOrganizationPage });
 const sliceCreateRoute = createRoute({ getParentRoute: () => appRoute, path: "slices/new", validateSearch: validateSliceCreateSearch, component: lazyPages.SliceCreatePage });
 const accountSecretsRoute = createRoute({ getParentRoute: () => appRoute, path: "accounts/$account/secrets", component: lazyPages.AccountSecretsPage });
-const accountFactoryRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "accounts/$account/factory",
-  head: ({ params }) => ({ meta: [{ title: `Factory · @${params.account} · Gitslice` }] }),
-  component: lazyPages.FactoryPage
-});
 const runnerStatsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "runners/$daemonId",
@@ -374,7 +367,7 @@ const searchRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute, loginRoute, loginFlowRoute, agentLoginRoute, signupRoute, signupFlowRoute, cliLoginRoute,
   readSliceRoute, readSlicePathRoute,
-  appRoute.addChildren([claimsRoute, invitationsRoute, notificationsRoute, slicesRoute, sliceCreateRoute, organizationCreateRoute, sliceSettingsRoute, accountSecretsRoute, accountFactoryRoute, runnerStatsRoute]),
+  appRoute.addChildren([claimsRoute, invitationsRoute, notificationsRoute, slicesRoute, sliceCreateRoute, organizationCreateRoute, sliceSettingsRoute, accountSecretsRoute, runnerStatsRoute]),
   publicAppRoute.addChildren([
     docRoute.addChildren([docIndexRoute, docSectionRoute]), blogsRoute, blogPostRoute,
     securityRoute, pricingRoute, changelogRoute, statusRoute, aboutRoute, privacyRoute, termsRoute,

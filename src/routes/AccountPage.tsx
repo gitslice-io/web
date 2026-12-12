@@ -8,7 +8,6 @@ import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { rememberAvatarVersion } from "../components/AccountAvatar";
 import { AccountSecretsPanel } from "../components/secrets/AccountSecretsPanel";
-import { FactoryControlRoom } from "../components/factory/FactoryControlRoom";
 import { AccountRunnerPanel } from "../components/slices/AccountRunnerPanel";
 import { AccountGroups } from "../components/slices/AccountGroups";
 import { AccountPeople } from "../components/slices/AccountPeople";
@@ -25,7 +24,7 @@ import {
 import { Timestamp } from "../components/Timestamp";
 import { Button, buttonClassName } from "../components/ui/Button";
 import { InfoPopover } from "../components/ui/InfoPopover";
-import { canAdmin, canWrite, membershipFor } from "../lib/accounts";
+import { canAdmin, membershipFor } from "../lib/accounts";
 import { safeDetailsUrl } from "../lib/checkStatus";
 import { isHomeSlice, isSliceSort, loadSliceSort, saveSliceSort, sliceSorts, sortSlices, type SliceSort } from "../lib/sliceOrder";
 import { toSliceRouteParams } from "../lib/sliceRoutes";
@@ -108,7 +107,6 @@ export function AccountPage() {
   const tabs: Array<{ id: AccountTab; label: string }> = [];
   if (membership) {
     tabs.push({ id: "overview", label: "Overview" });
-    tabs.push({ id: "factory", label: "Factory" });
     if (membership.kind === "personal") {
       tabs.push({ id: "agents", label: "Agents" });
     }
@@ -416,14 +414,6 @@ export function AccountPage() {
                 role="tabpanel"
               >
                 {resolvedTab === "overview" ? overviewContent : null}
-                {resolvedTab === "factory" && membership ? (
-                  <FactoryControlRoom
-                    account={account}
-                    canAdmin={canAdmin(membership)}
-                    canWrite={canWrite(membership)}
-                    key={account}
-                  />
-                ) : null}
                 {resolvedTab === "agents" && membership?.kind === "personal" ? <OwnedAgents /> : null}
                 {resolvedTab === "runners" && membership ? (
                   <div className="grid gap-8">

@@ -5,7 +5,6 @@ import type * as ChangesetProto from "../gen/proto/core/v1/changeset_pb";
 import type * as CheckProto from "../gen/proto/core/v1/check_pb";
 import type * as CodeIntelProto from "../gen/proto/core/v1/codeintel_pb";
 import type * as CommonProto from "../gen/proto/core/v1/common_pb";
-import type * as DecisionProto from "../gen/proto/core/v1/decision_pb";
 import type * as IssueProto from "../gen/proto/core/v1/issue_pb";
 import type * as NotificationProto from "../gen/proto/core/v1/notification_pb";
 import type * as ReleaseProto from "../gen/proto/core/v1/release_pb";
@@ -267,15 +266,4 @@ export type GetFileCodeIntelResponse = NormalizedMessage<CodeIntelProto.GetFileC
 export type CodeIntelLocation = NormalizedMessage<CodeIntelProto.CodeIntelLocation>;
 export type ResolveSymbolRequest = NormalizedRequest<CodeIntelProto.ResolveSymbolRequest>;
 export type ResolveSymbolResponse = NormalizedMessage<CodeIntelProto.ResolveSymbolResponse>;
-
-// Software Factory (HITL Decisions & Agent Kill-Switch)
-export type Decision = NormalizedMessage<DecisionProto.Decision>;
-export type CreateDecisionRequest = NormalizedRequest<DecisionProto.CreateDecisionRequest>;
-export type GetDecisionRequest = NormalizedRequest<DecisionProto.GetDecisionRequest>;
-export type ListDecisionsRequest = NormalizedRequest<DecisionProto.ListDecisionsRequest>;
-export type ListDecisionsResponse = NormalizedMessage<DecisionProto.ListDecisionsResponse>;
-export type ResolveDecisionRequest = NormalizedRequest<DecisionProto.ResolveDecisionRequest>;
-export type AgentPauseState = NormalizedMessage<SliceProto.AgentPauseState>;
-export type GetAgentPauseStateRequest = NormalizedRequest<SliceProto.GetAgentPauseStateRequest>;
-export type SetAgentPauseStateRequest = NormalizedRequest<SliceProto.SetAgentPauseStateRequest>;
 
