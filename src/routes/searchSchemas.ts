@@ -181,7 +181,7 @@ export function validateSliceReleasesSearch(search: Record<string, unknown>): Sl
   return text(search.view)?.toLowerCase() === "tags" ? { view: "tags" } : {};
 }
 
-export type AccountTab = "overview" | "agents" | "runners" | "groups" | "people" | "secrets";
+export type AccountTab = "overview" | "factory" | "agents" | "runners" | "groups" | "people" | "secrets";
 
 export interface AccountSearch {
   // The active tab on an account page; overview is the default and stays out of the address.
@@ -190,7 +190,7 @@ export interface AccountSearch {
 
 export function validateAccountSearch(search: Record<string, unknown>): AccountSearch {
   const raw = text(search.tab);
-  if (raw === "agents" || raw === "runners" || raw === "groups" || raw === "people" || raw === "secrets") {
+  if (raw === "factory" || raw === "agents" || raw === "runners" || raw === "groups" || raw === "people" || raw === "secrets") {
     return { tab: raw };
   }
   return {};

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file proto/core/v1/issue.proto.
  */
 export const file_proto_core_v1_issue: GenFile = /*@__PURE__*/
-  fileDesc("Chlwcm90by9jb3JlL3YxL2lzc3VlLnByb3RvEhBnaXRzbGljZS5jb3JlLnYxIm0KFElzc3VlTGlua2VkQ2hhbmdlc2V0EhQKDGNoYW5nZXNldF9pZBgBIAEoCRIOCgZoYW5kbGUYAiABKAkSDQoFdGl0bGUYAyABKAkSDgoGc3RhdHVzGAQgASgJEhAKCHJlbGF0aW9uGAUgASgJIp4ECgVJc3N1ZRIKCgJpZBgBIAEoCRIpCgVzbGljZRgCIAEoCzIaLmdpdHNsaWNlLmNvcmUudjEuU2xpY2VSZWYSDgoGbnVtYmVyGAMgASgDEg0KBXRpdGxlGAQgASgJEgwKBGJvZHkYBSABKAkSDgoGc3RhdHVzGAYgASgJEhkKEWF1dGhvcl9zdWJqZWN0X2lkGAcgASgJEhcKD2F1dGhvcl91c2VybmFtZRgIIAEoCRIOCgZsYWJlbHMYCSADKAkSEQoJYXNzaWduZWVzGAogAygJEhUKDWNvbW1lbnRfY291bnQYCyABKAUSHAoUY2xvc2VkX2J5X3N1YmplY3RfaWQYDCABKAkSGgoSY2xvc2VkX2J5X3VzZXJuYW1lGA0gASgJEh4KFmNsb3NlZF9ieV9jaGFuZ2VzZXRfaWQYDiABKAkSIgoaY2xvc2VkX2J5X2NoYW5nZXNldF9oYW5kbGUYDyABKAkSEQoJY2xvc2VkX2F0GBAgASgJEjcKC2F0dHJpYnV0aW9uGBEgASgLMiIuZ2l0c2xpY2UuY29yZS52MS5BY3RvckF0dHJpYnV0aW9uEhIKCmNyZWF0ZWRfYXQYEiABKAkSEgoKdXBkYXRlZF9hdBgTIAEoCRJBChFsaW5rZWRfY2hhbmdlc2V0cxgUIAMoCzImLmdpdHNsaWNlLmNvcmUudjEuSXNzdWVMaW5rZWRDaGFuZ2VzZXQizwEKDElzc3VlQ29tbWVudBIKCgJpZBgBIAEoCRIQCghpc3N1ZV9pZBgCIAEoCRIZChFhdXRob3Jfc3ViamVjdF9pZBgDIAEoCRIXCg9hdXRob3JfdXNlcm5hbWUYBCABKAkSDAoEYm9keRgFIAEoCRI3CgthdHRyaWJ1dGlvbhgGIAEoCzIiLmdpdHNsaWNlLmNvcmUudjEuQWN0b3JBdHRyaWJ1dGlvbhISCgpjcmVhdGVkX2F0GAcgASgJEhIKCnVwZGF0ZWRfYXQYCCABKAkifwoSQ3JlYXRlSXNzdWVSZXF1ZXN0EikKBXNsaWNlGAEgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhINCgV0aXRsZRgCIAEoCRIMCgRib2R5GAMgASgJEg4KBmxhYmVscxgEIAMoCRIRCglhc3NpZ25lZXMYBSADKAkiWAoPR2V0SXNzdWVSZXF1ZXN0EgoKAmlkGAEgASgJEikKBXNsaWNlGAIgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIOCgZudW1iZXIYAyABKAMisQEKEUxpc3RJc3N1ZXNSZXF1ZXN0EikKBXNsaWNlGAEgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIOCgZzdGF0dXMYAiABKAkSDQoFbGFiZWwYAyABKAkSEAoIYXNzaWduZWUYBCABKAkSDQoFcXVlcnkYBSABKAkSDQoFbGltaXQYBiABKAUSEgoKcGFnZV90b2tlbhgHIAEoCRIOCgZhdXRob3IYCCABKAkigAEKEkxpc3RJc3N1ZXNSZXNwb25zZRInCgZpc3N1ZXMYASADKAsyFy5naXRzbGljZS5jb3JlLnYxLklzc3VlEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRISCgpvcGVuX2NvdW50GAMgASgFEhQKDGNsb3NlZF9jb3VudBgEIAEoBSKJAgoSVXBkYXRlSXNzdWVSZXF1ZXN0EgoKAmlkGAEgASgJEikKBXNsaWNlGAIgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIOCgZudW1iZXIYAyABKAMSEgoFdGl0bGUYBCABKAlIAIgBARIRCgRib2R5GAUgASgJSAGIAQESEwoGc3RhdHVzGAYgASgJSAKIAQESFQoNdXBkYXRlX2xhYmVscxgHIAEoCBIOCgZsYWJlbHMYCCADKAkSGAoQdXBkYXRlX2Fzc2lnbmVlcxgJIAEoCBIRCglhc3NpZ25lZXMYCiADKAlCCAoGX3RpdGxlQgcKBV9ib2R5QgkKB19zdGF0dXMidgoZQ3JlYXRlSXNzdWVDb21tZW50UmVxdWVzdBIQCghpc3N1ZV9pZBgBIAEoCRIpCgVzbGljZRgCIAEoCzIaLmdpdHNsaWNlLmNvcmUudjEuU2xpY2VSZWYSDgoGbnVtYmVyGAMgASgDEgwKBGJvZHkYBCABKAkiZwoYTGlzdElzc3VlQ29tbWVudHNSZXF1ZXN0EhAKCGlzc3VlX2lkGAEgASgJEikKBXNsaWNlGAIgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIOCgZudW1iZXIYAyABKAMiTQoZTGlzdElzc3VlQ29tbWVudHNSZXNwb25zZRIwCghjb21tZW50cxgBIAMoCzIeLmdpdHNsaWNlLmNvcmUudjEuSXNzdWVDb21tZW50MpwECgxJc3N1ZVNlcnZpY2USTAoLQ3JlYXRlSXNzdWUSJC5naXRzbGljZS5jb3JlLnYxLkNyZWF0ZUlzc3VlUmVxdWVzdBoXLmdpdHNsaWNlLmNvcmUudjEuSXNzdWUSRgoIR2V0SXNzdWUSIS5naXRzbGljZS5jb3JlLnYxLkdldElzc3VlUmVxdWVzdBoXLmdpdHNsaWNlLmNvcmUudjEuSXNzdWUSVwoKTGlzdElzc3VlcxIjLmdpdHNsaWNlLmNvcmUudjEuTGlzdElzc3Vlc1JlcXVlc3QaJC5naXRzbGljZS5jb3JlLnYxLkxpc3RJc3N1ZXNSZXNwb25zZRJMCgtVcGRhdGVJc3N1ZRIkLmdpdHNsaWNlLmNvcmUudjEuVXBkYXRlSXNzdWVSZXF1ZXN0GhcuZ2l0c2xpY2UuY29yZS52MS5Jc3N1ZRJhChJDcmVhdGVJc3N1ZUNvbW1lbnQSKy5naXRzbGljZS5jb3JlLnYxLkNyZWF0ZUlzc3VlQ29tbWVudFJlcXVlc3QaHi5naXRzbGljZS5jb3JlLnYxLklzc3VlQ29tbWVudBJsChFMaXN0SXNzdWVDb21tZW50cxIqLmdpdHNsaWNlLmNvcmUudjEuTGlzdElzc3VlQ29tbWVudHNSZXF1ZXN0GisuZ2l0c2xpY2UuY29yZS52MS5MaXN0SXNzdWVDb21tZW50c1Jlc3BvbnNlQitaKWdpdHNsaWNlLmlvL2dpdHNsaWNlL3Byb3RvL2NvcmUvdjE7Y29yZXYxYgZwcm90bzM", [file_proto_core_v1_common]);
+  fileDesc("Chlwcm90by9jb3JlL3YxL2lzc3VlLnByb3RvEhBnaXRzbGljZS5jb3JlLnYxIm0KFElzc3VlTGlua2VkQ2hhbmdlc2V0EhQKDGNoYW5nZXNldF9pZBgBIAEoCRIOCgZoYW5kbGUYAiABKAkSDQoFdGl0bGUYAyABKAkSDgoGc3RhdHVzGAQgASgJEhAKCHJlbGF0aW9uGAUgASgJIooFCgVJc3N1ZRIKCgJpZBgBIAEoCRIpCgVzbGljZRgCIAEoCzIaLmdpdHNsaWNlLmNvcmUudjEuU2xpY2VSZWYSDgoGbnVtYmVyGAMgASgDEg0KBXRpdGxlGAQgASgJEgwKBGJvZHkYBSABKAkSDgoGc3RhdHVzGAYgASgJEhkKEWF1dGhvcl9zdWJqZWN0X2lkGAcgASgJEhcKD2F1dGhvcl91c2VybmFtZRgIIAEoCRIOCgZsYWJlbHMYCSADKAkSEQoJYXNzaWduZWVzGAogAygJEhUKDWNvbW1lbnRfY291bnQYCyABKAUSHAoUY2xvc2VkX2J5X3N1YmplY3RfaWQYDCABKAkSGgoSY2xvc2VkX2J5X3VzZXJuYW1lGA0gASgJEh4KFmNsb3NlZF9ieV9jaGFuZ2VzZXRfaWQYDiABKAkSIgoaY2xvc2VkX2J5X2NoYW5nZXNldF9oYW5kbGUYDyABKAkSEQoJY2xvc2VkX2F0GBAgASgJEjcKC2F0dHJpYnV0aW9uGBEgASgLMiIuZ2l0c2xpY2UuY29yZS52MS5BY3RvckF0dHJpYnV0aW9uEhIKCmNyZWF0ZWRfYXQYEiABKAkSEgoKdXBkYXRlZF9hdBgTIAEoCRJBChFsaW5rZWRfY2hhbmdlc2V0cxgUIAMoCzImLmdpdHNsaWNlLmNvcmUudjEuSXNzdWVMaW5rZWRDaGFuZ2VzZXQSHQoVY2xhaW1lZF9ieV9zdWJqZWN0X2lkGBUgASgJEhsKE2NsYWltZWRfYnlfdXNlcm5hbWUYFiABKAkSFAoMY2xhaW1fcnVuX2lkGBcgASgJEhgKEGNsYWltX2V4cGlyZXNfYXQYGCABKAkizwEKDElzc3VlQ29tbWVudBIKCgJpZBgBIAEoCRIQCghpc3N1ZV9pZBgCIAEoCRIZChFhdXRob3Jfc3ViamVjdF9pZBgDIAEoCRIXCg9hdXRob3JfdXNlcm5hbWUYBCABKAkSDAoEYm9keRgFIAEoCRI3CgthdHRyaWJ1dGlvbhgGIAEoCzIiLmdpdHNsaWNlLmNvcmUudjEuQWN0b3JBdHRyaWJ1dGlvbhISCgpjcmVhdGVkX2F0GAcgASgJEhIKCnVwZGF0ZWRfYXQYCCABKAkifwoSQ3JlYXRlSXNzdWVSZXF1ZXN0EikKBXNsaWNlGAEgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhINCgV0aXRsZRgCIAEoCRIMCgRib2R5GAMgASgJEg4KBmxhYmVscxgEIAMoCRIRCglhc3NpZ25lZXMYBSADKAkiWAoPR2V0SXNzdWVSZXF1ZXN0EgoKAmlkGAEgASgJEikKBXNsaWNlGAIgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIOCgZudW1iZXIYAyABKAMisQEKEUxpc3RJc3N1ZXNSZXF1ZXN0EikKBXNsaWNlGAEgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIOCgZzdGF0dXMYAiABKAkSDQoFbGFiZWwYAyABKAkSEAoIYXNzaWduZWUYBCABKAkSDQoFcXVlcnkYBSABKAkSDQoFbGltaXQYBiABKAUSEgoKcGFnZV90b2tlbhgHIAEoCRIOCgZhdXRob3IYCCABKAkigAEKEkxpc3RJc3N1ZXNSZXNwb25zZRInCgZpc3N1ZXMYASADKAsyFy5naXRzbGljZS5jb3JlLnYxLklzc3VlEhcKD25leHRfcGFnZV90b2tlbhgCIAEoCRISCgpvcGVuX2NvdW50GAMgASgFEhQKDGNsb3NlZF9jb3VudBgEIAEoBSKJAgoSVXBkYXRlSXNzdWVSZXF1ZXN0EgoKAmlkGAEgASgJEikKBXNsaWNlGAIgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIOCgZudW1iZXIYAyABKAMSEgoFdGl0bGUYBCABKAlIAIgBARIRCgRib2R5GAUgASgJSAGIAQESEwoGc3RhdHVzGAYgASgJSAKIAQESFQoNdXBkYXRlX2xhYmVscxgHIAEoCBIOCgZsYWJlbHMYCCADKAkSGAoQdXBkYXRlX2Fzc2lnbmVlcxgJIAEoCBIRCglhc3NpZ25lZXMYCiADKAlCCAoGX3RpdGxlQgcKBV9ib2R5QgkKB19zdGF0dXMidgoZQ3JlYXRlSXNzdWVDb21tZW50UmVxdWVzdBIQCghpc3N1ZV9pZBgBIAEoCRIpCgVzbGljZRgCIAEoCzIaLmdpdHNsaWNlLmNvcmUudjEuU2xpY2VSZWYSDgoGbnVtYmVyGAMgASgDEgwKBGJvZHkYBCABKAkiZwoYTGlzdElzc3VlQ29tbWVudHNSZXF1ZXN0EhAKCGlzc3VlX2lkGAEgASgJEikKBXNsaWNlGAIgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIOCgZudW1iZXIYAyABKAMiTQoZTGlzdElzc3VlQ29tbWVudHNSZXNwb25zZRIwCghjb21tZW50cxgBIAMoCzIeLmdpdHNsaWNlLmNvcmUudjEuSXNzdWVDb21tZW50IocBChFDbGFpbUlzc3VlUmVxdWVzdBIQCghpc3N1ZV9pZBgBIAEoCRIpCgVzbGljZRgCIAEoCzIaLmdpdHNsaWNlLmNvcmUudjEuU2xpY2VSZWYSDgoGbnVtYmVyGAMgASgDEhUKDWxlYXNlX3NlY29uZHMYBCABKAMSDgoGcnVuX2lkGAUgASgJIowBChZSZW5ld0lzc3VlQ2xhaW1SZXF1ZXN0EhAKCGlzc3VlX2lkGAEgASgJEikKBXNsaWNlGAIgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIOCgZudW1iZXIYAyABKAMSFQoNbGVhc2Vfc2Vjb25kcxgEIAEoAxIOCgZydW5faWQYBSABKAkidgoYUmVsZWFzZUlzc3VlQ2xhaW1SZXF1ZXN0EhAKCGlzc3VlX2lkGAEgASgJEikKBXNsaWNlGAIgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIOCgZudW1iZXIYAyABKAMSDQoFZm9yY2UYBCABKAgymAYKDElzc3VlU2VydmljZRJMCgtDcmVhdGVJc3N1ZRIkLmdpdHNsaWNlLmNvcmUudjEuQ3JlYXRlSXNzdWVSZXF1ZXN0GhcuZ2l0c2xpY2UuY29yZS52MS5Jc3N1ZRJGCghHZXRJc3N1ZRIhLmdpdHNsaWNlLmNvcmUudjEuR2V0SXNzdWVSZXF1ZXN0GhcuZ2l0c2xpY2UuY29yZS52MS5Jc3N1ZRJXCgpMaXN0SXNzdWVzEiMuZ2l0c2xpY2UuY29yZS52MS5MaXN0SXNzdWVzUmVxdWVzdBokLmdpdHNsaWNlLmNvcmUudjEuTGlzdElzc3Vlc1Jlc3BvbnNlEkwKC1VwZGF0ZUlzc3VlEiQuZ2l0c2xpY2UuY29yZS52MS5VcGRhdGVJc3N1ZVJlcXVlc3QaFy5naXRzbGljZS5jb3JlLnYxLklzc3VlEmEKEkNyZWF0ZUlzc3VlQ29tbWVudBIrLmdpdHNsaWNlLmNvcmUudjEuQ3JlYXRlSXNzdWVDb21tZW50UmVxdWVzdBoeLmdpdHNsaWNlLmNvcmUudjEuSXNzdWVDb21tZW50EmwKEUxpc3RJc3N1ZUNvbW1lbnRzEiouZ2l0c2xpY2UuY29yZS52MS5MaXN0SXNzdWVDb21tZW50c1JlcXVlc3QaKy5naXRzbGljZS5jb3JlLnYxLkxpc3RJc3N1ZUNvbW1lbnRzUmVzcG9uc2USSgoKQ2xhaW1Jc3N1ZRIjLmdpdHNsaWNlLmNvcmUudjEuQ2xhaW1Jc3N1ZVJlcXVlc3QaFy5naXRzbGljZS5jb3JlLnYxLklzc3VlElQKD1JlbmV3SXNzdWVDbGFpbRIoLmdpdHNsaWNlLmNvcmUudjEuUmVuZXdJc3N1ZUNsYWltUmVxdWVzdBoXLmdpdHNsaWNlLmNvcmUudjEuSXNzdWUSWAoRUmVsZWFzZUlzc3VlQ2xhaW0SKi5naXRzbGljZS5jb3JlLnYxLlJlbGVhc2VJc3N1ZUNsYWltUmVxdWVzdBoXLmdpdHNsaWNlLmNvcmUudjEuSXNzdWVCK1opZ2l0c2xpY2UuaW8vZ2l0c2xpY2UvcHJvdG8vY29yZS92MTtjb3JldjFiBnByb3RvMw", [file_proto_core_v1_common]);
 
 /**
  * @generated from message gitslice.core.v1.IssueLinkedChangeset
@@ -158,6 +158,28 @@ export type Issue = Message<"gitslice.core.v1.Issue"> & {
    * @generated from field: repeated gitslice.core.v1.IssueLinkedChangeset linked_changesets = 20;
    */
   linkedChangesets: IssueLinkedChangeset[];
+
+  /**
+   * Atomic work-lease fields for multi-agent coordination.
+   *
+   * @generated from field: string claimed_by_subject_id = 21;
+   */
+  claimedBySubjectId: string;
+
+  /**
+   * @generated from field: string claimed_by_username = 22;
+   */
+  claimedByUsername: string;
+
+  /**
+   * @generated from field: string claim_run_id = 23;
+   */
+  claimRunId: string;
+
+  /**
+   * @generated from field: string claim_expires_at = 24;
+   */
+  claimExpiresAt: string;
 };
 
 /**
@@ -514,6 +536,118 @@ export const ListIssueCommentsResponseSchema: GenMessage<ListIssueCommentsRespon
   messageDesc(file_proto_core_v1_issue, 10);
 
 /**
+ * @generated from message gitslice.core.v1.ClaimIssueRequest
+ */
+export type ClaimIssueRequest = Message<"gitslice.core.v1.ClaimIssueRequest"> & {
+  /**
+   * @generated from field: string issue_id = 1;
+   */
+  issueId: string;
+
+  /**
+   * @generated from field: gitslice.core.v1.SliceRef slice = 2;
+   */
+  slice?: SliceRef | undefined;
+
+  /**
+   * @generated from field: int64 number = 3;
+   */
+  number: bigint;
+
+  /**
+   * Requested lease duration in seconds (default 1800, min 30, max 86400).
+   *
+   * @generated from field: int64 lease_seconds = 4;
+   */
+  leaseSeconds: bigint;
+
+  /**
+   * Optional automation run ID associated with this claim.
+   *
+   * @generated from field: string run_id = 5;
+   */
+  runId: string;
+};
+
+/**
+ * Describes the message gitslice.core.v1.ClaimIssueRequest.
+ * Use `create(ClaimIssueRequestSchema)` to create a new message.
+ */
+export const ClaimIssueRequestSchema: GenMessage<ClaimIssueRequest> = /*@__PURE__*/
+  messageDesc(file_proto_core_v1_issue, 11);
+
+/**
+ * @generated from message gitslice.core.v1.RenewIssueClaimRequest
+ */
+export type RenewIssueClaimRequest = Message<"gitslice.core.v1.RenewIssueClaimRequest"> & {
+  /**
+   * @generated from field: string issue_id = 1;
+   */
+  issueId: string;
+
+  /**
+   * @generated from field: gitslice.core.v1.SliceRef slice = 2;
+   */
+  slice?: SliceRef | undefined;
+
+  /**
+   * @generated from field: int64 number = 3;
+   */
+  number: bigint;
+
+  /**
+   * @generated from field: int64 lease_seconds = 4;
+   */
+  leaseSeconds: bigint;
+
+  /**
+   * @generated from field: string run_id = 5;
+   */
+  runId: string;
+};
+
+/**
+ * Describes the message gitslice.core.v1.RenewIssueClaimRequest.
+ * Use `create(RenewIssueClaimRequestSchema)` to create a new message.
+ */
+export const RenewIssueClaimRequestSchema: GenMessage<RenewIssueClaimRequest> = /*@__PURE__*/
+  messageDesc(file_proto_core_v1_issue, 12);
+
+/**
+ * @generated from message gitslice.core.v1.ReleaseIssueClaimRequest
+ */
+export type ReleaseIssueClaimRequest = Message<"gitslice.core.v1.ReleaseIssueClaimRequest"> & {
+  /**
+   * @generated from field: string issue_id = 1;
+   */
+  issueId: string;
+
+  /**
+   * @generated from field: gitslice.core.v1.SliceRef slice = 2;
+   */
+  slice?: SliceRef | undefined;
+
+  /**
+   * @generated from field: int64 number = 3;
+   */
+  number: bigint;
+
+  /**
+   * Force release even if held by another subject (requires slice maintainer/admin).
+   *
+   * @generated from field: bool force = 4;
+   */
+  force: boolean;
+};
+
+/**
+ * Describes the message gitslice.core.v1.ReleaseIssueClaimRequest.
+ * Use `create(ReleaseIssueClaimRequestSchema)` to create a new message.
+ */
+export const ReleaseIssueClaimRequestSchema: GenMessage<ReleaseIssueClaimRequest> = /*@__PURE__*/
+  messageDesc(file_proto_core_v1_issue, 13);
+
+/**
  * IssueService manages slice-scoped issues, labels, assignees, discussions,
  * and automatic changeset links ("Fixes #N").
  *
@@ -567,6 +701,39 @@ export const IssueService: GenService<{
     methodKind: "unary";
     input: typeof ListIssueCommentsRequestSchema;
     output: typeof ListIssueCommentsResponseSchema;
+  },
+  /**
+   * ClaimIssue atomically acquires a time-bounded work lease on an issue so
+   * concurrent agents never duplicate work. Returns FailedPrecondition if
+   * another subject holds an active, unexpired lease.
+   *
+   * @generated from rpc gitslice.core.v1.IssueService.ClaimIssue
+   */
+  claimIssue: {
+    methodKind: "unary";
+    input: typeof ClaimIssueRequestSchema;
+    output: typeof IssueSchema;
+  },
+  /**
+   * RenewIssueClaim extends an active lease held by the caller.
+   *
+   * @generated from rpc gitslice.core.v1.IssueService.RenewIssueClaim
+   */
+  renewIssueClaim: {
+    methodKind: "unary";
+    input: typeof RenewIssueClaimRequestSchema;
+    output: typeof IssueSchema;
+  },
+  /**
+   * ReleaseIssueClaim clears an active lease held by the caller (or any lease
+   * when force is true and the caller is a slice maintainer/admin).
+   *
+   * @generated from rpc gitslice.core.v1.IssueService.ReleaseIssueClaim
+   */
+  releaseIssueClaim: {
+    methodKind: "unary";
+    input: typeof ReleaseIssueClaimRequestSchema;
+    output: typeof IssueSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_proto_core_v1_issue, 0);

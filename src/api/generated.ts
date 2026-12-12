@@ -12,6 +12,7 @@ import type { BlobService } from "../gen/proto/core/v1/blob_pb";
 import type { ChangesetService, ChangesetStackService } from "../gen/proto/core/v1/changeset_pb";
 import type { CheckService } from "../gen/proto/core/v1/check_pb";
 import type { CodeIntelService } from "../gen/proto/core/v1/codeintel_pb";
+import type { DecisionService } from "../gen/proto/core/v1/decision_pb";
 import type { IssueService } from "../gen/proto/core/v1/issue_pb";
 import type { NotificationService } from "../gen/proto/core/v1/notification_pb";
 import type { ReleaseService } from "../gen/proto/core/v1/release_pb";
@@ -114,6 +115,7 @@ export type GeneratedApi = ServiceApi<typeof AuthService> &
   ServiceApi<typeof ChangesetService> &
   ServiceApi<typeof ChangesetStackService> &
   ServiceApi<typeof CodeIntelService> &
+  ServiceApi<typeof DecisionService> &
   ServiceApi<typeof IssueService> &
   ServiceApi<typeof NotificationService> &
   ServiceApi<typeof ReleaseService> &
