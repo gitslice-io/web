@@ -107,6 +107,7 @@ describe("home, account, and organization route pages", () => {
     renderSliceRoute(<HomePage />);
     await waitFor(() => expect(api.listSlices).toHaveBeenCalled());
     expect(screen.getByRole("link", { name: "Manage account" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Control center" })).toHaveAttribute("href", "/accounts/nic/factory");
     expect(screen.queryByRole("link", { name: "Account & runners" })).not.toBeInTheDocument();
 
     const invitations = await screen.findByRole("region", { name: "You are invited to an organization" });

@@ -11,6 +11,7 @@ import {
   ChangesetStackService
 } from "../gen/proto/core/v1/changeset_pb";
 import { CodeIntelService } from "../gen/proto/core/v1/codeintel_pb";
+import { DecisionService } from "../gen/proto/core/v1/decision_pb";
 import { IssueService } from "../gen/proto/core/v1/issue_pb";
 import { NotificationService } from "../gen/proto/core/v1/notification_pb";
 import { ReleaseService } from "../gen/proto/core/v1/release_pb";
@@ -34,6 +35,7 @@ export const API_SERVICES: readonly DescService[] = [
   ChangesetService,
   ChangesetStackService,
   CodeIntelService,
+  DecisionService,
   IssueService,
   NotificationService,
   ReleaseService,
