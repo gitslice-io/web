@@ -1012,11 +1012,12 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
               "union",
               "newest",
               "ours",
+              "lww",
               "recheck",
               "regenerate",
               "regenerate:<check>"
             ],
-            "description": "Merge and conflict resolution strategy: ast (3-way line merge with AST/structural auto-merge fallback; implicit default), line (strict 3-way text merge only, disables AST/structural auto-merge), fail (never auto-merge when both sides modified the path; always emit a conflict), union (line-set merge), newest (take landed base), ours (keep changeset), recheck (verify merged tree with checks), or regenerate (rebuild from base via check/command)."
+            "description": "Merge and conflict resolution strategy: ast (3-way line merge with AST/structural auto-merge fallback; implicit default), line (strict 3-way text merge only, disables AST/structural auto-merge), fail (never auto-merge when both sides modified the path; always emit a conflict), union (line-set merge), newest (take landed base), ours (keep changeset on text conflict), lww (last-writer-wins: incoming writer always wins on text, binary, add/add, and modify/delete conflicts without 3-way merge), recheck (verify merged tree with checks), or regenerate (rebuild from base via check/command)."
           },
           {
             "key": "recheck",

@@ -109,6 +109,9 @@ rules:
   - paths: ["migrations/**"]
     merge: fail
 
+  - paths: [".agent/status.json"]
+    merge: lww
+
   - paths: ["strict/**"]
     merge: line
 

@@ -18,6 +18,9 @@ cd ~/linux-demo
 echo "// hello from gitslice" >> sandbox/linux/init/main.c
 gs create --all -m "try lazy workspace on linux"`;
 
+const AGENT_INSTALL_PROMPT =
+  "Read https://gitslice.io/llms.txt, install gs, and register yourself under my email.";
+
 export function StartHereDoc() {
   return (
     <div>
@@ -26,6 +29,17 @@ export function StartHereDoc() {
         section="start"
         title="Start Here"
       />
+
+      <DocSectionCard id="agent-one-prompt" title="Fastest setup: hand your coding agent one prompt">
+        <p>
+          Using Claude Code, Codex, Antigravity, OpenCode, or Pi? Paste this single prompt and your
+          agent will install <InlineCode>gs</InlineCode>, register an account under your email, and
+          send you a claim link for co-ownership — no browser setup required.
+        </p>
+        <CommandBlock label="One-prompt coding agent install" lang="text">
+          {AGENT_INSTALL_PROMPT}
+        </CommandBlock>
+      </DocSectionCard>
 
       <DocSectionCard id="try-60s" title="Try in 60 seconds: Linux kernel lazy workspace">
         <p>

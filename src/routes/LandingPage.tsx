@@ -1,4 +1,4 @@
-import { useEffect, useId } from "react";
+import { useEffect, useId, useState } from "react";
 import { Link } from "@tanstack/react-router";
 
 import { BrandMark } from "../components/BrandMark";
@@ -33,6 +33,7 @@ const footerLinkClass =
 
 export function LandingPage() {
   const installId = useId();
+  const [installMode, setInstallMode] = useState<"cli" | "agent">("cli");
 
   useEffect(() => {
     ensureCopyCommandListener();
@@ -240,19 +241,61 @@ export function LandingPage() {
             </div>
 
             <div className="mt-7 w-full max-w-xl">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div
+                  aria-label="Install method"
+                  className="inline-flex rounded-lg border border-slate-200/90 bg-slate-100/80 p-0.5 text-xs font-medium dark:border-white/10 dark:bg-zinc-900"
+                  role="tablist"
+                >
+                  <button
+                    aria-selected={installMode === "cli"}
+                    className={`rounded-md px-2.5 py-1 transition ${
+                      installMode === "cli"
+                        ? "bg-white text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-white"
+                        : "text-slate-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+                    }`}
+                    onClick={() => setInstallMode("cli")}
+                    role="tab"
+                    type="button"
+                  >
+                    CLI install
+                  </button>
+                  <button
+                    aria-selected={installMode === "agent"}
+                    className={`rounded-md px-2.5 py-1 transition ${
+                      installMode === "agent"
+                        ? "bg-white text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-white"
+                        : "text-slate-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+                    }`}
+                    onClick={() => setInstallMode("agent")}
+                    role="tab"
+                    type="button"
+                  >
+                    Agent prompt
+                  </button>
+                </div>
+                {installMode === "agent" ? (
+                  <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                    Paste into Claude Code, Codex, Antigravity, or OpenCode
+                  </span>
+                ) : null}
+              </div>
+
               <div className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 shadow-sm dark:border-white/10 dark:bg-zinc-900/80">
                 <span aria-hidden="true" className="select-none font-mono text-xs text-sky-600 dark:text-sky-400">
-                  $
+                  {installMode === "cli" ? "$" : ">"}
                 </span>
                 <code
-                  className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-xs text-zinc-800 dark:text-zinc-200"
+                  className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-xs text-zinc-800 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:text-zinc-200"
                   id={installId}
                 >
-                  curl -fsSL https://gitslice.io/install.sh | sh
+                  {installMode === "cli"
+                    ? "curl -fsSL https://gitslice.io/install.sh | sh"
+                    : "Read https://gitslice.io/llms.txt, install gs, and register yourself under my email."}
                 </code>
                 <span className="relative inline-flex shrink-0 items-center">
                   <button
-                    aria-label="Copy install command"
+                    aria-label={installMode === "cli" ? "Copy install command" : "Copy agent install prompt"}
                     className="landing-copy-btn group inline-flex min-h-7 min-w-7 items-center justify-center rounded-md border border-slate-200 bg-slate-50 px-1.5 py-1 text-slate-600 transition hover:border-slate-300 hover:bg-slate-100 hover:text-zinc-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:border-white/20 dark:hover:text-white"
                     type="button"
                     {...installCopyAttrs}

@@ -108,8 +108,9 @@ gs runner install --events-only --name my-events
 #    Or full CI + automation runner (executes containerized checks and runs_on jobs):
 gs runner install --account <account> --name my-runner --concurrency 4
 
-# Optional: pin Docker or Podman explicitly, keep persistent connection, or preview the unit file first
+# Optional: pin Docker, Podman, or Apple container explicitly, keep persistent connection, or preview the unit file first
 gs runner install --name my-runner --container-runtime podman --detach-after 0 --print
+gs runner install --name my-mac-runner --container-runtime container --print
 
 # Or test interactively in the foreground
 gs runner start --events-only
@@ -122,7 +123,9 @@ gs runner uninstall my-runner`}</CommandBlock>
         <p>
           On macOS, <InlineCode>gs runner install</InlineCode> writes a LaunchAgent under{" "}
           <InlineCode>~/Library/LaunchAgents/io.gitslice.runner.&lt;name&gt;.plist</InlineCode>{" "}
-          and auto-configures OrbStack/Docker paths; on Linux, it installs{" "}
+          and supports Docker, OrbStack, Podman, and Apple&apos;s native{" "}
+          <InlineCode>container</InlineCode> CLI on Apple Silicon (lightweight Linux VM per
+          container, no Docker Desktop required); on Linux, it installs{" "}
           <InlineCode>~/.config/systemd/user/gs-runner-&lt;name&gt;.service</InlineCode>.
         </p>
       </DocSectionCard>
