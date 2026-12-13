@@ -144,4 +144,4 @@ curl -fsSL https://gitslice.io/install.sh | GS_INSTALL_SKILL=1 sh
 gs runner install --events-only --name agent-events
 ```
 
-When you are ready to run CI checks or targeted deploys on your own hardware, walk through the [Runners documentation](/doc/runners) and [Automations & CI guide](/doc/automations) to configure container pools, failover, and `runs_on` labels.
+When you are ready to run CI checks or targeted deploys on your own hardware, walk through the [Runners documentation](/doc/runners) and [Automations & CI guide](/doc/automations) to configure container pools, failover, and `runs_on` labels—and pair ephemeral runner jobs with [Warm Build-Cache Slices](/blogs/warm-build-cache-slices) (`6.2x` faster cold-VM Rust builds, `8.7x` faster cold-VM Go builds via FastCDC chunking).

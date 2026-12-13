@@ -193,6 +193,7 @@ gs mcp
 ```
 
 **Related reading:**
+- [Warm Build-Cache Slices: Turning 10-Minute Rust & 3-Minute Go Builds Into Seconds](/blogs/warm-build-cache-slices) — content-addressed warm build mounts (`gs init --warm-cache`, `.gitslice/cache.yaml`), pure-Go hybrid FastCDC chunking (`98.5–99.7%` 1-line edit delta dedup), and online reachable-graph object-store GC (`29.1x` faster Go builds, `24.8x` faster `astral-sh/ruff` Rust builds).
 - [How a Neon Agent Swarm Made Our Go VCS Up to 865x Faster (and Cut 45% of Mount Code)](/blogs/neon-swarm-go-vcs-rewrite) — `v0.3.0` benchmark-first rewrites across `core`, `vfs`, `client`, `fusefs`, and `nfsfs` (865x faster file log, 258x faster slice diffs, 135x faster blame, -45% NFS mount LOC).
 - [Hardening Go Diff and Blame Against OOM Under Concurrent Load](/blogs/hardening-go-diff-and-blame-oom) — flat `[]int32` pointer-free LCS DP tables, server-wide semaphores + `singleflight`, path-scoped blame, and batched web diffs with `AbortSignal`.
 - [Semantic Symbol Navigation for Humans & Coding Agents — With Zero Tokens](/blogs/semantic-symbol-navigation) — 3-tier SCIP code intelligence (`<5 ms` sharded lookups, ancestor diff-mapping on open drafts, zero-config fallback) across web diffs, CLI, and MCP (`go_to_definition`, `symbol_hover`, `find_references`) in 6 lines of YAML with zero tokens or secrets.
