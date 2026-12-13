@@ -647,7 +647,7 @@ function HoverMarkdown({ markdown }: { markdown: string }) {
   if (html !== null) {
     return (
       <div
-        className="prose prose-slate dark:prose-invert prose-xs max-h-40 max-w-none overflow-y-auto text-xs leading-5 prose-p:my-1 prose-pre:my-1 prose-pre:overflow-x-auto prose-pre:rounded prose-pre:border prose-pre:border-slate-200 prose-pre:bg-white prose-pre:px-2.5 prose-pre:py-1.5 prose-pre:text-[11px] prose-pre:text-slate-900 prose-code:text-[11px] prose-code:text-slate-900 prose-code:before:content-none prose-code:after:content-none dark:prose-pre:border-zinc-800 dark:prose-pre:bg-zinc-900 dark:prose-pre:text-zinc-100 dark:prose-code:text-zinc-100"
+        className="prose prose-slate dark:prose-invert prose-xs max-h-40 max-w-none overflow-y-auto text-xs leading-5 prose-p:my-1 prose-pre:my-1 prose-pre:overflow-x-auto prose-pre:rounded prose-pre:border prose-pre:border-slate-200 prose-pre:bg-white prose-pre:px-2.5 prose-pre:py-1.5 prose-pre:text-[11px] prose-pre:text-slate-900 prose-code:text-[11px] prose-code:text-slate-900 prose-code:before:content-none prose-code:after:content-none dark:prose-pre:border-zinc-800 dark:prose-pre:bg-zinc-900 dark:prose-pre:text-zinc-100 dark:prose-code:text-zinc-100 [&_pre]:!bg-none [&_pre]:text-slate-900 [&_pre_code]:text-slate-900 dark:[&_pre]:text-zinc-100 dark:[&_pre_code]:text-zinc-100"
         data-testid="symbol-hover-markdown"
         dangerouslySetInnerHTML={{ __html: html }}
       />

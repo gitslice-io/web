@@ -65,3 +65,21 @@ automations:
         checkout: folder
         env: {OP: rollback-web}
         script: ops/deploy-web.sh
+
+  codeintel-ts:
+    description: "Generate and upload TypeScript SCIP code intelligence index for gitslice:web"
+    on: [push, manual]
+    paths: ["src/**/*.ts", "src/**/*.tsx", "package.json", "pnpm-lock.yaml", "tsconfig*.json"]
+    required: false
+    manual:
+      roles: [admin, writer]
+    network: [registry.npmjs.org]
+    concurrency_group: codeintel-ts
+    concurrency: collapse-queued
+    timeout: 15m
+    action:
+      uses: /gitslice/automations/codeintel-scip-ts
+      with:
+        slice: gitslice:web
+        install_command: "npx --yes pnpm@11.5.0 install --frozen-lockfile --ignore-scripts"
+        scip_args: "--no-progress-bar"
