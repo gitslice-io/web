@@ -415,6 +415,7 @@ export function EditableFileView({
         ) : (
           <SourceCodeViewer
             blame={blame}
+            className="-mx-4 rounded-none border-x-0 sm:mx-0 sm:rounded-lg sm:border-x"
             code={displayedContent}
             fill
             hidePath

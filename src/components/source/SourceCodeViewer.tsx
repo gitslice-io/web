@@ -12,6 +12,7 @@ import {
 
 import type { CodeIntelLocation, GetFileCodeIntelResponse } from "../../api/types";
 import { AppAuthContext } from "../../auth/AppAuthProvider";
+import { cn } from "../../lib/cn";
 import { normalizeRepositoryPath } from "../../lib/repoPaths";
 import { useMobileDetailsClass } from "../MobileDetails";
 import { codeLineCount } from "./blame";
@@ -57,11 +58,13 @@ interface SourceCodeViewerProps {
   // Where the file is in the repository, so a markdown file's relative links
   // open inside the app, its relative images load from the repository, and
   // semantic symbol navigation resolves against the right slice & commit.
+  className?: string;
   repo?: SourceCodeRepoContext;
 }
 
 export function SourceCodeViewer({
   blame: blameControl,
+  className,
   code,
   fill = false,
   hidePath = false,
@@ -224,7 +227,12 @@ export function SourceCodeViewer({
       : null;
 
   return (
-    <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900">
+    <div
+      className={cn(
+        "overflow-hidden rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900",
+        className
+      )}
+    >
       <SourceViewerToolbar
         blameControlled={Boolean(blameControl)}
         blaming={blaming}

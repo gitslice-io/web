@@ -81,7 +81,7 @@ export function DiffFilePanel({
 
   return (
     <article
-      className="min-w-0 scroll-mt-28 overflow-hidden rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 lg:scroll-mt-24"
+      className="-mx-4 min-w-0 scroll-mt-28 overflow-hidden rounded-none border-y border-x-0 border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 sm:mx-0 sm:rounded-lg sm:border lg:scroll-mt-24"
       id={file.id}
       ref={refCallback}
     >
