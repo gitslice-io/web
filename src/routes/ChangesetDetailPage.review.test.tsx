@@ -234,4 +234,34 @@ describe("changeset detail dependencies, errors, and review gating", () => {
     expect(screen.getByRole("button", { name: "More changeset actions" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
   });
+
+  it("renders a single ReviewDiscussionPanel without duplicate sibling React keys across re-renders", async () => {
+    routerMock.params = { id: "cs_child" };
+    routerMock.search = {};
+
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const api = makeChangesetApi();
+      api.getChangeset = vi.fn().mockResolvedValue(changeset("cs_child", "single discussion banner"));
+      apiMock.current = api;
+
+      renderChangesetRoute(<ChangesetDetailPage />);
+      expect(await screen.findByText("single discussion banner")).toBeInTheDocument();
+
+      // Trigger multiple re-renders that toggle siblings inside <section>
+      // (which previously caused React's keyed reconciliation to orphan
+      // duplicate ReviewDiscussionPanel nodes when it shared DiffViewer's key).
+      fireEvent.click(screen.getByRole("button", { name: "Show details" }));
+      fireEvent.click(screen.getByRole("button", { name: "Hide details" }));
+      fireEvent.click(screen.getByRole("button", { name: "Show details" }));
+
+      expect(screen.getAllByRole("button", { name: "Add comment" })).toHaveLength(1);
+      const duplicateKeyCalls = errorSpy.mock.calls.filter((args) =>
+        args.some((arg) => typeof arg === "string" && arg.includes("same key"))
+      );
+      expect(duplicateKeyCalls).toHaveLength(0);
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
 });

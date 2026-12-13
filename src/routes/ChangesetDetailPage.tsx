@@ -350,7 +350,7 @@ export function ChangesetDetailPage() {
 
         <ReviewDiscussionPanel
           canComment={Boolean(isSignedIn)}
-          key={canonicalChangesetId || changesetId}
+          key={`discussion:${canonicalChangesetId || changesetId}`}
           onCreateGeneralThread={reviewState.handleCreateGeneralThread}
           onJumpToFile={urlState.focusDiffFile}
           onReplyThread={reviewState.handleReplyReviewThread}
@@ -381,7 +381,7 @@ export function ChangesetDetailPage() {
           isError={diffQuery.isError}
           isLoading={!usesLazyFileDiffs && diffQuery.isPending && !diffQuery.data}
           isRefreshing={isDiffRefreshing}
-          key={canonicalChangesetId}
+          key={`diff:${canonicalChangesetId}`}
           onFileNeeded={requestFileDiff}
           onFileRetry={retryFileDiff}
           onViewFile={urlState.openFileView}
