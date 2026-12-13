@@ -213,7 +213,13 @@ gs cache push --name cargo-target
 gs cache list
 gs cache delete <snapshot-id>`}</CommandBlock>
         <p>
-          See every field and default in{" "}
+          Disposable{" "}
+          <DocLink hash="agent-automations" section="automations">
+            action.agent
+          </DocLink>{" "}
+          workspaces automatically hydrate warm build caches via{" "}
+          <InlineCode>gs init --warm-cache</InlineCode> by default (disable per automation with{" "}
+          <InlineCode>warm_cache: false</InlineCode>). See every field and default in{" "}
           <DocLink hash="cache" section="config">
             Config Reference (.gitslice/cache.yaml)
           </DocLink>

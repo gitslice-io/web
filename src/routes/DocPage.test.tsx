@@ -161,19 +161,31 @@ describe("DocPage", () => {
     expect(screen.getByText(/not valid under/i)).toBeInTheDocument();
   });
 
-  it("documents Runners: runner daemon modes, gs runner install, pools, labels, runs_on targeting, and doorbell standby", async () => {
+  it("documents Runners: runner daemon modes, runtime recommendations, sandboxed BYOA agent flags, gs runner install, pools, labels, runs_on targeting, and doorbell standby", async () => {
     params.current = { section: "runners" };
     render(<DocPage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Runners" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "The runner daemon: how it works" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Choosing a container runtime" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Install and start a runner" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Linux + Docker or rootless Podman" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "macOS + OrbStack (or Docker / Colima)" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "macOS + Apple container (Apple Silicon)" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "--agent-runtime auto|container|docker|podman" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "GITSLICE_AGENT_CONTAINER_RUNTIME" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "GITSLICE_AGENT_IMAGE" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "GITSLICE_AGENT_PASS_ENV" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "GITSLICE_AGENT_EGRESS_ALLOW" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "--agent-proxy" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "--agent-memory <size>" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "--agent-cpus <n>" })).toBeInTheDocument();
     expect(screen.getAllByText(/gs runner start --events-only/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/gs runner install --account <account> --name my-runner/).length).toBeGreaterThan(0);
     expect(screen.getByText(/gs runner label <runner-id> ci linux prod-vm/)).toBeInTheDocument();
     expect(screen.getByText(/GITSLICE_RUNNER_DETACH_AFTER=0/)).toBeInTheDocument();
   });
 
-  it("documents automations: all 5 action types, collapse-queued, wait_for_callback, bash containers, and signatures", async () => {
+  it("documents automations: all 6 action types, action.agent sandbox fields, collapse-queued, wait_for_callback, bash containers, and signatures", async () => {
     params.current = { section: "automations" };
     render(<DocPage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Automations & CI" })).toBeInTheDocument();
@@ -181,6 +193,9 @@ describe("DocPage", () => {
     expect(screen.getByRole("cell", { name: "egress" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "required" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "defaults / services" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "image" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "allowed_hosts" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "warm_cache" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "CI checks, Dockerfile builds & services" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Code intelligence (SCIP uploads)" })).toBeInTheDocument();
     expect(screen.getAllByText(/\/gitslice\/automations\/codeintel-scip-ts@v2\.1\.0/).length).toBeGreaterThan(0);

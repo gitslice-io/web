@@ -26,8 +26,43 @@ export const actionTypeRows: Array<[string, string, string]> = [
   ],
   [
     "agent",
-    "Opted-in BYOA local runner (--agent-harness)",
-    "Event-driven coding/business agents (claude, codex, opencode, agy, custom) with ephemeral scoped tokens and auto-attached transcripts."
+    "Opted-in BYOA local runner (--agent-harness, optional --agent-sandbox container)",
+    "Event-driven coding/business agents (claude, codex, opencode, agy, custom) with ephemeral scoped tokens, optional container/microVM sandboxing + egress proxy, warm build-cache hydration, and auto-attached transcripts."
+  ]
+];
+
+export const agentActionFieldRows: Array<[string, string]> = [
+  [
+    "runs_on (required)",
+    "Runner label(s), @account/group, or agent ID eligible to claim the job (up to 16 targets)."
+  ],
+  [
+    "harness",
+    "Target coding agent harness: auto (default), claude, codex, opencode, agy, or custom."
+  ],
+  [
+    "slice / role",
+    "Target account/slice and ephemeral GS_TOKEN role: reader, contributor (default), or writer."
+  ],
+  [
+    "write_paths / max_changesets",
+    "Optional glob lease restricting editable paths and maximum changesets created per run (default 3, max 20)."
+  ],
+  [
+    "prompt / prompt_file",
+    "Inline prompt or relative path under .gitslice/ (rendered with event metadata and mounted at /gitslice/meta/prompt.md in container sandboxes)."
+  ],
+  [
+    "image",
+    "Optional custom OCI sandbox container image for --agent-sandbox container (overrides runner --agent-image and built-in auto-built harness images)."
+  ],
+  [
+    "allowed_hosts",
+    "Optional list of extra egress allowlist hosts (for example, registry.npmjs.org or *.github.com; up to 32 entries) merged with the runner's --agent-egress-allow hosts when --agent-proxy is enabled."
+  ],
+  [
+    "warm_cache",
+    "Optional boolean controlling whether disposable agent workspaces hydrate .gitslice/cache.yaml via gs init --warm-cache (defaults to true)."
   ]
 ];
 
@@ -115,7 +150,7 @@ export const fieldRows: Array<[string, string]> = [
   ],
   [
     "action",
-    "bash (self-hosted runner container, targeted runs_on runner, or Cloudflare Container shell run/script), agent (opted-in BYOA local harness with ephemeral token), worker (.js/.mjs module under .gitslice/), http (url, headers, sign, wait_for_callback), uses (call a standalone reusable template YAML file outside .gitslice/), or steps (sequential multi-step pipeline)."
+    "bash (self-hosted runner container, targeted runs_on runner, or Cloudflare Container shell run/script), agent (opted-in BYOA local harness with ephemeral token and optional image, allowed_hosts, and warm_cache sandbox controls), worker (.js/.mjs module under .gitslice/), http (url, headers, sign, wait_for_callback), uses (call a standalone reusable template YAML file outside .gitslice/), or steps (sequential multi-step pipeline)."
   ]
 ];
 

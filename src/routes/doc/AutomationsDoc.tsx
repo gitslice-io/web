@@ -1,6 +1,12 @@
 import { Link } from "@tanstack/react-router";
 
-import { actionTypeRows, apiRows, bashRuntimeRows, fieldRows } from "./AutomationsDocData";
+import {
+  actionTypeRows,
+  agentActionFieldRows,
+  apiRows,
+  bashRuntimeRows,
+  fieldRows
+} from "./AutomationsDocData";
 import {
   BulletPoint,
   CommandBlock,
@@ -689,9 +695,29 @@ automations:
         slice: acme/app
         role: contributor          # reader | contributor (default) | writer
         max_changesets: 3
-        prompt_file: .gitslice/prompts/auto-fix-issue.md`}</CommandBlock>
+        prompt_file: .gitslice/prompts/auto-fix-issue.md
+        image: ghcr.io/acme/agent-sandbox:latest # optional custom image for --agent-sandbox container
+        allowed_hosts:             # optional extra egress allowlist hosts (merged with --agent-egress-allow)
+          - registry.npmjs.org
+          - "*.github.com"
+        warm_cache: true           # optional: hydrate .gitslice/cache.yaml via gs init --warm-cache (default true)`}</CommandBlock>
+        <DocTable
+          ariaLabel="action.agent YAML fields"
+          firstColMono
+          head={["Field", "Meaning"]}
+          rows={agentActionFieldRows}
+        />
         <p>
-          To keep high-throughput agent swarms safe and conflict-free, pair{" "}
+          When running on a{" "}
+          <DocLink hash="byoa-agent-runners" section="runners">
+            sandboxed BYOA runner
+          </DocLink>{" "}
+          (<InlineCode>--agent-sandbox container</InlineCode>), <InlineCode>image</InlineCode>{" "}
+          overrides the runner&apos;s default container image and{" "}
+          <InlineCode>allowed_hosts</InlineCode> extends the host-side{" "}
+          <InlineCode>--agent-proxy</InlineCode> egress allowlist (which already permits{" "}
+          <InlineCode>api.gitslice.io</InlineCode> and LLM APIs while keeping raw API keys on the
+          host). To keep high-throughput agent swarms safe and conflict-free, pair{" "}
           <InlineCode>action.agent</InlineCode> with two opt-in repository guardrails:
         </p>
         <ul className="space-y-2.5">

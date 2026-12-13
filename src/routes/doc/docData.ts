@@ -169,14 +169,15 @@ export const docNavGroups: DocNavGroup[] = [
         groupId: "delivery-security",
         groupTitle: "Delivery & security",
         title: "Runners",
-        description: "Run the Gitslice runner daemon for instant local push events (--events-only), containerized CI checks, warm build-cache hydration, targeted runs_on jobs, and opted-in BYOA agent harnesses.",
+        description: "Run the Gitslice runner daemon for instant local push events (--events-only), containerized CI checks, warm build-cache hydration, targeted runs_on jobs, and sandboxed BYOA agent harnesses.",
         toc: [
           { id: "runner-daemon", title: "The runner daemon" },
           { id: "how-runners-work", title: "How CI execution works" },
+          { id: "runtime-recommendations", title: "Choosing a container runtime" },
           { id: "install-runner", title: "Install and start a runner" },
           { id: "pools-and-exposure", title: "Account pools, failover & exposure" },
           { id: "runs-on-targeting", title: "Labels & runs_on targeting" },
-          { id: "byoa-agent-runners", title: "BYOA agent runners" },
+          { id: "byoa-agent-runners", title: "BYOA & sandboxed agent runners" },
           { id: "warm-build-caches", title: "Warm build caches" },
           { id: "standby-doorbell", title: "Idle standby & wake signals" }
         ]

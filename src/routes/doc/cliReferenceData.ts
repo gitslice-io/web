@@ -438,9 +438,19 @@ export const commandGroups: CommandGroup[] = [
     id: "runners",
     title: "Runners",
     commands: [
-      ["gs runner doctor", "Verify Docker/Podman and host prerequisites for running a CI & automation runner."],
-      ["gs runner install [--events-only] [--account <account>] [--agent-harness claude,codex,opencode,agy] [--agent-sandbox host|container] [--label <label>] [--concurrency N] [--container-runtime auto|docker|podman|container] [--detach-after 0] [--no-auto-upgrade] --name <name>", "Install a runner daemon (or lightweight --events-only push listener) as a background user service with idle auto-upgrade enabled by default (gs runner uninstall removes it)."],
-      ["gs runner start [--events-only] [--once] [--account <account>] [--agent-harness <list>] [--agent-sandbox host|container] [--agent-cmd <tpl>] [--label <label>] [--concurrency N] [--container-runtime auto|docker|podman|container] [--detach-after 0] [--events-socket <path|none>] [--no-auto-upgrade] [--auto-upgrade-interval 1h]", "Run a local runner daemon in the foreground (pass --events-only for a zero-Docker push event listener; pass --agent-harness to opt in to local action.agent jobs with isolated GS_CONFIG_DIR; pass --once for an ephemeral runner that executes one job and exits; supports Docker, Podman, and Apple container on macOS Apple Silicon)."],
+      ["gs runner doctor", "Verify Docker, Podman, or Apple container and host prerequisites for running a CI & automation runner."],
+      [
+        "gs runner install [--events-only] [--account <account>] [--agent-harness claude,codex,opencode,agy] [--agent-sandbox host|container] [--agent-runtime auto|container|docker|podman] [--agent-image <ref>] [--agent-pass-env <KEY>] [--agent-egress-allow <host>] [--agent-proxy] [--agent-memory 4g] [--agent-cpus 2] [--label <label>] [--concurrency N] [--container-runtime auto|docker|podman|container] [--detach-after 0] [--no-auto-upgrade] --name <name>",
+        "Install a runner daemon (or lightweight --events-only push listener) as a background user service with idle auto-upgrade enabled by default (gs runner uninstall removes it)."
+      ],
+      [
+        "gs runner start [--events-only] [--once] [--account <account>] [--agent-harness <list>] [--agent-sandbox host|container] [--agent-runtime auto|container|docker|podman] [--agent-image <ref>] [--agent-pass-env <KEY>] [--agent-egress-allow <host>] [--agent-proxy] [--agent-memory 4g] [--agent-cpus 2] [--agent-cmd <tpl>] [--label <label>] [--concurrency N] [--container-runtime auto|docker|podman|container] [--detach-after 0] [--events-socket <path|none>] [--no-auto-upgrade] [--auto-upgrade-interval 1h]",
+        "Run a local runner daemon in the foreground. Pass --events-only for a zero-Docker push listener, --once for an ephemeral single-job runner, or --agent-harness with --agent-sandbox container for sandboxed action.agent execution behind the default host-side credential-injecting & egress-allowlist proxy (--agent-proxy, env GITSLICE_AGENT_PROXY; also honors GITSLICE_AGENT_CONTAINER_RUNTIME, GITSLICE_AGENT_IMAGE, GITSLICE_AGENT_PASS_ENV, GITSLICE_AGENT_EGRESS_ALLOW, GITSLICE_AGENT_MEMORY, GITSLICE_AGENT_CPUS). On macOS Apple Silicon, --agent-runtime auto prefers Apple container microVMs while CI checks prefer docker -> podman -> container."
+      ],
+      [
+        "gs runner poll --account <account> [--daemon-id <id>] [--label <label>] [--agent-harness <list>] [--agent-sandbox host|container] [--agent-runtime auto|container|docker|podman] [--agent-image <ref>] [--agent-pass-env <KEY>] [--agent-egress-allow <host>] [--agent-proxy] [--agent-memory 4g] [--agent-cpus 2] [--agent-cmd <tpl>] [--poll-interval 5s] [--once]",
+        "Run the lightweight HTTP-only poller for action.bash and action.agent runs_on jobs on minimal deploy or agent VMs, supporting all --agent-sandbox container, runtime, image, env, egress, proxy, memory, and CPU flags."
+      ],
       ["gs runner status [--slice <slice>]", "List your runners and owned agents' runners, status, 24h throughput, labels, and assigned slices."],
       ["gs runner stats [runner] [--window 24h|7d|30d]", "Inspect run counts, pass/error rates, queue & execution latency percentiles (p50/p95), and per-check breakdown for a runner."],
       [
