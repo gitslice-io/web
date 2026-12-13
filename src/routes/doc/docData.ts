@@ -14,8 +14,14 @@ export interface DocTocItem {
   title: string;
 }
 
+export interface DocFaqItem {
+  answer: string;
+  question: string;
+}
+
 export interface DocSectionMeta {
   description: string;
+  faq?: DocFaqItem[];
   groupId: DocGroupId;
   groupTitle: string;
   id: DocSection;
@@ -86,13 +92,42 @@ export const docNavGroups: DocNavGroup[] = [
         description:
           "Git worktree vs. Gitslice stacked changesets, parallel CI with tree-identical check reuse, and shared-storage workspaces for coding agents and monorepos — including benchmarks and when plain Git is simpler.",
         toc: [
+          { id: "quick-answer", title: "Quick answer" },
           { id: "the-shift", title: "Why Git hurts at agent scale" },
           { id: "comparison", title: "Side-by-side comparison" },
           { id: "stacked-workflow", title: "Stacked changes & parallel CI" },
           { id: "multi-workspace-workflow", title: "Parallel workflow" },
           { id: "benchmarks", title: "What it looks like at scale" },
           { id: "when-git-worktree", title: "When plain Git is better" },
-          { id: "side-by-side", title: "Start alongside GitHub" }
+          { id: "side-by-side", title: "Start alongside GitHub" },
+          { id: "faq", title: "Frequently asked questions" }
+        ],
+        faq: [
+          {
+            question: "What is the difference between a git worktree and a Gitslice workspace?",
+            answer:
+              "A git worktree duplicates the entire checked-out working tree and index on disk and requires its own unique branch. A Gitslice workspace is branchless, shares one local object cache via OS copy-on-write (APFS clonefile on macOS, FICLONE on Linux XFS/Btrfs) or mounts on demand with --lazy, and stacks changesets on the server without manual rebasing."
+          },
+          {
+            question: "What is a Git slice (path-scoped slice)?",
+            answer:
+              "A slice is a path-scoped view of a repository (such as a single service, package, or docs directory) with its own permissions, ancestor AGENTS.md/CLAUDE.md guide inheritance, and independent workspaces. Agents and developers only hydrate and hold write access to the paths they actually work on."
+          },
+          {
+            question: "How do I share Rust target/ or Go build caches across parallel agent workspaces?",
+            answer:
+              "Configure .gitslice/cache.yaml to declare warm build-cache mounts (such as target/ or .gocache) and initialize new workspaces with gs init --warm-cache. Gitslice uses hybrid FastCDC chunking to hydrate warm build artifacts in seconds while keeping disposable compiler outputs separate from durable source history."
+          },
+          {
+            question: "Do I have to migrate off GitHub to use Gitslice?",
+            answer:
+              "No. You can run Gitslice in follower mode against an existing GitHub repository so coding agents get fast, path-scoped workspaces while your team continues reviewing and merging normal GitHub PRs, or land natively on Gitslice and mirror commits back to GitHub."
+          },
+          {
+            question: "When should I stick with plain git worktree?",
+            answer:
+              "Stick with plain git worktree for small repositories with independent single-PR changes, strictly offline local-only workflows without a server, or build scripts that read .git/ internals directly and cannot be adapted."
+          }
         ]
       }
     ]

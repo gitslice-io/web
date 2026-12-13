@@ -10,6 +10,7 @@ import {
   InlineCode,
   PageHeader
 } from "./DocParts";
+import { getDocSectionMeta } from "./docData";
 
 const comparisonRows: Array<[string, string, string]> = [
   [
@@ -116,6 +117,8 @@ const benchmarkRows: Array<[string, string, string]> = [
 ];
 
 export function VsWorktreesDoc() {
+  const faqItems = getDocSectionMeta("vs-worktrees").faq ?? [];
+
   return (
     <div>
       <PageHeader
@@ -123,6 +126,36 @@ export function VsWorktreesDoc() {
         section="vs-worktrees"
         title="vs. Git"
       />
+
+      <DocSectionCard id="quick-answer" title="Quick answer: git worktree vs. Gitslice workspace">
+        <p>
+          <strong>TL;DR:</strong> A <InlineCode>git worktree</InlineCode> is a second full working
+          copy of your repository tied to its own unique branch. A{" "}
+          <strong>Gitslice workspace</strong> is a branchless, path-scoped checkout backed by a
+          shared local copy-on-write object cache (or on-demand <InlineCode>--lazy</InlineCode>{" "}
+          mount), server-side stacked changesets, and optional{" "}
+          <Link
+            className={docTextLinkClass}
+            params={{ slug: "warm-build-cache-slices" }}
+            to="/blogs/$slug"
+          >
+            warm build-cache mounts
+          </Link>{" "}
+          for Rust <InlineCode>target/</InlineCode>, Go <InlineCode>.gocache</InlineCode>, and{" "}
+          <InlineCode>node_modules/</InlineCode>.
+        </p>
+        <ul className="space-y-2">
+          <BulletPoint label="Use plain git worktree">
+            when you have a small repo, 1–2 independent branches, fast CI, or need 100% offline
+            local commits.
+          </BulletPoint>
+          <BulletPoint label="Use Gitslice workspaces">
+            when you stack dependent changes against multi-minute CI, run 5–100+ parallel coding
+            agents, want path-scoped slices (<InlineCode>gs init</InlineCode>) with least-privilege
+            write leases, or want warm build caches shared across every agent sandbox.
+          </BulletPoint>
+        </ul>
+      </DocSectionCard>
 
       <DocSectionCard id="the-shift" title="Why Git hurts at agent scale">
         <p>
@@ -416,6 +449,23 @@ gs slice mirror set acme/app --url https://github.com/acme/app.git --mode follow
           .
         </p>
       </DocSectionCard>
+
+      {faqItems.length > 0 ? (
+        <DocSectionCard id="faq" title="Frequently asked questions">
+          <dl className="space-y-4">
+            {faqItems.map((item) => (
+              <div key={item.question} className="space-y-1">
+                <dt className="text-[14px] font-semibold text-zinc-900 dark:text-zinc-100">
+                  {item.question}
+                </dt>
+                <dd className="text-[14px] leading-relaxed text-zinc-600 dark:text-zinc-300">
+                  {item.answer}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </DocSectionCard>
+      ) : null}
     </div>
   );
 }

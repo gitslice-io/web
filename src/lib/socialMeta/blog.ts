@@ -220,6 +220,7 @@ export function blogPostHead(
       { property: "og:image:alt", content: post.imageAlt },
       { property: "article:published_time", content: post.date },
       { property: "article:modified_time", content: post.date },
+      { property: "article:author", content: base },
       { property: "article:section", content: post.category },
       ...post.tags.map((tag) => ({ property: "article:tag", content: tag })),
       { name: "twitter:card", content: "summary_large_image" },

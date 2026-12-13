@@ -255,16 +255,21 @@ describe("staticPageHead and accountHead", () => {
     expect(tag(head, "robots")).toBeUndefined();
   });
 
-  it("emits optional robots directive when configured on staticPageHead", () => {
+  it("emits optional robots directive and structuredData when configured on staticPageHead", () => {
     const head = staticPageHead(
       "Search",
       "Search source code across slices and accounts on Gitslice.",
       "/search",
       undefined,
-      { robots: "noindex, nofollow" }
+      {
+        robots: "noindex, nofollow",
+        structuredData: { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: [] }
+      }
     );
     expect(tag(head, "robots")).toBe("noindex, nofollow");
     expect(head.links).toEqual([{ rel: "canonical", href: "https://gitslice.io/search" }]);
+    expect(head.scripts).toHaveLength(1);
+    expect(JSON.parse(head.scripts![0].children)["@type"]).toBe("FAQPage");
   });
 
   it("emits summary_large_image and account-specific metadata on account pages", () => {

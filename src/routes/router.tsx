@@ -165,7 +165,27 @@ const docSectionRoute = createRoute({
   head: ({ params }) => {
     const section = normalizeSection(params.section);
     const meta = getDocSectionMeta(section);
-    return staticPageHead(`${meta.seoTitle ?? meta.title} · Docs`, meta.description, docPath(section));
+    const structuredData = meta.faq?.length
+      ? {
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: meta.faq.map((item) => ({
+            "@type": "Question",
+            name: item.question,
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: item.answer
+            }
+          }))
+        }
+      : undefined;
+    return staticPageHead(
+      `${meta.seoTitle ?? meta.title} · Docs`,
+      meta.description,
+      docPath(section),
+      undefined,
+      structuredData ? { structuredData } : undefined
+    );
   },
   component: () => null
 });

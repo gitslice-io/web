@@ -98,10 +98,11 @@ export function staticPageHead(
   description: string,
   path: string,
   origin = SITE_ORIGIN,
-  options?: { robots?: string }
+  options?: { robots?: string; structuredData?: Record<string, unknown> }
 ): {
   meta: HeadMeta[];
   links: Array<{ rel: string; href: string }>;
+  scripts?: HeadScript[];
 } {
   const base = origin.replace(/\/+$/, "");
   const fullTitle = `${title} · Gitslice`;
@@ -120,7 +121,8 @@ export function staticPageHead(
       { name: "twitter:description", content: description },
       ...defaultSocialImageMeta(base)
     ],
-    links: [{ rel: "canonical", href: url }]
+    links: [{ rel: "canonical", href: url }],
+    ...(options?.structuredData ? { scripts: [jsonLdScript(options.structuredData)] } : {})
   };
 }
 
