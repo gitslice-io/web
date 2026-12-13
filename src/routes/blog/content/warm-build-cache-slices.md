@@ -104,7 +104,7 @@ Every warm build-cache mount enforces three guarantees out of the box:
 We benchmarked warm build-cache slices end-to-end against live `api.gitslice.io` on a 2-vCPU Linux VM across five languages and real public projects:
 
 1. **Rust — [`astral-sh/ruff`](https://github.com/astral-sh/ruff)** (`91da9ce`, `cargo build --bin ruff`): 7,228 files / **3.06 GiB** `target/` (`95.5%` of bytes in files `>= 256 KiB`, largest file `182.0 MiB` `dep-graph.bin`).
-2. **Go — [`gitslice`](https://github.com/gitslice/gitslice)** (`./cmd/gs ./cmd/gitslice-server ./cmd/gitslice-admin`): 4,237 files / **628.5 MiB** `.gocache` (`94.4%` of bytes `>= 256 KiB`).
+2. **Go — [`gitslice`](https://github.com/gitslice-io/gitslice)** (`./cmd/gs ./cmd/gitslice-server ./cmd/gitslice-admin`): 4,237 files / **628.5 MiB** `.gocache` (`94.4%` of bytes `>= 256 KiB`).
 3. **C — [`redis/redis`](https://github.com/redis/redis)** (`6662200`, `make -j2` with `ccache`): 737 files / **32.2 MiB** `.ccache` (note: Redis's vendored `deps/` sub-Makefiles bypass `CC`, accounting for ~93 s of the build regardless of `ccache`; all `src/*.c` objects hit cache in ~1 s).
 4. **TypeScript / Node — `gitslice-web`** (`pnpm install` + `tsc -b && vite build`): **36,536 files / 807.6 MiB** `node_modules/`.
 5. **Python** (`fastapi`, `pydantic`, `numpy`, `scipy`, `sqlalchemy`, `pytest`, `ruff`): 3,775 files / **244.2 MiB** `.venv/` (`104` compiled `.so` wheels `>= 256 KiB`).

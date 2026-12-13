@@ -290,9 +290,12 @@ locally with `gs codeintel upload <file.scip>` (`gs codeintel list|resolve|delet
 CI checks and automations live together in `<folder>/.gitslice/automations.yaml`.
 Automations trigger on `changeset.created`, `changeset.updated`, `changeset.approved`,
 `changeset.submitted`, `changeset.mirrored`, `push`, `tag.created`, `check_run.completed`,
+`issue.*` (`created`, `updated`, `commented`, `labeled`, `assigned`, `closed`, `reopened`),
+`schedule` (5-field cron), `webhook` (`/inbound-webhooks/<account>/<automation_id>`),
 or `manual`. Actions include `bash` (self-hosted daemon containers, targeted `runs_on`
-runners, or Cloudflare Containers), `worker` (Cloudflare JS module), `http` (signed
-webhook), `uses` (reusable template), and `steps` (multi-step pipeline).
+runners, or Cloudflare Containers), `agent` (Bring-Your-Own-Agent sandboxed runner execution),
+`worker` (Cloudflare JS module), `http` (signed webhook), `uses` (reusable template),
+and `steps` (multi-step pipeline).
 
 Set file-level `defaults:` and `services:`, add `required: true` on any changeset
 `action.bash` automation, and Gitslice automatically projects and settles a patchset
@@ -463,7 +466,7 @@ when a link points at a private slice. To share one:
 ## Limits
 
 - Registration is rate limited per client IP (currently 5 per hour).
-- The server is `api.gitslice.io:443` by default; pass `--server` to use another.
+- The server is `api.gitslice.io:443` by default; pass `--server` on `gs auth login` / `gs onboard` (or set `GITSLICE_SERVER`) to use another.
 
 ## More
 
