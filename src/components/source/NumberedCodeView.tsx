@@ -21,7 +21,7 @@ export function NumberedCodeView({
     <div className="flex min-w-max">
       <div
         aria-label="Line numbers"
-        className="sticky left-0 z-10 shrink-0 select-none border-r border-slate-200 bg-slate-50/95 py-4 text-right font-mono text-xs leading-6 text-slate-400 dark:border-zinc-800 dark:bg-zinc-950/95 dark:text-zinc-500"
+        className="sticky left-0 z-10 shrink-0 select-none border-r border-slate-200 bg-slate-50/95 py-4 text-right font-mono text-[11px] leading-6 text-slate-400 dark:border-zinc-800 dark:bg-zinc-950/95 dark:text-zinc-500 sm:text-xs"
       >
         {Array.from({ length: numberedLineCount }, (_, index) => {
           const lineNumber = index + 1;
@@ -30,7 +30,7 @@ export function NumberedCodeView({
             <button
               aria-current={active ? "location" : undefined}
               className={cn(
-                "block h-6 w-full min-w-[3rem] px-3 text-right tabular-nums transition hover:text-zinc-950 dark:hover:text-zinc-100",
+                "block h-6 w-full min-w-[1.75rem] px-1.5 text-right tabular-nums transition hover:text-zinc-950 dark:hover:text-zinc-100 sm:min-w-[3rem] sm:px-3",
                 active && "bg-amber-100/80 font-semibold text-amber-900 dark:bg-amber-900/35 dark:text-amber-200"
               )}
               id={`L${lineNumber}`}

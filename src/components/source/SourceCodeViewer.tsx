@@ -204,7 +204,7 @@ export function SourceCodeViewer({
 
   const codeBody: ReactNode = displayHtml ? (
     <div
-      className="[&_code]:block [&_code]:min-w-max [&_code]:px-4 [&_code]:py-4 [&_pre]:m-0 [&_pre]:overflow-visible [&_pre]:!bg-white dark:bg-zinc-900 [&_pre]:text-sm [&_pre]:leading-6"
+      className="[&_code]:block [&_code]:min-w-max [&_code]:px-2.5 [&_code]:py-4 sm:[&_code]:px-4 [&_pre]:m-0 [&_pre]:overflow-visible [&_pre]:!bg-white dark:bg-zinc-900 [&_pre]:text-sm [&_pre]:leading-6"
       dangerouslySetInnerHTML={{ __html: displayHtml }}
       onClick={canUseCodeIntel ? handleCodeClick : undefined}
     />
@@ -213,7 +213,7 @@ export function SourceCodeViewer({
     // Shiki core load or a (potentially large) grammar-chunk download.
     // Highlighting is layered in by swapping to the rendered HTML once it
     // resolves; the plain <pre> matches its sizing to avoid layout shift.
-    <pre className="min-w-max overflow-visible bg-white dark:bg-zinc-900 p-4 text-sm leading-6 text-zinc-900 dark:text-zinc-100">
+    <pre className="min-w-max overflow-visible bg-white dark:bg-zinc-900 px-2.5 py-4 sm:px-4 text-sm leading-6 text-zinc-900 dark:text-zinc-100">
       <code>{code}</code>
     </pre>
   );
