@@ -71,28 +71,35 @@ Every workspace is a lightweight, disposable directory bound to **one slice**:
 
 ```sh
 gs init <account>/<slice> ./work-<task>          # creates an isolated workspace for this task
+gs init --warm-cache --trust-hooks <account>/<slice> ./work-<task> # + warm build caches & trusted base hooks
 cd ./work-<task>
 ```
 
-> **One fresh workspace per task (and parallel work):** Always create a **new**
+> **One fresh workspace per task (no `gs worktree` needed):** Always create a **new**
 > workspace directory when starting a new task instead of reusing an existing
-> checkout. All workspaces share the local content-addressed object cache, so
-> `gs init` hydrates thousands of files in seconds (use `gs init --lazy <slice> <dir> [--redirect <build-dir>...]`
-> for very large slices, `gs mount --ensure <dir>` to idempotently re-attach
-> after a reboot, and `gs workspace info [dir] --json` for zero-network local
-> metadata inspection). You can spin up **multiple workspaces in parallel**—even
-> on the same slice or across parallel subagents—to work on independent tasks at
-> once without mixing edits or colliding on active changesets (use `gs -C <dir>`
-> to target a specific workspace). Once your changeset has landed, remove the
-> workspace with `gs workspace delete <dir>` (it safely refuses if uncommitted
-> edits remain).
+> checkout. Every `gs init <account>/<slice> <dir>` already **is** a shared-cache
+> worktree — all workspaces on this machine share the local content-addressed object
+> cache (so `gs init` hydrates thousands of files in seconds without re-downloading
+> history). Use `gs init --lazy <slice> <dir> [--redirect <build-dir>...]` for very
+> large slices (all lazy workspaces share one background mount daemon), `gs init --warm-cache`
+> to hydrate `.gitslice/cache.yaml` build caches immediately, `gs mount --ensure <dir>`
+> to idempotently re-attach after a reboot, and `gs workspace info [dir] --json` for
+> zero-network local metadata inspection.
+>
+> **Parallel subagents & swarms:** Because every workspace is isolated and shares the
+> local cache, **always give each parallel subagent or swarm author its own
+> `gs init <slice> <dir>` (or `gs init --lazy <slice> <dir>`) directory** instead of
+> sharing one checkout. Use `gs -C <dir>` to target a specific workspace, and clean up
+> with `gs workspace delete <dir>` once landed (it safely refuses if uncommitted edits
+> remain).
 
 > **Path layout & agent guides:** Files live under their projected repository path (for example,
 > `gs init gitslice/gitslice` puts files under `./gitslice/src/`, and `gs init acme/app`
-> puts files under `./acme/app/`). Check the `files are under ...`,
-> `found agent guide: ...`, and `inherited ancestor agent guide: ...` lines printed
-> by `gs init`, and always read both in-slice `AGENTS.md`/`CLAUDE.md` files and any
-> read-only ancestor guides materialized under `.gs/ancestor-guides/` before editing.
+> puts files under `./acme/app/`). Check the `files are under ...` line printed by
+> `gs init` and `gs status`, as well as `found agent guide: ...`,
+> `inherited ancestor agent guide: ...`, and `found workspace hooks: ...`, and always
+> read both in-slice `AGENTS.md`/`CLAUDE.md` files and any read-only ancestor guides
+> materialized under `.gs/ancestor-guides/` before editing.
 
 Single-changeset loop:
 
@@ -111,7 +118,7 @@ Useful flags & commands:
 - **Local container CI (`gs ci`):** Runs applicable `.gitslice/automations.yaml` checks locally against an isolated `.gitignore`-filtered snapshot and caches verified container results for `gs create` / `gs modify` (including stacked changesets). Failed checks automatically print their log tail; run `gs ci logs [check] [--all] [--tail n]` for full output, pass `--stream` for real-time logs, or configure container resources via `--cpus` / `--memory` (or `gs config set local_ci_cpus <n>` / `local_ci_memory <size>`).
 - **Push notifications instead of polling (`gs auto watch`):** Never poll CI/deploy status with timers. Run `gs auto watch [changeset] [--event push] [--fail-fast]` (or `--run <arun_...|run_...>`, or `--inbox --once --json` to wait for human approval) — it streams live server push events (reusing a running local `gs runner start` connection when available), exits `0` when all watched runs pass, and exits non-zero with failing log tails on failure.
 - `gs create --if-changed ...` exits 0 as a no-op when nothing changed (for cron/CI).
-- **Local workspace hooks (`.gitslice/hooks.yaml`):** Workspaces may define local `pre-create`, `pre-modify`, and `commit-msg` hooks (including `autofix: true` formatters). Hooks are read strictly from the **landed base snapshot** (never unreviewed local edits) and never run until explicitly opted in via `gs hooks trust` (inspect with `gs hooks status`, run on demand with `gs hooks run`, or bypass for one command with `--no-verify` on `gs create` / `gs modify`).
+- **Local workspace hooks (`.gitslice/hooks.yaml`):** Workspaces may define local `pre-create`, `pre-modify`, and `commit-msg` hooks (including `autofix: true` formatters). Hooks are read strictly from the **landed base snapshot** (never unreviewed local edits) and never run until explicitly opted in via `gs hooks trust` or `gs init --trust-hooks` (inspect with `gs hooks status`, run on demand with `gs hooks run`, or bypass for one command with `--no-verify` on `gs create` / `gs modify`).
 - **Slice agent harness config (`.gitslice/agent.yaml`):** Slices can declare extra `guides`, `ignore` globs, fast `verify` commands, `skills`, `mcp` hints, and target `harnesses` (`claude`, `codex`, `agy`, `opencode`, `pi`). Validate with `gs validate --kind agent` and project local harness settings and skill symlinks with `gs workspace agent-setup [--harness claude|codex|agy|opencode|pi|all] [--conversation-hooks] [--dry-run]`.
 - **Scoped patchset conversation attachment:** Attach strictly the portion of a coding-agent session (`claude`, `codex`, `cursor`, `opencode`, `agy`) that produced a patchset—never prior features from the same session—complete with harness version and per-reply model metadata. Pass `--attach-conversation` on `gs create` / `gs modify`, run `gs cs attach-conversation [--patchset N] [--mode messages|full] [--dry-run]` (or `--from-stdin` to pipe JSON/JSONL/Markdown in headless environments, or set `GS_TRANSCRIPT_PATH` / `GS_CONVERSATION_HARNESS`), remove an attached conversation with `gs cs detach-conversation [--patchset N]`, or opt in globally with `gs config set attach_conversation true`. Install cursor-tracking hooks via `gs workspace agent-setup --conversation-hooks` (bundled automatically in the Claude Code plugin).
 - **Account-admin check overrides:** When an external CI provider is down, account owners/admins can override specific named required checks with `gs submit --override-check <name> --override-reason "..."` (repeatable) or `gs cs check <cs> <name> --override --reason "..."` while keeping all other checks, approvals, and path-owner rules enforced.

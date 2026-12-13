@@ -121,20 +121,20 @@ export const commandGroups: CommandGroup[] = [
     title: "Workspace & lazy mounts",
     commands: [
       [
-        "gs init <account>/<slice> [dir] [--warm-cache]",
-        "Create a workspace checkout in dir (created if missing) or the current empty directory, using copy-on-write cloning from the shared local cache when supported. Pass --warm-cache to hydrate .gitslice/cache.yaml mounts automatically (best-effort on cache miss; uses draft:<cs> when paired with --changeset, else main)."
+        "gs init <account>/<slice> [dir] [--warm-cache] [--trust-hooks]",
+        "Create a workspace checkout in dir (created if missing) or the current empty directory, sharing the local content-addressed object cache across workspaces (no separate git worktree concept needed; uses copy-on-write cloning when supported). Pass --warm-cache to hydrate .gitslice/cache.yaml mounts automatically, and --trust-hooks to immediately trust landed base .gitslice/hooks.yaml files."
       ],
       [
         "gs init [account/slice] [dir] --changeset <id-or-handle>",
-        "Materialize an open changeset (and its stack base/ancestors) directly into a fresh workspace and activate it (infers the slice when omitted; also works with --lazy and --warm-cache)."
+        "Materialize an open changeset (and its stack base/ancestors) directly into a fresh workspace and activate it (infers the slice when omitted; also works with --lazy, --warm-cache, and --trust-hooks)."
       ],
       ["gs -C <dir> <command>", "Run any gs command as if it started in dir, like git -C."],
       [
         "gs init --lazy <account>/<slice> [dir]",
-        "Mount a slice on demand (kext-less local NFSv3 on macOS, FUSE 3 on Linux). Fetches file contents on first read; supports --lazy-tree, --backend auto|nfs|fuse, --prefetch <glob>, --redirect <path>, --read-only, --warm-cache, and --changeset <id-or-handle>."
+        "Mount a slice on demand (kext-less local NFSv3 on macOS, FUSE 3 on Linux). Fetches file contents on first read; supports --lazy-tree, --backend auto|nfs|fuse, --prefetch <glob>, --redirect <path>, --read-only, --warm-cache, --trust-hooks, and --changeset <id-or-handle>."
       ],
       ["gs sync", "Sync the workspace to the latest remote base commit and advance open stack entries (--merge line|manual|ours|theirs, --no-regenerate)."],
-      ["gs status", "Show pending local workspace edits against the base snapshot."],
+      ["gs status", "Show pending local workspace edits against the base snapshot, projected files_under root, and per-file +N -M counts (hydrating missing base blobs online)."],
       [
         "gs hooks status | trust | untrust | run [pre-create|pre-modify|commit-msg]",
         "Inspect, opt in to, revoke, or run local workspace hooks defined in landed .gitslice/hooks.yaml (bypass with --no-verify on gs create/modify)."
