@@ -130,6 +130,7 @@ export function SlicesList() {
                 const sliceId = slice.id ?? "";
                 const routeParams = toSliceRouteParams(slice.ref);
                 const name = formatHomeSliceName(slice);
+                const description = (slice.description ?? "").trim();
                 const paths = slice.definition?.includedPaths ?? [];
                 const body = (
                   <>
@@ -137,13 +138,18 @@ export function SlicesList() {
                       <span className="block truncate text-sm font-medium text-zinc-950 dark:text-zinc-50">
                         {name}
                       </span>
+                      {description ? (
+                        <span className="mt-1 line-clamp-1 text-xs leading-5 text-slate-600 dark:text-zinc-300 sm:line-clamp-2">
+                          {description}
+                        </span>
+                      ) : null}
                       {paths.length > 0 ? (
-                        <span className="mt-0.5 block truncate font-mono text-xs text-slate-500 dark:text-zinc-400">
+                        <span className="mt-1 block truncate font-mono text-xs text-slate-500 dark:text-zinc-400">
                           {formatPathPreview(paths)}
                         </span>
                       ) : null}
                     </span>
-                    <span className="flex shrink-0 items-center gap-2">
+                    <span className="flex shrink-0 items-center gap-2 pt-0.5">
                       <VisibilityBadge visibility={slice.definition?.visibility} />
                       {routeParams ? (
                         <span
@@ -161,14 +167,14 @@ export function SlicesList() {
                   <li key={sliceId || name}>
                     {routeParams ? (
                       <Link
-                        className="group flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-zinc-950"
+                        className="group flex items-start justify-between gap-3 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-zinc-950"
                         params={routeParams}
                         to="/slices/$account/$slice"
                       >
                         {body}
                       </Link>
                     ) : (
-                      <div className="flex items-center justify-between gap-3 px-4 py-3">{body}</div>
+                      <div className="flex items-start justify-between gap-3 px-4 py-3">{body}</div>
                     )}
                   </li>
                 );

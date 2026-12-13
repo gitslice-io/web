@@ -150,4 +150,22 @@ describe("SlicesList on Home", () => {
     expect(screen.getByRole("link", { name: "Folder policy" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "About Slices" })).toBeInTheDocument();
   });
+
+  it("shows slice descriptions on slice items when present", async () => {
+    const listSlices = vi.fn().mockResolvedValue({
+      slices: [
+        {
+          id: "slice_nic_web",
+          ref: { account: "nic", slice: "web" },
+          description: "Frontend web application and docs",
+          definition: { includedPaths: ["/nic/web"], visibility: "public" }
+        }
+      ]
+    });
+    apiMock.current = { listSlices };
+    renderWithQuery(<SlicesList />);
+
+    expect(await screen.findByText("Frontend web application and docs")).toBeInTheDocument();
+    expect(screen.getByText("/nic/web")).toBeInTheDocument();
+  });
 });

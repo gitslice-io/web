@@ -247,6 +247,7 @@ export function AccountPage() {
           {viewSlices.map((slice) => {
             const routeParams = toSliceRouteParams(slice.ref);
             const name = slice.ref?.slice ?? slice.id ?? "slice";
+            const description = (slice.description ?? "").trim();
             const paths = slice.definition?.includedPaths ?? [];
             // The date the list is sorted by, when it is sorted by one.
             const when = sort === "active" ? slice.lastActivityAt || slice.createdAt : sort === "newest" ? slice.createdAt : "";
@@ -256,20 +257,25 @@ export function AccountPage() {
                   <span className="flex items-center gap-2">
                     <span className="truncate font-medium text-zinc-950 dark:text-zinc-50">{name}</span>
                   </span>
+                  {description ? (
+                    <span className="mt-1 line-clamp-1 text-xs leading-5 text-slate-600 dark:text-zinc-300 sm:line-clamp-2">
+                      {description}
+                    </span>
+                  ) : null}
                   {paths.length > 0 || when ? (
-                    <span className="mt-0.5 flex flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-2">
+                    <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400 sm:gap-2">
                       {paths.length > 0 ? (
-                        <span className="truncate font-mono text-xs text-slate-500 dark:text-zinc-400">
+                        <span className="min-w-0 truncate font-mono">
                           {formatPathPreview(paths)}
                         </span>
                       ) : null}
                       {paths.length > 0 && when ? (
-                        <span aria-hidden="true" className="hidden text-xs text-slate-300 dark:text-zinc-700 sm:inline">
+                        <span aria-hidden="true" className="shrink-0 text-slate-300 dark:text-zinc-700">
                           ·
                         </span>
                       ) : null}
                       {when ? (
-                        <span className="shrink-0 text-xs text-slate-500 dark:text-zinc-400">
+                        <span className="shrink-0">
                           {sort === "active" ? "Active " : "Created "}
                           <Timestamp relative value={when} />
                         </span>
@@ -277,7 +283,7 @@ export function AccountPage() {
                     </span>
                   ) : null}
                 </span>
-                <span className="flex shrink-0 items-center gap-2">
+                <span className="flex shrink-0 items-center gap-2 pt-0.5">
                   <VisibilityBadge visibility={slice.definition?.visibility} />
                   {routeParams ? (
                     <span
@@ -294,14 +300,14 @@ export function AccountPage() {
               <li key={slice.id ?? name}>
                 {routeParams ? (
                   <Link
-                    className="group flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-zinc-950"
+                    className="group flex items-start justify-between gap-3 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-zinc-950"
                     params={routeParams}
                     to="/slices/$account/$slice"
                   >
                     {body}
                   </Link>
                 ) : (
-                  <div className="flex items-center justify-between gap-3 px-4 py-3">{body}</div>
+                  <div className="flex items-start justify-between gap-3 px-4 py-3">{body}</div>
                 )}
               </li>
             );

@@ -752,4 +752,33 @@ describe("home, account, and organization route pages", () => {
 
     expect(await screen.findByText("No public slices")).toBeInTheDocument();
   });
+
+  it("shows slice descriptions on slice items when present", async () => {
+    routerMock.params = { account: "gitslice" };
+    const api = makeSlicePagesApi();
+    api.listSlices = vi.fn().mockResolvedValue({
+      accountKind: "organization",
+      slices: [
+        {
+          id: "slice_web",
+          ref: { account: "gitslice", slice: "web" },
+          description: "TanStack Start web app, docs, and blog for gitslice.io",
+          definition: { includedPaths: ["/gitslice/web"], visibility: "public" },
+          lastActivityAt: "2026-12-13T08:00:00Z"
+        },
+        {
+          id: "slice_blank",
+          ref: { account: "gitslice", slice: "scratch" },
+          description: "   ",
+          definition: { includedPaths: ["/gitslice/scratch"], visibility: "private" }
+        }
+      ]
+    });
+    apiMock.current = api;
+    renderSliceRoute(<AccountPage />);
+
+    expect(await screen.findByText("TanStack Start web app, docs, and blog for gitslice.io")).toBeInTheDocument();
+    expect(screen.getByText("/gitslice/web")).toBeInTheDocument();
+    expect(screen.getByText("scratch")).toBeInTheDocument();
+  });
 });
