@@ -1,0 +1,206 @@
+import {
+  actionTypeRows,
+  bashRuntimeRows,
+  fieldRows
+} from "../AutomationsDocData";
+import {
+  BulletPoint,
+  CommandBlock,
+  DocLink,
+  DocSectionCard,
+  DocTable,
+  InlineCode
+} from "../DocParts";
+import {
+  AUTOMATIONS_YAML_SNIPPET,
+  DIRECT_EGRESS_MIGRATION_SNIPPET,
+  UNIFIED_CI_SNIPPET
+} from "./snippets";
+
+export function HowAutomationsWorkSection() {
+  return (
+    <DocSectionCard id="how-automations-work" title="How automations work">
+      <ul className="space-y-2.5">
+        <BulletPoint label="Committed beside your code:">
+          Put <InlineCode>.gitslice/automations.yaml</InlineCode> in any folder. Changes in that
+          folder or below it evaluate its automations and those of every ancestor folder,
+          regardless of which slice authored the change. Inspect effective automations, checks,
+          owners, and secrets with <InlineCode>gs policy</InlineCode> or the folder{" "}
+          <span className="font-semibold text-zinc-950 dark:text-zinc-50">Policy</span> drawer in
+          the web UI.
+        </BulletPoint>
+        <BulletPoint label="Secure manual runbooks:">
+          Add <InlineCode>manual</InlineCode> to <InlineCode>on</InlineCode> with typed{" "}
+          <InlineCode>inputs</InlineCode> and optional <InlineCode>manual.roles</InlineCode>,{" "}
+          <InlineCode>manual.require_human</InlineCode>, and{" "}
+          <InlineCode>manual.confirm</InlineCode> guards. Admins can expose safe, locked-down
+          capabilities (such as <InlineCode>deploy-staging</InlineCode>) to writers or agents
+          without ever handing them raw credentials.
+        </BulletPoint>
+        <BulletPoint label="Trusted landed definitions:">
+          Gitslice always loads <InlineCode>.gitslice/automations.yaml</InlineCode> and referenced
+          scripts from the head of the target ref (<InlineCode>refs/global/main</InlineCode>),
+          never from an unsubmitted changeset. Any edit under <InlineCode>.gitslice/</InlineCode>{" "}
+          requires approval from an account owner or admin.
+        </BulletPoint>
+      </ul>
+      <p>Choose from six action types depending on where and how the workflow should run:</p>
+      <DocTable
+        ariaLabel="Automation action types"
+        firstColMono
+        head={["Action", "Runs on", "Best for"]}
+        rows={actionTypeRows}
+      />
+    </DocSectionCard>
+  );
+}
+
+export function AutomationsYamlSection() {
+  return (
+    <DocSectionCard id="automations-yaml" title="Write an automations.yaml">
+      <CommandBlock
+        label="automations.yaml example"
+        lang="yaml"
+        title="services/billing/.gitslice/automations.yaml"
+      >
+        {AUTOMATIONS_YAML_SNIPPET}
+      </CommandBlock>
+      <p>
+        For <InlineCode>http</InlineCode> actions with <InlineCode>sign</InlineCode> set, Gitslice
+        sends <InlineCode>X-Gitslice-Signature-256</InlineCode> formatted as{" "}
+        <InlineCode>sha256=&lt;hex&gt;</InlineCode> (HMAC-SHA256 of the raw request body keyed by
+        the named <DocLink section="secrets">secret</DocLink>), along with{" "}
+        <InlineCode>X-Gitslice-Event-ID</InlineCode> so receivers can deduplicate retries.
+      </p>
+      <DocTable
+        ariaLabel="automations.yaml fields"
+        firstColMono
+        head={["Field", "Meaning"]}
+        rows={fieldRows}
+      />
+    </DocSectionCard>
+  );
+}
+
+export function BashContainersSection() {
+  return (
+    <DocSectionCard id="bash-containers" title="Bash automations on Cloudflare Containers">
+      <p>
+        A <InlineCode>bash</InlineCode> action runs inline <InlineCode>run:</InlineCode> commands
+        or a <InlineCode>script:</InlineCode> under <InlineCode>.gitslice/</InlineCode> inside a
+        fresh, single-run Cloudflare Container destroyed immediately upon exit. Inputs are passed
+        strictly as data (<InlineCode>$INPUT_&lt;UPPER_SNAKE&gt;</InlineCode> and{" "}
+        <InlineCode>$GITSLICE_EVENT_FILE</InlineCode>), never text-interpolated into shell source.
+      </p>
+      <DocTable
+        ariaLabel="bash container runtimes"
+        firstColMono
+        head={["Runtime", "Preinstalled tools"]}
+        rows={bashRuntimeRows}
+      />
+      <ul className="mt-4 space-y-2.5">
+        <BulletPoint label="Three egress modes:">
+          Omit <InlineCode>network</InlineCode> for <strong>offline</strong> execution (no public
+          internet). Specify <InlineCode>network: [hosts...]</InlineCode> for{" "}
+          <strong>http-gate</strong> (default): Cloudflare disables direct internet and intercepts
+          HTTPS through <InlineCode>Gate</InlineCode>, unsealing <InlineCode>$SECRET</InlineCode>{" "}
+          placeholders only for allowlisted hosts so raw secrets never enter container RAM. Use{" "}
+          <InlineCode>egress: direct</InlineCode> + <InlineCode>reveal: [SECRET]</InlineCode> for
+          non-HTTP TCP/gRPC CLIs such as <InlineCode>psql</InlineCode>,{" "}
+          <InlineCode>ssh</InlineCode>, <InlineCode>kubectl</InlineCode>,{" "}
+          <InlineCode>aws</InlineCode>, or <InlineCode>gcloud</InlineCode>.
+        </BulletPoint>
+        <BulletPoint label="Secrets as env vars and tmpfs files:">
+          Every declared secret is injected as <InlineCode>$NAME</InlineCode> and written to an
+          in-memory file at <InlineCode>$GITSLICE_SECRETS_DIR/&lt;NAME&gt;</InlineCode> (
+          <InlineCode>/run/secrets/&lt;NAME&gt;</InlineCode>, mode <InlineCode>0400</InlineCode>),
+          making multi-line credentials such as GCP service account JSON or SSH private keys clean
+          to pass via <InlineCode>--key-file</InlineCode> or <InlineCode>-i</InlineCode>. All log
+          output is scrubbed of secret values in both the dispatcher and the server.
+        </BulletPoint>
+        <BulletPoint label="Helper CLI inside the container:">
+          Use <InlineCode>gs-auto check create|update</InlineCode>,{" "}
+          <InlineCode>gs-auto state get|set</InlineCode>,{" "}
+          <InlineCode>gs-auto set-output &lt;key&gt; &lt;value&gt;</InlineCode>,{" "}
+          <InlineCode>gs-auto set-details-url &lt;url&gt;</InlineCode>, and{" "}
+          <InlineCode>gs-auto artifact upload|download|list</InlineCode> without exposing the run
+          token to shell code.
+        </BulletPoint>
+      </ul>
+      <CommandBlock
+        label="direct-egress database migration example"
+        lang="yaml"
+        title="services/billing/.gitslice/automations.yaml"
+      >
+        {DIRECT_EGRESS_MIGRATION_SNIPPET}
+      </CommandBlock>
+    </DocSectionCard>
+  );
+}
+
+export function CheckActionsSection() {
+  return (
+    <DocSectionCard id="check-actions" title="CI checks, Dockerfile builds & services">
+      <p>
+        CI checks are standard <InlineCode>action.bash</InlineCode> automations in{" "}
+        <InlineCode>&lt;folder&gt;/.gitslice/automations.yaml</InlineCode> using file-level{" "}
+        <InlineCode>defaults:</InlineCode>, <InlineCode>services:</InlineCode>, and{" "}
+        <InlineCode>required: true</InlineCode>. Setting <InlineCode>required: true</InlineCode>{" "}
+        on a changeset <InlineCode>action.bash</InlineCode> automation projects a patchset check (
+        <InlineCode>queued</InlineCode> → <InlineCode>running</InlineCode> →{" "}
+        <InlineCode>passed</InlineCode>/<InlineCode>failed</InlineCode>), gates{" "}
+        <InlineCode>gs submit</InlineCode> with fast-fail inline log tails, reuses passing results
+        automatically when a stacked changeset restacks to the exact same repository tree, and
+        runs locally with <InlineCode>gs ci</InlineCode>:
+      </p>
+      <CommandBlock
+        label="unified CI automation example"
+        lang="yaml"
+        title=".gitslice/automations.yaml"
+      >
+        {UNIFIED_CI_SNIPPET}
+      </CommandBlock>
+      <ul className="space-y-2.5">
+        <BulletPoint
+          label={
+            <>
+              Shared <InlineCode>defaults:</InlineCode> vs. per-automation fields:
+            </>
+          }
+        >
+          <InlineCode>required</InlineCode>, <InlineCode>image</InlineCode>,{" "}
+          <InlineCode>build</InlineCode>, <InlineCode>setup</InlineCode>,{" "}
+          <InlineCode>env</InlineCode>, <InlineCode>network</InlineCode>,{" "}
+          <InlineCode>timeout</InlineCode>, <InlineCode>cache</InlineCode>,{" "}
+          <InlineCode>memory</InlineCode>, and <InlineCode>cpus</InlineCode> can be shared under{" "}
+          <InlineCode>defaults:</InlineCode> or overridden per automation (explicit{" "}
+          <InlineCode>runs_on</InlineCode> jobs do not inherit container{" "}
+          <InlineCode>defaults</InlineCode>). <InlineCode>paths</InlineCode>,{" "}
+          <InlineCode>working_dir</InlineCode>, <InlineCode>include</InlineCode>, and{" "}
+          <InlineCode>description</InlineCode> are per-automation only (not valid under{" "}
+          <InlineCode>defaults</InlineCode>).
+        </BulletPoint>
+        <BulletPoint label="Dockerfile build caching & sidecar services:">
+          Use <InlineCode>build:</InlineCode> (mutually exclusive with{" "}
+          <InlineCode>image:</InlineCode>) to build check images from source; only the Dockerfile
+          and listed <InlineCode>inputs</InlineCode> are hashed and cached until they change (the
+          runner keeps the two newest images per Dockerfile). Top-level{" "}
+          <InlineCode>services:</InlineCode> start fresh sidecar containers on a private per-run
+          Docker/Podman network reachable by service name, waiting for each{" "}
+          <InlineCode>ready</InlineCode> probe before the check begins.
+        </BulletPoint>
+        <BulletPoint label="Secretless contributor runs & self-hosted runners:">
+          Patchsets from <InlineCode>contributor</InlineCode>-role members (or non-admins editing{" "}
+          <InlineCode>.gitslice/</InlineCode>) run without secrets until approved with{" "}
+          <InlineCode>gs auto allow [changeset]</InlineCode>. Containerized checks run on your
+          account or slice&apos;s{" "}
+          <DocLink hash="install-runner" section="runners">
+            self-hosted runners
+          </DocLink>{" "}
+          (<InlineCode>gs runner install</InlineCode>) with folder secrets from{" "}
+          <DocLink section="secrets">Secrets</DocLink>.
+        </BulletPoint>
+      </ul>
+    </DocSectionCard>
+  );
+}
