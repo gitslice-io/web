@@ -136,10 +136,12 @@ describe("web architecture boundaries", () => {
       "changeset-detail",
       "changesets-list",
       "slice-detail",
+      "slice-releases",
       "doc",
       "blog",
       "landing",
       "reader",
+      "search",
       "site"
     ]);
     const violations: string[] = [];
