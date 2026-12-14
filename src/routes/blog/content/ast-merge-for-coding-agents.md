@@ -419,4 +419,11 @@ go run ./tests/bench/merge_eval \
   --out-md tests/bench/results/ast_merge_eval.md
 ```
 
-Read the [`.gitslice/merge.yaml` Config Reference](/doc/config#merge), [Submit Lifecycle & Merge Policies](/doc/concepts#submit-lifecycle), [Automations & Required CI Checks](/doc/automations#check-actions), [Agents & MCP Guide](/doc/agents#mcp), and [CLI Changeset Reference](/doc/cli#changesets) — and pair AST merge with [Copy-on-Write Workspaces](/blogs/cow-shared-storage-workspaces) and [Coding Agents in Large Codebases](/blogs/agent-harnesses-in-large-codebases) to run parallel coding agents without drowning in false conflicts.
+Read the [`.gitslice/merge.yaml` Config Reference](/doc/config#merge), [Submit Lifecycle & Merge Policies](/doc/concepts#submit-lifecycle), [Automations & Required CI Checks](/doc/automations#check-actions), [Agents & MCP Guide](/doc/agents#mcp), and [CLI Changeset Reference](/doc/cli#changesets).
+
+**Further reading:**
+- [Warm Build-Cache Slices: Turning 10-Minute Rust & 3-Minute Go Builds Into Seconds](/blogs/warm-build-cache-slices) — pair conflict-free landing with content-addressed FastCDC build caches (`29.1x` faster Go builds, `24.8x` faster Rust `astral-sh/ruff` builds).
+- [Copy-on-Write Shared-Storage Workspaces](/blogs/cow-shared-storage-workspaces) — how APFS `clonefile` and Linux XFS/Btrfs `FICLONE` cut parallel agent SSD usage by 98.1% without FUSE.
+- [Rewriting 22k Lines of Open-Source Go VCS Modules With an Agent Swarm](/blogs/neon-swarm-go-vcs-rewrite) — verifier-gated v0.3.0 benchmarks (up to 865x faster file history and 258x faster slice diff).
+- [Gitslice vs. Git Worktrees](/doc/vs-worktrees) — concrete trade-offs, benchmarks, and when plain Git worktrees are simpler.
+- [Start Here](/doc/start) — install `gs` and land your first changeset alongside GitHub in under two minutes.
