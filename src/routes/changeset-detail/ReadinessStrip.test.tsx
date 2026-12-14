@@ -236,4 +236,71 @@ describe("summarizeChecksAndAutomations & ReadinessStrip", () => {
     expect(screen.getByRole("button", { name: "Approve & run CI" })).toBeInTheDocument();
     expect(container.querySelector("details")).toHaveAttribute("open");
   });
+
+  it("reports checks passed when earlier failed automations were superseded by passing reruns", async () => {
+    apiMock.current = {
+      listCheckRuns: vi.fn().mockResolvedValue({
+        runs: [
+          {
+            id: "chk_vet_old",
+            checkName: "src/vet",
+            status: "errored",
+            provenance: "ci",
+            automationRunId: "arun_vet_old"
+          },
+          {
+            id: "chk_vet_new",
+            checkName: "src/vet",
+            status: "passed",
+            provenance: "ci",
+            automationRunId: "arun_vet_new"
+          }
+        ]
+      }),
+      listAutomationRuns: vi.fn().mockResolvedValue({
+        runs: [
+          {
+            id: "arun_vet_new",
+            automationId: "src/vet",
+            eventId: "evt_1.rerun.1",
+            eventKind: "changeset.updated",
+            status: "succeeded",
+            action: "bash",
+            patchsetId: "ps_1",
+            createdAt: "2026-12-14T08:46:17Z"
+          },
+          {
+            id: "arun_vet_old",
+            automationId: "src/vet",
+            eventId: "evt_1",
+            eventKind: "changeset.updated",
+            status: "failed",
+            error: "timed out waiting for callbacks",
+            action: "bash",
+            patchsetId: "ps_1",
+            createdAt: "2026-12-14T08:24:38Z"
+          }
+        ]
+      })
+    };
+
+    const approvalSummary = summarizeApprovals({
+      id: "cs_submitted",
+      author: "alice",
+      currentPatchsetId: "ps_1",
+      status: "submitted"
+    });
+
+    renderWithQuery(
+      <ReadinessStrip
+        approvalSummary={approvalSummary}
+        changesetId="cs_submitted"
+        patchsetId="ps_1"
+        terminal
+      />
+    );
+
+    expect(await screen.findByText("1/1 check passed")).toBeInTheDocument();
+    expect(screen.queryByText(/automation.*failed/i)).not.toBeInTheDocument();
+  });
 });

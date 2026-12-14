@@ -28,8 +28,77 @@ export interface AutomationGroupRowProps {
   onToggleCheck: (runId: string) => void;
   openAutomationLogId: string;
   openCheckId: string;
+  previousRuns?: AutomationRun[];
   rerunAutomationPending: boolean;
   rerunCheckPendingId: string;
+}
+
+function PreviousAttemptsSection({
+  onToggleAutomationLog,
+  openAutomationLogId,
+  previousRuns
+}: {
+  onToggleAutomationLog: (runId: string) => void;
+  openAutomationLogId: string;
+  previousRuns?: AutomationRun[];
+}) {
+  const [open, setOpen] = useState(false);
+  if (!previousRuns || previousRuns.length === 0) {
+    return null;
+  }
+
+  return (
+    <div className="border-t border-slate-100/80 bg-slate-50/40 px-3 py-1.5 dark:border-zinc-800/70 dark:bg-zinc-950/30 md:px-5">
+      <button
+        aria-expanded={open}
+        className="text-xs font-medium text-slate-500 underline-offset-2 hover:text-zinc-900 hover:underline dark:text-zinc-400 dark:hover:text-zinc-100"
+        onClick={() => setOpen((prev) => !prev)}
+        type="button"
+      >
+        {open
+          ? `Hide previous ${previousRuns.length === 1 ? "attempt" : "attempts"}`
+          : `${previousRuns.length} previous ${previousRuns.length === 1 ? "attempt" : "attempts"}`}
+      </button>
+      {open ? (
+        <ul className="mt-2 divide-y divide-slate-100 border-l-2 border-slate-200 pl-3 dark:divide-zinc-800/80 dark:border-zinc-800">
+          {previousRuns.map((prev, idx) => {
+            const prevId = prev.id ?? "";
+            const logOpen = Boolean(prevId && openAutomationLogId === prevId);
+            return (
+              <li className="py-2 first:pt-0.5 last:pb-0.5" key={prevId || `prev-${idx}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0 flex flex-wrap items-center gap-2 text-xs">
+                    <AutomationStatusBadge status={prev.status} />
+                    {prev.createdAt ? (
+                      <span className="text-slate-500 dark:text-zinc-400">
+                        <Timestamp relative value={prev.createdAt} />
+                      </span>
+                    ) : null}
+                  </div>
+                  {prevId ? (
+                    <button
+                      aria-expanded={logOpen}
+                      className="text-xs font-medium text-slate-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                      onClick={() => onToggleAutomationLog(prevId)}
+                      type="button"
+                    >
+                      {logOpen ? "Hide log" : "View log"}
+                    </button>
+                  ) : null}
+                </div>
+                {prev.error ? (
+                  <p className="mt-1 line-clamp-2 text-xs text-slate-600 dark:text-zinc-400">
+                    {prev.error}
+                  </p>
+                ) : null}
+                {logOpen ? <AutomationRunLog run={prev} /> : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </div>
+  );
 }
 
 /**
@@ -76,6 +145,7 @@ function MergedAutomationCheckRow({
   onToggleCheck,
   openAutomationLogId,
   openCheckId,
+  previousRuns,
   rerunAutomationPending,
   rerunCheckPendingId
 }: AutomationGroupRowProps & { check: CheckRun }) {
@@ -293,6 +363,12 @@ function MergedAutomationCheckRow({
           )}
         </div>
       ) : null}
+
+      <PreviousAttemptsSection
+        onToggleAutomationLog={onToggleAutomationLog}
+        openAutomationLogId={openAutomationLogId}
+        previousRuns={previousRuns}
+      />
     </li>
   );
 }
@@ -309,6 +385,7 @@ function NestedAutomationGroupRow({
   onToggleCheck,
   openAutomationLogId,
   openCheckId,
+  previousRuns,
   rerunAutomationPending,
   rerunCheckPendingId
 }: AutomationGroupRowProps) {
@@ -401,6 +478,12 @@ function NestedAutomationGroupRow({
           </div>
         </div>
       ) : null}
+
+      <PreviousAttemptsSection
+        onToggleAutomationLog={onToggleAutomationLog}
+        openAutomationLogId={openAutomationLogId}
+        previousRuns={previousRuns}
+      />
     </li>
   );
 }

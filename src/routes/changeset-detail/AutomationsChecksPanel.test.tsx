@@ -56,6 +56,55 @@ describe("groupAutomationsAndChecks", () => {
     expect(grouped.skippedAutomations.map((a) => a.id)).toEqual(["arun_root"]);
     expect(grouped.standaloneChecks.map((c) => c.id)).toEqual(["chk_solo"]);
   });
+
+  it("collapses superseded reruns into previousRuns and excludes checks of superseded attempts", () => {
+    const grouped = groupAutomationsAndChecks(
+      [
+        {
+          id: "arun_vet_old",
+          automationId: "src/vet",
+          eventId: "evt_1",
+          eventKind: "changeset.updated",
+          status: "timed_out",
+          error: "timed out waiting in runner queue",
+          action: "bash",
+          patchsetId: "ps_1",
+          createdAt: "2026-12-14T08:24:38Z"
+        },
+        {
+          id: "arun_vet_new",
+          automationId: "src/vet",
+          eventId: "evt_1.rerun.1",
+          eventKind: "changeset.updated",
+          status: "succeeded",
+          action: "bash",
+          patchsetId: "ps_1",
+          createdAt: "2026-12-14T08:46:17Z"
+        },
+        {
+          id: "arun_deploy_push",
+          automationId: "src/vet",
+          eventId: "evt_push",
+          eventKind: "push",
+          status: "succeeded",
+          action: "bash",
+          createdAt: "2026-12-14T08:58:51Z"
+        }
+      ],
+      [
+        { id: "chk_vet_old", checkName: "src/vet", status: "errored", provenance: "ci", automationRunId: "arun_vet_old" },
+        { id: "chk_vet_new", checkName: "src/vet", status: "passed", provenance: "ci", automationRunId: "arun_vet_new" }
+      ],
+      "ps_1"
+    );
+
+    expect(grouped.primaryAutomations.map((g) => g.automation.id)).toEqual(["arun_vet_new", "arun_deploy_push"]);
+    const vetGroup = grouped.primaryAutomations.find((g) => g.automation.id === "arun_vet_new");
+    expect(vetGroup?.checks.map((c) => c.id)).toEqual(["chk_vet_new"]);
+    expect(vetGroup?.previousRuns.map((r) => r.id)).toEqual(["arun_vet_old"]);
+    expect(grouped.standaloneChecks).toEqual([]);
+    expect(grouped.activeCheckRuns.map((c) => c.id)).toEqual(["chk_vet_new"]);
+  });
 });
 
 describe("AutomationsChecksPanel", () => {
@@ -466,5 +515,67 @@ describe("AutomationsChecksPanel", () => {
 
     const failedMsg = screen.getByText("deploy command exited 1");
     expect(failedMsg).toHaveClass("text-rose-700");
+  });
+
+  it("shows only the latest rerun as primary and tucks earlier failed attempts into a collapsible history", async () => {
+    apiMock.current = {
+      listAutomationRuns: vi.fn().mockResolvedValue({
+        runs: [
+          {
+            id: "arun_vet_new",
+            automationId: "src/vet",
+            eventId: "evt_1.rerun.1",
+            eventKind: "changeset.updated",
+            status: "succeeded",
+            action: "bash",
+            patchsetId: "ps_1",
+            createdAt: "2026-12-14T08:46:17Z"
+          },
+          {
+            id: "arun_vet_old",
+            automationId: "src/vet",
+            eventId: "evt_1",
+            eventKind: "changeset.updated",
+            status: "timed_out",
+            error: "timed out waiting in runner queue",
+            action: "bash",
+            patchsetId: "ps_1",
+            createdAt: "2026-12-14T08:24:38Z"
+          }
+        ]
+      }),
+      listCheckRuns: vi.fn().mockResolvedValue({
+        runs: [
+          {
+            id: "chk_vet_new",
+            checkName: "src/vet",
+            status: "passed",
+            provenance: "ci",
+            daemonName: "t420",
+            exitCode: 0,
+            automationRunId: "arun_vet_new"
+          }
+        ]
+      }),
+      listAutomationRunLogs: vi.fn().mockResolvedValue({
+        logs: [{ seq: "1", chunk: "queued for 120m\n" }]
+      }),
+      rerunCheck: vi.fn(),
+      rerunAutomationRun: vi.fn(),
+      streamCheckRun: vi.fn(async function* () {})
+    };
+
+    renderWithQuery(<AutomationsChecksPanel changesetId="cs_1" patchsetId="ps_1" />);
+
+    expect(await screen.findByText("src/vet")).toBeInTheDocument();
+    expect(screen.getAllByText("src/vet")).toHaveLength(1);
+    expect(screen.getByText("1 automation · 1 check")).toBeInTheDocument();
+    expect(screen.queryByText("timed out waiting in runner queue")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "1 previous attempt" }));
+    expect(screen.getByText("timed out waiting in runner queue")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "View log" }));
+    expect(await screen.findByText(/queued for 120m/)).toBeInTheDocument();
   });
 });

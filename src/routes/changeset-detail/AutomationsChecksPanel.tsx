@@ -225,7 +225,7 @@ export function AutomationsChecksPanel({
   }
 
   const totalAutomations = grouped.primaryAutomations.length + grouped.skippedAutomations.length;
-  const totalChecks = checkRuns.length;
+  const totalChecks = grouped.activeCheckRuns.length;
 
   const ciApprovalApplies = Boolean(
     ciApprovalStatus?.required &&
@@ -277,7 +277,7 @@ export function AutomationsChecksPanel({
   }
 
   const hasLive =
-    checkRuns.some((run) => !isTerminalCheckStatus(run.status)) ||
+    grouped.activeCheckRuns.some((run) => !isTerminalCheckStatus(run.status)) ||
     grouped.primaryAutomations.some(({ automation }) => !isFinalAutomationStatus(automation.status));
 
   const actionError =
@@ -430,7 +430,7 @@ export function AutomationsChecksPanel({
 
       {grouped.primaryAutomations.length > 0 ? (
         <ul className="divide-y divide-slate-100 dark:divide-zinc-800">
-          {grouped.primaryAutomations.map(({ automation, checks }) => (
+          {grouped.primaryAutomations.map(({ automation, checks, previousRuns }) => (
             <AutomationGroupRow
               api={api}
               automation={automation}
@@ -444,6 +444,7 @@ export function AutomationsChecksPanel({
               onToggleCheck={toggleCheck}
               openAutomationLogId={openAutomationLogId}
               openCheckId={openCheckId}
+              previousRuns={previousRuns}
               rerunAutomationPending={rerunAutomationMutation.isPending}
               rerunCheckPendingId={
                 rerunCheckMutation.isPending ? rerunCheckMutation.variables ?? "" : ""

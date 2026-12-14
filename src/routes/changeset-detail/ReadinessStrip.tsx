@@ -195,7 +195,7 @@ export function ReadinessStrip({
   const checksSignedOut =
     signedOut || (checksQuery.isError && isUnauthenticatedError(checksQuery.error));
   const rawChecksSummary = summarizeChecksAndAutomations(
-    checkRuns,
+    grouped.activeCheckRuns,
     grouped.primaryAutomations,
     checksSignedOut
   );
