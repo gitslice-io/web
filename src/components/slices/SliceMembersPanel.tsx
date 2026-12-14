@@ -4,10 +4,11 @@ import { useState, type FormEvent } from "react";
 import type { SliceRef } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { sharedSlicesKey } from "../../queries/auth";
-import { AccountLink } from "../AccountAvatar";
+import { AccountAvatar, AccountLink } from "../AccountAvatar";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { Select } from "../ui/Select";
+import { MemberRoleMenu } from "./MemberRoleMenu";
 import { SliceLoadingBlock, SliceNotice, SlicePanel, getErrorMessage } from "./SlicePageParts";
 
 export const SLICE_ROLES: { role: string; help: string }[] = [
@@ -115,36 +116,44 @@ export function SliceMembersPanel({ slice }: { slice: SliceRef }) {
               {members.map((member) => {
                 const name = member.username || member.subjectId || "unknown";
                 return (
-                  <li className="flex flex-wrap items-center gap-3 px-4 py-3" key={member.subjectId || name}>
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-zinc-950 dark:text-zinc-50">
-                      <AccountLink account={name} />
-                      {member.displayName ? (
-                        <span className="ml-2 font-normal text-slate-500 dark:text-zinc-400">{member.displayName}</span>
-                      ) : null}
-                      {member.kind === "agent" ? (
-                        <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 text-xs font-normal text-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
-                          agent
+                  <li
+                    className="flex items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-4 sm:py-3"
+                    key={member.subjectId || name}
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+                      <AccountAvatar
+                        account={name}
+                        kind={member.kind === "agent" ? "agent" : "personal"}
+                      />
+                      <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                        <span
+                          className="min-w-0 truncate text-sm font-medium text-zinc-950 dark:text-zinc-50"
+                          title={member.displayName ? `${name} (${member.displayName})` : name}
+                        >
+                          <AccountLink account={name} />
+                          {member.displayName ? (
+                            <span className="ml-2 font-normal text-slate-500 dark:text-zinc-400">
+                              {member.displayName}
+                            </span>
+                          ) : null}
                         </span>
-                      ) : null}
-                    </span>
-                    <Select
-                      aria-label={`Role of ${name}`}
+                        {member.kind === "agent" ? (
+                          <span className="shrink-0 rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
+                            agent
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                    <MemberRoleMenu
+                      ariaLabel={`Role and actions for ${name}`}
+                      currentRole={member.role ?? ""}
                       disabled={busy || !member.username}
-                      onChange={(event) => setMember.mutate({ role: event.target.value, username: member.username ?? "" })}
-                      value={member.role ?? ""}
-                    >
-                      {SLICE_ROLES.map((item) => (
-                        <option key={item.role} value={item.role}>
-                          {item.role}
-                        </option>
-                      ))}
-                    </Select>
-                    <Button
-                      disabled={busy || !member.username}
-                      onClick={() => removeMember.mutate(member.username ?? "")}
-                    >
-                      Remove
-                    </Button>
+                      onRemove={() => removeMember.mutate(member.username ?? "")}
+                      onSelectRole={(role) =>
+                        setMember.mutate({ role, username: member.username ?? "" })
+                      }
+                      options={SLICE_ROLES}
+                    />
                   </li>
                 );
               })}
@@ -154,31 +163,29 @@ export function SliceMembersPanel({ slice }: { slice: SliceRef }) {
                   (group.account && group.name ? `@${group.account}/${group.name}` : "");
                 const label = handle || group.groupId || "unknown";
                 return (
-                  <li className="flex flex-wrap items-center gap-3 px-4 py-3" key={group.groupId || label}>
-                    <span className="min-w-0 flex-1 truncate font-mono text-sm font-medium text-zinc-950 dark:text-zinc-50">
-                      {label}
-                      <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 font-sans text-xs font-normal text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
+                  <li
+                    className="flex items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-4 sm:py-3"
+                    key={group.groupId || label}
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-1.5">
+                      <span
+                        className="min-w-0 truncate font-mono text-sm font-medium text-zinc-950 dark:text-zinc-50"
+                        title={label}
+                      >
+                        {label}
+                      </span>
+                      <span className="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 font-sans text-[11px] font-medium text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
                         group
                       </span>
-                    </span>
-                    <Select
-                      aria-label={`Role of ${label}`}
+                    </div>
+                    <MemberRoleMenu
+                      ariaLabel={`Role and actions for ${label}`}
+                      currentRole={group.role ?? ""}
                       disabled={busy || !handle}
-                      onChange={(event) => setMember.mutate({ role: event.target.value, username: handle })}
-                      value={group.role ?? ""}
-                    >
-                      {SLICE_ROLES.map((item) => (
-                        <option key={item.role} value={item.role}>
-                          {item.role}
-                        </option>
-                      ))}
-                    </Select>
-                    <Button
-                      disabled={busy || !handle}
-                      onClick={() => removeMember.mutate(handle)}
-                    >
-                      Remove
-                    </Button>
+                      onRemove={() => removeMember.mutate(handle)}
+                      onSelectRole={(role) => setMember.mutate({ role, username: handle })}
+                      options={SLICE_ROLES}
+                    />
                   </li>
                 );
               })}

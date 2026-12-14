@@ -58,13 +58,16 @@ describe("SliceMembersPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
     await waitFor(() => expect(api.setSliceMember).toHaveBeenCalledWith({ role: "contributor", slice, username: "carol" }));
 
-    chooseSelectOption(screen.getByLabelText("Role of bob-agent"), "admin");
+    fireEvent.click(screen.getByRole("button", { name: "Role and actions for bob-agent" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /admin/i }));
     await waitFor(() => expect(api.setSliceMember).toHaveBeenLastCalledWith({ role: "admin", slice, username: "bob-agent" }));
 
-    chooseSelectOption(screen.getByLabelText("Role of @acme/qa"), "writer");
+    fireEvent.click(screen.getByRole("button", { name: "Role and actions for @acme/qa" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /writer/i }));
     await waitFor(() => expect(api.setSliceMember).toHaveBeenLastCalledWith({ role: "writer", slice, username: "@acme/qa" }));
 
-    fireEvent.click(screen.getAllByRole("button", { name: "Remove" })[0]);
+    fireEvent.click(screen.getByRole("button", { name: "Role and actions for bob-agent" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
     await waitFor(() => expect(api.removeSliceMember).toHaveBeenCalledWith({ slice, username: "bob-agent" }));
   });
 

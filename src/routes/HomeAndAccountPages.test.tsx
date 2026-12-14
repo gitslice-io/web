@@ -502,12 +502,20 @@ describe("home, account, and organization route pages", () => {
     expect(await within(people).findByText("gitslice-mirror")).toBeInTheDocument();
     expect(screen.getByText(/Organization · you are an owner/)).toBeInTheDocument();
 
-    chooseSelectOption(within(people).getByLabelText("Role of gitslice-mirror"), "reader");
+    // Last owner cannot be demoted or removed in the menu.
+    fireEvent.click(within(people).getByRole("button", { name: "Role and actions for nic" }));
+    expect(screen.getByRole("menuitem", { name: /Remove/i })).toBeDisabled();
+    expect(screen.getByRole("menuitemradio", { name: /admin/i })).toBeDisabled();
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    fireEvent.click(within(people).getByRole("button", { name: "Role and actions for gitslice-mirror" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /reader/i }));
     await waitFor(() =>
       expect(api.setAccountMember).toHaveBeenCalledWith({ account: "gitslice", role: "reader", username: "gitslice-mirror" })
     );
 
-    fireEvent.click(within(people).getAllByRole("button", { name: "Remove" })[1]);
+    fireEvent.click(within(people).getByRole("button", { name: "Role and actions for gitslice-mirror" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
     const removeDialog = await screen.findByRole("dialog");
     fireEvent.click(within(removeDialog).getByRole("button", { name: "Remove member" }));
     await waitFor(() => expect(api.removeAccountMember).toHaveBeenCalledWith({ account: "gitslice", username: "gitslice-mirror" }));

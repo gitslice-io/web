@@ -8,6 +8,7 @@ import { ConfirmDialog } from "../ConfirmDialog";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { Select } from "../ui/Select";
+import { MemberRoleMenu } from "./MemberRoleMenu";
 import { SliceLoadingBlock, SliceNotice, getErrorMessage } from "./SlicePageParts";
 import { accountInvitationsKey, accountMembersKey } from "../../queries/accounts";
 import { authStatusKey } from "../../queries/auth";
@@ -147,17 +148,44 @@ export function AccountPeople({
         <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
           {members.map((member) => {
             const name = member.username || member.subjectId || "unknown";
+            const currentRole = member.role ?? "";
+            const viewerIsOwner = membership.role === "owner";
+            const ownerCount = members.filter((m) => m.role === "owner").length;
+            const isOwner = currentRole === "owner";
+            const isLastOwner = isOwner && ownerCount <= 1;
+            const canEditMember = manage && Boolean(member.username) && (viewerIsOwner || !isOwner);
+            const roleOptions = ROLES.filter((option) => option !== "member" || currentRole === "member").map(
+              (option) => {
+                if (!viewerIsOwner && option === "owner") {
+                  return {
+                    role: option,
+                    help: ROLE_HELP[option],
+                    disabled: true,
+                    disabledReason: "Only owners can assign owner"
+                  };
+                }
+                if (isLastOwner && option !== "owner") {
+                  return {
+                    role: option,
+                    help: ROLE_HELP[option],
+                    disabled: true,
+                    disabledReason: "Last owner"
+                  };
+                }
+                return { role: option, help: ROLE_HELP[option] };
+              }
+            );
             return (
               <li
-                className="flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                className="flex items-center justify-between gap-2.5 px-3.5 py-2.5 sm:px-4 sm:py-3"
                 key={member.subjectId || name}
               >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
                   <AccountAvatar
                     account={name}
                     kind={member.kind === "agent" ? "agent" : "personal"}
                   />
-                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <div className="flex min-w-0 flex-1 items-center gap-1.5">
                     <span
                       className="min-w-0 truncate text-sm font-medium text-zinc-950 dark:text-zinc-50"
                       title={member.displayName ? `${name} (${member.displayName})` : name}
@@ -168,41 +196,35 @@ export function AccountPeople({
                       ) : null}
                     </span>
                     {member.kind === "agent" ? (
-                      <span className="shrink-0 rounded bg-sky-50 px-1.5 py-0.5 text-xs font-normal text-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
+                      <span className="shrink-0 rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
                         agent
                       </span>
                     ) : null}
                   </div>
                 </div>
-                {manage && member.username ? (
-                  <div className="flex shrink-0 items-center gap-2 pl-9 sm:pl-0">
-                    <Select
-                      aria-label={`Role of ${name}`}
-                      disabled={busy}
-                      onChange={(event) => setMember.mutate({ role: event.target.value, username: member.username ?? "" })}
-                      size="sm"
-                      value={member.role ?? ""}
-                    >
-                      {ROLES.filter((option) => option !== "member" || member.role === "member").map((option) => (
-                        <option key={option} value={option}>
-                          {option}
-                        </option>
-                      ))}
-                    </Select>
-                    <Button
-                      disabled={busy}
-                      onClick={() => setPendingRemove(member.username ?? "")}
-                      variant="danger"
-                    >
-                      Remove
-                    </Button>
-                  </div>
+                {canEditMember ? (
+                  <MemberRoleMenu
+                    ariaLabel={`Role and actions for ${name}`}
+                    currentRole={currentRole}
+                    disabled={busy}
+                    onRemove={() => setPendingRemove(member.username ?? "")}
+                    onSelectRole={(nextRole) =>
+                      setMember.mutate({ role: nextRole, username: member.username ?? "" })
+                    }
+                    options={roleOptions}
+                    removeDisabled={isLastOwner}
+                    removeDisabledReason={isLastOwner ? "Last owner" : undefined}
+                  />
                 ) : (
                   <span
-                    className="shrink-0 pl-9 text-xs text-slate-500 dark:text-zinc-400 sm:pl-0"
-                    title={ROLE_HELP[member.role ?? ""]}
+                    className="shrink-0 text-xs text-slate-500 dark:text-zinc-400"
+                    title={
+                      manage && !viewerIsOwner && isOwner
+                        ? "Only owners can change or remove an owner"
+                        : ROLE_HELP[currentRole]
+                    }
                   >
-                    {member.role}
+                    {currentRole}
                   </span>
                 )}
               </li>

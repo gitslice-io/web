@@ -95,7 +95,47 @@ export function PortalMenu({
       if (event.key === "Escape") {
         setOpen(false);
         triggerRef.current?.focus();
+        return;
       }
+      if (
+        event.key !== "ArrowDown" &&
+        event.key !== "ArrowUp" &&
+        event.key !== "Home" &&
+        event.key !== "End"
+      ) {
+        return;
+      }
+      const container = menuRef.current;
+      if (!container) {
+        return;
+      }
+      const items = Array.from(
+        container.querySelectorAll<HTMLElement>(
+          '[role="menuitem"]:not([disabled]):not([aria-disabled="true"]), [role="menuitemradio"]:not([disabled]):not([aria-disabled="true"]), [role="menuitemcheckbox"]:not([disabled]):not([aria-disabled="true"])'
+        )
+      );
+      if (items.length === 0) {
+        return;
+      }
+      event.preventDefault();
+      const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const currentIndex = active ? items.indexOf(active) : -1;
+      let nextIndex = 0;
+      switch (event.key) {
+        case "ArrowDown":
+          nextIndex = currentIndex >= 0 ? (currentIndex + 1) % items.length : 0;
+          break;
+        case "ArrowUp":
+          nextIndex = currentIndex >= 0 ? (currentIndex - 1 + items.length) % items.length : items.length - 1;
+          break;
+        case "Home":
+          nextIndex = 0;
+          break;
+        case "End":
+          nextIndex = items.length - 1;
+          break;
+      }
+      items[nextIndex]?.focus();
     };
     const onReflow = (event: Event) => {
       if (

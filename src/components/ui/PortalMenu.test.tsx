@@ -72,6 +72,64 @@ describe("PortalMenu", () => {
     fireEvent.scroll(window);
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
   });
+
+  it("moves focus across enabled menu items with ArrowDown, ArrowUp, Home, End, and restores focus on Escape", () => {
+    render(
+      <PortalMenu
+        renderTrigger={({ open, ref, toggle }) => (
+          <button aria-expanded={open} aria-haspopup="menu" onClick={toggle} ref={ref} type="button">
+            Open menu
+          </button>
+        )}
+      >
+        <button role="menuitem" type="button">
+          First
+        </button>
+        <button disabled role="menuitem" type="button">
+          Disabled
+        </button>
+        <button role="menuitemradio" type="button">
+          Second
+        </button>
+        <button role="menuitem" type="button">
+          Third
+        </button>
+      </PortalMenu>
+    );
+
+    const trigger = screen.getByRole("button", { name: "Open menu" });
+    fireEvent.click(trigger);
+
+    const first = screen.getByRole("menuitem", { name: "First" });
+    const second = screen.getByRole("menuitemradio", { name: "Second" });
+    const third = screen.getByRole("menuitem", { name: "Third" });
+
+    fireEvent.keyDown(document, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(first);
+
+    // Skips the disabled item.
+    fireEvent.keyDown(document, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(second);
+
+    fireEvent.keyDown(document, { key: "End" });
+    expect(document.activeElement).toBe(third);
+
+    // Wraps around from End to First.
+    fireEvent.keyDown(document, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(first);
+
+    // Wraps backward from First to Third.
+    fireEvent.keyDown(document, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(third);
+
+    fireEvent.keyDown(document, { key: "Home" });
+    expect(document.activeElement).toBe(first);
+
+    // Escape closes the menu and restores focus to the trigger.
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(trigger);
+  });
 });
 
 describe("Alert", () => {
