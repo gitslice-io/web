@@ -148,24 +148,34 @@ export function AccountPeople({
           {members.map((member) => {
             const name = member.username || member.subjectId || "unknown";
             return (
-              <li className="flex flex-wrap items-center gap-3 px-4 py-3" key={member.subjectId || name}>
-                <AccountAvatar
-                  account={name}
-                  kind={member.kind === "agent" ? "agent" : "personal"}
-                />
-                <span className="min-w-0 flex-1 truncate text-sm font-medium text-zinc-950 dark:text-zinc-50">
-                  <AccountLink account={name} />
-                  {member.displayName ? (
-                    <span className="ml-2 font-normal text-slate-500 dark:text-zinc-400">{member.displayName}</span>
-                  ) : null}
-                  {member.kind === "agent" ? (
-                    <span className="ml-2 rounded bg-sky-50 px-1.5 py-0.5 text-xs font-normal text-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
-                      agent
+              <li
+                className="flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                key={member.subjectId || name}
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <AccountAvatar
+                    account={name}
+                    kind={member.kind === "agent" ? "agent" : "personal"}
+                  />
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
+                    <span
+                      className="min-w-0 truncate text-sm font-medium text-zinc-950 dark:text-zinc-50"
+                      title={member.displayName ? `${name} (${member.displayName})` : name}
+                    >
+                      <AccountLink account={name} />
+                      {member.displayName ? (
+                        <span className="ml-2 font-normal text-slate-500 dark:text-zinc-400">{member.displayName}</span>
+                      ) : null}
                     </span>
-                  ) : null}
-                </span>
+                    {member.kind === "agent" ? (
+                      <span className="shrink-0 rounded bg-sky-50 px-1.5 py-0.5 text-xs font-normal text-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
+                        agent
+                      </span>
+                    ) : null}
+                  </div>
+                </div>
                 {manage && member.username ? (
-                  <>
+                  <div className="flex shrink-0 items-center gap-2 pl-9 sm:pl-0">
                     <Select
                       aria-label={`Role of ${name}`}
                       disabled={busy}
@@ -186,9 +196,12 @@ export function AccountPeople({
                     >
                       Remove
                     </Button>
-                  </>
+                  </div>
                 ) : (
-                  <span className="text-xs text-slate-500 dark:text-zinc-400" title={ROLE_HELP[member.role ?? ""]}>
+                  <span
+                    className="shrink-0 pl-9 text-xs text-slate-500 dark:text-zinc-400 sm:pl-0"
+                    title={ROLE_HELP[member.role ?? ""]}
+                  >
                     {member.role}
                   </span>
                 )}
@@ -202,26 +215,33 @@ export function AccountPeople({
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">Pending invitations</h3>
           <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-dashed border-slate-300 bg-white dark:divide-zinc-800 dark:border-zinc-700 dark:bg-zinc-900">
             {invitations.map((invitation) => (
-              <li className="flex flex-wrap items-center gap-3 px-4 py-2.5" key={invitation.username}>
-                <AccountAvatar account={invitation.username ?? "?"} kind="personal" />
-                <span className="min-w-0 flex-1 truncate text-sm text-zinc-950 dark:text-zinc-50">
-                  <AccountLink account={invitation.username ?? ""} />
-                  <span className="ml-2 text-xs text-slate-500 dark:text-zinc-400">
-                    invited as {invitation.role}
-                    {invitation.invitedBy ? (
-                      <>
-                        {" by "}
-                        <AccountLink account={invitation.invitedBy} />
-                      </>
-                    ) : null}
+              <li
+                className="flex flex-col gap-2.5 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                key={invitation.username}
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <AccountAvatar account={invitation.username ?? "?"} kind="personal" />
+                  <span className="min-w-0 flex-1 truncate text-sm text-zinc-950 dark:text-zinc-50">
+                    <AccountLink account={invitation.username ?? ""} />
+                    <span className="ml-2 text-xs text-slate-500 dark:text-zinc-400">
+                      invited as {invitation.role}
+                      {invitation.invitedBy ? (
+                        <>
+                          {" by "}
+                          <AccountLink account={invitation.invitedBy} />
+                        </>
+                      ) : null}
+                    </span>
                   </span>
-                </span>
-                <Button
-                  disabled={busy}
-                  onClick={() => cancelInvite.mutate(invitation.username ?? "")}
-                >
-                  Cancel invitation
-                </Button>
+                </div>
+                <div className="flex shrink-0 items-center pl-9 sm:pl-0">
+                  <Button
+                    disabled={busy}
+                    onClick={() => cancelInvite.mutate(invitation.username ?? "")}
+                  >
+                    Cancel invitation
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>
