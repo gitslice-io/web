@@ -138,6 +138,7 @@ export async function prefetchReaderSSR({
 
   const work: Promise<unknown>[] = [];
 
+  let pathNotFound: unknown;
   if (selectedPath && !isSliceProjectionDirectoryPath(selectedPath, includedPaths)) {
     const looksMarkdown = isMarkdownFilePath(selectedPath);
     const optimisticRenderKey = sliceRenderedFileQueryKey(sliceRef, commitId, selectedPath);
@@ -154,8 +155,9 @@ export async function prefetchReaderSSR({
     }
 
     work.push(
-      queryClient
-        .ensureQueryData(slicePathQuery(api, sliceRef, commitId, selectedPath))
+      lookup(() =>
+        queryClient.ensureQueryData(slicePathQuery(api, sliceRef, commitId, selectedPath))
+      )
         .then(async (resolved): Promise<void> => {
           const kind = resolved.entry?.kind;
           if (kind === "ENTRY_KIND_DIRECTORY") {
@@ -185,6 +187,12 @@ export async function prefetchReaderSSR({
             await queryClient.ensureQueryData(sliceFileQuery(api, sliceRef, commitId, filePath));
           }
         })
+        .catch((error) => {
+          if (isNotFound(error)) {
+            pathNotFound = error;
+          }
+          throw error;
+        })
     );
   } else {
     work.push(loadFolderReadme(selectedPath));
@@ -194,6 +202,10 @@ export async function prefetchReaderSSR({
     Promise.allSettled(work),
     new Promise((resolve) => setTimeout(resolve, budgetMs))
   ]);
+
+  if (pathNotFound) {
+    throw pathNotFound;
+  }
 
   return readerSocial(slice, { account, slice: sliceName }, selectedPath, origin, {
     at,

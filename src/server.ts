@@ -10,12 +10,18 @@ import { handleOidcProxyRequest } from "./server/oidcProxy";
 import { apiSliceLookup, goImportResponse, sliceGoImportResponse } from "./server/goImport";
 import { servePage, type PageCacheStore } from "./server/pageCache";
 import { releaseResponse, type ReleaseBucket } from "./server/releases";
+import { malformedUriResponse } from "./server/requestGuard";
 import { sitemapResponse } from "./server/sitemap";
 import { socialImageResponse } from "./server/socialImage";
 import { handleStatusRequest } from "./server/statusHandler";
 
 export default createServerEntry({
   async fetch(request) {
+    const malformed = malformedUriResponse(request);
+    if (malformed) {
+      return malformed;
+    }
+
     const reqUrl = new URL(request.url);
     if (reqUrl.pathname === "/healthz" && (request.method === "GET" || request.method === "HEAD")) {
       return new Response(request.method === "GET" ? "ok\n" : null, {

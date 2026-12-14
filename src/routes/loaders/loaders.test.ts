@@ -1,3 +1,4 @@
+import { isNotFound, notFound } from "@tanstack/react-router";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 
@@ -452,5 +453,87 @@ describe("prefetchReaderSSR", () => {
     expect(
       queryClient.getQueryData(sliceRenderedFileQueryKey(ref, "pinned_commit", "/acct/docs/README.md"))
     ).toEqual({ html: "<h1>Docs Home</h1><p>Overview.</p>" });
+  });
+
+  it("propagates notFound when a selected reader path does not exist", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const ref = { account: "acct", slice: "docs" };
+    const mockApi = {
+      resolveSlice: vi.fn().mockResolvedValue({
+        ref,
+        definition: { includedPaths: ["/acct/docs"] }
+      }),
+      getRef: vi.fn().mockResolvedValue({ commitId: "c1" }),
+      listDirectory: vi.fn().mockResolvedValue({ entries: [], nextPageToken: "" }),
+      resolvePath: vi.fn().mockRejectedValue(new Error("missing")),
+      readFile: vi.fn().mockRejectedValue(new Error("missing")),
+      renderFile: vi.fn().mockRejectedValue(new Error("missing"))
+    } as unknown as ApiClient;
+
+    let caught: unknown;
+    try {
+      await prefetchReaderSSR({
+        queryClient,
+        api: mockApi,
+        account: "acct",
+        slice: "docs",
+        selectedPath: "/acct/docs/missing.md",
+        origin: "https://gitslice.io",
+        lookup: async (fn) => {
+          try {
+            return await fn();
+          } catch {
+            throw notFound();
+          }
+        },
+        budgetMs: 500
+      });
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(isNotFound(caught)).toBe(true);
+  });
+});
+
+describe("prefetchSliceDetailSSR missing path", () => {
+  it("propagates notFound when ?path= does not exist in the slice", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const ref = { account: "gitslice", slice: "gitslice" };
+    const mockApi = {
+      resolveSlice: vi.fn().mockResolvedValue({
+        ref,
+        definition: { includedPaths: ["/gitslice/src"] }
+      }),
+      getRef: vi.fn().mockResolvedValue({ commitId: "c1" }),
+      listDirectory: vi.fn().mockResolvedValue({ entries: [], nextPageToken: "" }),
+      resolvePath: vi.fn().mockRejectedValue(new Error("not_found")),
+      readFile: vi.fn().mockRejectedValue(new Error("not_found"))
+    } as unknown as ApiClient;
+
+    let caught: unknown;
+    try {
+      await prefetchSliceDetailSSR({
+        queryClient,
+        api: mockApi,
+        signedIn: false,
+        account: "gitslice",
+        slice: "gitslice",
+        selectedPath: "/gitslice/gitslice/gitslice/gitslice/internal/agentd/conversation.go",
+        origin: "https://gitslice.io",
+        lookup: async (fn) => {
+          try {
+            return await fn();
+          } catch {
+            throw notFound();
+          }
+        },
+        budgetMs: 500
+      });
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(isNotFound(caught)).toBe(true);
   });
 });

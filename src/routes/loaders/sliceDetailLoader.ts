@@ -159,6 +159,7 @@ export async function prefetchSliceDetailSSR({
   const navigatorPaths = new Set(initialTreeExpansion(selectedPath, includedPaths, false));
   const work: Promise<unknown>[] = Array.from(navigatorPaths, listing);
 
+  let pathNotFound: unknown;
   if (selectedPath && !isSliceProjectionDirectoryPath(selectedPath, includedPaths)) {
     if (/[^/]\.[^/]+$/.test(selectedPath)) {
       void queryClient.prefetchQuery(sliceFileQuery(api, sliceRef, commitId, selectedPath));
@@ -166,8 +167,9 @@ export async function prefetchSliceDetailSSR({
       void listing(selectedPath).catch(() => undefined);
     }
     work.push(
-      queryClient
-        .ensureQueryData(slicePathQuery(api, sliceRef, commitId, selectedPath))
+      lookup(() =>
+        queryClient.ensureQueryData(slicePathQuery(api, sliceRef, commitId, selectedPath))
+      )
         .then((resolved): Promise<unknown> | undefined => {
           const kind = resolved.entry?.kind;
           if (kind === "ENTRY_KIND_DIRECTORY") {
@@ -180,6 +182,12 @@ export async function prefetchSliceDetailSSR({
           }
           return undefined;
         })
+        .catch((error) => {
+          if (isNotFound(error)) {
+            pathNotFound = error;
+          }
+          throw error;
+        })
     );
   } else {
     work.push(readmeFor(selectedPath));
@@ -189,6 +197,10 @@ export async function prefetchSliceDetailSSR({
     Promise.allSettled(work),
     new Promise((resolve) => setTimeout(resolve, budgetMs))
   ]);
+
+  if (pathNotFound) {
+    throw pathNotFound;
+  }
 
   return social;
 }
