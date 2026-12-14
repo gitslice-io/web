@@ -84,12 +84,16 @@ const lazyPages = {
   TermsPage: lazyRouteComponent(() => import("./TermsPage"), "TermsPage")
 };
 
-const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: "/login", component: lazyPages.LoginPage });
-const loginFlowRoute = createRoute({ getParentRoute: () => rootRoute, path: "/login/$", component: lazyPages.LoginPage });
-const agentLoginRoute = createRoute({ getParentRoute: () => rootRoute, path: "/agent-login", component: lazyPages.AgentLoginPage });
-const signupRoute = createRoute({ getParentRoute: () => rootRoute, path: "/signup", component: lazyPages.SignupPage });
-const signupFlowRoute = createRoute({ getParentRoute: () => rootRoute, path: "/signup/$", component: lazyPages.SignupPage });
-const cliLoginRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cli-login", component: lazyPages.CliLoginPage });
+const noIndexHead = (title: string) => ({
+  meta: [{ title: `${title} · Gitslice` }, { name: "robots", content: "noindex, nofollow" }]
+});
+
+const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: "/login", head: () => noIndexHead("Sign in"), component: lazyPages.LoginPage });
+const loginFlowRoute = createRoute({ getParentRoute: () => rootRoute, path: "/login/$", head: () => noIndexHead("Sign in"), component: lazyPages.LoginPage });
+const agentLoginRoute = createRoute({ getParentRoute: () => rootRoute, path: "/agent-login", head: () => noIndexHead("Agent sign in"), component: lazyPages.AgentLoginPage });
+const signupRoute = createRoute({ getParentRoute: () => rootRoute, path: "/signup", head: () => noIndexHead("Sign up"), component: lazyPages.SignupPage });
+const signupFlowRoute = createRoute({ getParentRoute: () => rootRoute, path: "/signup/$", head: () => noIndexHead("Sign up"), component: lazyPages.SignupPage });
+const cliLoginRoute = createRoute({ getParentRoute: () => rootRoute, path: "/cli-login", head: () => noIndexHead("CLI sign in"), component: lazyPages.CliLoginPage });
 
 const readSliceRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -132,9 +136,9 @@ const indexRoute = createRoute({
   component: lazyPages.IndexPage
 });
 
-const claimsRoute = createRoute({ getParentRoute: () => appRoute, path: "claims", component: lazyPages.ClaimsPage });
-const invitationsRoute = createRoute({ getParentRoute: () => appRoute, path: "invitations", component: lazyPages.InvitationsPage });
-const notificationsRoute = createRoute({ getParentRoute: () => appRoute, path: "notifications", component: lazyPages.NotificationsPage });
+const claimsRoute = createRoute({ getParentRoute: () => appRoute, path: "claims", head: () => noIndexHead("Claims"), component: lazyPages.ClaimsPage });
+const invitationsRoute = createRoute({ getParentRoute: () => appRoute, path: "invitations", head: () => noIndexHead("Invitations"), component: lazyPages.InvitationsPage });
+const notificationsRoute = createRoute({ getParentRoute: () => appRoute, path: "notifications", head: () => noIndexHead("Notifications"), component: lazyPages.NotificationsPage });
 
 // Keep DocPage mounted across /doc and /doc/$section so the search input,
 // mobile pill bar scroll position, and sidebar never remount, and preload the
@@ -249,15 +253,15 @@ const blogPostRoute = createRoute({
   head: ({ params }) => blogPostHead(getPostMeta(params.slug)),
   component: lazyPages.BlogPostPage
 });
-const slicesRoute = createRoute({ getParentRoute: () => appRoute, path: "slices", component: lazyPages.HomePage });
-const organizationCreateRoute = createRoute({ getParentRoute: () => appRoute, path: "organizations/new", component: lazyPages.NewOrganizationPage });
-const sliceCreateRoute = createRoute({ getParentRoute: () => appRoute, path: "slices/new", validateSearch: validateSliceCreateSearch, component: lazyPages.SliceCreatePage });
-const accountSecretsRoute = createRoute({ getParentRoute: () => appRoute, path: "accounts/$account/secrets", component: lazyPages.AccountSecretsPage });
+const slicesRoute = createRoute({ getParentRoute: () => appRoute, path: "slices", head: () => noIndexHead("Slices"), component: lazyPages.HomePage });
+const organizationCreateRoute = createRoute({ getParentRoute: () => appRoute, path: "organizations/new", head: () => noIndexHead("New organization"), component: lazyPages.NewOrganizationPage });
+const sliceCreateRoute = createRoute({ getParentRoute: () => appRoute, path: "slices/new", validateSearch: validateSliceCreateSearch, head: () => noIndexHead("New slice"), component: lazyPages.SliceCreatePage });
+const accountSecretsRoute = createRoute({ getParentRoute: () => appRoute, path: "accounts/$account/secrets", head: () => noIndexHead("Secrets"), component: lazyPages.AccountSecretsPage });
 const runnerStatsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "runners/$daemonId",
   validateSearch: validateRunnerStatsSearch,
-  head: () => ({ meta: [{ title: "Runner stats · Gitslice" }] }),
+  head: () => noIndexHead("Runner stats"),
   component: lazyPages.RunnerStatsPage
 });
 
@@ -296,14 +300,24 @@ const sliceIssuesRoute = createRoute({
   getParentRoute: () => publicAppRoute,
   path: "slices/$account/$slice/issues",
   validateSearch: validateSliceIssuesSearch,
-  head: ({ params }) => ({ meta: [{ title: `Issues · ${params.account}:${params.slice} · Gitslice` }] }),
+  head: ({ params }) =>
+    staticPageHead(
+      `Issues · ${params.account}:${params.slice}`,
+      `Browse open and closed issues for ${params.account}:${params.slice} on Gitslice.`,
+      `/slices/${encodeURIComponent(params.account)}/${encodeURIComponent(params.slice)}/issues`
+    ),
   component: lazyPages.SliceIssuesPage
 });
 
 const sliceIssueDetailRoute = createRoute({
   getParentRoute: () => publicAppRoute,
   path: "slices/$account/$slice/issues/$number",
-  head: ({ params }) => ({ meta: [{ title: `Issue #${params.number} · ${params.account}:${params.slice} · Gitslice` }] }),
+  head: ({ params }) =>
+    staticPageHead(
+      `Issue #${params.number} · ${params.account}:${params.slice}`,
+      `View issue #${params.number} in ${params.account}:${params.slice} on Gitslice.`,
+      `/slices/${encodeURIComponent(params.account)}/${encodeURIComponent(params.slice)}/issues/${encodeURIComponent(params.number)}`
+    ),
   component: lazyPages.SliceIssueDetailPage
 });
 
@@ -311,13 +325,19 @@ const sliceReleasesRoute = createRoute({
   getParentRoute: () => publicAppRoute,
   path: "slices/$account/$slice/releases",
   validateSearch: validateSliceReleasesSearch,
-  head: ({ params }) => ({ meta: [{ title: `Releases · ${params.account}:${params.slice} · Gitslice` }] }),
+  head: ({ params }) =>
+    staticPageHead(
+      `Releases · ${params.account}:${params.slice}`,
+      `Download releases and view release notes for ${params.account}:${params.slice} on Gitslice.`,
+      `/slices/${encodeURIComponent(params.account)}/${encodeURIComponent(params.slice)}/releases`
+    ),
   component: lazyPages.SliceReleasesPage
 });
 
 const sliceSettingsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "slices/$account/$slice/settings",
+  head: () => noIndexHead("Slice settings"),
   loader: async ({ context, params }) => {
     if (!import.meta.env.SSR || !params.account || !params.slice) return;
     try {
@@ -338,6 +358,14 @@ const changesetsRoute = createRoute({
   getParentRoute: () => publicAppRoute,
   path: "changesets",
   validateSearch: validateChangesetsSearch,
+  head: () =>
+    staticPageHead(
+      "Changesets",
+      "Browse open and submitted changesets on Gitslice.",
+      "/changesets",
+      undefined,
+      { robots: "noindex, follow" }
+    ),
   loaderDeps: ({ search }) => ({ slice: search.slice, status: search.status, q: search.q }),
   loader: async ({ context, deps }) => {
     if (!import.meta.env.SSR) return;

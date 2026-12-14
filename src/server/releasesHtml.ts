@@ -50,6 +50,7 @@ export function renderReleaseTagPageHtml(
   notes: ReleaseNotes | null
 ): string {
   const escapedTag = escapeHtml(tag);
+  const canonicalUrl = `https://gitslice.io/releases/tag/${encodeURIComponent(tag)}`;
   const rows = assets
     .map(
       (a) =>
@@ -64,6 +65,7 @@ export function renderReleaseTagPageHtml(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f8fafc">
+<link rel="canonical" href="${escapeHtml(canonicalUrl)}">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
 <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png">

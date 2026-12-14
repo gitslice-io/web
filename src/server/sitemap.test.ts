@@ -17,7 +17,7 @@ describe("sitemap", () => {
       "/changelog",
       "/about",
       "/status",
-      "/releases",
+      "/slices/gitslice/cli/releases",
       "/privacy",
       "/terms",
       "/slices/gitslice/gitslice",
