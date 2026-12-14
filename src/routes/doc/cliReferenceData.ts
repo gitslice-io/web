@@ -321,10 +321,6 @@ export const commandGroups: CommandGroup[] = [
         "Inspect effective path owners, projected CI checks (including required gates), automations, secrets, and runners for a folder (default: current directory)."
       ],
       [
-        "gs policy pause-agents | resume-agents | agent-status [--account <account>] [--slice <slice>] [--reason <text>]",
-        "Engage, lift, or inspect the 3-layer emergency autonomous-agent kill-switch (halts agent automation dispatch and agent-authored submits while keeping humans unblocked)."
-      ],
-      [
         "gs ci [--stream] [--cpus <n>] [--memory <size>]",
         "Run applicable .gitslice/automations.yaml changeset action.bash checks locally against pending workspace edits, cache containerized results for gs create / gs modify (including stacked changesets), and automatically print failing check log tails (--stream streams output live; container resources default to min(host CPUs, 8) and can be configured via --cpus/--memory or gs config set local_ci_cpus/local_ci_memory)."
       ],
@@ -427,10 +423,6 @@ export const commandGroups: CommandGroup[] = [
       [
         "gs issue claim <number> [--lease 30m] | release <number> [--force]",
         "Atomically acquire or release an expiring work lease on a slice issue so parallel swarm agents never duplicate work."
-      ],
-      [
-        "gs decision create | list | view | resolve | wait",
-        "Escalate a structured Human-in-the-Loop decision request, park at zero tokens via WatchEvents (gs decision wait), or resolve inline from CLI or Notifications (optionally committing a signed Markdown record)."
       ]
     ]
   },

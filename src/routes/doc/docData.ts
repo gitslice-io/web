@@ -168,7 +168,7 @@ export const docNavGroups: DocNavGroup[] = [
           { id: "guardrails", title: "Keep agents safe" },
           { id: "mcp", title: "MCP server" },
           { id: "agent-harness", title: "Ancestor guides & agent.yaml" },
-          { id: "swarm-coordination", title: "Swarm coordination, decisions & kill-switch" },
+          { id: "swarm-coordination", title: "Swarm coordination & file governance" },
           { id: "agent-web-login", title: "Sign in to the web UI" }
         ]
       }

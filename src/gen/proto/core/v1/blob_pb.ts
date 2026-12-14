@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file proto/core/v1/blob.proto.
  */
 export const file_proto_core_v1_blob: GenFile = /*@__PURE__*/
-  fileDesc("Chhwcm90by9jb3JlL3YxL2Jsb2IucHJvdG8SEGdpdHNsaWNlLmNvcmUudjEiWQoUR2V0QmxvYlN0YXR1c1JlcXVlc3QSFgoOY29udGVudF9oYXNoZXMYASADKAkSKQoFc2xpY2UYAiABKAsyGi5naXRzbGljZS5jb3JlLnYxLlNsaWNlUmVmImUKCkJsb2JSZWNvcmQSCgoCaWQYASABKAkSFAoMY29udGVudF9oYXNoGAIgASgJEgwKBHNpemUYAyABKAMSGAoQc3RvcmFnZV9sb2NhdGlvbhgEIAEoCRINCgVzdGF0ZRgFIAEoCSJEChVHZXRCbG9iU3RhdHVzUmVzcG9uc2USKwoFYmxvYnMYASADKAsyHC5naXRzbGljZS5jb3JlLnYxLkJsb2JSZWNvcmQiYgoRVXBsb2FkQmxvYlJlcXVlc3QSFAoMY29udGVudF9oYXNoGAEgASgJEgwKBGRhdGEYAiABKAwSKQoFc2xpY2UYAyABKAsyGi5naXRzbGljZS5jb3JlLnYxLlNsaWNlUmVmIm0KDlVwbG9hZEJsb2JJbml0EikKBXNsaWNlGAEgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIUCgxjb250ZW50X2hhc2gYAiABKAkSEQoEc2l6ZRgDIAEoA0gAiAEBQgcKBV9zaXplIl4KD1VwbG9hZEJsb2JDaHVuaxIwCgRpbml0GAEgASgLMiAuZ2l0c2xpY2UuY29yZS52MS5VcGxvYWRCbG9iSW5pdEgAEg4KBGRhdGEYAiABKAxIAEIJCgdwYXlsb2FkIkkKElVwbG9hZEJsb2JSZXNwb25zZRIPCgdibG9iX2lkGAEgASgJEhQKDGNvbnRlbnRfaGFzaBgCIAEoCRIMCgRzaXplGAMgASgDInIKElVwbG9hZEJsb2JzUmVxdWVzdBIpCgVzbGljZRgBIAEoCzIaLmdpdHNsaWNlLmNvcmUudjEuU2xpY2VSZWYSMQoFYmxvYnMYAiADKAsyIi5naXRzbGljZS5jb3JlLnYxLlVwbG9hZEJsb2JzRW50cnkiNgoQVXBsb2FkQmxvYnNFbnRyeRIUCgxjb250ZW50X2hhc2gYASABKAkSDAoEZGF0YRgCIAEoDCJKChNVcGxvYWRCbG9ic1Jlc3BvbnNlEjMKBWJsb2JzGAEgAygLMiQuZ2l0c2xpY2UuY29yZS52MS5VcGxvYWRCbG9iUmVzcG9uc2UieAoVUmVhZEJsb2JTdHJlYW1SZXF1ZXN0EikKBXNsaWNlGAEgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIUCgxjb250ZW50X2hhc2gYAiABKAkSDgoGb2Zmc2V0GAMgASgDEg4KBmxlbmd0aBgEIAEoAyJDCg1SZWFkQmxvYkNodW5rEgwKBGRhdGEYASABKAwSDgoGb2Zmc2V0GAIgASgDEhQKDGNvbnRlbnRfaGFzaBgDIAEoCTLhAwoLQmxvYlNlcnZpY2USYAoNR2V0QmxvYlN0YXR1cxImLmdpdHNsaWNlLmNvcmUudjEuR2V0QmxvYlN0YXR1c1JlcXVlc3QaJy5naXRzbGljZS5jb3JlLnYxLkdldEJsb2JTdGF0dXNSZXNwb25zZRJXCgpVcGxvYWRCbG9iEiMuZ2l0c2xpY2UuY29yZS52MS5VcGxvYWRCbG9iUmVxdWVzdBokLmdpdHNsaWNlLmNvcmUudjEuVXBsb2FkQmxvYlJlc3BvbnNlEloKC1VwbG9hZEJsb2JzEiQuZ2l0c2xpY2UuY29yZS52MS5VcGxvYWRCbG9ic1JlcXVlc3QaJS5naXRzbGljZS5jb3JlLnYxLlVwbG9hZEJsb2JzUmVzcG9uc2USXQoQVXBsb2FkQmxvYlN0cmVhbRIhLmdpdHNsaWNlLmNvcmUudjEuVXBsb2FkQmxvYkNodW5rGiQuZ2l0c2xpY2UuY29yZS52MS5VcGxvYWRCbG9iUmVzcG9uc2UoARJcCg5SZWFkQmxvYlN0cmVhbRInLmdpdHNsaWNlLmNvcmUudjEuUmVhZEJsb2JTdHJlYW1SZXF1ZXN0Gh8uZ2l0c2xpY2UuY29yZS52MS5SZWFkQmxvYkNodW5rMAFCK1opZ2l0c2xpY2UuaW8vZ2l0c2xpY2UvcHJvdG8vY29yZS92MTtjb3JldjFiBnByb3RvMw", [file_proto_core_v1_common]);
+  fileDesc("Chhwcm90by9jb3JlL3YxL2Jsb2IucHJvdG8SEGdpdHNsaWNlLmNvcmUudjEiWQoUR2V0QmxvYlN0YXR1c1JlcXVlc3QSFgoOY29udGVudF9oYXNoZXMYASADKAkSKQoFc2xpY2UYAiABKAsyGi5naXRzbGljZS5jb3JlLnYxLlNsaWNlUmVmImUKCkJsb2JSZWNvcmQSCgoCaWQYASABKAkSFAoMY29udGVudF9oYXNoGAIgASgJEgwKBHNpemUYAyABKAMSGAoQc3RvcmFnZV9sb2NhdGlvbhgEIAEoCRINCgVzdGF0ZRgFIAEoCSJEChVHZXRCbG9iU3RhdHVzUmVzcG9uc2USKwoFYmxvYnMYASADKAsyHC5naXRzbGljZS5jb3JlLnYxLkJsb2JSZWNvcmQiYgoRVXBsb2FkQmxvYlJlcXVlc3QSFAoMY29udGVudF9oYXNoGAEgASgJEgwKBGRhdGEYAiABKAwSKQoFc2xpY2UYAyABKAsyGi5naXRzbGljZS5jb3JlLnYxLlNsaWNlUmVmIm0KDlVwbG9hZEJsb2JJbml0EikKBXNsaWNlGAEgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIUCgxjb250ZW50X2hhc2gYAiABKAkSEQoEc2l6ZRgDIAEoA0gAiAEBQgcKBV9zaXplIl4KD1VwbG9hZEJsb2JDaHVuaxIwCgRpbml0GAEgASgLMiAuZ2l0c2xpY2UuY29yZS52MS5VcGxvYWRCbG9iSW5pdEgAEg4KBGRhdGEYAiABKAxIAEIJCgdwYXlsb2FkIkkKElVwbG9hZEJsb2JSZXNwb25zZRIPCgdibG9iX2lkGAEgASgJEhQKDGNvbnRlbnRfaGFzaBgCIAEoCRIMCgRzaXplGAMgASgDInIKElVwbG9hZEJsb2JzUmVxdWVzdBIpCgVzbGljZRgBIAEoCzIaLmdpdHNsaWNlLmNvcmUudjEuU2xpY2VSZWYSMQoFYmxvYnMYAiADKAsyIi5naXRzbGljZS5jb3JlLnYxLlVwbG9hZEJsb2JzRW50cnkiNgoQVXBsb2FkQmxvYnNFbnRyeRIUCgxjb250ZW50X2hhc2gYASABKAkSDAoEZGF0YRgCIAEoDCJKChNVcGxvYWRCbG9ic1Jlc3BvbnNlEjMKBWJsb2JzGAEgAygLMiQuZ2l0c2xpY2UuY29yZS52MS5VcGxvYWRCbG9iUmVzcG9uc2UieAoVUmVhZEJsb2JTdHJlYW1SZXF1ZXN0EikKBXNsaWNlGAEgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIUCgxjb250ZW50X2hhc2gYAiABKAkSDgoGb2Zmc2V0GAMgASgDEg4KBmxlbmd0aBgEIAEoAyJDCg1SZWFkQmxvYkNodW5rEgwKBGRhdGEYASABKAwSDgoGb2Zmc2V0GAIgASgDEhQKDGNvbnRlbnRfaGFzaBgDIAEoCSJVChBSZWFkQmxvYnNSZXF1ZXN0EikKBXNsaWNlGAEgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIWCg5jb250ZW50X2hhc2hlcxgCIAMoCSI0Cg5SZWFkQmxvYnNFbnRyeRIUCgxjb250ZW50X2hhc2gYASABKAkSDAoEZGF0YRgCIAEoDCJcChFSZWFkQmxvYnNSZXNwb25zZRIvCgVibG9icxgBIAMoCzIgLmdpdHNsaWNlLmNvcmUudjEuUmVhZEJsb2JzRW50cnkSFgoObWlzc2luZ19oYXNoZXMYAiADKAkytwQKC0Jsb2JTZXJ2aWNlEmAKDUdldEJsb2JTdGF0dXMSJi5naXRzbGljZS5jb3JlLnYxLkdldEJsb2JTdGF0dXNSZXF1ZXN0GicuZ2l0c2xpY2UuY29yZS52MS5HZXRCbG9iU3RhdHVzUmVzcG9uc2USVwoKVXBsb2FkQmxvYhIjLmdpdHNsaWNlLmNvcmUudjEuVXBsb2FkQmxvYlJlcXVlc3QaJC5naXRzbGljZS5jb3JlLnYxLlVwbG9hZEJsb2JSZXNwb25zZRJaCgtVcGxvYWRCbG9icxIkLmdpdHNsaWNlLmNvcmUudjEuVXBsb2FkQmxvYnNSZXF1ZXN0GiUuZ2l0c2xpY2UuY29yZS52MS5VcGxvYWRCbG9ic1Jlc3BvbnNlEl0KEFVwbG9hZEJsb2JTdHJlYW0SIS5naXRzbGljZS5jb3JlLnYxLlVwbG9hZEJsb2JDaHVuaxokLmdpdHNsaWNlLmNvcmUudjEuVXBsb2FkQmxvYlJlc3BvbnNlKAESXAoOUmVhZEJsb2JTdHJlYW0SJy5naXRzbGljZS5jb3JlLnYxLlJlYWRCbG9iU3RyZWFtUmVxdWVzdBofLmdpdHNsaWNlLmNvcmUudjEuUmVhZEJsb2JDaHVuazABElQKCVJlYWRCbG9icxIiLmdpdHNsaWNlLmNvcmUudjEuUmVhZEJsb2JzUmVxdWVzdBojLmdpdHNsaWNlLmNvcmUudjEuUmVhZEJsb2JzUmVzcG9uc2VCK1opZ2l0c2xpY2UuaW8vZ2l0c2xpY2UvcHJvdG8vY29yZS92MTtjb3JldjFiBnByb3RvMw", [file_proto_core_v1_common]);
 
 /**
  * @generated from message gitslice.core.v1.GetBlobStatusRequest
@@ -325,6 +325,72 @@ export const ReadBlobChunkSchema: GenMessage<ReadBlobChunk> = /*@__PURE__*/
   messageDesc(file_proto_core_v1_blob, 11);
 
 /**
+ * @generated from message gitslice.core.v1.ReadBlobsRequest
+ */
+export type ReadBlobsRequest = Message<"gitslice.core.v1.ReadBlobsRequest"> & {
+  /**
+   * @generated from field: gitslice.core.v1.SliceRef slice = 1;
+   */
+  slice?: SliceRef | undefined;
+
+  /**
+   * @generated from field: repeated string content_hashes = 2;
+   */
+  contentHashes: string[];
+};
+
+/**
+ * Describes the message gitslice.core.v1.ReadBlobsRequest.
+ * Use `create(ReadBlobsRequestSchema)` to create a new message.
+ */
+export const ReadBlobsRequestSchema: GenMessage<ReadBlobsRequest> = /*@__PURE__*/
+  messageDesc(file_proto_core_v1_blob, 12);
+
+/**
+ * @generated from message gitslice.core.v1.ReadBlobsEntry
+ */
+export type ReadBlobsEntry = Message<"gitslice.core.v1.ReadBlobsEntry"> & {
+  /**
+   * @generated from field: string content_hash = 1;
+   */
+  contentHash: string;
+
+  /**
+   * @generated from field: bytes data = 2;
+   */
+  data: Uint8Array;
+};
+
+/**
+ * Describes the message gitslice.core.v1.ReadBlobsEntry.
+ * Use `create(ReadBlobsEntrySchema)` to create a new message.
+ */
+export const ReadBlobsEntrySchema: GenMessage<ReadBlobsEntry> = /*@__PURE__*/
+  messageDesc(file_proto_core_v1_blob, 13);
+
+/**
+ * @generated from message gitslice.core.v1.ReadBlobsResponse
+ */
+export type ReadBlobsResponse = Message<"gitslice.core.v1.ReadBlobsResponse"> & {
+  /**
+   * @generated from field: repeated gitslice.core.v1.ReadBlobsEntry blobs = 1;
+   */
+  blobs: ReadBlobsEntry[];
+
+  /**
+   * @generated from field: repeated string missing_hashes = 2;
+   */
+  missingHashes: string[];
+};
+
+/**
+ * Describes the message gitslice.core.v1.ReadBlobsResponse.
+ * Use `create(ReadBlobsResponseSchema)` to create a new message.
+ */
+export const ReadBlobsResponseSchema: GenMessage<ReadBlobsResponse> = /*@__PURE__*/
+  messageDesc(file_proto_core_v1_blob, 14);
+
+/**
  * BlobService manages content-addressed file blob uploads, downloads, and
  * existence checks.
  *
@@ -373,6 +439,18 @@ export const BlobService: GenService<{
     methodKind: "server_streaming";
     input: typeof ReadBlobStreamRequestSchema;
     output: typeof ReadBlobChunkSchema;
+  },
+  /**
+   * ReadBlobs downloads many small blobs or FastCDC chunks from one slice in
+   * one call (bounded by server max count and byte limits). Larger blobs use
+   * ReadBlobStream.
+   *
+   * @generated from rpc gitslice.core.v1.BlobService.ReadBlobs
+   */
+  readBlobs: {
+    methodKind: "unary";
+    input: typeof ReadBlobsRequestSchema;
+    output: typeof ReadBlobsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_proto_core_v1_blob, 0);

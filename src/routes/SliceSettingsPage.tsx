@@ -15,7 +15,6 @@ import {
   sliceDisplayName
 } from "../components/slices/SlicePageParts";
 import { SliceVisibilityPanel } from "../components/slices/SliceVisibilityPanel";
-import { AgentKillSwitchPanel } from "../components/slices/AgentKillSwitchPanel";
 import { useSlicePermissions } from "../lib/permissions";
 import { sliceBreadcrumbItems, toSliceRouteParams } from "../lib/sliceRoutes";
 import { sliceRefQuery } from "../queries/slices";
@@ -129,14 +128,6 @@ export function SliceSettingsPage() {
           routeSlice={routeSlice}
           slice={slice}
         />
-
-        {canManageAccountSettings && settingsSlice ? (
-          <AgentKillSwitchPanel
-            canEdit={canManageAccountSettings}
-            key={`killswitch:${sliceRouteKey}`}
-            slice={settingsSlice}
-          />
-        ) : null}
 
         {canManageMembers && settingsSlice ? (
           <SliceMembersPanel key={sliceRouteKey} slice={settingsSlice} />

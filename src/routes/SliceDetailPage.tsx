@@ -13,7 +13,6 @@ import { MobileDetailsProvider } from "../components/MobileDetails";
 import { PageHeader } from "../components/PageHeader";
 import { SliceNavBar } from "../components/slices/SliceNavBar";
 import { SliceAccessNotice } from "../components/slices/SliceAccessNotice";
-import { AgentPausedBanner } from "../components/slices/AgentKillSwitchPanel";
 import { SliceDescription } from "../components/slices/SliceDescriptionPanel";
 import {
   SliceLoadingBlock,
@@ -304,13 +303,6 @@ export function SliceDetailPage() {
               <code>gs slice unarchive {sliceLabel}</code>.
             </SliceNotice>
           </div>
-        ) : null}
-        {sliceRef ? (
-          <AgentPausedBanner
-            canAdmin={slicePermissions.isAccountAdmin}
-            className="mb-3"
-            slice={sliceRef}
-          />
         ) : null}
         <PageHeader
           className={cn(
