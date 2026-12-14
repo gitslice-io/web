@@ -45,4 +45,25 @@ describe("handleOidcProxyRequest", () => {
     expect(forwarded.get("x-forwarded-proto")).toBe("https");
     expect(forwarded.get("cookie")).toBe("other=1");
   });
+
+  it("ignores client-supplied X-Forwarded-Host and X-Forwarded-Proto headers", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(null, { status: 302 })
+    );
+
+    await handleOidcProxyRequest(
+      new Request("https://gitslice.corp/auth/oidc/login", {
+        headers: {
+          "x-forwarded-host": "evil.example",
+          "x-forwarded-proto": "http"
+        }
+      }),
+      "http://gitslice-server:8080"
+    );
+
+    const [, init] = fetchSpy.mock.calls[0];
+    const forwarded = init?.headers as Headers;
+    expect(forwarded.get("x-forwarded-host")).toBe("gitslice.corp");
+    expect(forwarded.get("x-forwarded-proto")).toBe("https");
+  });
 });

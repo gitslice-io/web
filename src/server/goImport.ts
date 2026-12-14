@@ -133,11 +133,13 @@ ${meta.join("\n")}
 </body>
 </html>
 `;
+  const hasAuthorization = Boolean(request.headers.get("authorization")?.trim());
   return new Response(request.method === "HEAD" ? null : body, {
     status: 200,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "public, max-age=300"
+      "Cache-Control": hasAuthorization ? "private, no-store" : "public, max-age=300",
+      Vary: "Authorization"
     }
   });
 }

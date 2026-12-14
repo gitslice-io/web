@@ -36,11 +36,10 @@ export async function handleOidcProxyRequest(
       headers.set(name, val);
     }
   }
-  headers.set("x-forwarded-host", request.headers.get("x-forwarded-host") || url.host);
-  headers.set(
-    "x-forwarded-proto",
-    request.headers.get("x-forwarded-proto") || url.protocol.replace(/:$/, "")
-  );
+  // Derive forwarded host/proto from the parsed request URL rather than
+  // trusting client-supplied X-Forwarded-* headers.
+  headers.set("x-forwarded-host", url.host);
+  headers.set("x-forwarded-proto", url.protocol.replace(/:$/, ""));
 
   const init: RequestInit & { duplex?: "half" } = {
     method: request.method,

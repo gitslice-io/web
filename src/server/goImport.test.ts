@@ -118,15 +118,18 @@ describe("sliceGoImportResponse", () => {
     expect(await multi!.text()).toContain("2 paths");
   });
 
-  it("passes a ~/.netrc login on to the API as a token", async () => {
+  it("passes a ~/.netrc login on to the API as a token and disables public caching", async () => {
     const find = lookup({ "acme/private": ["/acme/private"] });
-    await sliceGoImportResponse(
+    const response = await sliceGoImportResponse(
       new Request("https://gitslice.io/acme/private?go-get=1", {
         headers: { Authorization: `Basic ${btoa("ann:gs_token_123")}` }
       }),
       find
     );
     expect(find).toHaveBeenCalledWith("acme", "private", "gs_token_123");
+    expect(response?.status).toBe(200);
+    expect(response?.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(response?.headers.get("Vary")).toBe("Authorization");
   });
 
   it("leaves other requests alone", async () => {
