@@ -1,5 +1,6 @@
 import { hasSessionCookie } from "../lib/sessionCookie";
 import { visitorBannerWanted } from "../lib/visitorBanner";
+import { isDeepBrowseUrl } from "./requestGuard";
 
 // A short edge cache for the pages a visitor with no session reads from the
 // API: a slice, a changeset, a list of changesets, an account. Rendering one
@@ -18,8 +19,8 @@ import { visitorBannerWanted } from "../lib/visitorBanner";
 //   previous build's scripts.
 // - Nothing runs on a timer: a copy is only refreshed by a request for it.
 
-export const PAGE_FRESH_MS = 30_000;
-export const PAGE_STALE_MS = 5 * 60_000;
+export const PAGE_FRESH_MS = 2 * 60_000;
+export const PAGE_STALE_MS = 15 * 60_000;
 
 const STORED_AT_HEADER = "x-gitslice-page-stored-at";
 // Shown on the response: "hit", "stale" (served, being refreshed) or "miss".
@@ -86,10 +87,13 @@ export interface PageCacheOptions {
   waitUntil?: (work: Promise<unknown>) => void;
 }
 
-function withCacheState(response: Response, state: string): Response {
+function withCacheState(response: Response, state: string, noindex: boolean): Response {
   const headers = new Headers(response.headers);
   headers.delete(STORED_AT_HEADER);
   headers.set(PAGE_CACHE_HEADER, state);
+  if (noindex) {
+    headers.set("x-robots-tag", "noindex, nofollow");
+  }
   // The copy is the Worker's; the browser asks again each time.
   headers.set("cache-control", "private, no-cache");
   return new Response(response.body, { headers, status: response.status, statusText: response.statusText });
@@ -131,15 +135,16 @@ export async function servePage(request: Request, options: PageCacheOptions): Pr
   } catch {
     return options.render(request);
   }
+  const noindex = isDeepBrowseUrl(new URL(request.url));
   if (stored) {
     const age = (options.now ?? Date.now)() - Number(stored.headers.get(STORED_AT_HEADER) ?? 0);
     if (age >= 0 && age < PAGE_FRESH_MS) {
-      return withCacheState(stored, "hit");
+      return withCacheState(stored, "hit", noindex);
     }
     if (age >= 0 && age < PAGE_STALE_MS && options.waitUntil) {
       options.waitUntil(renderAndStore(request, key, withCache).catch(() => undefined));
-      return withCacheState(stored, "stale");
+      return withCacheState(stored, "stale", noindex);
     }
   }
-  return withCacheState(await renderAndStore(request, key, withCache), "miss");
+  return withCacheState(await renderAndStore(request, key, withCache), "miss", noindex);
 }

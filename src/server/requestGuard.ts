@@ -1,3 +1,5 @@
+import { hasSessionCookie } from "../lib/sessionCookie";
+
 // Reject requests whose URL pathname contains malformed percent-encoding
 // (e.g. `/%`, `/a/%d`) before TanStack Router / SSR calls decodeURI or
 // decodeURIComponent and throws an unhandled URIError (HTTP 5xx / stream reset).
@@ -17,6 +19,91 @@ export function malformedUriResponse(request: Request): Response | null {
     return badRequestResponse(request.method);
   }
   return null;
+}
+
+const SLICE_ROOT_RE = /^\/slices\/[^/]+\/[^/]+\/?$/;
+const SLICE_SUBPATH_RE = /^\/slices\/[^/]+\/[^/]+\/.+/;
+const SLICE_RELEASES_RE = /^\/slices\/[^/]+\/[^/]+\/releases(?:\/.*)?$/;
+const DEEP_PATH_RE = /^\/(?:read\/[^/]+\/[^/]+(?:\/.*)?|cs\/[^/]+|changesets(?:\/.*)?)\/?$/;
+
+// Link-preview unfurlers that need OpenGraph metadata when humans share links
+// in chat or social apps. Never block these.
+const LINK_PREVIEW_UA_RE =
+  /slackbot|twitterbot|discordbot|facebookexternalhit|facebot|linkedinbot|whatsapp|telegrambot|skypeuripreview|pinterest|embedly|quora link preview|outbrain|vkshare|w3c_validator|bluesky|mastodon/i;
+
+// Bulk search, SEO, AI, and headless crawlers that otherwise trigger thousands
+// of origin RPCs and R2 reads per hour when walking public source trees.
+const CRAWLER_UA_RE =
+  /bot\b|crawler|spider|scrapy|bytespider|gptbot|chatgpt-user|oai-searchbot|claudebot|anthropic-ai|ccbot|amazonbot|petalbot|ahrefsbot|semrushbot|mj12bot|dotbot|blexbot|dataforseobot|barkrowler|yandex|baidu|sogou|applebot|bingbot|googlebot|duckduckbot|meta-externalagent|perplexitybot|headlesschrome|python-requests|httpx|aiohttp|go-http-client/i;
+
+// isDeepBrowseUrl reports whether url targets a deep source-file, commit,
+// changeset, or reader route that is disallowed for bulk crawling in
+// robots.txt (while keeping root slice landing pages and release pages
+// indexable).
+export function isDeepBrowseUrl(url: URL): boolean {
+  const { pathname, searchParams } = url;
+  if (DEEP_PATH_RE.test(pathname)) {
+    return true;
+  }
+  if (SLICE_RELEASES_RE.test(pathname)) {
+    return false;
+  }
+  if (SLICE_SUBPATH_RE.test(pathname)) {
+    return true;
+  }
+  if (
+    SLICE_ROOT_RE.test(pathname) &&
+    (searchParams.has("path") || searchParams.has("at") || searchParams.has("tab"))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function isBulkCrawlerUserAgent(userAgent: string): boolean {
+  if (!userAgent || LINK_PREVIEW_UA_RE.test(userAgent)) {
+    return false;
+  }
+  return CRAWLER_UA_RE.test(userAgent);
+}
+
+// Short-circuit bulk crawlers hitting deep source-tree or changeset URLs before
+// TanStack SSR fans out 6-8 origin RPCs + R2 reads per request. Human browsers,
+// signed-in sessions, social link-preview unfurlers, and indexable root slice /
+// doc / blog / release pages are never blocked.
+export function crawlerDeepBrowseResponse(request: Request): Response | null {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return null;
+  }
+  if (request.headers.has("authorization")) {
+    return null;
+  }
+  const cookies = request.headers.get("cookie") ?? "";
+  if (hasSessionCookie(cookies)) {
+    return null;
+  }
+  const userAgent = request.headers.get("user-agent") ?? "";
+  if (!isBulkCrawlerUserAgent(userAgent)) {
+    return null;
+  }
+  let url: URL;
+  try {
+    url = new URL(request.url);
+  } catch {
+    return null;
+  }
+  if (!isDeepBrowseUrl(url)) {
+    return null;
+  }
+  return new Response(request.method === "HEAD" ? null : "Disallowed by robots.txt\n", {
+    status: 403,
+    headers: {
+      "Content-Type": "text/plain; charset=utf-8",
+      "Cache-Control": "public, max-age=86400",
+      "Vary": "User-Agent",
+      "X-Robots-Tag": "noindex, nofollow"
+    }
+  });
 }
 
 function badRequestResponse(method: string): Response {

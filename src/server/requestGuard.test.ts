@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { malformedUriResponse } from "./requestGuard";
+import {
+  crawlerDeepBrowseResponse,
+  isBulkCrawlerUserAgent,
+  isDeepBrowseUrl,
+  malformedUriResponse
+} from "./requestGuard";
 
 describe("malformedUriResponse", () => {
   it("rejects bare and truncated percent-encoding with 400 noindex", async () => {
@@ -32,5 +37,92 @@ describe("malformedUriResponse", () => {
     ]) {
       expect(malformedUriResponse(new Request(url))).toBeNull();
     }
+  });
+});
+
+describe("crawlerDeepBrowseResponse", () => {
+  it("identifies deep browse URLs while keeping slice roots and releases indexable", () => {
+    for (const url of [
+      "https://gitslice.io/slices/sandbox/linux?path=/sandbox/linux/mm/page_alloc.c",
+      "https://gitslice.io/slices/gitslice/gitslice?at=sha256:abc",
+      "https://gitslice.io/slices/gitslice/gitslice?tab=history",
+      "https://gitslice.io/slices/sandbox/linux/drivers/gpu",
+      "https://gitslice.io/read/gitslice/gitslice/README.md",
+      "https://gitslice.io/cs/d039322784",
+      "https://gitslice.io/changesets"
+    ]) {
+      expect(isDeepBrowseUrl(new URL(url)), url).toBe(true);
+    }
+    for (const url of [
+      "https://gitslice.io/",
+      "https://gitslice.io/doc/concepts",
+      "https://gitslice.io/blogs/warm-build-cache-slices",
+      "https://gitslice.io/slices/gitslice/gitslice",
+      "https://gitslice.io/slices/gitslice/cli/releases",
+      "https://gitslice.io/slices/gitslice/cli/releases/v0.4.57"
+    ]) {
+      expect(isDeepBrowseUrl(new URL(url)), url).toBe(false);
+    }
+  });
+
+  it("blocks bulk crawlers on deep source paths with cached 403 noindex", () => {
+    for (const ua of [
+      "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Applebot/0.1",
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.0)",
+      "ClaudeBot/1.0",
+      "Bytespider",
+      "Amazonbot/0.1",
+      "python-requests/2.32.0"
+    ]) {
+      expect(isBulkCrawlerUserAgent(ua), ua).toBe(true);
+      const res = crawlerDeepBrowseResponse(
+        new Request("https://gitslice.io/slices/sandbox/linux?path=/sandbox/linux/README", {
+          headers: { "user-agent": ua }
+        })
+      );
+      expect(res?.status, ua).toBe(403);
+      expect(res?.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+      expect(res?.headers.get("Cache-Control")).toContain("max-age=86400");
+    }
+  });
+
+  it("allows crawlers on root slice pages, docs, blogs, and releases", () => {
+    for (const url of [
+      "https://gitslice.io/slices/gitslice/gitslice",
+      "https://gitslice.io/slices/gitslice/cli/releases",
+      "https://gitslice.io/doc",
+      "https://gitslice.io/blogs"
+    ]) {
+      expect(
+        crawlerDeepBrowseResponse(
+          new Request(url, { headers: { "user-agent": "Googlebot/2.1" } })
+        ),
+        url
+      ).toBeNull();
+    }
+  });
+
+  it("never blocks human browsers, link-preview unfurlers, or signed-in sessions", () => {
+    const deepUrl = "https://gitslice.io/slices/gitslice/gitslice?path=/gitslice/src/README.md";
+    for (const ua of [
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/158.0.0.0 Safari/537.36",
+      "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)",
+      "Twitterbot/1.0",
+      "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)",
+      "facebookexternalhit/1.1"
+    ]) {
+      expect(crawlerDeepBrowseResponse(new Request(deepUrl, { headers: { "user-agent": ua } })), ua).toBeNull();
+    }
+    expect(
+      crawlerDeepBrowseResponse(
+        new Request(deepUrl, { headers: { "user-agent": "python-requests/2.32.0", cookie: "__session=abc" } })
+      )
+    ).toBeNull();
+    expect(
+      crawlerDeepBrowseResponse(
+        new Request(deepUrl, { headers: { "user-agent": "python-requests/2.32.0", authorization: "Bearer tok" } })
+      )
+    ).toBeNull();
   });
 });

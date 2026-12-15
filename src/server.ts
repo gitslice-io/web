@@ -10,7 +10,7 @@ import { handleOidcProxyRequest } from "./server/oidcProxy";
 import { apiSliceLookup, goImportResponse, sliceGoImportResponse } from "./server/goImport";
 import { servePage, type PageCacheStore } from "./server/pageCache";
 import { releaseResponse, type ReleaseBucket } from "./server/releases";
-import { malformedUriResponse } from "./server/requestGuard";
+import { crawlerDeepBrowseResponse, malformedUriResponse } from "./server/requestGuard";
 import { sitemapResponse } from "./server/sitemap";
 import { socialImageResponse } from "./server/socialImage";
 import { handleStatusRequest } from "./server/statusHandler";
@@ -112,6 +112,11 @@ export default createServerEntry({
       }
 
       return fetch(target, init);
+    }
+
+    const crawlerBlocked = crawlerDeepBrowseResponse(request);
+    if (crawlerBlocked) {
+      return crawlerBlocked;
     }
 
     // Pages for visitors with no session are kept briefly at the edge
