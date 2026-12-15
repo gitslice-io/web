@@ -77,9 +77,11 @@ automations:
     concurrency_group: codeintel-ts
     concurrency: collapse-queued
     timeout: 15m
+    retry: 2
     action:
       uses: /gitslice/automations/codeintel-scip-ts
       with:
         slice: gitslice:web
-        install_command: "npx --yes pnpm@11.5.0 install --frozen-lockfile --ignore-scripts"
+        indexer_version: "0.6.2"
+        install_command: "NPM_CONFIG_AUDIT=false NPM_CONFIG_FUND=false NPM_CONFIG_FETCH_RETRIES=5 npx --yes pnpm@11.5.0 install --frozen-lockfile --ignore-scripts --no-optional --trust-lockfile --network-concurrency 8 --config.fetch-retries=5"
         scip_args: "--no-progress-bar"
