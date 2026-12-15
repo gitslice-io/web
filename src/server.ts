@@ -1,5 +1,4 @@
 import handler, { createServerEntry } from "@tanstack/react-start/server-entry";
-
 import { handleIngestProxy } from "./analytics/ingestProxy";
 import { getInternalApiBaseUrl } from "./lib/runtimeConfig";
 import { handleAgentAuthRequest } from "./server/agentAuthHandler";
@@ -11,6 +10,7 @@ import { apiSliceLookup, goImportResponse, sliceGoImportResponse } from "./serve
 import { servePage, type PageCacheStore } from "./server/pageCache";
 import { releaseResponse, type ReleaseBucket } from "./server/releases";
 import { crawlerDeepBrowseResponse, malformedUriResponse } from "./server/requestGuard";
+import { withSecurityHeaders } from "./server/securityHeaders";
 import { sitemapResponse } from "./server/sitemap";
 import { socialImageResponse } from "./server/socialImage";
 import { handleStatusRequest } from "./server/statusHandler";
@@ -24,10 +24,13 @@ export default createServerEntry({
 
     const reqUrl = new URL(request.url);
     if (reqUrl.pathname === "/healthz" && (request.method === "GET" || request.method === "HEAD")) {
-      return new Response(request.method === "GET" ? "ok\n" : null, {
-        status: 200,
-        headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }
-      });
+      return withSecurityHeaders(
+        request,
+        new Response(request.method === "GET" ? "ok\n" : null, {
+          status: 200,
+          headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }
+        })
+      );
     }
 
     const apiBaseUrl = getInternalApiBaseUrl();
@@ -53,23 +56,23 @@ export default createServerEntry({
     // Same-origin agent web session endpoints (`/auth/agent/login`, `/token`, `/logout`).
     const agentAuthResponse = await handleAgentAuthRequest(request, apiBaseUrl);
     if (agentAuthResponse) {
-      return agentAuthResponse;
+      return withSecurityHeaders(request, agentAuthResponse);
     }
 
     const llmsAlias = llmsAliasResponse(request);
     if (llmsAlias) {
-      return llmsAlias;
+      return withSecurityHeaders(request, llmsAlias);
     }
 
     const sitemap = sitemapResponse(request);
     if (sitemap) {
-      return sitemap;
+      return withSecurityHeaders(request, sitemap);
     }
 
     // Same-origin live health probe (`/api/status`) for the Status page.
     const statusResponse = await handleStatusRequest(request, apiBaseUrl);
     if (statusResponse) {
-      return statusResponse;
+      return withSecurityHeaders(request, statusResponse);
     }
 
     // `go get` discovery for gitslice.io import paths and stable release
@@ -78,13 +81,13 @@ export default createServerEntry({
       goImportResponse(request) ??
       (await sliceGoImportResponse(request, apiSliceLookup(apiBaseUrl)));
     if (goImport) {
-      return goImport;
+      return withSecurityHeaders(request, goImport);
     }
     // Nitro's Cloudflare entry puts the Worker's bindings on globalThis.__env__.
     const bindings = (globalThis as { __env__?: { RELEASES?: ReleaseBucket } }).__env__;
     const release = await releaseResponse(request, bindings?.RELEASES, { apiBaseUrl });
     if (release) {
-      return release;
+      return withSecurityHeaders(request, release);
     }
 
     // Link-preview images (/og/), account pictures (/avatars/), and public
@@ -121,12 +124,15 @@ export default createServerEntry({
 
     // Pages for visitors with no session are kept briefly at the edge
     // (server/pageCache); everything else is rendered for the request.
-    return servePage(request, {
-      buildId: typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "dev",
-      cache: edgePageCache(),
-      render: async (toRender) => handler.fetch(toRender),
-      waitUntil: backgroundWork(request)
-    });
+    return withSecurityHeaders(
+      request,
+      await servePage(request, {
+        buildId: typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "dev",
+        cache: edgePageCache(),
+        render: async (toRender) => handler.fetch(toRender),
+        waitUntil: backgroundWork(request)
+      })
+    );
   }
 });
 

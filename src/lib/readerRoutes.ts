@@ -64,6 +64,16 @@ export function isMarkdownFilePath(path: string): boolean {
   return lower.endsWith(".md") || lower.endsWith(".markdown");
 }
 
+function safeFromCodePoint(codePoint: number): string {
+  if (!Number.isInteger(codePoint) || codePoint < 0 || codePoint > 0x10ffff) {
+    return "";
+  }
+  if (codePoint >= 0xd800 && codePoint <= 0xdfff) {
+    return "";
+  }
+  return String.fromCodePoint(codePoint);
+}
+
 function decodeHtmlEntities(text: string): string {
   return text
     .replace(/&amp;/g, "&")
@@ -71,14 +81,8 @@ function decodeHtmlEntities(text: string): string {
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, code: string) => {
-      const n = Number(code);
-      return Number.isFinite(n) ? String.fromCodePoint(n) : "";
-    })
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => {
-      const n = Number.parseInt(hex, 16);
-      return Number.isFinite(n) ? String.fromCodePoint(n) : "";
-    });
+    .replace(/&#(\d+);/g, (_, code: string) => safeFromCodePoint(Number(code)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex: string) => safeFromCodePoint(Number.parseInt(hex, 16)));
 }
 
 function stripTags(html: string): string {

@@ -61,6 +61,13 @@ describe("readerRoutes", () => {
     expect(htmlStartsWithH1(html)).toBe(true);
     expect(htmlStartsWithH1("<p>Intro</p><h1>Later</h1>")).toBe(false);
   });
+
+  it("ignores out-of-range and surrogate numeric HTML entities instead of throwing", () => {
+    const html =
+      "<h1>Title &#8212; &#x2014; &#9999999; &#x110000; &#55296;</h1><p>Body &#xDFFF; ok</p>";
+    expect(extractHtmlTitle(html)).toBe("Title — —");
+    expect(extractHtmlSummary(html)).toBe("Body ok");
+  });
 });
 
 describe("readerHead", () => {
