@@ -174,9 +174,9 @@ function ContextChips({ changeset }: { changeset: Changeset }) {
       {patchsetNum > 1 ? (
         <span
           className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-medium leading-4 text-slate-600 dark:border-zinc-700 dark:bg-zinc-800/70 dark:text-zinc-300"
-          title={`Patchset ${patchsetNum}`}
+          title={`Revision v${patchsetNum}`}
         >
-          PS {patchsetNum}
+          v{patchsetNum}
         </span>
       ) : null}
       {isStacked ? (

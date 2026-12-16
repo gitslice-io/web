@@ -252,7 +252,7 @@ describe("changesets list", () => {
     expect(within(readyRow).queryByText("Draft")).toBeNull();
     expect(within(readyRow).getAllByText("4/4 CI").length).toBeGreaterThanOrEqual(1);
     expect(within(readyRow).getAllByText("Approved 1/1").length).toBeGreaterThanOrEqual(1);
-    expect(within(readyRow).getAllByText("PS 2").length).toBeGreaterThanOrEqual(1);
+    expect(within(readyRow).getAllByText("v2").length).toBeGreaterThanOrEqual(1);
     expect(within(readyRow).getByText("core/treestore · 2 files")).toBeInTheDocument();
     expect(within(readyRow).getAllByText("10m ago").length).toBeGreaterThanOrEqual(1);
     const readySubmitButtons = within(readyRow).getAllByRole("button", { name: "Submit" });

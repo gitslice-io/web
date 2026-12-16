@@ -99,25 +99,26 @@ describe("DocPage", () => {
     });
   });
 
-  it("documents core concepts, slice roles, and advisory path intents", async () => {
+  it("documents core concepts, slice roles, and automatic draft overlap warnings", async () => {
     params.current = { section: "concepts" };
     render(<DocPage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Concepts" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "File-backed slice configuration" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Slice roles and approver groups" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "contributor" })).toBeInTheDocument();
-    expect(screen.getByText(/gs intent/)).toBeInTheDocument();
+    expect(screen.getByText(/Automatic draft overlap warnings/)).toBeInTheDocument();
+    expect(screen.queryByText(/gs intent/)).not.toBeInTheDocument();
   });
 
-  it("documents Agents: self-signup, delegated creation with --agent revoke, web sign-in, capability leases, and all 19 MCP tools", async () => {
+  it("documents Agents: gs agent enroll, self-signup, web sign-in, capability leases, and all 19 MCP tools", async () => {
     params.current = { section: "agents" };
     render(<DocPage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Agents" })).toBeInTheDocument();
+    expect(screen.getByText(/gs agent enroll --account acme --name triage-bot/)).toBeInTheDocument();
     expect(screen.getByText(/gs auth register-agent --username release-bot/)).toBeInTheDocument();
-    expect(screen.getByText(/gs agent create triage-bot --slice acme\/payments --role contributor/)).toBeInTheDocument();
     expect(screen.getByText(/gs auth keys revoke <key-id> --agent triage-bot/)).toBeInTheDocument();
     expect(screen.getByText(/gs auth web-login --expires 2h --slice acme\/payments --role reader --open/)).toBeInTheDocument();
-    expect(screen.getByText(/gs mcp --slice acme\/payments/)).toBeInTheDocument();
+    expect(screen.getByText(/gs mcp --slice acme:payments/)).toBeInTheDocument();
     expect(screen.getByText(/19 commit-exact tools/)).toBeInTheDocument();
     expect(screen.getAllByText(/go_to_definition/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/symbol_hover/).length).toBeGreaterThan(0);
@@ -180,7 +181,7 @@ describe("DocPage", () => {
     expect(screen.getByRole("cell", { name: "--agent-memory <size>" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "--agent-cpus <n>" })).toBeInTheDocument();
     expect(screen.getAllByText(/gs runner start --events-only/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/gs runner install --account <account> --name my-runner/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/gs runner install --account <account> --name my-runner --label ci/).length).toBeGreaterThan(0);
     expect(screen.getByText(/gs runner label <runner-id> ci linux prod-vm/)).toBeInTheDocument();
     expect(screen.getByText(/GITSLICE_RUNNER_DETACH_AFTER=0/)).toBeInTheDocument();
   });
@@ -217,53 +218,54 @@ describe("DocPage", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Can I use a slice as a Go module?" })).toBeInTheDocument();
   });
 
-  it("lists accurate global flags (without --server) and setup, sync, MCP, intent, codeintel, and create --submit in the CLI reference", async () => {
+  it("lists accurate global flags (without --server) and gs push, gs land, gs agent enroll, sync, MCP, and codeintel in the CLI reference without deleted commands", async () => {
     params.current = { section: "cli" };
     render(<DocPage />);
-    expect(await screen.findByText("gs doctor [account/slice]")).toBeInTheDocument();
+    expect(await screen.findByText("gs doctor [account:slice]")).toBeInTheDocument();
     expect(screen.queryByText("brew install gitslice-io/tap/gitslice")).not.toBeInTheDocument();
     expect(screen.queryByRole("cell", { name: "--server <host:port>" })).not.toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "--template <tmpl>" })).toBeInTheDocument();
     expect(screen.getByText('gs feedback "<message>" --category bug|idea|docs')).toBeInTheDocument();
     expect(screen.getByText("gs completion bash|zsh|fish|powershell")).toBeInTheDocument();
     expect(screen.getByText("gs validate [path...]")).toBeInTheDocument();
-    expect(screen.getByText("gs create --all --message <title> --submit")).toBeInTheDocument();
+    expect(screen.getByText(/gs push \[-m <title>\]/)).toBeInTheDocument();
+    expect(screen.getByText(/gs land \[changeset\]/)).toBeInTheDocument();
+    expect(screen.getByText(/gs agent enroll --account <acct> --name <name>/)).toBeInTheDocument();
     expect(screen.getByText("gs reorder <cs1> <cs2> [cs3...]")).toBeInTheDocument();
     expect(screen.getByText("gs restack [--continue]")).toBeInTheDocument();
     expect(screen.getByText("gs sync")).toBeInTheDocument();
-    expect(screen.getByText("gs mcp [--slice <account>/<slice>]")).toBeInTheDocument();
-    expect(screen.getByText("gs intent <glob> --for 2h -m <note>")).toBeInTheDocument();
+    expect(screen.getByText("gs mcp [--slice <account>:<slice>]")).toBeInTheDocument();
     expect(screen.getByText(/gs codeintel upload <file\.scip>/)).toBeInTheDocument();
     expect(screen.getByText(/gs codeintel list/)).toBeInTheDocument();
     expect(screen.getByText("gs codeintel delete <index-id>")).toBeInTheDocument();
     expect(screen.getByText(/gs codeintel resolve <path>:<line>:<col>/)).toBeInTheDocument();
+    // Deleted commands must not appear in CLI reference
+    expect(screen.queryByText(/gs intent/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/gs checkpoint/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/gs rewind/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/gs fork/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/--lazy-tree/)).not.toBeInTheDocument();
   });
 
-  it("documents lazy workspaces: fetching, edits, checkpoints, --yes discard, and requirements", async () => {
+  it("documents lazy workspaces: auto-sized init, unified --lazy, fetching, edits, --yes discard, and requirements", async () => {
     params.current = { section: "lazy" };
     render(<DocPage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Lazy Workspaces" })).toBeInTheDocument();
-    for (const name of ["How files are fetched", "Where your edits live", "Checkpoints, rewind and fork", "Requirements"]) {
+    for (const name of ["How files are fetched", "Where your edits live", "Requirements"]) {
       expect(screen.getByRole("heading", { level: 2, name })).toBeInTheDocument();
     }
     expect(screen.getByText("GS_READAHEAD=off")).toBeInTheDocument();
     expect(screen.getByText(/gs mount discard <dir> --yes/)).toBeInTheDocument();
-    expect(screen.getByText(/gs fork 3 ~\/work\/payments-b/)).toBeInTheDocument();
+    expect(screen.queryByText(/--lazy-tree/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/gs checkpoint/)).not.toBeInTheDocument();
   });
 
-  it("lists the checkpoint commands in the CLI reference", async () => {
-    params.current = { section: "cli" };
-    render(<DocPage />);
-    expect(await screen.findByText("gs checkpoint [-m <message>]")).toBeInTheDocument();
-    expect(screen.getByText("gs rewind [checkpoint]")).toBeInTheDocument();
-    expect(screen.getByText("gs fork <checkpoint> <dir>")).toBeInTheDocument();
-  });
-
-  it("renders the proto-generated Config Reference for all .gitslice/*.yaml files without internal proto fields", async () => {
+  it("renders the proto-generated Config Reference for .gitslice/config.yaml and all .gitslice/*.yaml files without internal proto fields", async () => {
     params.current = { section: "config" };
     render(<DocPage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Config Reference" })).toBeInTheDocument();
     for (const heading of [
+      ".gitslice/config.yaml",
       ".gitslice/agent.yaml",
       ".gitslice/automations.yaml",
       ".gitslice/cache.yaml",
@@ -274,11 +276,12 @@ describe("DocPage", () => {
     ]) {
       expect(screen.getByRole("heading", { level: 2, name: heading })).toBeInTheDocument();
     }
+    expect(screen.getByText("proto/config/v1/config.proto")).toBeInTheDocument();
     expect(screen.getByText("proto/config/v1/automations.proto")).toBeInTheDocument();
     expect(screen.getByText("proto/config/v1/cache.proto")).toBeInTheDocument();
     expect(screen.getAllByText("AutomationDefaults").length).toBeGreaterThan(0);
     expect(screen.getAllByText("CacheMount").length).toBeGreaterThan(0);
-    expect(screen.getByText("regenerate:<check>")).toBeInTheDocument();
+    expect(screen.getAllByText("regenerate:<check>").length).toBeGreaterThan(0);
     expect(screen.queryByText("timeout_ms")).not.toBeInTheDocument();
     expect(screen.queryByText("timeout_explicit")).not.toBeInTheDocument();
     expect(screen.queryByText("has_default")).not.toBeInTheDocument();
@@ -305,7 +308,11 @@ describe("DocPage", () => {
       )
     ).toBeInTheDocument();
     expect(screen.getByText("gs cache delete <snapshot-id> [--slice <slice>] [--json]")).toBeInTheDocument();
-    expect(screen.getByText("gs init <account>/<slice> [dir] [--warm-cache] [--trust-hooks]")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "gs init <account>:<slice> [dir] [--eager | --lazy] [--preserve-root] [--warm-cache] [--trust-hooks]"
+      )
+    ).toBeInTheDocument();
     expect(
       screen.getByText(
         "gitslice-admin gc (--dry-run | --apply) [--grace 24h] [--batch-size 500] [--max-objects 0] [--json]"
@@ -316,7 +323,7 @@ describe("DocPage", () => {
     params.current = { section: "concepts" };
     render(<DocPage />);
     expect(
-      await screen.findByRole("heading", { level: 2, name: "Warm build-cache slices (.gitslice/cache.yaml)" })
+      await screen.findByRole("heading", { level: 2, name: "Warm build-cache slices (.gitslice/config.yaml)" })
     ).toBeInTheDocument();
 
     cleanup();
@@ -474,12 +481,13 @@ describe("DocPage", () => {
     }
   });
 
-  it("documents CoW vs. lazy modes, --lazy-tree, and macOS kext-less NFSv3 default", async () => {
+  it("documents auto-sized init, --eager CoW, unified --lazy, and macOS kext-less NFSv3 default", async () => {
     params.current = { section: "lazy" };
     render(<DocPage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Lazy Workspaces" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "gs init (CoW checkout)" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "gs init --lazy --lazy-tree" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "gs init (auto-sized)" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "gs init --eager (CoW checkout)" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "gs init --lazy" })).toBeInTheDocument();
     expect(screen.getAllByText(/kext-less local NFSv3 loopback/).length).toBeGreaterThan(0);
   });
 

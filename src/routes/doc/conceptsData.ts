@@ -2,39 +2,39 @@ export const conceptCards = [
   {
     title: "One monorepo per account",
     description:
-      "Every account (/nic, /acme) has one unified monorepo. Checks, automations, path owners, and secrets live on folders inside it and cascade downward — regardless of which slice you use to edit them."
+      "Every account (/nic, /acme) has one unified monorepo. Checks, automations, path owners, merge rules, caches, hooks, and secrets live on folders inside it (.gitslice/config.yaml) and cascade downward — regardless of which slice you use to edit them."
   },
   {
     title: "Slices (Views)",
     description:
-      "A slice is a named view over one or more subdirectories under /<account>/<dir> (the account root /<account> and /<account>/.gitslice/** are reserved for <account>:home). Declarative settings (description, included paths, Git mirror) live in /<account>/.gitslice/slices/<slice>.yaml, while visibility and member roles stay in Slice Settings. CLI commands accept account/slice and account:slice interchangeably."
+      "A slice is a named view over one or more subdirectories under /<account>/<dir> (the account root /<account> and /<account>/.gitslice/** are reserved for <account>:home). Canonical slice handles use account:slice (and accept account/slice as an input alias). Declarative settings (description, included paths, Git mirror) live in /<account>/.gitslice/slices/<slice>.yaml, while visibility and member roles stay in Slice Settings."
   },
   {
     title: "Workspaces",
     description:
-      "A workspace is bound to one slice and places files at their full account-rooted paths (for example, ~/work/payments/acme/payments/...). Use gs init for a copy-on-write shared-cache checkout or gs init --lazy for an on-demand mount (macOS NFSv3, Linux FUSE 3)."
+      "A workspace is bound to one slice. Single-path slices project files flat at the workspace root by default (pass --preserve-root for the legacy <account>/<dir>/ layout, which multi-path slices use automatically). Auto-sized gs init picks a copy-on-write checkout (--eager) for small/medium slices or a unified --lazy mount (macOS NFSv3, Linux FUSE 3) for large slices."
   },
   {
-    title: "Changesets and patchsets",
+    title: "Changesets and revisions",
     description:
-      "A changeset is the review and landing unit for one authoring slice (cross-slice changesets are intentionally disallowed). Each update via gs modify uploads a new immutable patchset, keeping revision history and re-running applicable checks."
+      "A changeset is the review and landing unit for one authoring slice (cross-slice changesets are intentionally disallowed). Run gs push to open a changeset (v1) or upload new immutable revisions (v2, v3, ...), keeping full revision history and re-running applicable checks."
   },
   {
     title: "Dependent changesets",
     description:
-      "Break large features into small, reviewable changesets that stack inside a slice. Inspect with gs stack, navigate with gs up / gs down / gs top / gs bottom, reorder with gs move --up|--down|--before or gs reorder, resolve conflicts bottom-up with gs restack --continue, and land an entire path in one gs submit."
+      "Break large features into small, reviewable changesets that stack inside a slice with gs push --new. Inspect with gs stack, navigate with gs up / gs down / gs top / gs bottom, reorder with gs move --up|--down|--before or gs reorder, resolve conflicts bottom-up with gs restack --continue, and enqueue landing with gs land."
   },
   {
     title: "Folder-scoped submit gates",
     description:
-      "Before a changeset lands, the server enforces folder-level required checks (.gitslice/automations.yaml), path-owner and require_human rules (.gitslice/owners.yaml), plus any slice-level settings. Once accepted, Gitslice publishes an immutable native commit on refs/global/main."
+      "Before a changeset lands, the server enforces folder-level required checks, path-owner and require_human rules, file schemas, and merge policies from .gitslice/config.yaml, plus any slice-level settings. Once accepted, Gitslice publishes an immutable native commit on refs/global/main."
   }
 ];
 
 export const lifecycleSteps: Array<[string, string]> = [
-  ["Draft", "Iterate locally and upload patchsets with gs create and gs modify."],
-  ["Pending publish", "Submit validation passed; queued to land on main."],
-  ["Submitted", "Included in the accepted tree as a native commit."],
+  ["Draft", "Iterate locally and upload revisions (v1, v2, ...) with gs push."],
+  ["Queued to land", "Enqueued via gs land; auto-merges once checks and approvals turn green."],
+  ["Submitted", "Included in the accepted tree as a native commit on refs/global/main."],
   ["Abandoned", "Closed without landing via gs cs abandon; history stays inspectable."]
 ];
 

@@ -68,29 +68,40 @@ export function ConceptsDoc() {
         <CommandBlock label="object hierarchy example" lang="text" title="Source graph hierarchy">{`Global source graph:  /acme/services/payments/...
                       /acme/libs/money/...
 
-Slice acme/payments:  includes /acme/services/payments and /acme/libs/money
+Single-path slice acme:billing:
+                      includes /acme/services/billing
+Workspace (flat):     ~/work/billing/
+                        charge.go                  (pass --preserve-root for acme/services/billing/charge.go)
+
+Multi-path slice acme:payments:
+                      includes /acme/services/payments and /acme/libs/money
 Workspace:            ~/work/payments/
                         acme/services/payments/charge.go
                         acme/libs/money/currency.go
-Changeset:            edits inside acme/payments -> patchset 1, 2, ... -> native commit on refs/global/main`}</CommandBlock>
+Changeset:            edits inside acme:payments -> v1, v2, ... -> gs land -> native commit on refs/global/main`}</CommandBlock>
       </DocSectionCard>
 
       <DocSectionCard id="slice-config" title="File-backed slice configuration">
         <p>
-          Gitslice keeps declarative configuration in version-controlled{" "}
-          <InlineCode>.gitslice/</InlineCode> YAML files so humans and agents can review, diff, and
+          Gitslice keeps declarative folder configuration in a single version-controlled{" "}
+          <InlineCode>.gitslice/config.yaml</InlineCode> (and slice manifests under{" "}
+          <InlineCode>.gitslice/slices/</InlineCode>) so humans and agents can review, diff, and
           validate changes (<InlineCode>gs validate</InlineCode>) alongside code, while keeping
           security boundaries and runtime state in Slice Settings:
         </p>
         <ul className="space-y-2.5">
-          <BulletPoint label="Folder policy (<dir>/.gitslice/*.yaml):">
+          <BulletPoint label="Unified folder config (<dir>/.gitslice/config.yaml):">
             Governs every changeset that touches a path under that folder, regardless of authoring
-            slice: <InlineCode>automations.yaml</InlineCode> (CI checks, deploys,{" "}
-            <InlineCode>runs_on</InlineCode> runner labels), <InlineCode>cache.yaml</InlineCode>{" "}
-            (warm build-cache mounts), <InlineCode>owners.yaml</InlineCode>,{" "}
-            <InlineCode>hooks.yaml</InlineCode>, <InlineCode>agent.yaml</InlineCode>, and{" "}
-            <InlineCode>merge.yaml</InlineCode> (including top-level{" "}
-            <InlineCode>merge_on_submit: true | false</InlineCode>).
+            slice: <InlineCode>checks:</InlineCode> &amp; <InlineCode>automations:</InlineCode> (CI
+            checks, deploys, label-first <InlineCode>runs_on</InlineCode>),{" "}
+            <InlineCode>cache:</InlineCode> (warm build-cache mounts),{" "}
+            <InlineCode>owners:</InlineCode>, <InlineCode>hooks:</InlineCode>,{" "}
+            <InlineCode>agent:</InlineCode>, <InlineCode>schemas:</InlineCode>, and{" "}
+            <InlineCode>merge:</InlineCode> (including{" "}
+            <InlineCode>merge_on_submit: true | false</InlineCode>). Large automation suites can
+            also split definitions into <InlineCode>.gitslice/automations/*.yaml</InlineCode>, and
+            legacy per-file <InlineCode>.gitslice/*.yaml</InlineCode> files remain supported as
+            fallbacks.
           </BulletPoint>
           <BulletPoint label="Slice manifest (/<account>/.gitslice/slices/<slice>.yaml):">
             Lives at the account root in <InlineCode>&lt;account&gt;:home</InlineCode> and declares
@@ -111,8 +122,8 @@ Changeset:            edits inside acme/payments -> patchset 1, 2, ... -> native
             Visibility (<InlineCode>private</InlineCode>/<InlineCode>public</InlineCode>), member
             roles, encrypted secret values, runner registrations, slice lifecycle (rename, archive,
             delete), and read-only mirror sync status stay in the server database for instant access
-            control and revocation. Slice Settings links directly to each governing{" "}
-            <InlineCode>.gitslice/</InlineCode> file.
+            control and revocation. Slice Settings links directly to{" "}
+            <InlineCode>.gitslice/config.yaml</InlineCode> and the slice manifest.
           </BulletPoint>
           <BulletPoint label="Security gates on manifest edits:">
             All <InlineCode>.gitslice/**</InlineCode> edits require account owner or admin approval.
@@ -143,36 +154,39 @@ mirror:
   token_secret: GITHUB_MIRROR_TOKEN`}</CommandBlock>
         <p>
           See the full schema in{" "}
-          <DocLink hash="slice" section="config">
-            Config Reference
+          <DocLink hash="config" section="config">
+            Config Reference (.gitslice/config.yaml)
           </DocLink>
           .
         </p>
       </DocSectionCard>
 
-      <DocSectionCard id="warm-build-caches" title="Warm build-cache slices (.gitslice/cache.yaml)">
+      <DocSectionCard id="warm-build-caches" title="Warm build-cache slices (.gitslice/config.yaml)">
         <p>
           Source checkouts stay fast because Gitslice separates durable source history from
           ephemeral build artifacts. Declare warm build-cache mounts (such as Rust{" "}
           <InlineCode>target/</InlineCode>, JavaScript <InlineCode>node_modules/</InlineCode>, or Go
-          build caches) in <InlineCode>.gitslice/cache.yaml</InlineCode> so local workspaces, coding
-          agent sandboxes, and <DocLink hash="warm-build-caches" section="runners">gs runner</DocLink>{" "}
-          CI jobs hydrate pre-warmed artifact trees on checkout without polluting source commits:
+          build caches) under <InlineCode>cache:</InlineCode> in{" "}
+          <InlineCode>.gitslice/config.yaml</InlineCode> (or legacy{" "}
+          <InlineCode>.gitslice/cache.yaml</InlineCode>) so local workspaces, coding agent
+          sandboxes, and <DocLink hash="warm-build-caches" section="runners">gs runner</DocLink> CI
+          jobs hydrate pre-warmed artifact trees on checkout without polluting source commits:
         </p>
         <CommandBlock
-          label="cache.yaml warm build-cache example"
+          label="config.yaml warm build-cache example"
           lang="yaml"
-          title=".gitslice/cache.yaml"
+          title=".gitslice/config.yaml"
         >{`version: 1
-mounts:
-  - name: cargo-target
-    mount_path: target
-    key: "rust-{{os}}-{{arch}}-{{hash('Cargo.lock')}}"
-    fallback_keys:
-      - "rust-{{os}}-{{arch}}-"
-    retention: 7d
-    max_snapshots: 20
-    write_on: [pass, manual]`}</CommandBlock>
+cache:
+  mounts:
+    - name: cargo-target
+      mount_path: target
+      key: "rust-{{os}}-{{arch}}-{{hash('Cargo.lock')}}"
+      fallback_keys:
+        - "rust-{{os}}-{{arch}}-"
+      retention: 7d
+      max_snapshots: 20
+      write_on: [pass, manual]`}</CommandBlock>
         <ul className="space-y-2.5">
           <BulletPoint label="Key templates & fallback prefixes:">
             <InlineCode>key</InlineCode> and <InlineCode>fallback_keys</InlineCode> support{" "}
@@ -204,8 +218,8 @@ mounts:
             boundaries, and never record injected CI secrets or env vars in cache keys or metadata.
           </BulletPoint>
         </ul>
-        <CommandBlock label="warm build-cache CLI commands" lang="bash">{`# Hydrate .gitslice/cache.yaml mounts automatically during workspace init
-gs init acme/app ./work-app --warm-cache
+        <CommandBlock label="warm build-cache CLI commands" lang="bash">{`# Hydrate cache mounts from .gitslice/config.yaml automatically during workspace init
+gs init acme:app ./work-app --warm-cache
 
 # Or hydrate / upload / inspect / delete warm build-cache snapshots inside a workspace
 gs cache mount
@@ -220,8 +234,8 @@ gs cache delete <snapshot-id>`}</CommandBlock>
           workspaces automatically hydrate warm build caches via{" "}
           <InlineCode>gs init --warm-cache</InlineCode> by default (disable per automation with{" "}
           <InlineCode>warm_cache: false</InlineCode>). See every field and default in{" "}
-          <DocLink hash="cache" section="config">
-            Config Reference (.gitslice/cache.yaml)
+          <DocLink hash="config" section="config">
+            Config Reference (.gitslice/config.yaml)
           </DocLink>
           , or learn how <DocLink hash="warm-build-caches" section="runners">Runners</DocLink>{" "}
           automate hydration and green-build writeback.
@@ -241,34 +255,32 @@ gs cache delete <snapshot-id>`}</CommandBlock>
           ))}
         </div>
         <ul className="mt-2 space-y-2.5">
-          <BulletPoint label="Moving bases:">
-            By default, if <InlineCode>refs/global/main</InlineCode> advances while a changeset is
-            open, run <InlineCode>gs sync</InlineCode> before submitting. Set{" "}
-            <InlineCode>merge_on_submit: true</InlineCode> in <InlineCode>.gitslice/merge.yaml</InlineCode>{" "}
-            to let the server merge non-overlapping stale changesets automatically as a new patchset
-            (re-running checks and approvals). Across multi-directory changesets, strictest wins (any
-            touched path resolving to <InlineCode>merge_on_submit: false</InlineCode> disables
-            auto-merge).
+          <BulletPoint label="Queue-first landing & moving bases:">
+            Run <InlineCode>gs land</InlineCode> to push any local edits and enqueue your changeset
+            in the server land queue so it lands automatically as soon as required checks and
+            approvals pass. Set <InlineCode>merge.merge_on_submit: true</InlineCode> in{" "}
+            <InlineCode>.gitslice/config.yaml</InlineCode> to let the server merge non-overlapping
+            stale changesets automatically as a new revision (re-running checks and approvals).
+            Across multi-directory changesets, strictest wins (any touched path resolving to{" "}
+            <InlineCode>merge_on_submit: false</InlineCode> disables auto-merge).
           </BulletPoint>
-          <BulletPoint label="Advisory path intents:">
-            When multiple people or agents edit the same slice in parallel, reserve a path or glob
-            with{" "}
-            <InlineCode>
-              gs intent &apos;src/billing/**&apos; --for 2h -m &quot;refactor billing&quot;
-            </InlineCode>{" "}
-            so overlapping work surfaces warnings in <InlineCode>gs status</InlineCode>,{" "}
-            <InlineCode>gs sync</InlineCode>, and <InlineCode>gs create</InlineCode>.
+          <BulletPoint label="Automatic draft overlap warnings:">
+            When multiple people or agents edit the same slice in parallel, Gitslice automatically
+            detects overlapping paths against open peer draft changesets and prints warnings in{" "}
+            <InlineCode>gs status</InlineCode>, <InlineCode>gs diff</InlineCode>,{" "}
+            <InlineCode>gs sync</InlineCode>, and <InlineCode>gs push</InlineCode> — with zero
+            manual reservation commands needed.
           </BulletPoint>
         </ul>
         <p>
-          Configure per-folder and per-path merge strategies in{" "}
-          <InlineCode>.gitslice/merge.yaml</InlineCode> (nearest file wins, first matching rule
+          Configure per-folder and per-path merge strategies under <InlineCode>merge:</InlineCode>{" "}
+          in <InlineCode>.gitslice/config.yaml</InlineCode> (nearest file wins, first matching rule
           applies; add <InlineCode>recheck_on_base_change: true</InlineCode> to force a rebase and
           CI re-run whenever a matching file moves on <InlineCode>main</InlineCode>). See the full
-          schema in <DocLink hash="merge" section="config">Config Reference</DocLink>:
+          schema in <DocLink hash="config" section="config">Config Reference</DocLink>:
         </p>
         <DocTable
-          ariaLabel="Supported .gitslice/merge.yaml merge strategies"
+          ariaLabel="Supported merge strategies in .gitslice/config.yaml"
           firstColMono
           head={["Strategy", "Behavior"]}
           rows={mergePolicyRows}
@@ -277,14 +289,17 @@ gs cache delete <snapshot-id>`}</CommandBlock>
 
       <DocSectionCard id="stacked-changesets" title="Stacked changeset workflow">
         <p>
-          Running <InlineCode>gs create</InlineCode> while a draft changeset is active automatically
-          stacks the new changeset on top of it (pass <InlineCode>--root</InlineCode> to start an
-          independent stack or <InlineCode>--sibling</InlineCode> to branch beside the active
-          changeset). Dependency relationships live on the server, not in local Git branch names:
+          Running <InlineCode>gs push</InlineCode> creates a changeset (<InlineCode>v1</InlineCode>)
+          when none is active, or uploads a new revision (<InlineCode>v2</InlineCode>,{" "}
+          <InlineCode>v3</InlineCode>, …) onto the active changeset. Pass{" "}
+          <InlineCode>gs push --new</InlineCode> to stack a new child changeset on top of the active
+          draft (single-changeset workspaces stay clean without redundant stack headers). Dependency
+          relationships live on the server, not in local Git branch names:
         </p>
         <CommandBlock label="stacked changeset commands" lang="bash">{`gs init --changeset <cs> [dir]          # materialize an open changeset into a fresh workspace
-gs create --base <cs> -m "next layer"   # stack onto any open changeset across workspaces
-gs stack                                # inspect titles, check tallies, approvals, and links
+gs push -m "base layer"                 # create changeset (v1), or push v2 onto active changeset
+gs push --new -m "next layer"           # stack a child changeset onto the active draft
+gs stack                                # inspect titles, v1/v2 revisions, check tallies, and links
 gs up | gs down | gs top | gs bottom    # switch layers cleanly in the workspace
 gs cs diff [changeset]                  # diff only this layer against its parent changeset
 gs diff --against <other-cs>            # compare overlapping paths against another open changeset
@@ -293,13 +308,14 @@ gs move [cs] --onto <cs-in-other-stack> # reparent a subtree across open stacks 
 gs reorder <cs1> <cs2> <cs3>            # reorder a chain from base to top in a single pass
 gs restack                              # replay dependents; stops at the first conflicted layer
 gs restack --continue                   # upload resolved conflict edits and resume upward
-gs submit                               # land base-to-active path, reusing tree-identical checks`}</CommandBlock>
+gs land --wait                          # enqueue landing and stream progress until merged`}</CommandBlock>
         <ul className="mt-2 space-y-2.5">
           <BulletPoint label="Cross-workspace & cross-stack composition:">
             Agents and teammates can spin up a fresh workspace directly on an open changeset with{" "}
             <InlineCode>gs init --changeset &lt;id-or-handle&gt;</InlineCode>, attach a new child to
-            any open changeset via <InlineCode>gs create --base &lt;cs&gt;</InlineCode>, or reparent
-            a subtree onto another open stack in the same slice with{" "}
+            any open changeset via <InlineCode>gs push --new</InlineCode> (or{" "}
+            <InlineCode>gs create --base &lt;cs&gt;</InlineCode>), or reparent a subtree onto
+            another open stack in the same slice with{" "}
             <InlineCode>gs move [cs] --onto &lt;cs&gt;</InlineCode>.
           </BulletPoint>
           <BulletPoint label="Automatic promotion on partial landings:">
@@ -333,28 +349,29 @@ gs submit                               # land base-to-active path, reusing tree
           an account group (<InlineCode>--approvers @acme/reviewers</InlineCode>).
         </p>
         <p>
-          For folder-scoped governance in <InlineCode>.gitslice/owners.yaml</InlineCode>, set{" "}
-          <InlineCode>require_human_review_for_agents: true</InlineCode> (at file or rule level) so
-          agent-authored changesets require at least one human approval while leaving
+          For folder-scoped governance under <InlineCode>owners:</InlineCode> in{" "}
+          <InlineCode>.gitslice/config.yaml</InlineCode>, set{" "}
+          <InlineCode>require_human_review_for_agents: true</InlineCode> (at section or rule level)
+          so agent-authored changesets require at least one human approval while leaving
           human-authored changesets unaffected, and set{" "}
           <InlineCode>protect_agent_harness: true</InlineCode> to require human owner approval on
           agent guides (<InlineCode>AGENTS.md</InlineCode>, <InlineCode>CLAUDE.md</InlineCode>),
           skill directories (<InlineCode>.claude/**</InlineCode>,{" "}
           <InlineCode>.agents/**</InlineCode>, <InlineCode>.codex/**</InlineCode>,{" "}
           <InlineCode>.agent/**</InlineCode>, <InlineCode>.gemini/**</InlineCode>,{" "}
-          <InlineCode>.opencode/**</InlineCode>, <InlineCode>.pi/**</InlineCode>), and harness
-          config files (<InlineCode>.gitslice/hooks.yaml</InlineCode>,{" "}
-          <InlineCode>automations.yaml</InlineCode>, <InlineCode>owners.yaml</InlineCode>,{" "}
-          <InlineCode>agent.yaml</InlineCode>).
+          <InlineCode>.opencode/**</InlineCode>, <InlineCode>.pi/**</InlineCode>), and{" "}
+          <InlineCode>.gitslice/config.yaml</InlineCode> /{" "}
+          <InlineCode>.gitslice/automations/**</InlineCode>.
         </p>
-        <CommandBlock label="owners.yaml agent governance example" lang="yaml" title=".gitslice/owners.yaml">{`version: 1
-require_human_review_for_agents: true
-protect_agent_harness: true
+        <CommandBlock label="config.yaml owners governance example" lang="yaml" title=".gitslice/config.yaml">{`version: 1
 owners:
-  - paths: ["billing/**"]
-    owners: ["@acme/billing", "alice"]
-    require: 1
-    require_human_review_for_agents: true`}</CommandBlock>
+  require_human_review_for_agents: true
+  protect_agent_harness: true
+  rules:
+    - paths: ["billing/**"]
+      owners: ["@acme/billing", "alice"]
+      require: 1
+      require_human_review_for_agents: true`}</CommandBlock>
       </DocSectionCard>
 
       <DocSectionCard id="groups" title="Account groups">

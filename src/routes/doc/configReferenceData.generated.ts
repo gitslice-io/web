@@ -34,6 +34,1149 @@ export interface GeneratedConfigFile {
 
 export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
   {
+    "filename": "config.yaml",
+    "slug": "config",
+    "title": ".gitslice/config.yaml",
+    "summary": "Unified per-folder configuration combining path ownership, merge policies, warm build caches, local hooks, agent harness settings, file schema validation rules, CI checks, and automations.",
+    "resolution": "Unified per-folder config resolved nearest-first along the folder spine (bounded at /<account>), taking precedence over legacy per-file .gitslice/*.yaml configs. Automations may also be split into .gitslice/automations/*.yaml files.",
+    "guideSection": "concepts",
+    "guideLabel": "Concepts guide",
+    "protoFile": "proto/config/v1/config.proto",
+    "rootMessage": "ConfigFile",
+    "objects": [
+      {
+        "id": "config-configfile",
+        "path": "Top-level",
+        "messageName": "ConfigFile",
+        "description": "Unified per-folder configuration combining path ownership, merge policies, warm build caches, local hooks, agent harness settings, file schema validation rules, CI checks, and automations.",
+        "fields": [
+          {
+            "key": "version",
+            "type": "integer",
+            "required": true,
+            "allowedValues": [
+              "1"
+            ],
+            "description": "Schema version; must be 1."
+          },
+          {
+            "key": "owners",
+            "type": "OwnerRule[] | OwnersSection",
+            "description": "Path-level review ownership rules and human-review guardrails (accepts either a list of OwnerRule entries or an OwnersSection object).",
+            "refObjectId": "config-ownerssection"
+          },
+          {
+            "key": "merge",
+            "type": "MergeSection | MergeRule[]",
+            "description": "Per-folder and per-path merge policies and hot-file conflict resolution strategies (accepts either a MergeSection object or a list of MergeRule entries).",
+            "refObjectId": "config-mergesection"
+          },
+          {
+            "key": "cache",
+            "type": "CacheSection | CacheMount[]",
+            "description": "Declarative warm build-cache directory mounts (accepts either a CacheSection object or a list of CacheMount entries).",
+            "refObjectId": "config-cachesection"
+          },
+          {
+            "key": "hooks",
+            "type": "HookSpec[]",
+            "description": "Ordered list of local workspace hooks executed on matching lifecycle events.",
+            "refObjectId": "config-hookspec"
+          },
+          {
+            "key": "agent",
+            "type": "AgentSection",
+            "description": "Slice-level coding agent guides, ignore globs, verification commands, skills, MCP hints, and target harnesses.",
+            "refObjectId": "config-agentsection"
+          },
+          {
+            "key": "schemas",
+            "type": "FileSchemaRule[] | SchemasSection",
+            "description": "JSON Schema validation rules for JSON, YAML, and Markdown frontmatter files (accepts either a list of FileSchemaRule entries or a SchemasSection object).",
+            "refObjectId": "config-schemassection"
+          },
+          {
+            "key": "defaults",
+            "type": "AutomationDefaults",
+            "description": "Optional default settings inherited by entries in checks and automations unless overridden.",
+            "refObjectId": "config-automationdefaults"
+          },
+          {
+            "key": "services",
+            "type": "map<string, ServiceSpec>",
+            "description": "Map of DNS-safe sidecar host name to sidecar container spec for containerized bash checks and automations.",
+            "refObjectId": "config-servicespec"
+          },
+          {
+            "key": "checks",
+            "type": "map<string, Automation>",
+            "description": "Map of local CI check ID to check definition (defaults to on: [changeset.created, changeset.updated] and required: true, and supports top-level run/script bash shorthand).",
+            "refObjectId": "config-automation"
+          },
+          {
+            "key": "automations",
+            "type": "map<string, Automation>",
+            "description": "Map of local automation ID to event-driven, scheduled, webhook, or manual automation definition.",
+            "refObjectId": "config-automation"
+          }
+        ]
+      },
+      {
+        "id": "config-ownerssection",
+        "path": "owners",
+        "messageName": "OwnersSection",
+        "description": "Configures path-level review ownership and agent review guardrails inside .gitslice/config.yaml.",
+        "fields": [
+          {
+            "key": "rules",
+            "type": "OwnerRule[]",
+            "description": "Ordered list of path ownership and approval threshold rules (first matching rule per path wins).",
+            "refObjectId": "config-ownerrule"
+          },
+          {
+            "key": "require_human_review_for_agents",
+            "type": "boolean",
+            "defaultValue": "false",
+            "description": "When true, any changeset authored or co-authored by an agent identity touching paths governed by this folder requires at least one human approval."
+          },
+          {
+            "key": "protect_agent_harness",
+            "type": "boolean",
+            "defaultValue": "false",
+            "description": "When true, edits to agent harness guides, skill directories, and .gitslice/ config files require at least one human owner approval (never agent self-approval)."
+          }
+        ]
+      },
+      {
+        "id": "config-mergesection",
+        "path": "merge",
+        "messageName": "MergeSection",
+        "description": "Configures merge policies and hot-file conflict resolution strategies inside .gitslice/config.yaml.",
+        "fields": [
+          {
+            "key": "merge_on_submit",
+            "type": "boolean",
+            "description": "When true, stale changesets touching paths governed by this folder auto-merge onto the latest base on submit. When false, auto-merge on submit is explicitly disabled even if an ancestor folder enables it."
+          },
+          {
+            "key": "rules",
+            "type": "MergeRule[]",
+            "description": "Ordered list of path-based merge policy and hot-file conflict resolution rules (first matching rule wins).",
+            "refObjectId": "config-mergerule"
+          }
+        ]
+      },
+      {
+        "id": "config-cachesection",
+        "path": "cache",
+        "messageName": "CacheSection",
+        "description": "Configures declarative warm build-cache directory mounts inside .gitslice/config.yaml.",
+        "fields": [
+          {
+            "key": "mounts",
+            "type": "CacheMount[]",
+            "required": true,
+            "description": "Warm build-cache directory mounts configured for this folder.",
+            "refObjectId": "config-cachemount"
+          }
+        ]
+      },
+      {
+        "id": "config-hookspec",
+        "path": "hooks[]",
+        "messageName": "HookSpec",
+        "description": "One local workspace hook.",
+        "fields": [
+          {
+            "key": "name",
+            "type": "string",
+            "required": true,
+            "description": "Unique hook identifier matching ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$."
+          },
+          {
+            "key": "events",
+            "type": "string[]",
+            "defaultValue": "[pre-create, pre-modify]",
+            "allowedValues": [
+              "pre-create",
+              "pre-modify",
+              "commit-msg"
+            ],
+            "description": "Workspace lifecycle events that trigger this hook."
+          },
+          {
+            "key": "paths",
+            "type": "string[]",
+            "description": "Relative doublestar globs limiting execution to matching changed files (omit to run on any change in the folder)."
+          },
+          {
+            "key": "run",
+            "type": "string",
+            "required": true,
+            "description": "Local shell command executed with GS_CHANGED_FILES, GS_WORKSPACE_ROOT, and (for commit-msg) GS_MESSAGE."
+          },
+          {
+            "key": "working_dir",
+            "type": "string",
+            "defaultValue": ".",
+            "description": "Relative directory inside the folder where run executes."
+          },
+          {
+            "key": "timeout",
+            "type": "duration",
+            "defaultValue": "60s",
+            "description": "Maximum hook execution time as a Go duration string (up to 15m)."
+          },
+          {
+            "key": "autofix",
+            "type": "boolean",
+            "defaultValue": "false",
+            "description": "When true, Gitslice rescans workspace edits after the hook succeeds so autofixes are included in the patchset."
+          }
+        ]
+      },
+      {
+        "id": "config-agentsection",
+        "path": "agent",
+        "messageName": "AgentSection",
+        "description": "Configures slice-level agent guides, ignore globs, verification commands, skills, MCP hints, and target harnesses inside .gitslice/config.yaml.",
+        "fields": [
+          {
+            "key": "guides",
+            "type": "string[]",
+            "description": "Extra relative guide file paths (inside this folder) surfaced alongside AGENTS.md and CLAUDE.md."
+          },
+          {
+            "key": "ignore",
+            "type": "string[]",
+            "description": "Relative doublestar globs (for example, \"**/*.pb.go\") projected into coding agent ignore settings."
+          },
+          {
+            "key": "verify",
+            "type": "(string | AgentVerifyCommand)[]",
+            "description": "Fast local verification commands recommended to agents. Each entry accepts a bare shell command string or an AgentVerifyCommand object.",
+            "refObjectId": "config-agentverifycommand"
+          },
+          {
+            "key": "skills",
+            "type": "string[]",
+            "description": "Relative paths to skill directories or SKILL.md files symlinked into configured coding agent harnesses by gs workspace agent-setup."
+          },
+          {
+            "key": "mcp",
+            "type": "boolean | string | AgentMcpConfig",
+            "description": "MCP server configuration hints. Accepts a boolean, an endpoint string (\"stdio\" or http(s):// URL), or an AgentMcpConfig object.",
+            "refObjectId": "config-agentmcpconfig"
+          },
+          {
+            "key": "harnesses",
+            "type": "string[]",
+            "allowedValues": [
+              "claude",
+              "codex",
+              "agy",
+              "opencode",
+              "pi",
+              "all"
+            ],
+            "description": "Target coding agent harnesses for skill and settings projection (\"antigravity\" is accepted as an alias for \"agy\")."
+          }
+        ]
+      },
+      {
+        "id": "config-schemassection",
+        "path": "schemas",
+        "messageName": "SchemasSection",
+        "description": "Configures JSON Schema file validation rules inside .gitslice/config.yaml.",
+        "fields": [
+          {
+            "key": "rules",
+            "type": "FileSchemaRule[]",
+            "required": true,
+            "description": "Ordered list of path-to-JSON-Schema validation rules.",
+            "refObjectId": "config-fileschemarule"
+          }
+        ]
+      },
+      {
+        "id": "config-automationdefaults",
+        "path": "defaults",
+        "messageName": "AutomationDefaults",
+        "description": "File-level defaults inherited by automations in .gitslice/automations.yaml.",
+        "fields": [
+          {
+            "key": "runs_on",
+            "type": "string | string[]",
+            "description": "Default self-hosted runner targets for action.bash automations (string or string[])."
+          },
+          {
+            "key": "checkout",
+            "type": "string",
+            "allowedValues": [
+              "none",
+              "folder",
+              "account"
+            ],
+            "description": "Default repository scope materialized into action.bash workspaces."
+          },
+          {
+            "key": "image",
+            "type": "string",
+            "description": "Default OCI container image for self-hosted action.bash runs (mutually exclusive with build)."
+          },
+          {
+            "key": "build",
+            "type": "BuildSpec",
+            "description": "Default cached Dockerfile build spec for self-hosted action.bash runs (mutually exclusive with image).",
+            "refObjectId": "config-buildspec"
+          },
+          {
+            "key": "setup",
+            "type": "string[]",
+            "description": "Default container preparation commands executed once and cached on self-hosted runners."
+          },
+          {
+            "key": "services",
+            "type": "string[]",
+            "description": "Default sidecar service names from top-level services."
+          },
+          {
+            "key": "cache",
+            "type": "BashCacheSpec[]",
+            "description": "Default persistent build caches inherited by action.bash runs when cache is omitted.",
+            "refObjectId": "config-bashcachespec"
+          },
+          {
+            "key": "env",
+            "type": "map<string, string>",
+            "description": "Default static environment variables merged beneath each action.bash env map."
+          },
+          {
+            "key": "memory",
+            "type": "string",
+            "description": "Default container memory limit for self-hosted containerized action.bash runs (for example, \"4g\")."
+          },
+          {
+            "key": "cpus",
+            "type": "string",
+            "description": "Default container CPU quota for self-hosted containerized action.bash runs (for example, \"2\")."
+          },
+          {
+            "key": "network",
+            "type": "boolean",
+            "defaultValue": "false",
+            "description": "Allow outbound internet access inside self-hosted containerized action.bash runs."
+          },
+          {
+            "key": "timeout",
+            "type": "duration",
+            "description": "Default per-run timeout as a Go duration string (for example, \"20m\")."
+          },
+          {
+            "key": "required",
+            "type": "boolean",
+            "defaultValue": "false",
+            "description": "When true, matching changeset automations in this file gate submit by default."
+          }
+        ]
+      },
+      {
+        "id": "config-servicespec",
+        "path": "services.<name>",
+        "messageName": "ServiceSpec",
+        "description": "A sidecar container started alongside a containerized automation run on a private per-run network.",
+        "fields": [
+          {
+            "key": "image",
+            "type": "string",
+            "required": true,
+            "description": "OCI container image for the sidecar service."
+          },
+          {
+            "key": "env",
+            "type": "map<string, string>",
+            "description": "Environment variables passed to the service container."
+          },
+          {
+            "key": "ready",
+            "type": "string",
+            "description": "Command polled inside the service container until exit code 0 before starting the run."
+          },
+          {
+            "key": "ready_timeout",
+            "type": "duration",
+            "description": "Maximum wait time for the ready probe to succeed (Go duration string)."
+          },
+          {
+            "key": "memory",
+            "type": "string",
+            "description": "Optional memory limit for the service container (for example, \"2g\")."
+          }
+        ]
+      },
+      {
+        "id": "config-automation",
+        "path": "checks.<name>",
+        "messageName": "Automation",
+        "description": "One entry under automations in .gitslice/automations.yaml.",
+        "fields": [
+          {
+            "key": "description",
+            "type": "string",
+            "description": "Short human-readable summary shown in the web UI and gs auto list (max 500 bytes)."
+          },
+          {
+            "key": "on",
+            "type": "string[]",
+            "required": true,
+            "allowedValues": [
+              "push",
+              "tag.created",
+              "changeset.created",
+              "changeset.updated",
+              "changeset.approved",
+              "changeset.submitted",
+              "changeset.abandoned",
+              "changeset.mirrored",
+              "check_run.completed",
+              "manual"
+            ],
+            "description": "Lifecycle events that trigger this automation (standalone reusable templates outside .gitslice/ use \"call\")."
+          },
+          {
+            "key": "paths",
+            "type": "string[]",
+            "description": "Relative doublestar path globs filtering event runs to matching changed files."
+          },
+          {
+            "key": "changes",
+            "type": "string[]",
+            "allowedValues": [
+              "added",
+              "modified",
+              "deleted",
+              "moved"
+            ],
+            "description": "File change kinds matched against paths."
+          },
+          {
+            "key": "refs",
+            "type": "string[]",
+            "description": "Ref globs (for example, \"refs/global/main\") restricting which refs trigger this automation."
+          },
+          {
+            "key": "inputs",
+            "type": "map<string, InputSpec>",
+            "description": "Typed inputs accepted by manual or callable automations (max 32; exposed to bash as INPUT_<NAME>).",
+            "refObjectId": "config-inputspec"
+          },
+          {
+            "key": "manual",
+            "type": "ManualPolicy",
+            "description": "Access control and confirmation prompt settings when on includes manual.",
+            "refObjectId": "config-manualpolicy"
+          },
+          {
+            "key": "secrets",
+            "type": "string[] | map<string, string>",
+            "description": "Folder secrets granted to the run as a list of names ([API_KEY]), or a template_slot: caller_secret map when invoking a reusable template via uses."
+          },
+          {
+            "key": "reveal",
+            "type": "string[]",
+            "description": "Subset of secrets (or RUN_TOKEN) permitted to be revealed explicitly at runtime (for example, via gs.revealSecret)."
+          },
+          {
+            "key": "network",
+            "type": "string[]",
+            "description": "Outbound host allowlist (exact domains or *.example.com wildcards) permitted for HTTP, worker, or container runs."
+          },
+          {
+            "key": "egress",
+            "type": "string",
+            "defaultValue": "offline",
+            "allowedValues": [
+              "offline",
+              "http-gate",
+              "direct"
+            ],
+            "description": "Outbound network egress mode for bash containers."
+          },
+          {
+            "key": "checks",
+            "type": "string[]",
+            "description": "Check names reported by this automation (gates changesets when paired with required: true or required check rules)."
+          },
+          {
+            "key": "concurrency",
+            "type": "string",
+            "allowedValues": [
+              "cancel-superseded",
+              "serial",
+              "collapse-queued",
+              "parallel"
+            ],
+            "description": "How overlapping runs for the same automation or concurrency_group are scheduled."
+          },
+          {
+            "key": "concurrency_group",
+            "type": "string",
+            "description": "Shared lock name (^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$) serialized across automations in the same account."
+          },
+          {
+            "key": "timeout",
+            "type": "duration",
+            "defaultValue": "1h",
+            "description": "Maximum run duration as a Go duration string (for example, \"10m\", \"1h\"; up to 168h for async runs, 15m for hosted bash containers, 1h for self-hosted runners)."
+          },
+          {
+            "key": "retry",
+            "type": "integer",
+            "defaultValue": "0",
+            "description": "Automatic retry count on transient failure (0-5)."
+          },
+          {
+            "key": "action",
+            "type": "Action",
+            "required": true,
+            "description": "Action executed when the automation runs (specify exactly one of http, worker, bash, uses, or steps).",
+            "refObjectId": "config-action"
+          },
+          {
+            "key": "required",
+            "type": "boolean",
+            "defaultValue": "false",
+            "description": "When true, matching changesets must wait for this automation's checks to pass before submitting. For action.bash automations, omitting checks automatically creates and settles a check named after the automation."
+          }
+        ]
+      },
+      {
+        "id": "config-ownerrule",
+        "path": "owners.rules[]",
+        "messageName": "OwnerRule",
+        "description": "Review ownership and approval thresholds for matching paths.",
+        "fields": [
+          {
+            "key": "paths",
+            "type": "string[]",
+            "required": true,
+            "description": "Relative doublestar globs matched against files under this folder."
+          },
+          {
+            "key": "owners",
+            "type": "string[]",
+            "required": true,
+            "description": "Account usernames (for example, \"alice\") or approver group handles (\"@account/group\"). Owners count once per accountable person."
+          },
+          {
+            "key": "require",
+            "type": "integer",
+            "defaultValue": "1",
+            "description": "Minimum number of distinct owner approvals required before submit (must be >= 0)."
+          },
+          {
+            "key": "require_human",
+            "type": "integer",
+            "defaultValue": "0",
+            "description": "Minimum number of approvals that must come from human owners rather than agent identities."
+          },
+          {
+            "key": "require_human_review_for_agents",
+            "type": "boolean",
+            "defaultValue": "false",
+            "description": "When true, agent-authored changesets matching this rule require at least one human approval from the rule's owners."
+          }
+        ]
+      },
+      {
+        "id": "config-mergerule",
+        "path": "merge.rules[]",
+        "messageName": "MergeRule",
+        "description": "Maps path globs to a merge policy or hot-file conflict resolution strategy.",
+        "fields": [
+          {
+            "key": "paths",
+            "type": "string[]",
+            "required": true,
+            "description": "Relative doublestar globs (for example, \"**\", \"go.sum\", \"**/pnpm-lock.yaml\") matched against paths under this folder."
+          },
+          {
+            "key": "merge",
+            "type": "string",
+            "required": true,
+            "allowedValues": [
+              "ast",
+              "line",
+              "fail",
+              "union",
+              "newest",
+              "ours",
+              "lww",
+              "recheck",
+              "regenerate",
+              "regenerate:<check>"
+            ],
+            "description": "Merge and conflict resolution strategy: ast (3-way line merge with AST/structural auto-merge fallback; implicit default), line (strict 3-way text merge only, disables AST/structural auto-merge), fail (never auto-merge when both sides modified the path; always emit a conflict), union (line-set merge), newest (take landed base), ours (keep changeset on text conflict), lww (last-writer-wins: incoming writer always wins on text, binary, add/add, and modify/delete conflicts without 3-way merge), recheck (verify merged tree with checks), or regenerate (rebuild from base via check/command)."
+          },
+          {
+            "key": "recheck",
+            "type": "string[]",
+            "description": "Check or automation names from .gitslice/automations.yaml that must re-run and pass on the post-merge tree."
+          },
+          {
+            "key": "command",
+            "type": "string",
+            "description": "Local shell command executed by gs sync to regenerate the file (only valid with merge: regenerate)."
+          },
+          {
+            "key": "check",
+            "type": "string",
+            "description": "Check name run in CI to regenerate or verify the file (only valid with merge: regenerate; shorthand merge: regenerate:<check> sets this automatically)."
+          },
+          {
+            "key": "recheck_on_base_change",
+            "type": "boolean",
+            "defaultValue": "false",
+            "description": "When true, forces re-checking even when only the base modified the matching hot path."
+          }
+        ]
+      },
+      {
+        "id": "config-cachemount",
+        "path": "cache.mounts[]",
+        "messageName": "CacheMount",
+        "description": "One warm build-cache directory and its snapshot retention policy.",
+        "fields": [
+          {
+            "key": "name",
+            "type": "string",
+            "required": true,
+            "description": "Unique mount identifier (for example, \"cargo-target\" or \"node-modules\")."
+          },
+          {
+            "key": "mount_path",
+            "type": "string",
+            "required": true,
+            "description": "Relative workspace path where the cache tree is mounted (for example, \"target\" or \"node_modules\"). Must not be absolute or traverse outside the workspace."
+          },
+          {
+            "key": "key",
+            "type": "string",
+            "required": true,
+            "description": "Primary cache key template supporting {{os}}, {{arch}}, and {{hash('path')}}."
+          },
+          {
+            "key": "fallback_keys",
+            "type": "string[]",
+            "description": "Ordered fallback key prefixes tried when an exact match for key is missing (newest matching snapshot wins)."
+          },
+          {
+            "key": "retention",
+            "type": "duration",
+            "defaultValue": "7d",
+            "description": "Snapshot retention TTL (for example, \"7d\", \"14d\", or \"24h\")."
+          },
+          {
+            "key": "max_snapshots",
+            "type": "integer",
+            "defaultValue": "20",
+            "description": "Maximum number of live snapshots retained per mount and scope before oldest snapshots are evicted."
+          },
+          {
+            "key": "write_on",
+            "type": "string[]",
+            "defaultValue": "[pass, manual]",
+            "allowedValues": [
+              "pass",
+              "manual"
+            ],
+            "description": "Events that commit updated build-cache snapshots: \"pass\" (after green CI checks) and/or \"manual\" (explicit gs cache push)."
+          }
+        ]
+      },
+      {
+        "id": "config-agentverifycommand",
+        "path": "agent.verify[]",
+        "messageName": "AgentVerifyCommand",
+        "description": "One scoped local verification command for agents.",
+        "fields": [
+          {
+            "key": "name",
+            "type": "string",
+            "description": "Optional unique identifier matching ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$."
+          },
+          {
+            "key": "run",
+            "type": "string",
+            "required": true,
+            "description": "Shell command executed locally to verify changes."
+          },
+          {
+            "key": "working_dir",
+            "type": "string",
+            "defaultValue": ".",
+            "description": "Relative directory inside the folder where run executes."
+          }
+        ]
+      },
+      {
+        "id": "config-agentmcpconfig",
+        "path": "agent.mcp",
+        "messageName": "AgentMcpConfig",
+        "description": "MCP server configuration hints for agents.",
+        "fields": [
+          {
+            "key": "enabled",
+            "type": "boolean",
+            "defaultValue": "true",
+            "description": "Whether MCP usage is recommended when mcp is configured."
+          },
+          {
+            "key": "endpoint",
+            "type": "string",
+            "description": "MCP server endpoint (\"stdio\" or an http(s):// URL)."
+          },
+          {
+            "key": "slice",
+            "type": "string",
+            "description": "Optional default slice reference (account/slice) passed to MCP clients."
+          }
+        ]
+      },
+      {
+        "id": "config-fileschemarule",
+        "path": "schemas.rules[]",
+        "messageName": "FileSchemaRule",
+        "description": "Binds relative path globs to a JSON Schema file for document or Markdown frontmatter validation.",
+        "fields": [
+          {
+            "key": "paths",
+            "type": "string[]",
+            "required": true,
+            "description": "Relative doublestar globs matched against files under this folder."
+          },
+          {
+            "key": "schema",
+            "type": "string",
+            "description": "Relative path to a JSON Schema file validating matching JSON or YAML documents (mutually exclusive with frontmatter_schema)."
+          },
+          {
+            "key": "frontmatter_schema",
+            "type": "string",
+            "description": "Relative path to a JSON Schema file validating YAML frontmatter in matching Markdown documents (mutually exclusive with schema)."
+          }
+        ]
+      },
+      {
+        "id": "config-buildspec",
+        "path": "defaults.build",
+        "messageName": "BuildSpec",
+        "description": "A container image built from a Dockerfile in the tree and cached until its inputs change.",
+        "fields": [
+          {
+            "key": "context",
+            "type": "string",
+            "defaultValue": ".",
+            "description": "Build context directory (folder-relative or \"/\"-absolute)."
+          },
+          {
+            "key": "dockerfile",
+            "type": "string",
+            "required": true,
+            "description": "Dockerfile path relative to context."
+          },
+          {
+            "key": "inputs",
+            "type": "string[]",
+            "description": "Files and directories relative to context hashed to decide when to rebuild the cached image."
+          },
+          {
+            "key": "timeout",
+            "type": "duration",
+            "defaultValue": "30m",
+            "description": "Maximum time allowed for building the container image (Go duration string)."
+          }
+        ]
+      },
+      {
+        "id": "config-bashcachespec",
+        "path": "defaults.cache[]",
+        "messageName": "BashCacheSpec",
+        "description": "One persistent build cache entry for a bash action.",
+        "fields": [
+          {
+            "key": "key",
+            "type": "string",
+            "required": true,
+            "description": "Primary cache key (max 128 chars; supports ${{ hashFiles('go.sum') }})."
+          },
+          {
+            "key": "restore_keys",
+            "type": "string[]",
+            "description": "Ordered fallback key prefixes checked when key misses (up to 8)."
+          },
+          {
+            "key": "paths",
+            "type": "string[]",
+            "required": true,
+            "description": "Absolute or workspace-relative paths saved and restored with this cache entry (up to 8)."
+          }
+        ]
+      },
+      {
+        "id": "config-inputspec",
+        "path": "checks.<name>.inputs.<name>",
+        "messageName": "InputSpec",
+        "description": "One typed input of a manual or callable automation.",
+        "fields": [
+          {
+            "key": "type",
+            "type": "string",
+            "defaultValue": "string",
+            "allowedValues": [
+              "string",
+              "choice",
+              "boolean",
+              "number"
+            ],
+            "description": "Input value type."
+          },
+          {
+            "key": "description",
+            "type": "string",
+            "description": "Help text shown in the CLI and web run modal (max 500 bytes)."
+          },
+          {
+            "key": "required",
+            "type": "boolean",
+            "defaultValue": "false",
+            "description": "Whether callers must provide a value when no default is set."
+          },
+          {
+            "key": "default",
+            "type": "string | boolean | number",
+            "description": "Default value used when the caller omits this input."
+          },
+          {
+            "key": "options",
+            "type": "string[]",
+            "description": "Allowed choice values (required when type is choice)."
+          },
+          {
+            "key": "pattern",
+            "type": "string",
+            "description": "Regular expression validated against string input values."
+          }
+        ]
+      },
+      {
+        "id": "config-manualpolicy",
+        "path": "checks.<name>.manual",
+        "messageName": "ManualPolicy",
+        "description": "Governs who may invoke a manual automation and its confirmation prompt.",
+        "fields": [
+          {
+            "key": "roles",
+            "type": "string[]",
+            "defaultValue": "[admin, writer]",
+            "allowedValues": [
+              "admin",
+              "writer"
+            ],
+            "description": "Slice roles permitted to start this automation manually."
+          },
+          {
+            "key": "require_human",
+            "type": "boolean",
+            "defaultValue": "false",
+            "description": "When true, rejects agent identities attempting to invoke the automation manually."
+          },
+          {
+            "key": "confirm",
+            "type": "string",
+            "description": "Confirmation prompt shown in the UI and CLI before launching (max 240 bytes)."
+          }
+        ]
+      },
+      {
+        "id": "config-action",
+        "path": "checks.<name>.action",
+        "messageName": "Action",
+        "description": "What an automation executes (specify exactly one action kind).",
+        "fields": [
+          {
+            "key": "http",
+            "type": "HttpAction",
+            "description": "Send a signed JSON event POST to an external HTTPS endpoint.",
+            "refObjectId": "config-httpaction"
+          },
+          {
+            "key": "worker",
+            "type": "string",
+            "description": "Relative path under .gitslice/ to a JS/ESM worker module (for example, \"ops/runbook.js\")."
+          },
+          {
+            "key": "bash",
+            "type": "BashAction",
+            "description": "Run a shell command or script in a hosted container or on self-hosted runners.",
+            "refObjectId": "config-bashaction"
+          },
+          {
+            "key": "uses",
+            "type": "string",
+            "description": "Path and optional pinned ref/tag to a reusable template YAML file (for example, \"/gitslice/automations/github-actions-ci\")."
+          },
+          {
+            "key": "with",
+            "type": "map<string, string>",
+            "description": "Input values passed to the reusable template (values support ${{ inputs.* }} and ${{ steps.* }} expressions)."
+          },
+          {
+            "key": "steps",
+            "type": "Step[]",
+            "description": "Sequential multi-step pipeline (up to 20 steps; steps cannot nest further steps).",
+            "refObjectId": "config-step"
+          }
+        ]
+      },
+      {
+        "id": "config-httpaction",
+        "path": "checks.<name>.action.http",
+        "messageName": "HttpAction",
+        "description": "Posts the event envelope to an external HTTP endpoint.",
+        "fields": [
+          {
+            "key": "url",
+            "type": "string",
+            "required": true,
+            "description": "Destination HTTPS URL (supports ${{ secrets.NAME }} interpolation)."
+          },
+          {
+            "key": "headers",
+            "type": "map<string, string>",
+            "description": "Extra HTTP request headers (values support ${{ secrets.NAME }})."
+          },
+          {
+            "key": "sign",
+            "type": "string",
+            "description": "Secret name used to compute the X-Gitslice-Signature-256 HMAC-SHA256 signature header."
+          },
+          {
+            "key": "wait_for_callback",
+            "type": "boolean",
+            "defaultValue": "false",
+            "description": "When true, injects callback_url into the POST body and waits for the endpoint to report a terminal outcome."
+          }
+        ]
+      },
+      {
+        "id": "config-bashaction",
+        "path": "checks.<name>.action.bash",
+        "messageName": "BashAction",
+        "description": "Runs a bash command or script in a hosted container or on self-hosted runners.",
+        "fields": [
+          {
+            "key": "run",
+            "type": "string",
+            "description": "Inline shell commands to execute (mutually exclusive with script; max 64 KiB)."
+          },
+          {
+            "key": "script",
+            "type": "string",
+            "description": "Relative path under .gitslice/ to a shell script to execute (mutually exclusive with run)."
+          },
+          {
+            "key": "runtime",
+            "type": "string",
+            "defaultValue": "base",
+            "allowedValues": [
+              "base",
+              "node",
+              "python",
+              "go",
+              "cloud"
+            ],
+            "description": "Hosted container image profile (not used when image/build or runs_on targets self-hosted runners)."
+          },
+          {
+            "key": "size",
+            "type": "string",
+            "defaultValue": "lite",
+            "allowedValues": [
+              "lite",
+              "basic",
+              "standard-1",
+              "standard-2"
+            ],
+            "description": "Hosted container compute size (not used when image/build or runs_on targets self-hosted runners)."
+          },
+          {
+            "key": "checkout",
+            "type": "string",
+            "defaultValue": "none",
+            "allowedValues": [
+              "none",
+              "folder",
+              "account"
+            ],
+            "description": "Repository scope materialized into the workspace before running."
+          },
+          {
+            "key": "include",
+            "type": "string[]",
+            "description": "Extra repository paths materialized alongside checkout: folder."
+          },
+          {
+            "key": "working_dir",
+            "type": "string",
+            "defaultValue": ".",
+            "description": "Relative working directory inside the checked-out folder."
+          },
+          {
+            "key": "env",
+            "type": "map<string, string>",
+            "description": "Static environment variables merged with GITSLICE_* and INPUT_* variables."
+          },
+          {
+            "key": "cache",
+            "type": "BashCacheSpec[]",
+            "description": "Persistent build cache definitions (mount path strings or keyed cache objects; up to 4 keyed entries).",
+            "refObjectId": "config-bashcachespec"
+          },
+          {
+            "key": "runs_on",
+            "type": "string | string[]",
+            "description": "Target self-hosted runners by group (@account/group), runner/agent ID (agent_<hex>), or runner label (up to 16 targets)."
+          },
+          {
+            "key": "image",
+            "type": "string",
+            "description": "OCI container image executed on self-hosted runners (mutually exclusive with build and hosted runtime)."
+          },
+          {
+            "key": "build",
+            "type": "BuildSpec",
+            "description": "Cached Dockerfile build specification executed on self-hosted runners (mutually exclusive with image and hosted runtime).",
+            "refObjectId": "config-buildspec"
+          },
+          {
+            "key": "setup",
+            "type": "string[]",
+            "description": "Preparation commands executed once inside the self-hosted container image and cached across runs."
+          },
+          {
+            "key": "services",
+            "type": "string[]",
+            "description": "Names of sidecar containers declared under top-level services to start on a private per-run network."
+          },
+          {
+            "key": "memory",
+            "type": "string",
+            "description": "Container memory limit on self-hosted runners (for example, \"4g\")."
+          },
+          {
+            "key": "cpus",
+            "type": "string",
+            "description": "Container CPU quota on self-hosted runners (for example, \"2\")."
+          },
+          {
+            "key": "network",
+            "type": "boolean",
+            "defaultValue": "false",
+            "description": "Allow outbound internet access inside a self-hosted containerized bash run."
+          }
+        ]
+      },
+      {
+        "id": "config-step",
+        "path": "checks.<name>.action.steps[]",
+        "messageName": "Step",
+        "description": "One sequential step inside an action.steps pipeline.",
+        "fields": [
+          {
+            "key": "id",
+            "type": "string",
+            "required": true,
+            "description": "Unique step identifier within the pipeline (^[a-zA-Z0-9_-]+$)."
+          },
+          {
+            "key": "name",
+            "type": "string",
+            "description": "Optional display label shown in run logs and UI."
+          },
+          {
+            "key": "if",
+            "type": "string",
+            "defaultValue": "success",
+            "allowedValues": [
+              "success",
+              "failure",
+              "always"
+            ],
+            "description": "Condition controlling whether this step runs based on prior step outcomes."
+          },
+          {
+            "key": "secrets",
+            "type": "string[] | map<string, string>",
+            "description": "Secrets granted to this step (subset of the automation's declared secrets, or a slot map for uses)."
+          },
+          {
+            "key": "reveal",
+            "type": "string[]",
+            "description": "Secrets permitted to be revealed explicitly inside this step."
+          },
+          {
+            "key": "network",
+            "type": "string[]",
+            "description": "Outbound host allowlist for this step (must be a subset of the automation's network)."
+          },
+          {
+            "key": "egress",
+            "type": "string",
+            "allowedValues": [
+              "offline",
+              "http-gate",
+              "direct"
+            ],
+            "description": "Outbound network egress mode for this step."
+          },
+          {
+            "key": "timeout",
+            "type": "duration",
+            "description": "Per-step timeout as a Go duration string (for example, \"8m\")."
+          },
+          {
+            "key": "http",
+            "type": "HttpAction",
+            "description": "Send a signed JSON event POST to an external HTTPS endpoint.",
+            "refObjectId": "config-httpaction"
+          },
+          {
+            "key": "worker",
+            "type": "string",
+            "description": "Relative path under .gitslice/ to a JS/ESM worker module (for example, \"ops/runbook.js\")."
+          },
+          {
+            "key": "bash",
+            "type": "BashAction",
+            "description": "Run a shell command or script in a hosted container or on self-hosted runners.",
+            "refObjectId": "config-bashaction"
+          },
+          {
+            "key": "uses",
+            "type": "string",
+            "description": "Path and optional pinned ref/tag to a reusable template YAML file (for example, \"/gitslice/automations/github-actions-ci\")."
+          },
+          {
+            "key": "with",
+            "type": "map<string, string>",
+            "description": "Input values passed to the reusable template (values support ${{ inputs.* }} and ${{ steps.* }} expressions)."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "filename": "agent.yaml",
     "slug": "agent",
     "title": ".gitslice/agent.yaml",

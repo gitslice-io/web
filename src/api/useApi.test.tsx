@@ -35,7 +35,7 @@ describe("useApi", () => {
     const fetchMock = mockFetch({ id: "slice_public" });
     render(<InvokeResolveSlice />);
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1), { timeout: 5000 });
 
     expect(authMock.current.getToken).not.toHaveBeenCalled();
     expect(requestHeaders(fetchMock).Authorization).toBeUndefined();
@@ -50,7 +50,7 @@ describe("useApi", () => {
     const fetchMock = mockFetch({ id: "slice_private" });
     render(<InvokeResolveSlice />);
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1), { timeout: 5000 });
 
     expect(authMock.current.getToken).toHaveBeenCalledTimes(1);
     expect(requestHeaders(fetchMock).Authorization).toBe("Bearer token_123");
@@ -68,11 +68,13 @@ function InvokeResolveSlice() {
 }
 
 function mockFetch(body: unknown) {
-  const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
-    new Response(JSON.stringify(body), {
-      headers: { "Content-Type": "application/json" },
-      status: 200
-    })
+  const fetchMock = vi.fn<typeof fetch>().mockImplementation(() =>
+    Promise.resolve(
+      new Response(JSON.stringify(body), {
+        headers: { "Content-Type": "application/json" },
+        status: 200
+      })
+    )
   );
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;

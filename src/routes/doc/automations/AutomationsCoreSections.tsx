@@ -21,11 +21,14 @@ export function HowAutomationsWorkSection() {
   return (
     <DocSectionCard id="how-automations-work" title="How automations work">
       <ul className="space-y-2.5">
-        <BulletPoint label="Committed beside your code:">
-          Put <InlineCode>.gitslice/automations.yaml</InlineCode> in any folder. Changes in that
-          folder or below it evaluate its automations and those of every ancestor folder,
-          regardless of which slice authored the change. Inspect effective automations, checks,
-          owners, and secrets with <InlineCode>gs policy</InlineCode> or the folder{" "}
+        <BulletPoint label="Committed beside your code in .gitslice/config.yaml:">
+          Put <InlineCode>checks:</InlineCode> and <InlineCode>automations:</InlineCode> in a
+          folder&apos;s unified <InlineCode>.gitslice/config.yaml</InlineCode> (or split large
+          suites into <InlineCode>.gitslice/automations/*.yaml</InlineCode>; legacy{" "}
+          <InlineCode>.gitslice/automations.yaml</InlineCode> remains supported as a fallback).
+          Changes in that folder or below it evaluate its rules and those of every ancestor
+          folder, regardless of which slice authored the change. Inspect effective automations,
+          checks, owners, and secrets with <InlineCode>gs policy</InlineCode> or the folder{" "}
           <span className="font-semibold text-zinc-950 dark:text-zinc-50">Policy</span> drawer in
           the web UI.
         </BulletPoint>
@@ -38,10 +41,11 @@ export function HowAutomationsWorkSection() {
           without ever handing them raw credentials.
         </BulletPoint>
         <BulletPoint label="Trusted landed definitions:">
-          Gitslice always loads <InlineCode>.gitslice/automations.yaml</InlineCode> and referenced
-          scripts from the head of the target ref (<InlineCode>refs/global/main</InlineCode>),
-          never from an unsubmitted changeset. Any edit under <InlineCode>.gitslice/</InlineCode>{" "}
-          requires approval from an account owner or admin.
+          Gitslice always loads <InlineCode>.gitslice/config.yaml</InlineCode> (and split or
+          referenced scripts under <InlineCode>.gitslice/</InlineCode>) from the head of the
+          target ref (<InlineCode>refs/global/main</InlineCode>), never from an unsubmitted
+          changeset. Any edit under <InlineCode>.gitslice/</InlineCode> requires approval from an
+          account owner or admin.
         </BulletPoint>
       </ul>
       <p>Choose from six action types depending on where and how the workflow should run:</p>
@@ -57,11 +61,11 @@ export function HowAutomationsWorkSection() {
 
 export function AutomationsYamlSection() {
   return (
-    <DocSectionCard id="automations-yaml" title="Write an automations.yaml">
+    <DocSectionCard id="automations-yaml" title="Write checks & automations in .gitslice/config.yaml">
       <CommandBlock
-        label="automations.yaml example"
+        label="config.yaml automations example"
         lang="yaml"
-        title="services/billing/.gitslice/automations.yaml"
+        title="services/billing/.gitslice/config.yaml"
       >
         {AUTOMATIONS_YAML_SNIPPET}
       </CommandBlock>
@@ -73,7 +77,7 @@ export function AutomationsYamlSection() {
         <InlineCode>X-Gitslice-Event-ID</InlineCode> so receivers can deduplicate retries.
       </p>
       <DocTable
-        ariaLabel="automations.yaml fields"
+        ariaLabel="config.yaml automation fields"
         firstColMono
         head={["Field", "Meaning"]}
         rows={fieldRows}
@@ -130,7 +134,7 @@ export function BashContainersSection() {
       <CommandBlock
         label="direct-egress database migration example"
         lang="yaml"
-        title="services/billing/.gitslice/automations.yaml"
+        title="services/billing/.gitslice/config.yaml"
       >
         {DIRECT_EGRESS_MIGRATION_SNIPPET}
       </CommandBlock>
@@ -142,21 +146,24 @@ export function CheckActionsSection() {
   return (
     <DocSectionCard id="check-actions" title="CI checks, Dockerfile builds & services">
       <p>
-        CI checks are standard <InlineCode>action.bash</InlineCode> automations in{" "}
-        <InlineCode>&lt;folder&gt;/.gitslice/automations.yaml</InlineCode> using file-level{" "}
-        <InlineCode>defaults:</InlineCode>, <InlineCode>services:</InlineCode>, and{" "}
-        <InlineCode>required: true</InlineCode>. Setting <InlineCode>required: true</InlineCode>{" "}
-        on a changeset <InlineCode>action.bash</InlineCode> automation projects a patchset check (
-        <InlineCode>queued</InlineCode> → <InlineCode>running</InlineCode> →{" "}
-        <InlineCode>passed</InlineCode>/<InlineCode>failed</InlineCode>), gates{" "}
-        <InlineCode>gs submit</InlineCode> with fast-fail inline log tails, reuses passing results
-        automatically when a stacked changeset restacks to the exact same repository tree, and
-        runs locally with <InlineCode>gs ci</InlineCode>:
+        Declare CI checks directly under <InlineCode>checks:</InlineCode> in{" "}
+        <InlineCode>&lt;folder&gt;/.gitslice/config.yaml</InlineCode> using file-level{" "}
+        <InlineCode>defaults:</InlineCode> and <InlineCode>services:</InlineCode>. Entries under{" "}
+        <InlineCode>checks:</InlineCode> default to{" "}
+        <InlineCode>on: [changeset.created, changeset.updated]</InlineCode>,{" "}
+        <InlineCode>required: true</InlineCode>, and support concise top-level{" "}
+        <InlineCode>run:</InlineCode> / <InlineCode>script:</InlineCode> bash shorthand. Each
+        check projects a revision status (<InlineCode>queued</InlineCode> →{" "}
+        <InlineCode>running</InlineCode> → <InlineCode>passed</InlineCode>/
+        <InlineCode>failed</InlineCode>), gates <InlineCode>gs land</InlineCode> (and{" "}
+        <InlineCode>gs submit</InlineCode>) with fast-fail inline log tails, reuses passing
+        results automatically when a stacked changeset restacks to the exact same repository tree,
+        and runs locally with <InlineCode>gs ci</InlineCode>:
       </p>
       <CommandBlock
-        label="unified CI automation example"
+        label="unified CI check example"
         lang="yaml"
-        title=".gitslice/automations.yaml"
+        title=".gitslice/config.yaml"
       >
         {UNIFIED_CI_SNIPPET}
       </CommandBlock>

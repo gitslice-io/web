@@ -289,11 +289,11 @@ export function patchsetOptionLabel(patchset?: Patchset) {
 
 export function patchsetDotLabel(patchset: Patchset) {
   if (patchset.number !== undefined && patchset.number !== "") {
-    return `P${patchset.number}`;
+    return `v${patchset.number}`;
   }
 
   const shortId = shortPatchsetId(patchset.id || "");
-  return shortId ? `P${shortId}` : "P";
+  return shortId ? `v${shortId}` : "v";
 }
 
 export function shortCommit(commitId: string) {

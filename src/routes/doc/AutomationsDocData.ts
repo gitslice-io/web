@@ -34,7 +34,7 @@ export const actionTypeRows: Array<[string, string, string]> = [
 export const agentActionFieldRows: Array<[string, string]> = [
   [
     "runs_on (required)",
-    "Runner label(s), @account/group, or agent ID eligible to claim the job (up to 16 targets)."
+    "Runner label(s) (primary, e.g. [coding-agent] or [prod-vm]), plus legacy @account/group or agent ID targets (up to 16)."
   ],
   [
     "harness",
@@ -42,7 +42,7 @@ export const agentActionFieldRows: Array<[string, string]> = [
   ],
   [
     "slice / role",
-    "Target account/slice and ephemeral GS_TOKEN role: reader, contributor (default), or writer."
+    "Target account:slice (or account/slice) and ephemeral GS_TOKEN role: reader, contributor (default), or writer."
   ],
   [
     "write_paths / max_changesets",
@@ -62,7 +62,7 @@ export const agentActionFieldRows: Array<[string, string]> = [
   ],
   [
     "warm_cache",
-    "Optional boolean controlling whether disposable agent workspaces hydrate .gitslice/cache.yaml via gs init --warm-cache (defaults to true)."
+    "Optional boolean controlling whether disposable agent workspaces hydrate cache mounts from .gitslice/config.yaml via gs init --warm-cache (defaults to true)."
   ]
 ];
 
@@ -77,7 +77,7 @@ export const fieldRows: Array<[string, string]> = [
   ],
   [
     "filter",
-    "Optional event filters: labels (match added/present issue labels), slices (account/slice scope), and actor_roles (e.g. [admin, writer])."
+    "Optional event filters: labels (match added/present issue labels), slices (account:slice scope), and actor_roles (e.g. [admin, writer])."
   ],
   [
     "schedule",
@@ -98,11 +98,11 @@ export const fieldRows: Array<[string, string]> = [
   ["refs", "Target refs such as main. Default: any."],
   [
     "required",
-    "Set required: true to gate gs submit directly from automations.yaml. For action.bash automations, omitting checks automatically projects a check named after the automation (queued -> running -> passed/failed)."
+    "Set required: true (default for entries under checks: in .gitslice/config.yaml) to gate gs land / gs submit directly. For action.bash automations, omitting checks automatically projects a check named after the automation (queued -> running -> passed/failed)."
   ],
   [
     "defaults / services",
-    "Top-level file keys sharing runs_on, image, build, setup, services, cache, env, timeout, and required across automations, plus sidecar containers (such as Postgres or Redis) for containerized action.bash runs."
+    "Top-level keys in .gitslice/config.yaml sharing runs_on, image, build, setup, services, cache, env, timeout, and required across checks and automations, plus sidecar containers (such as Postgres or Redis) for containerized action.bash runs."
   ],
   [
     "inputs",

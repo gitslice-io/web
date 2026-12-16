@@ -77,28 +77,35 @@ export function SliceConfigFilesPanel({
 
   const configLinks = [
     {
+      path: `${policyRoot}/.gitslice/config.yaml`,
+      slice: policySlice,
+      title: "Folder config (unified)",
+      description:
+        "CI checks, automations, code owners, merge rules, warm caches, local hooks, agent settings, and file schemas."
+    },
+    {
       path: manifestPath,
       slice: "home",
       title: "Slice manifest",
       description: "Description, included folder paths, and Git mirror settings (admin-gated)."
-    },
-    {
-      path: `${policyRoot}/.gitslice/merge.yaml`,
-      slice: policySlice,
-      title: "Merge policy",
-      description: "Conflict resolution rules and merge_on_submit (strictest false wins across folders)."
-    },
+    }
+  ];
+
+  const legacyConfigLinks = [
     {
       path: `${policyRoot}/.gitslice/automations.yaml`,
       slice: policySlice,
-      title: "Automations & CI",
-      description: "Required checks, triggers, and runs_on runner label routing."
+      title: "automations.yaml"
     },
     {
       path: `${policyRoot}/.gitslice/owners.yaml`,
       slice: policySlice,
-      title: "Code owners & approvals",
-      description: "Per-path reviewers, required approvals, and human-review gates."
+      title: "owners.yaml"
+    },
+    {
+      path: `${policyRoot}/.gitslice/merge.yaml`,
+      slice: policySlice,
+      title: "merge.yaml"
     }
   ];
 
@@ -111,8 +118,9 @@ export function SliceConfigFilesPanel({
               Configuration files
             </h2>
             <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-zinc-400">
-              Declarative slice and folder settings live in version-controlled{" "}
-              <code className="font-mono text-xs">.gitslice/</code> YAML files so changes are
+              Declarative folder settings live in a single version-controlled{" "}
+              <code className="font-mono text-xs">.gitslice/config.yaml</code> (and slice manifests
+              under <code className="font-mono text-xs">.gitslice/slices/</code>) so changes are
               validated with <code className="font-mono text-xs">gs validate</code>, reviewed, and
               audited alongside code.
             </p>
@@ -181,6 +189,21 @@ export function SliceConfigFilesPanel({
                 Open file
               </Link>
             </div>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-zinc-400">
+          <span>Legacy per-file configs (still supported as fallback):</span>
+          {legacyConfigLinks.map((item) => (
+            <Link
+              className="font-mono text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
+              key={item.path}
+              params={{ account, slice: item.slice }}
+              search={{ path: item.path }}
+              to="/slices/$account/$slice"
+            >
+              {item.title}
+            </Link>
           ))}
         </div>
 

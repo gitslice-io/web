@@ -1,9 +1,9 @@
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 
-import { SetAccountAvatarRequestSchema } from "../gen/proto/core/v1/auth_pb";
+import { EnrollAgentRequestSchema, SetAccountAvatarRequestSchema } from "../gen/proto/core/v1/auth_pb";
 import { UploadBlobChunkSchema } from "../gen/proto/core/v1/blob_pb";
-import { ListChangesetsRequestSchema, CreatePathIntentRequestSchema } from "../gen/proto/core/v1/changeset_pb";
+import { ListChangesetsRequestSchema } from "../gen/proto/core/v1/changeset_pb";
 import { EntryKind } from "../gen/proto/core/v1/common_pb";
 import { ListDirectoryResponseSchema, ListCommitsRequestSchema, ReadFileRequestSchema } from "../gen/proto/core/v1/repository_pb";
 import { decodeMessage, encodeMessage } from "./codec";
@@ -17,9 +17,9 @@ describe("encodeMessage", () => {
       offset: 200n,
       length: 7n
     });
-    expect(encodeMessage(CreatePathIntentRequestSchema, { ttlSeconds: 3600.9, pattern: "a/**" })).toEqual({
-      ttlSeconds: 3600n,
-      pattern: "a/**"
+    expect(encodeMessage(EnrollAgentRequestSchema, { expiresInSeconds: 3600.9, name: "ci-bot" })).toEqual({
+      expiresInSeconds: 3600n,
+      name: "ci-bot"
     });
   });
 

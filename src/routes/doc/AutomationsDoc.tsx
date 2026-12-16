@@ -22,7 +22,7 @@ export function AutomationsDoc() {
   return (
     <div>
       <PageHeader
-        description="Define CI checks, folder workflows, and secure manual runbooks in .gitslice/automations.yaml — running on self-hosted runners, Cloudflare Containers, or Cloudflare Workers."
+        description="Define CI checks, folder workflows, and secure manual runbooks in .gitslice/config.yaml — running on self-hosted runners, Cloudflare Containers, or Cloudflare Workers."
         section="automations"
         title="Automations & CI"
       />

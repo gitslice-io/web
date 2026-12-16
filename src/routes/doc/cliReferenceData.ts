@@ -81,7 +81,7 @@ export const commandGroups: CommandGroup[] = [
       ],
       [
         "gs validate [path...]",
-        "Validate .gitslice/{agent,automations,cache,checks,hooks,owners,merge}.yaml and standalone templates locally and against the server (alias: gs lint)."
+        "Validate .gitslice/config.yaml, .gitslice/automations/*.yaml, slice manifests, legacy .gitslice/*.yaml files, and standalone templates locally and against the server (alias: gs lint)."
       ],
       [
         "gs schema [command...]",
@@ -92,7 +92,7 @@ export const commandGroups: CommandGroup[] = [
         "Inspect or directly invoke core gRPC methods using protojson payloads (unary and server-streaming)."
       ],
       [
-        "gs doctor [account/slice]",
+        "gs doctor [account:slice]",
         "Check version, server, sign-in, workspace and slice access; says how to fix each problem."
       ],
       ["gs context", "Show resolved CLI config, server, signed-in user, workspace, and active changeset."],
@@ -121,28 +121,28 @@ export const commandGroups: CommandGroup[] = [
     title: "Workspace & lazy mounts",
     commands: [
       [
-        "gs init <account>/<slice> [dir] [--warm-cache] [--trust-hooks]",
-        "Create a workspace checkout in dir (created if missing) or the current empty directory, sharing the local content-addressed object cache across workspaces (no separate git worktree concept needed; uses copy-on-write cloning when supported). Pass --warm-cache to hydrate .gitslice/cache.yaml mounts automatically, and --trust-hooks to immediately trust landed base .gitslice/hooks.yaml files."
+        "gs init <account>:<slice> [dir] [--eager | --lazy] [--preserve-root] [--warm-cache] [--trust-hooks]",
+        "Create a workspace in dir (created if missing) or the current empty directory. Automatically chooses a copy-on-write shared-cache checkout for small/medium slices or a unified --lazy mount for large slices (override with --eager or --lazy). Single-path slices project files flat at the workspace root by default (pass --preserve-root for the legacy <account>/<dir>/ layout). Pass --warm-cache to hydrate cache mounts from .gitslice/config.yaml and --trust-hooks to trust landed hooks."
       ],
       [
-        "gs init [account/slice] [dir] --changeset <id-or-handle>",
-        "Materialize an open changeset (and its stack base/ancestors) directly into a fresh workspace and activate it (infers the slice when omitted; also works with --lazy, --warm-cache, and --trust-hooks)."
+        "gs init [account:slice] [dir] --changeset <id-or-handle>",
+        "Materialize an open changeset (and its stack base/ancestors) directly into a fresh workspace and activate it (infers the slice when omitted; also works with --eager, --lazy, --preserve-root, --warm-cache, and --trust-hooks)."
       ],
       ["gs -C <dir> <command>", "Run any gs command as if it started in dir, like git -C."],
       [
-        "gs init --lazy <account>/<slice> [dir]",
-        "Mount a slice on demand (kext-less local NFSv3 on macOS, FUSE 3 on Linux). Fetches file contents on first read; supports --lazy-tree, --backend auto|nfs|fuse, --prefetch <glob>, --redirect <path>, --read-only, --warm-cache, --trust-hooks, and --changeset <id-or-handle>."
+        "gs init --lazy <account>:<slice> [dir]",
+        "Force an on-demand lazy mount (kext-less local NFSv3 on macOS, FUSE 3 on Linux). Loads directory trees and file contents on demand; supports --preserve-root, --backend auto|nfs|fuse, --prefetch <glob>, --redirect <path>, --read-only, --warm-cache, --trust-hooks, and --changeset <id-or-handle>."
       ],
-      ["gs sync", "Sync the workspace to the latest remote base commit and advance open stack entries (--merge line|manual|ours|theirs, --no-regenerate)."],
-      ["gs status", "Show pending local workspace edits against the base snapshot, projected files_under root, and per-file +N -M counts (hydrating missing base blobs online)."],
+      ["gs sync", "Sync the workspace to the latest remote base commit, advance open stack entries, and surface automatic peer open-draft overlap warnings (--merge line|manual|ours|theirs, --no-regenerate)."],
+      ["gs status", "Show pending local workspace edits against the base snapshot, projected files_under root, per-file +N -M counts, and automatic peer open-draft overlap warnings."],
       [
         "gs hooks status | trust | untrust | run [pre-create|pre-modify|commit-msg]",
-        "Inspect, opt in to, revoke, or run local workspace hooks defined in landed .gitslice/hooks.yaml (bypass with --no-verify on gs create/modify)."
+        "Inspect, opt in to, revoke, or run local workspace hooks defined in landed .gitslice/config.yaml (or legacy .gitslice/hooks.yaml); bypass with --no-verify on gs push / gs create / gs modify."
       ],
-      ["gs diff [--against <changeset>]", "Inspect pending workspace edits, commit/patchset diffs (-U N), or compare overlapping paths against another open changeset (--against)."],
+      ["gs diff [--against <changeset>]", "Inspect pending workspace edits (with automatic peer open-draft overlap warnings), commit/revision diffs (-U N), or compare overlapping paths against another open changeset (--against)."],
       [
         "gs workspace info [dir]",
-        "Inspect local workspace metadata (kind, slice, root, files_under, mount state, active changeset, guides, redirects) with zero network calls."
+        "Inspect local workspace metadata (kind, layout, slice, root, files_under, mount state, active changeset, guides, redirects) with zero network calls."
       ],
       [
         "gs workspace delete [dir]",
@@ -150,7 +150,7 @@ export const commandGroups: CommandGroup[] = [
       ],
       [
         "gs workspace agent-setup [--harness claude|codex|agy|opencode|pi|all] [--conversation-hooks] [--dry-run]",
-        "Project .gitslice/agent.yaml ignore rules into .claude/settings.json (preserving existing user settings) and symlink configured skills into selected coding agent harness directories; add --conversation-hooks to install lightweight cursor-tracking hooks for Claude Code, Codex CLI, and Cursor."
+        "Project .gitslice/config.yaml (agent: section, or legacy .gitslice/agent.yaml) ignore rules into .claude/settings.json (preserving existing user settings) and symlink configured skills into selected coding agent harness directories; add --conversation-hooks to install lightweight cursor-tracking hooks for Claude Code, Codex CLI, and Cursor."
       ],
       [
         "gs workspace agent-hook <harness> <event>",
@@ -163,19 +163,7 @@ export const commandGroups: CommandGroup[] = [
         "List all lazy workspaces on this machine (gs mount status inspects backend/fetches/errors; gs mount discard <dir> --yes removes an unmounted one)."
       ],
       ["gs fetch [path...]", "Download a lazy workspace's files in parallel batches for full builds or offline work."],
-      ["gs restore <path>... | --all", "Drop local edits in a lazy workspace so base content shows again."],
-      [
-        "gs checkpoint [-m <message>]",
-        "Save local edits in a lazy workspace on this machine (nothing uploaded). gs checkpoint list shows them newest first."
-      ],
-      [
-        "gs rewind [checkpoint]",
-        "Restore local edits to a checkpoint (defaults to the newest that differs from now; automatically checkpoints first so it is undoable)."
-      ],
-      [
-        "gs fork <checkpoint> <dir>",
-        "Mount a new lazy workspace showing a checkpoint on its original base to explore two approaches side by side."
-      ]
+      ["gs restore <path>... | --all", "Drop local edits in a lazy workspace so base content shows again."]
     ]
   },
   {
@@ -188,15 +176,15 @@ export const commandGroups: CommandGroup[] = [
       ],
       [
         "gs cache prune [--max-size <size>] [--older-than <duration>] [--dry-run] [--json]",
-        "Evict least-recently-used unpinned objects from the shared local cache by size cap (--max-size / legacy --max, e.g. 2GiB) or age cutoff (--older-than, e.g. 24h, 7d); CoW/hardlink-safe unlink preserves active workspaces, checkpoints, sync conflicts, active lazyfs references, and .tmp files."
+        "Evict least-recently-used unpinned objects from the shared local cache by size cap (--max-size / legacy --max, e.g. 2GiB) or age cutoff (--older-than, e.g. 24h, 7d); CoW/hardlink-safe unlink preserves active workspaces, sync conflicts, active lazyfs references, and .tmp files."
       ],
       [
         "gs cache mount [--name <name>] [--scope main|draft:<id>] [--json]",
-        "Hydrate warm build-cache mount(s) declared in .gitslice/cache.yaml into the current workspace (default --scope: draft:<active-cs> when an active changeset is checked out, else main; best-effort on cache miss)."
+        "Hydrate warm build-cache mount(s) declared in .gitslice/config.yaml (cache: section, or legacy .gitslice/cache.yaml) into the current workspace (default --scope: draft:<active-cs> when an active changeset is checked out, else main; best-effort on cache miss)."
       ],
       [
         "gs cache push [--name <name>] [--scope main|draft:<id>] [--changeset <id>] [--force] [--json]",
-        "Upload changed blobs and commit a warm build-cache snapshot for .gitslice/cache.yaml mount(s) whose write_on includes manual (override with --force); defaults to draft:<id> when --changeset or an active changeset is set, else main."
+        "Upload changed blobs and commit a warm build-cache snapshot for cache mounts whose write_on includes manual (override with --force); defaults to draft:<id> when --changeset or an active changeset is set, else main."
       ],
       [
         "gs cache list [--name <name>] [--scope <scope>] [--slice <slice>] [--limit <n>] [--include-expired] [--json]",
@@ -212,42 +200,37 @@ export const commandGroups: CommandGroup[] = [
     id: "changesets",
     title: "Changesets & stacks",
     commands: [
-      ["gs create -m <title> [-d <text>] [--base <cs>] [--no-verify] [--no-local-ci]", "Create a changeset from pending edits (-d sets --description; stacks on the active changeset unless --root, --sibling, or --base <id-or-handle> is set) and print its link and triggered automations; pass --no-verify to skip local hooks or --no-local-ci to omit cached gs ci results."],
       [
-        "gs create --all --message <title> --submit",
-        "Create and land in one step (-m and -d shorthands supported): streams live check progress, fails fast on required check errors, and submits."
+        "gs push [-m <title>] [-d <text>] [--new] [--land] [--all] [--if-changed] [--yes] [--no-verify] [--no-local-ci]",
+        "Primary create-or-update command: creates a new changeset (v1) when none is active on the workspace, or pushes a new revision (v2, v3, ...) onto the active changeset and restacks dependents. Pass --new to stack a new child changeset, --land to enqueue landing immediately, --if-changed for no-op-safe scripts, --no-verify to skip local hooks, or --no-local-ci to omit cached gs ci results."
       ],
       [
-        "gs create -m <title> --description-file <file>",
-        "Attach a Markdown description while keeping the title one line (add --if-changed for no-op-safe scripts)."
+        "gs land [changeset] [--wait] [--status] [--list] [--cancel] [--no-push] [--auto-merge] [--override-check <name>] [--override-reason <text>]",
+        "Queue-first landing: pushes dirty local edits first (unless --no-push) and enqueues the changeset in the server land queue to auto-merge onto refs/global/main as soon as required checks and approvals turn green (reusing passing checks on tree-identical restacks). Use --wait to stream queue progress until landed, --status / --list to inspect queued entries, --cancel to dequeue, or account-admin --override-check / --override-reason to override a named required check."
+      ],
+      [
+        "gs create | gs modify | gs submit",
+        "Compatibility aliases for gs push and gs land: gs create -m <title> [--all --submit --base <cs>] opens a changeset, gs modify [--sync --submit] pushes a new revision onto the active changeset, and gs submit validates and publishes synchronously."
       ],
       ["gs cs edit --title <title> --description <text>", "Update a draft changeset's title or description (alias: -m)."],
-      [
-        "gs modify [-m <title>] [--sync] [--submit] [--no-verify] [--no-local-ci]",
-        "Upload a new patchset to the active changeset and restack dependents; --sync merges the latest base first in one patchset, --no-verify skips local hooks, --no-local-ci omits cached gs ci results, and --submit lands it once required checks pass."
-      ],
-      [
-        "gs submit [--override-check <name>] [--override-reason <text>]",
-        "Validate and publish the active changeset and any unsubmitted base changesets along its path to refs/global/main, reusing passing checks on tree-identical restacks (--wait-all waits for non-required checks too; --watch-timeout sets the wait budget; account admins may override named required checks with repeatable --override-check and --override-reason)."
-      ],
-      ["gs cs list | show | status | link", "List slice changesets, inspect details, or print a verified web link."],
+      ["gs cs list | show | status | link", "List slice changesets, inspect details (revisions v1, v2, ...), or print a verified web link."],
       [
         "gs cs check <changeset> <check-name> [--override --reason <text>]",
-        "Report a check status on the current patchset; account admins can pass --override and --reason to override a stuck or outage-blocked required check."
+        "Report a check status on the current revision; account admins can pass --override and --reason to override a stuck or outage-blocked required check."
       ],
       [
         "gs cs attach-conversation [changeset] [--patchset n|id] [--harness claude|codex|cursor|opencode|agy] [--transcript path | --from-stdin] [--mode messages|full] [--dry-run]",
-        "Extract strictly the coding-agent conversation slice that generated a patchset (with harness version and per-reply model metadata), redact common secrets, and attach it for review. Pass --from-stdin to pipe JSON, JSONL, or Markdown in headless environments (or set GS_TRANSCRIPT_PATH / GS_CONVERSATION_HARNESS). Also available inline via --attach-conversation on gs create / gs modify or by default via gs config set attach_conversation true."
+        "Extract strictly the coding-agent conversation slice that generated a revision (with harness version and per-reply model metadata), redact common secrets, and attach it for review. Pass --from-stdin to pipe JSON, JSONL, or Markdown in headless environments (or set GS_TRANSCRIPT_PATH / GS_CONVERSATION_HARNESS). Also available inline via --attach-conversation on gs push / gs create / gs modify or by default via gs config set attach_conversation true."
       ],
       [
         "gs cs detach-conversation [changeset] [--patchset n|id]",
-        "Remove the attached coding-agent conversation from a patchset (defaults to the current patchset)."
+        "Remove the attached coding-agent conversation from a revision (defaults to the current revision)."
       ],
-      ["gs cs approve | abandon | handoff", "Approve a patchset, abandon a draft, or hand off authorship."],
+      ["gs cs approve | abandon | handoff", "Approve a revision, abandon a draft, or hand off authorship."],
       ["gs cs collaborators [list|add|rm]", "Inspect or manage collaborators on an open changeset."],
       [
         "gs stack | gs deps",
-        "Show the dependency stack with titles, check tallies, approvals, and links (gs deps emits compact dependency tree output)."
+        "Show the dependency stack with titles, revision labels (v1, v2), check tallies, approvals, and links (single-changeset workspaces hide redundant stack headers; gs deps emits compact dependency tree output)."
       ],
       [
         "gs switch | up | down | top | bottom",
@@ -263,15 +246,11 @@ export const commandGroups: CommandGroup[] = [
       ],
       [
         "gs restack [--continue]",
-        "Replay dependent changesets onto updated base patchsets (alias for gs update-dependents), stopping at the first conflict so --continue can upload the fix and resume."
+        "Replay dependent changesets onto updated base revisions (alias for gs update-dependents), stopping at the first conflict so --continue can upload the fix and resume."
       ],
       [
         "gs insert --base <cs> -m <title> | gs detach <cs> [-m <title>]",
         "Insert a new changeset below the active dependent, or detach a subtree into its own stack (--title aliases -m)."
-      ],
-      [
-        "gs intent <glob> --for 2h -m <note>",
-        "Declare an advisory path reservation so teammates and agents see overlap warnings (gs intent list / clear)."
       ]
     ]
   },
@@ -286,11 +265,11 @@ export const commandGroups: CommandGroup[] = [
         "Search source code and Markdown YAML frontmatter (fm:key=value [text]) across the workspace slice, --account, or --all accessible accounts (--glob, --regex, --path, --case-sensitive, --json)."
       ],
       [
-        "gs codeintel upload <file.scip> [--slice <account/slice>] [--commit <id>] [--indexer <name>] [--indexer-version <ver>] [--path-prefix <prefix>] [--no-compress]",
+        "gs codeintel upload <file.scip> [--slice <account:slice>] [--commit <id>] [--indexer <name>] [--indexer-version <ver>] [--path-prefix <prefix>] [--no-compress]",
         "Upload a SCIP index (auto-gzipped; --commit defaults to GITSLICE_COMMIT or slice head) for compiler-grade go-to-definition, hover, implementations, and references."
       ],
       [
-        "gs codeintel list [--slice <account/slice>] [--commit <id>] [--limit <n>]",
+        "gs codeintel list [--slice <account:slice>] [--commit <id>] [--limit <n>]",
         "List uploaded SCIP code-intelligence indexes for a slice (optionally filtered to a single commit; default limit 50)."
       ],
       [
@@ -298,13 +277,13 @@ export const commandGroups: CommandGroup[] = [
         "Delete an uploaded SCIP code-intelligence index by ID."
       ],
       [
-        "gs codeintel resolve <path>:<line>:<col> [--slice <account/slice>] [--commit <id>] [--changeset <id>] [--patchset <id>] [--symbol-hint <name>] [--limit <n>]",
+        "gs codeintel resolve <path>:<line>:<col> [--slice <account:slice>] [--commit <id>] [--changeset <id>] [--patchset <id>] [--symbol-hint <name>] [--limit <n>]",
         "Resolve definitions, implementations, references, and hover docs at a 1-based line and column (3-tier: exact SCIP, ancestor diff-mapped SCIP, or import-aware heuristic)."
       ],
       ["gs show <commit|changeset>", "Inspect an accepted native commit or a changeset by ID or handle."],
       ["gs browse [--print] [path|slice]", "Open or print a verified web URL for a slice or file (warns if private)."],
       ["gs import <source> --mount <path>", "Import an existing Git repository into Gitslice (--mode shallow|deep)."],
-      ["gs migrate github <owner/repo>", "Guided migration wizard to import or follow a GitHub repository in Gitslice."],
+      ["gs migrate github <owner/repo>", "Guided migration wizard to import or follow a GitHub repository in Gitslice and generate unified .gitslice/config.yaml."],
       ["gs tag create <name> | list", "Create or list immutable slice tags (also used for Go module releases)."],
       ["gs shell", "Open the interactive server-backed file shell."],
       ["gs fs ls | cat | mkdir | touch | diff | mv | rm", "Inspect or manipulate paths directly on the server without a workspace."],
@@ -318,11 +297,11 @@ export const commandGroups: CommandGroup[] = [
     commands: [
       [
         "gs policy [folder]",
-        "Inspect effective path owners, projected CI checks (including required gates), automations, secrets, and runners for a folder (default: current directory)."
+        "Inspect effective path owners, projected CI checks (including required gates), automations, secrets, and runners from .gitslice/config.yaml for a folder (default: current directory)."
       ],
       [
         "gs ci [--stream] [--cpus <n>] [--memory <size>]",
-        "Run applicable .gitslice/automations.yaml changeset action.bash checks locally against pending workspace edits, cache containerized results for gs create / gs modify (including stacked changesets), and automatically print failing check log tails (--stream streams output live; container resources default to min(host CPUs, 8) and can be configured via --cpus/--memory or gs config set local_ci_cpus/local_ci_memory)."
+        "Run applicable .gitslice/config.yaml (checks: / automations:) changeset bash checks locally against pending workspace edits, cache containerized results for gs push / gs create / gs modify (including stacked changesets), and automatically print failing check log tails (--stream streams output live; container resources default to min(host CPUs, 8) and can be configured via --cpus/--memory or gs config set local_ci_cpus/local_ci_memory)."
       ],
       [
         "gs ci logs [check] [--all] [--tail n]",
@@ -340,7 +319,7 @@ export const commandGroups: CommandGroup[] = [
     commands: [
       ["gs slice list", "List slices in your account and slices shared with you."],
       ["gs slice info | paths <slice>", "Inspect a slice's settings, visibility, or included folder paths."],
-      ["gs slice create <account>/<slice>", "Create a new slice definition over one or more folders."],
+      ["gs slice create <account>:<slice>", "Create a new slice definition over one or more folders."],
       [
         "gs slice update <slice>",
         "Change included paths, --visibility, --required-approvals, --required-human-approvals, --approvers, --merge-on-submit, --merge-queue-mode (off|path_disjoint_auto_rebase), or --description."
@@ -381,8 +360,8 @@ export const commandGroups: CommandGroup[] = [
     id: "automations",
     title: "Automations",
     commands: [
-      ["gs auto ls [folder]", "List automations that apply at a folder (its own and ancestor folders)."],
-      ["gs auto validate [file|dir]", "Validate .gitslice/automations.yaml syntax, expressions, and runtime policies before uploading."],
+      ["gs auto ls [folder]", "List checks and automations that apply at a folder (its own and ancestor folders)."],
+      ["gs auto validate [file|dir]", "Validate .gitslice/config.yaml, .gitslice/automations/*.yaml, or legacy .gitslice/automations.yaml syntax, expressions, and runtime policies before uploading."],
       ["gs auto inspect <uses-ref>", "Inspect a reusable automation template's inputs, secret slots, network hosts, commit, and available tags."],
       ["gs auto runs --changeset <id> [--event push]", "List automation runs for a changeset (or --automation, --account, --event), newest first."],
       ["gs auto show <run-id>", "Inspect status, actor attribution, inputs, template provenance, outputs, and pipeline steps for a run."],
@@ -390,8 +369,8 @@ export const commandGroups: CommandGroup[] = [
       ["gs auto watch [changeset] [--run <id>] [--event push] [--fail-fast] [--inbox [--once]] [--timeout 30m]", "Watch CI checks, post-merge automation/deploy runs, a specific run, or live inbox notifications via server push (reusing a local runner's connection when available); exits 0 on pass and non-zero with log tails on failure."],
       ["gs auto run <id> [-i k=v] [--yes] [-f]", "Invoke a manual automation with typed inputs, optional confirmation, and live log streaming."],
       ["gs auto rerun [cs] <run-id|automation> | --failed", "Rerun one finished automation/check run or all --failed runs on a changeset."],
-      ["gs auto allow [changeset] [--patchset <id>]", "Authorize folder secrets for a contributor patchset's CI & automation runs and rerun them."],
-      ["gs auto approve-ci [changeset] [--patchset <id>]", "Approve secretless CI checks, automations, and draft mirroring for one external public-slice patchset."],
+      ["gs auto allow [changeset] [--patchset <id>]", "Authorize folder secrets for a contributor revision's CI & automation runs and rerun them."],
+      ["gs auto approve-ci [changeset] [--patchset <id>]", "Approve secretless CI checks, automations, and draft mirroring for one external public-slice revision."],
       ["gs auto cancel <run-id>", "Cancel an active automation run."]
     ]
   },
@@ -413,12 +392,16 @@ export const commandGroups: CommandGroup[] = [
     title: "Agents & MCP",
     commands: [
       [
-        "gs mcp [--slice <account>/<slice>]",
+        "gs agent enroll --account <acct> --name <name> [--display-name <text>] [--role contributor|reader|writer|admin] [--slice <account:slice>]... [--write-path <glob>]... [--max-changesets <n>] [--expires 720h]",
+        "Primary account-owned agent onboarding: enrolls an agent directly inside your account (no separate <agent>:home account or /claims step), optionally grants slice memberships, and mints a scoped capability API key once."
+      ],
+      [
+        "gs mcp [--slice <account>:<slice>]",
         "Serve Gitslice over MCP (stdio) for coding agents without a local checkout (set GS_TRACE for JSONL logs)."
       ],
       [
         "gs agent create <name> [--slice <slice> --role contributor]",
-        "Create a delegated AI coding agent owned by you and print its API key once."
+        "Compatibility command to create a standalone delegated AI coding agent owned by you and print its API key once (prefer gs agent enroll for account-owned agents)."
       ],
       [
         "gs issue claim <number> [--lease 30m] | release <number> [--force]",
@@ -432,11 +415,11 @@ export const commandGroups: CommandGroup[] = [
     commands: [
       ["gs runner doctor", "Verify Docker, Podman, or Apple container and host prerequisites for running a CI & automation runner."],
       [
-        "gs runner install [--events-only] [--account <account>] [--agent-harness claude,codex,opencode,agy] [--agent-sandbox host|container] [--agent-runtime auto|container|docker|podman] [--agent-image <ref>] [--agent-pass-env <KEY>] [--agent-egress-allow <host>] [--agent-proxy] [--agent-memory 4g] [--agent-cpus 2] [--label <label>] [--concurrency N] [--container-runtime auto|docker|podman|container] [--detach-after 0] [--no-auto-upgrade] --name <name>",
-        "Install a runner daemon (or lightweight --events-only push listener) as a background user service with idle auto-upgrade enabled by default (gs runner uninstall removes it)."
+        "gs runner install --account <account> --label <label> [--events-only] [--agent-harness claude,codex,opencode,agy] [--agent-sandbox host|container] [--agent-runtime auto|container|docker|podman] [--agent-image <ref>] [--agent-pass-env <KEY>] [--agent-egress-allow <host>] [--agent-proxy] [--agent-memory 4g] [--agent-cpus 2] [--concurrency N] [--container-runtime auto|docker|podman|container] [--detach-after 0] [--no-auto-upgrade] --name <name>",
+        "Install a label-first account runner daemon (or lightweight --events-only push listener) as a background user service with idle auto-upgrade enabled by default. Same-account runners automatically match runs_on: [<label>] jobs across the account's slices without gs runner expose (gs runner uninstall removes it)."
       ],
       [
-        "gs runner start [--events-only] [--once] [--account <account>] [--agent-harness <list>] [--agent-sandbox host|container] [--agent-runtime auto|container|docker|podman] [--agent-image <ref>] [--agent-pass-env <KEY>] [--agent-egress-allow <host>] [--agent-proxy] [--agent-memory 4g] [--agent-cpus 2] [--agent-cmd <tpl>] [--label <label>] [--concurrency N] [--container-runtime auto|docker|podman|container] [--detach-after 0] [--events-socket <path|none>] [--no-auto-upgrade] [--auto-upgrade-interval 1h]",
+        "gs runner start --account <account> --label <label> [--events-only] [--once] [--agent-harness <list>] [--agent-sandbox host|container] [--agent-runtime auto|container|docker|podman] [--agent-image <ref>] [--agent-pass-env <KEY>] [--agent-egress-allow <host>] [--agent-proxy] [--agent-memory 4g] [--agent-cpus 2] [--agent-cmd <tpl>] [--concurrency N] [--container-runtime auto|docker|podman|container] [--detach-after 0] [--events-socket <path|none>] [--no-auto-upgrade] [--auto-upgrade-interval 1h]",
         "Run a local runner daemon in the foreground. Pass --events-only for a zero-Docker push listener, --once for an ephemeral single-job runner, or --agent-harness with --agent-sandbox container for sandboxed action.agent execution behind the default host-side credential-injecting & egress-allowlist proxy (--agent-proxy, env GITSLICE_AGENT_PROXY; also honors GITSLICE_AGENT_CONTAINER_RUNTIME, GITSLICE_AGENT_IMAGE, GITSLICE_AGENT_PASS_ENV, GITSLICE_AGENT_EGRESS_ALLOW, GITSLICE_AGENT_MEMORY, GITSLICE_AGENT_CPUS). On macOS Apple Silicon, --agent-runtime auto prefers Apple container microVMs while CI checks prefer docker -> podman -> container."
       ],
       [
@@ -447,7 +430,7 @@ export const commandGroups: CommandGroup[] = [
       ["gs runner stats [runner] [--window 24h|7d|30d]", "Inspect run counts, pass/error rates, queue & execution latency percentiles (p50/p95), and per-check breakdown for a runner."],
       [
         "gs runner expose <runner> <slice>",
-        "Allow a slice's owners to designate your runner for CI & automations (gs runner unexpose withdraws it)."
+        "Share your runner across account boundaries so another account's slice admins can select it (not needed inside the same account, where labels match directly; gs runner unexpose withdraws it)."
       ],
       ["gs runner rename <runner> <name>", "Set a friendly name shown in the web UI, slice settings, and check runs (--clear removes it)."],
       ["gs runner label <runner> <label>... [--add|--remove|--clear]", "Set, add, remove, or clear server-managed purpose labels on a runner."],

@@ -1,22 +1,22 @@
 export const gitTranslations: Array<[string, string]> = [
   ["Git repository", "Slice (a named projection over one or more folders)"],
-  ["git clone <url>", "gs init <account>/<slice> [dir] (CoW shared cache; add --lazy for on-demand mounts)"],
-  ["Working tree", "Workspace (bound to one slice, with account-rooted paths)"],
-  ["Pull request", "Changeset (the review and submit unit for one slice)"],
-  ["Local commit / push to PR branch", "Patchset created by gs create or updated with gs modify"],
-  ["Merged commit on main", "Immutable native commit created automatically on submit"],
+  ["git clone <url>", "gs init <account>:<slice> [dir] (auto-sized CoW or --lazy; override with --eager / --lazy)"],
+  ["Working tree", "Workspace (bound to one slice; flat root for single-path slices, --preserve-root for account-rooted)"],
+  ["Pull request", "Changeset (the review and landing unit for one slice)"],
+  ["Local commit / push to PR branch", "Revision (v1, v2, ...) pushed with gs push"],
+  ["Merged commit on main", "Immutable native commit created automatically by gs land"],
   ["main branch", "Latest accepted tree at refs/global/main"],
-  ["git pull / git rebase", "gs sync (or set merge_on_submit: true in .gitslice/merge.yaml for non-overlapping auto-merges)"],
+  ["git pull / git rebase", "gs sync (or set merge.merge_on_submit: true in .gitslice/config.yaml for non-overlapping auto-merges)"],
   [
     "Stacked branches / git rebase -i",
-    "Stacked changesets (gs stack, gs up/down, gs move --up|--down|--before, gs reorder, gs restack --continue)"
+    "Stacked changesets (gs push --new, gs stack, gs up/down, gs move --up|--down|--before, gs reorder, gs restack --continue)"
   ],
-  ["git stash / git reset", "gs checkpoint, gs rewind, and gs restore (in lazy workspaces)"],
+  ["git checkout -- <file> / git reset", "gs restore <path>... | --all (drops local workspace edits)"],
   ["git tag", "gs tag create <name> / gs tag list"],
   ["git log / git blame", "gs log / gs blame <path>"],
   ["git grep / GitHub code search", "gs search <query> (plus web UI /search and MCP search_code / find_symbols / find_references)"],
-  ["GitHub Actions / CI config", ".gitslice/automations.yaml"],
-  ["Git hooks (.git/hooks, pre-commit, husky)", ".gitslice/hooks.yaml + gs hooks trust (bypass with --no-verify on gs create/modify)"],
+  ["GitHub Actions / CI config", ".gitslice/config.yaml (checks: and automations: sections)"],
+  ["Git hooks (.git/hooks, pre-commit, husky)", ".gitslice/config.yaml (hooks: section) + gs hooks trust (bypass with --no-verify on gs push)"],
   ["Git LFS (large binaries)", "Commit binaries directly — Gitslice hydrates blobs on demand (up to 256 MiB per file)"],
   ["Git submodules", "Normal folders + slices (or automatic materialization in Git follower mode)"],
   ["Clone URL", "https://gitslice.io/git/<account>/<slice>.git when Git HTTP is enabled"]
@@ -26,7 +26,7 @@ export const gitQuestions = [
   {
     question: "Do I still make local commits?",
     answer:
-      "In normal Gitslice workflows, no. You edit files, create a changeset (gs create), update it with new patchsets if needed (gs modify), and submit it (gs submit). Gitslice creates the accepted native commit once validation passes."
+      "In normal Gitslice workflows, no. You edit files, push revisions (v1, v2, ...) with gs push, and enqueue landing with gs land. Gitslice creates the accepted native commit automatically once required checks and approvals pass."
   },
   {
     question: "How do I import an existing Git repository?",

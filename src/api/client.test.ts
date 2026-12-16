@@ -88,18 +88,18 @@ describe("createApiClient built from the service descriptors", () => {
     await api.createGroup({ account: "acme", name: "qa", description: "testers" });
     await api.handoffChangeset({ changesetId: "cs_1", username: "bob" });
     await api.allowPatchsetSecrets({ changesetId: "cs_1", patchsetId: "ps_1" });
-    await api.createPathIntent({ slice: { account: "acme", slice: "shop" }, pattern: "web/**", ttlSeconds: "7200" });
+    await api.enqueueLand({ changesetId: "cs_1", autoMerge: true, waitForChecks: true });
     await api.createDelegatedAgent({ username: "release-bot", slice: { account: "acme", slice: "shop" }, role: "writer" });
 
     expect(requestUrls(fetchMock)).toEqual([
       "https://api.test/gitslice.core.v1.AuthService/CreateGroup",
       "https://api.test/gitslice.core.v1.ChangesetService/HandoffChangeset",
       "https://api.test/gitslice.core.v1.CheckService/AllowPatchsetSecrets",
-      "https://api.test/gitslice.core.v1.ChangesetService/CreatePathIntent",
+      "https://api.test/gitslice.core.v1.ChangesetService/EnqueueLand",
       "https://api.test/gitslice.core.v1.AuthService/CreateDelegatedAgent"
     ]);
     expect(requestBody(fetchMock, 0)).toEqual({ account: "acme", name: "qa", description: "testers" });
-    expect(requestBody(fetchMock, 3)).toMatchObject({ pattern: "web/**", ttlSeconds: "7200" });
+    expect(requestBody(fetchMock, 3)).toMatchObject({ changesetId: "cs_1", autoMerge: true, waitForChecks: true });
   });
 
   it("sends an avatar image as bytes whatever the field is called", async () => {

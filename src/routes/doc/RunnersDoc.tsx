@@ -107,13 +107,14 @@ export function RunnersDoc() {
             sub-second check, deploy, and inbox approval push wakeups — eliminating polling loops
             and redundant edge connections.
           </BulletPoint>
-          <BulletPoint label="2. Full CI & automation runner mode (opt-in):">
+          <BulletPoint label="2. Full CI & automation runner mode (label-first within your account):">
             Omit <InlineCode>--events-only</InlineCode> on a machine with Docker or Podman to
-            optionally register the machine as a self-hosted CI executor alongside local event
-            multiplexing. Even in full mode, a runner never executes code for any slice until an
-            owner explicitly exposes or assigns it (<InlineCode>gs runner expose</InlineCode>,{" "}
-            <InlineCode>gs account set-runner</InlineCode>, or{" "}
-            <InlineCode>gs slice set-runner</InlineCode>).
+            register the machine as a self-hosted CI executor alongside local event multiplexing.
+            Runners registered under <InlineCode>--account &lt;account&gt;</InlineCode> with{" "}
+            <InlineCode>--label</InlineCode> match <InlineCode>runs_on</InlineCode> jobs across that
+            account&apos;s slices automatically without per-slice{" "}
+            <InlineCode>gs runner expose</InlineCode> (<InlineCode>expose</InlineCode> is only
+            needed to share a runner across account boundaries).
           </BulletPoint>
           <BulletPoint label="Strict authorization separation:">
             Event subscriptions are always authorized strictly against the connecting principal&apos;s
@@ -128,18 +129,18 @@ gs runner start --events-only
 # Or install it as a persistent user service (systemd / launchd):
 gs runner install --events-only --name my-events
 
-# Optional: register as a full CI & automation runner (handles checks + runs_on jobs + events)
-gs runner install --account <account> --name my-runner --concurrency 4`}</CommandBlock>
+# Label-first CI & automation runner (handles checks + runs_on jobs across <account>'s slices)
+gs runner install --account <account> --name my-runner --label ci --concurrency 4`}</CommandBlock>
       </DocSectionCard>
 
       <DocSectionCard id="how-runners-work" title="How CI & automation execution works">
         <ul className="space-y-2.5">
           <BulletPoint label="One unified process:">
-            A single <InlineCode>gs runner start --account &lt;account&gt;</InlineCode> process
-            executes both containerized CI checks (<InlineCode>image</InlineCode> /{" "}
+            A single <InlineCode>gs runner start --account &lt;account&gt; --label ci</InlineCode>{" "}
+            process executes both containerized CI checks (<InlineCode>image</InlineCode> /{" "}
             <InlineCode>build</InlineCode> / <InlineCode>services</InlineCode> in{" "}
             <DocLink hash="check-actions" section="automations">
-              .gitslice/automations.yaml
+              .gitslice/config.yaml
             </DocLink>
             ) and self-hosted <InlineCode>runs_on</InlineCode> automation jobs.
           </BulletPoint>
@@ -198,8 +199,8 @@ gs runner doctor
 #    Event-listener only (no Docker required, recommended default for coding agents):
 gs runner install --events-only --name my-events
 
-#    Or full CI + automation runner (executes containerized checks and runs_on jobs):
-gs runner install --account <account> --name my-runner --concurrency 4
+#    Or label-first CI + automation runner (matches runs_on: [ci] across <account>'s slices):
+gs runner install --account <account> --name my-runner --label ci --concurrency 4
 
 # Optional: pin Docker, Podman, or Apple container explicitly, keep persistent connection, or preview the unit file first
 gs runner install --name my-runner --container-runtime podman --detach-after 0 --print
@@ -207,7 +208,7 @@ gs runner install --name my-mac-runner --container-runtime container --print
 
 # Or test interactively in the foreground
 gs runner start --events-only
-gs runner start --account <account> --name my-runner
+gs runner start --account <account> --label ci --name my-runner
 
 # Inspect connected runners, throughput/latency stats, and remove a service when no longer needed
 gs runner status
@@ -223,28 +224,30 @@ gs runner uninstall my-runner`}</CommandBlock>
         </p>
       </DocSectionCard>
 
-      <DocSectionCard id="pools-and-exposure" title="Account pools, failover & exposure">
+      <DocSectionCard id="pools-and-exposure" title="Account pools, failover & cross-account exposure">
         <p>
-          Assign runners once at the account level so every slice under{" "}
-          <InlineCode>/&lt;account&gt;</InlineCode> inherits the pool automatically, or override a
-          specific slice with its own runner list. You can add multiple backup runners for automatic
-          failover:
+          Runners belonging to an account automatically match label-targeted jobs for any slice in
+          that account without per-slice <InlineCode>expose</InlineCode>. You can also pin an
+          account-wide default runner pool (inherited by every slice under{" "}
+          <InlineCode>/&lt;account&gt;</InlineCode>), override a specific slice, or add backup
+          runners for automatic failover. Use <InlineCode>gs runner expose</InlineCode> only when
+          sharing a runner across account boundaries:
         </p>
-        <CommandBlock label="Runner pool and exposure commands" lang="bash">{`# List runners registered for your account (or exposed to a specific slice)
+        <CommandBlock label="Runner pool and exposure commands" lang="bash">{`# List runners registered for your account (or eligible for a specific slice)
 gs runner status
-gs runner status --slice <account>/<slice>
+gs runner status --slice <account>:<slice>
 
-# Expose a runner you own to another slice before its admins can select it
-gs runner expose my-runner <account>/<slice>
-gs runner unexpose my-runner <account>/<slice>
+# Cross-account sharing only: expose your runner to another account's slice
+gs runner expose my-runner <other-account>:<slice>
+gs runner unexpose my-runner <other-account>:<slice>
 
-# Set an account-wide default runner pool (inherited by all slices)
+# Optional: set an account-wide default runner pool (inherited by all slices)
 gs account set-runner <account> <runner-id>
 gs account set-runner <account> <backup-runner-id> --add
 
 # Or configure a per-slice pool
-gs slice set-runner <account>/<slice> <runner-id>
-gs slice set-runner <account>/<slice> <backup-runner-id> --add
+gs slice set-runner <account>:<slice> <runner-id>
+gs slice set-runner <account>:<slice> <backup-runner-id> --add
 
 # Give a runner a friendly display name shown in the web UI and check runs
 gs runner rename <runner-id> "Mac Studio CI"`}</CommandBlock>
@@ -252,38 +255,43 @@ gs runner rename <runner-id> "Mac Studio CI"`}</CommandBlock>
           With backup runners configured, each run dispatches to the first online runner in the
           pool, and queued runs waiting on a disconnected runner move automatically to the next one.
           If every runner in the pool is offline, runs stay queued and both the Checks panel and{" "}
-          <InlineCode>gs submit</InlineCode> report that checks will begin once a runner reconnects.
+          <InlineCode>gs land --wait</InlineCode> report that checks will begin once a runner
+          reconnects.
         </p>
       </DocSectionCard>
 
       <DocSectionCard id="runs-on-targeting" title="Labels & targeted runs_on jobs">
         <p>
-          For deploy pipelines, GPU tests, or OS-specific builds, target specific runners in{" "}
-          <InlineCode>.gitslice/automations.yaml</InlineCode> using{" "}
-          <InlineCode>action.bash.runs_on</InlineCode>. Targets match account groups (
-          <InlineCode>@account/group</InlineCode>), runner/agent IDs (
-          <InlineCode>agent_...</InlineCode>), or server-trusted purpose labels:
+          Target specific runners in <InlineCode>.gitslice/config.yaml</InlineCode> using
+          label-first <InlineCode>runs_on</InlineCode> (for example{" "}
+          <InlineCode>runs_on: [prod-vm]</InlineCode>, <InlineCode>[ci]</InlineCode>, or{" "}
+          <InlineCode>[gpu]</InlineCode>). Any runner registered in your account carrying a matching
+          label executes the job directly with no per-slice <InlineCode>expose</InlineCode> needed:
         </p>
         <CommandBlock label="Runner label and runs_on commands" lang="bash">{`# Assign trusted purpose labels without restarting the runner
 gs runner label <runner-id> ci linux prod-vm
 gs runner label <runner-id> gpu --add
 gs runner label <runner-id> prod-vm --remove
 gs runner label <runner-id> --clear`}</CommandBlock>
-        <CommandBlock label="runs_on targeting example" lang="yaml" title=".gitslice/automations.yaml">{`version: 1
+        <CommandBlock label="runs_on targeting example" lang="yaml" title=".gitslice/config.yaml">{`version: 1
+checks:
+  unit:
+    runs_on: [ci]
+    run: go test ./...
 automations:
   deploy-prod:
     on: [push, manual]
     action:
       bash:
-        runs_on: ["@acme/prod-runners", "prod-vm"]
+        runs_on: [prod-vm]
         checkout: none
         run: |
           gs-auto artifact download api-server /opt/acme/api-server
           /opt/acme/bin/activate.sh "$GITSLICE_COMMIT"`}</CommandBlock>
         <p>
-          Start your runner with <InlineCode>--account &lt;account&gt;</InlineCode> to poll{" "}
-          <InlineCode>runs_on</InlineCode> jobs alongside containerized CI checks in the same
-          process. For disposable VMs or autoscaled containers (including macOS or Windows VMs
+          Start your runner with <InlineCode>--account &lt;account&gt; --label prod-vm</InlineCode>{" "}
+          to poll <InlineCode>runs_on</InlineCode> jobs alongside containerized CI checks in the
+          same process. For disposable VMs or autoscaled containers (including macOS or Windows VMs
           managed externally), pass <InlineCode>--once</InlineCode> so the runner executes a single
           check batch or <InlineCode>runs_on</InlineCode> job, waits for server acknowledgement,
           and exits cleanly. On Windows hosts without POSIX <InlineCode>sh</InlineCode>/
@@ -293,7 +301,7 @@ automations:
           <InlineCode>GITSLICE_HOST_SHELL</InlineCode>) and clean up child process trees with a
           Windows Job Object. For minimal deploy-only VMs without Docker or Podman, you can run the
           lightweight HTTP-only poller directly via{" "}
-          <InlineCode>gs runner poll --account &lt;account&gt;</InlineCode>.
+          <InlineCode>gs runner poll --account &lt;account&gt; --label prod-vm</InlineCode>.
         </p>
       </DocSectionCard>
 

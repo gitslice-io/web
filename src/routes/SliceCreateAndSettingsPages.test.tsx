@@ -127,11 +127,12 @@ describe("slice creation and settings route pages", () => {
 
     renderSliceRoute(<SliceSettingsPage />);
 
-    // Links directly to the account-root slice manifest and folder policy files.
-    expect(await screen.findByText("/nic/.gitslice/slices/billing.yaml")).toBeInTheDocument();
-    expect(screen.getByText("/nic/.gitslice/merge.yaml")).toBeInTheDocument();
-    expect(screen.getByText("/nic/.gitslice/automations.yaml")).toBeInTheDocument();
-    expect(screen.getByText("/nic/.gitslice/owners.yaml")).toBeInTheDocument();
+    // Links directly to the unified folder config, account-root slice manifest, and legacy fallback files.
+    expect(await screen.findByText("/nic/.gitslice/config.yaml")).toBeInTheDocument();
+    expect(screen.getByText("/nic/.gitslice/slices/billing.yaml")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "automations.yaml" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "owners.yaml" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "merge.yaml" })).toBeInTheDocument();
 
     // Displays read-only Git mirror status and Push now without rendering a config form.
     expect(await screen.findByText(/https:\/\/github\.com\/nic\/billing\.git/)).toBeInTheDocument();

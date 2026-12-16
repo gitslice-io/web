@@ -144,7 +144,8 @@ export type Changeset = NormalizedMessage<ChangesetProto.Changeset>;
 export type ChangesetStack = NormalizedMessage<ChangesetProto.ChangesetStack>;
 export type ChangesetStackEntry = NormalizedMessage<ChangesetProto.ChangesetStackEntry>;
 export type SubmitStackEntryResult = NormalizedMessage<ChangesetProto.SubmitStackEntryResult>;
-export type PathIntent = NormalizedMessage<ChangesetProto.PathIntent>;
+export type LandQueueEntry = NormalizedMessage<ChangesetProto.LandQueueEntry>;
+export type EnqueueLandRequest = NormalizedRequest<ChangesetProto.EnqueueLandRequest>;
 export type CreateChangesetRequest = NormalizedRequest<ChangesetProto.CreateChangesetRequest>;
 export type GetChangesetRequest = NormalizedRequest<ChangesetProto.GetChangesetRequest>;
 export type ListChangesetsRequest = NormalizedRequest<ChangesetProto.ListChangesetsRequest>;
@@ -266,5 +267,4 @@ export type GetFileCodeIntelResponse = NormalizedMessage<CodeIntelProto.GetFileC
 export type CodeIntelLocation = NormalizedMessage<CodeIntelProto.CodeIntelLocation>;
 export type ResolveSymbolRequest = NormalizedRequest<CodeIntelProto.ResolveSymbolRequest>;
 export type ResolveSymbolResponse = NormalizedMessage<CodeIntelProto.ResolveSymbolResponse>;
-
 

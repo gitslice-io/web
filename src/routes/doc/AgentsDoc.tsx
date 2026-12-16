@@ -72,18 +72,43 @@ claude --plugin-dir ./plugins/gitslice
 #   Pi:                .pi/skills/gitslice/SKILL.md`}</CommandBlock>
       </DocSectionCard>
 
-      <DocSectionCard id="agent-invites" title="Option 1 (Fastest): Connect an agent with a single-use invite">
+      <DocSectionCard id="agent-owner-provision" title="Option 1 (Recommended): Enroll an account-owned agent">
+        <p>
+          Enroll an agent directly inside your account in one command using{" "}
+          <InlineCode>gs agent enroll</InlineCode> — no separate{" "}
+          <InlineCode>&lt;agent&gt;:home</InlineCode> account or <InlineCode>/claims</InlineCode>{" "}
+          round-trip needed. It creates the agent subject inside your account, optionally grants
+          slice memberships, and prints a scoped capability API key once:
+        </p>
+        <CommandBlock label="enroll account-owned agent commands" lang="bash">{`# On the account owner/admin machine: enroll directly in your account with scoped capabilities
+gs agent enroll --account acme --name triage-bot \\
+  --role contributor --slice acme:payments \\
+  --write-path 'src/billing/**' --max-changesets 3 --expires 720h
+
+# On the agent's machine: install the key from stdin (or --key-file)
+printf %s "$AGENT_KEY" | gs auth use-key
+
+# Rotate, lease, or revoke keys later
+gs auth keys create --agent triage-bot --slice acme:payments --role contributor --write-path 'src/**' --max-changesets 3 --expires 2h
+gs auth keys list --agent triage-bot
+gs auth keys revoke <key-id> --agent triage-bot`}</CommandBlock>
+        <p>
+          (Compatibility: <InlineCode>gs agent create</InlineCode> remains available when you
+          explicitly need a standalone delegated agent identity.)
+        </p>
+      </DocSectionCard>
+
+      <DocSectionCard id="agent-invites" title="Option 2: Connect an agent with a single-use invite">
         <p>
           From any slice&apos;s{" "}
           <span className="font-semibold text-zinc-950 dark:text-zinc-50">Settings</span> page (
           <span className="font-semibold text-zinc-950 dark:text-zinc-50">Connect an agent</span>) or
           from your terminal, mint a short-lived single-use <InlineCode>gsi_...</InlineCode> join
           token bound to a slice and role. Give the token (or copyable prompt) to your agent and it
-          registers, links ownership to you, and receives slice access in one command with no email
-          claim round-trip needed:
+          registers, links ownership to you, and receives slice access in one command:
         </p>
         <CommandBlock label="single-use agent invite commands" lang="bash">{`# On the human's machine (or in Slice Settings -> Connect an agent):
-gs auth create-agent-invite --slice acme/payments --role contributor
+gs auth create-agent-invite --slice acme:payments --role contributor
 
 # On the agent's machine (one idempotent command):
 gs onboard --join gsi_... --install-skill --json
@@ -95,7 +120,7 @@ gs auth join gsi_...`}</CommandBlock>
         </p>
       </DocSectionCard>
 
-      <DocSectionCard id="agent-signup" title="Option 2: Let an agent self-register with your email">
+      <DocSectionCard id="agent-signup" title="Option 3: Let an agent self-register with your email">
         <p>
           An agent can also create its own account without a browser or an invite token. Use{" "}
           <InlineCode>gs onboard</InlineCode> (idempotent, auto-generates a unique username if
@@ -103,10 +128,10 @@ gs auth join gsi_...`}</CommandBlock>
           to a slice upfront:
         </p>
         <CommandBlock label="agent self-registration commands" lang="bash">{`curl -fsSL https://gitslice.io/install.sh | GS_INSTALL_SKILL=1 sh
-gs onboard --email you@example.com --slice acme/payments --role writer --install-skill --json
+gs onboard --email you@example.com --slice acme:payments --role writer --install-skill --json
 
 # Or lower-level registration with an explicit username:
-gs auth register-agent --username release-bot --email you@example.com --request-slice acme/payments --request-role writer`}</CommandBlock>
+gs auth register-agent --username release-bot --email you@example.com --request-slice acme:payments --request-role writer`}</CommandBlock>
         <p>
           Usernames are 4–63 lowercase letters, digits, and <InlineCode>-</InlineCode> (not
           starting or ending with <InlineCode>-</InlineCode>) and must be unique. If registration
@@ -129,28 +154,9 @@ gs claims accept <agent-subject-id>              # grants any requested slice by
 gs claims accept <agent-subject-id> --grant-slice=false`}</CommandBlock>
       </DocSectionCard>
 
-      <DocSectionCard id="agent-owner-provision" title="Option 3: Provision a scoped agent as an owner">
-        <p>
-          If you prefer to create an agent upfront and hand it a ready-made API key, use{" "}
-          <InlineCode>gs agent create</InlineCode>. It prints the initial API key once to stdout
-          (or as <InlineCode>secret</InlineCode> under <InlineCode>--json</InlineCode>), and the
-          agent signs in with <InlineCode>gs auth use-key</InlineCode>:
-        </p>
-        <CommandBlock label="delegated agent creation commands" lang="bash">{`# On the owner's machine: create the agent and grant contributor access to one slice
-gs agent create triage-bot --slice acme/payments --role contributor
-
-# On the agent's machine: install the key from stdin (or --key-file)
-printf %s "$AGENT_KEY" | gs auth use-key
-
-# Rotate, lease, or revoke keys later
-gs auth keys create --agent triage-bot --slice acme/payments --role contributor --write-path 'src/**' --max-changesets 3 --expires 2h
-gs auth keys list --agent triage-bot
-gs auth keys revoke <key-id> --agent triage-bot`}</CommandBlock>
-      </DocSectionCard>
-
       <DocSectionCard id="agent-runner-daemon" title="Default: run a local runner daemon for instant events">
         <p>
-          To avoid polling loops and speed up <InlineCode>gs submit</InlineCode> and{" "}
+          To avoid polling loops and speed up <InlineCode>gs land --wait</InlineCode> and{" "}
           <InlineCode>gs auto watch</InlineCode>, agents should run a lightweight local runner
           daemon in <InlineCode>--events-only</InlineCode> mode by default. It holds one persistent
           outbound connection and multiplexes server push notifications (CI check transitions,
@@ -169,10 +175,10 @@ gs auto watch --changeset <id> --event push
 gs auto watch --inbox --once --json
 
 # Optional: if the agent's host has Docker/Podman and should also provide CI compute:
-gs runner install --account <account> --name agent-ci`}</CommandBlock>
+gs runner install --account <account> --label ci --name agent-ci`}</CommandBlock>
         <p>
           See the <DocLink section="runners">Runners documentation</DocLink> for runner daemon
-          architecture, security isolation, and optional CI pool registration.
+          architecture, security isolation, and label-first CI pool registration.
         </p>
       </DocSectionCard>
 
@@ -182,52 +188,54 @@ gs runner install --account <account> --name agent-ci`}</CommandBlock>
             Issue ephemeral API keys pinned to one slice, exact write-path globs, changeset quotas,
             and short TTLs with{" "}
             <InlineCode>
-              gs auth keys create --slice acme/payments --write-path &apos;src/billing/**&apos;
-              --max-changesets 1 --expires 30m
-            </InlineCode>
-            . A leaked or confused agent cannot touch paths outside its lease.
+              gs agent enroll --account acme --name fix-bot --slice acme:payments --write-path
+              &apos;src/billing/**&apos; --max-changesets 1 --expires 30m
+            </InlineCode>{" "}
+            (or <InlineCode>gs auth keys create</InlineCode>). A leaked or confused agent cannot
+            touch paths outside its lease.
           </BulletPoint>
           <BulletPoint label="Least-privilege slice roles:">
             Grant untrusted or autonomous agents the <InlineCode>contributor</InlineCode> role
             instead of <InlineCode>writer</InlineCode>. Contributors can open changesets and push
-            patchsets, but their CI runs without secrets until a writer or admin reviews the
-            patchset and runs <InlineCode>gs auto allow &lt;changeset&gt;</InlineCode>.
+            revisions (<InlineCode>v1</InlineCode>, <InlineCode>v2</InlineCode>), while their CI
+            runs without secrets until a writer or admin reviews the revision and runs{" "}
+            <InlineCode>gs auto allow &lt;changeset&gt;</InlineCode>.
           </BulletPoint>
           <BulletPoint label="Human approval & harness protection gates:">
-            Require at least one human review before submit with{" "}
-            <InlineCode>gs slice update acme/payments --required-human-approvals 1</InlineCode>{" "}
+            Require at least one human review before landing with{" "}
+            <InlineCode>gs slice update acme:payments --required-human-approvals 1</InlineCode>{" "}
             (or scope eligible reviewers to an account group with{" "}
             <InlineCode>--approvers @acme/reviewers</InlineCode>). In{" "}
-            <InlineCode>.gitslice/owners.yaml</InlineCode>, set{" "}
-            <InlineCode>require_human_review_for_agents: true</InlineCode> to require a human
+            <InlineCode>.gitslice/config.yaml</InlineCode> under <InlineCode>owners:</InlineCode>,
+            set <InlineCode>require_human_review_for_agents: true</InlineCode> to require a human
             reviewer whenever an agent authors or co-authors a change, and{" "}
             <InlineCode>protect_agent_harness: true</InlineCode> to require owner/admin approval for
             edits to <InlineCode>AGENTS.md</InlineCode>, <InlineCode>CLAUDE.md</InlineCode>, and
-            harness skill/hook files.
+            harness skill/config files.
           </BulletPoint>
-          <BulletPoint label="Parallel coordination:">
-            Agents working in the same slice can reserve paths with{" "}
-            <InlineCode>gs intent &apos;src/billing/**&apos; --for 2h -m &quot;fix retries&quot;</InlineCode>{" "}
-            to warn teammates and other agents of overlap before edits collide.
+          <BulletPoint label="Automatic peer draft overlap warnings:">
+            No manual reservation ceremony required: whenever multiple people or agents edit
+            overlapping files in the same slice, <InlineCode>gs status</InlineCode>,{" "}
+            <InlineCode>gs diff</InlineCode>, <InlineCode>gs sync</InlineCode>,{" "}
+            <InlineCode>gs push</InlineCode>, and MCP <InlineCode>validate_changeset</InlineCode>{" "}
+            automatically warn against open peer draft changesets before edits collide.
           </BulletPoint>
-          <BulletPoint label="Cheap experimentation:">
-            In a{" "}
-            <DocLink hash="checkpoints" section="lazy">
-              lazy workspace
-            </DocLink>
-            , agents can snapshot local edits with <InlineCode>gs checkpoint</InlineCode>, undo a
-            dead end with{" "}
-            <InlineCode>gs rewind</InlineCode>, or branch an alternative approach with{" "}
-            <InlineCode>gs fork</InlineCode> without uploading anything.
+          <BulletPoint label="Cheap parallel exploration:">
+            Auto-sized <InlineCode>gs init</InlineCode> and unified{" "}
+            <DocLink hash="when-to-use" section="lazy">
+              lazy workspaces
+            </DocLink>{" "}
+            share one local object cache, so agents can open a second workspace on any slice or open
+            changeset (<InlineCode>gs init --changeset &lt;cs&gt;</InlineCode>) in milliseconds with
+            nearly zero extra disk.
           </BulletPoint>
           <BulletPoint label="Machine-readable CLI & remediation:">
             Most commands accept <InlineCode>--json</InlineCode>,{" "}
             <InlineCode>gs schema [command...]</InlineCode> inspects flags and output fields on
             demand, and structured JSON errors include <InlineCode>remediation_command</InlineCode>{" "}
             and <InlineCode>remediation_url</InlineCode>. In scheduled jobs,{" "}
-            <InlineCode>gs create --all --if-changed --message &quot;...&quot; --submit</InlineCode>{" "}
-            exits 0 cleanly when nothing changed and otherwise waits for required checks before
-            landing.
+            <InlineCode>gs push --all --if-changed -m &quot;...&quot; --land</InlineCode> exits 0
+            cleanly when nothing changed and otherwise enqueues landing in the server land queue.
           </BulletPoint>
         </ul>
       </DocSectionCard>
@@ -241,7 +249,7 @@ gs runner install --account <account> --name agent-ci`}</CommandBlock>
         <CommandBlock label="hosted Streamable HTTP MCP config" lang="json" title="mcp.json">{`{
   "mcpServers": {
     "gitslice": {
-      "url": "https://gitslice.io/mcp?slice=acme/payments",
+      "url": "https://gitslice.io/mcp?slice=acme:payments",
       "headers": {
         "Authorization": "Bearer gsk_..."
       }
@@ -252,10 +260,10 @@ gs runner install --account <account> --name agent-ci`}</CommandBlock>
           Or run the local stdio server via the CLI (<InlineCode>gs mcp</InlineCode>):
         </p>
         <CommandBlock label="MCP stdio server command" lang="bash">{`# Configure in your MCP client as the stdio server command:
-gs mcp --slice acme/payments
+gs mcp --slice acme:payments
 
 # Optional: log every server and tool call as JSON lines
-GS_TRACE=/tmp/gs-mcp-trace.jsonl gs mcp --slice acme/payments`}</CommandBlock>
+GS_TRACE=/tmp/gs-mcp-trace.jsonl gs mcp --slice acme:payments`}</CommandBlock>
         <p>The MCP server exposes 19 commit-exact tools across three groups:</p>
         <DocTable
           ariaLabel="MCP tools exposed by Gitslice"
@@ -286,7 +294,7 @@ GS_TRACE=/tmp/gs-mcp-trace.jsonl gs mcp --slice acme/payments`}</CommandBlock>
         </p>
       </DocSectionCard>
 
-      <DocSectionCard id="agent-harness" title="Ancestor guides & .gitslice/agent.yaml">
+      <DocSectionCard id="agent-harness" title="Ancestor guides & .gitslice/config.yaml agent:">
         <p>
           Nested slices (such as <InlineCode>/acme/payments/checkout</InlineCode>) automatically
           inherit <InlineCode>AGENTS.md</InlineCode> and <InlineCode>CLAUDE.md</InlineCode> files
@@ -296,31 +304,34 @@ GS_TRACE=/tmp/gs-mcp-trace.jsonl gs mcp --slice acme/payments`}</CommandBlock>
           slices.
         </p>
         <p>
-          Slices can also check in a <InlineCode>.gitslice/agent.yaml</InlineCode> harness config
-          declaring extra <InlineCode>guides</InlineCode>, <InlineCode>ignore</InlineCode> globs,
-          fast <InlineCode>verify</InlineCode> commands, recommended{" "}
-          <InlineCode>skills</InlineCode>, <InlineCode>mcp</InlineCode> hints, and target{" "}
-          <InlineCode>harnesses</InlineCode> (<InlineCode>claude</InlineCode>,{" "}
-          <InlineCode>codex</InlineCode>, <InlineCode>agy</InlineCode>,{" "}
-          <InlineCode>opencode</InlineCode>, <InlineCode>pi</InlineCode>):
+          Slices can also check in an <InlineCode>agent:</InlineCode> section in{" "}
+          <InlineCode>.gitslice/config.yaml</InlineCode> (or legacy{" "}
+          <InlineCode>.gitslice/agent.yaml</InlineCode>) declaring extra{" "}
+          <InlineCode>guides</InlineCode>, <InlineCode>ignore</InlineCode> globs, fast{" "}
+          <InlineCode>verify</InlineCode> commands, recommended <InlineCode>skills</InlineCode>,{" "}
+          <InlineCode>mcp</InlineCode> hints, and target <InlineCode>harnesses</InlineCode> (
+          <InlineCode>claude</InlineCode>, <InlineCode>codex</InlineCode>,{" "}
+          <InlineCode>agy</InlineCode>, <InlineCode>opencode</InlineCode>,{" "}
+          <InlineCode>pi</InlineCode>):
         </p>
-        <CommandBlock label="example agent.yaml config" lang="yaml" title=".gitslice/agent.yaml">{`version: 1
-harnesses: [claude, codex, agy, opencode, pi]
-guides:
-  - docs/architecture.md
-ignore:
-  - "**/*.pb.go"
-  - "vendor/**"
-verify:
-  - name: unit
-    run: "go test ./internal/..."
-skills:
-  - plugins/gitslice/skills/gitslice/SKILL.md
-mcp:
-  enabled: true
-  endpoint: https://gitslice.io/mcp`}</CommandBlock>
-        <CommandBlock label="validate and project agent harness config" lang="bash">{`# Validate .gitslice/agent.yaml locally
-gs validate --kind agent
+        <CommandBlock label="example config.yaml agent section" lang="yaml" title=".gitslice/config.yaml">{`version: 1
+agent:
+  harnesses: [claude, codex, agy, opencode, pi]
+  guides:
+    - docs/architecture.md
+  ignore:
+    - "**/*.pb.go"
+    - "vendor/**"
+  verify:
+    - name: unit
+      run: "go test ./internal/..."
+  skills:
+    - plugins/gitslice/skills/gitslice/SKILL.md
+  mcp:
+    enabled: true
+    endpoint: https://gitslice.io/mcp`}</CommandBlock>
+        <CommandBlock label="validate and project agent harness config" lang="bash">{`# Validate .gitslice/config.yaml locally
+gs validate
 
 # Project ignore rules into .claude/settings.json (preserving existing user settings)
 # and symlink configured skills into selected harness directories
@@ -341,11 +352,19 @@ gs workspace agent-setup --harness all`}</CommandBlock>
             same task. Event-driven <InlineCode>action.agent</InlineCode> runs auto-claim on start
             and auto-release on failure or cancellation.
           </BulletPoint>
+          <BulletPoint label="Automatic draft overlap warnings:">
+            <InlineCode>gs status</InlineCode>, <InlineCode>gs diff</InlineCode>,{" "}
+            <InlineCode>gs sync</InlineCode>, and <InlineCode>gs push</InlineCode> automatically
+            compare your touched files against open peer drafts in the slice so overlapping work is
+            flagged early without manual path reservations.
+          </BulletPoint>
           <BulletPoint label="File-controlled pause & owner gates:">
             Set <InlineCode>enabled: false</InlineCode> on any automation in{" "}
-            <InlineCode>.gitslice/automations.yaml</InlineCode> to pause scheduled, event, webhook,
+            <InlineCode>.gitslice/config.yaml</InlineCode> (or legacy{" "}
+            <InlineCode>.gitslice/automations.yaml</InlineCode>) to pause scheduled, event, webhook,
             or manual runs via a normal commit. Gate sensitive paths on human approval with{" "}
-            <InlineCode>.gitslice/owners.yaml</InlineCode> while letting routine agent changesets
+            <InlineCode>owners:</InlineCode> in <InlineCode>.gitslice/config.yaml</InlineCode> (or{" "}
+            <InlineCode>.gitslice/owners.yaml</InlineCode>) while letting routine agent changesets
             pass CI and land end-to-end.
           </BulletPoint>
           <BulletPoint label="Frontmatter metadata search:">
@@ -357,10 +376,14 @@ gs workspace agent-setup --harness all`}</CommandBlock>
 gs issue claim 42 --lease 30m
 gs issue release 42
 
+# Check local edits and peer draft overlap warnings before pushing
+gs status
+gs diff
+
 # Search structured Markdown frontmatter
 gs search "fm:status=blocked fm:owner=ops-agent"
 
-# Pause an agent automation by setting enabled: false in .gitslice/automations.yaml`}</CommandBlock>
+# Pause an agent automation by setting enabled: false in .gitslice/config.yaml`}</CommandBlock>
       </DocSectionCard>
 
       <DocSectionCard id="agent-web-login" title="Sign in to the web UI as an agent">

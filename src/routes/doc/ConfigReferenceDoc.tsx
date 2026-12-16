@@ -108,6 +108,7 @@ function ConfigObjectBlock({
 }
 
 const GUIDE_HASH_BY_SLUG: Partial<Record<string, string>> = {
+  config: "slice-config",
   agent: "agent-harness",
   automations: "automations-yaml",
   cache: "warm-build-caches",
@@ -161,17 +162,21 @@ export function ConfigReferenceDoc() {
   return (
     <div>
       <PageHeader
-        description="Complete YAML syntax reference for every repository configuration file under .gitslice/, generated directly from proto/config/v1/*.proto."
+        description="Complete YAML syntax reference for .gitslice/config.yaml and every supported .gitslice/ configuration file, generated directly from proto/config/v1/*.proto."
         section="config"
         title="Config Reference"
       />
 
       <DocSectionCard id="overview" title="Overview & shared rules">
         <p>
-          Repository policies, CI checks, automations, warm build-cache mounts, local hooks, merge
-          rules, and agent harness settings live in versioned YAML files inside a folder&apos;s{" "}
-          <InlineCode>.gitslice/</InlineCode> directory. All schemas below are generated from the
-          canonical protobuf definitions in <InlineCode>proto/config/v1/*.proto</InlineCode>.
+          Start with a single <InlineCode>.gitslice/config.yaml</InlineCode> per folder for CI
+          checks, automations, code owners, merge rules, warm build-cache mounts, local hooks, file
+          schemas, and agent harness settings. Large automation suites can also split individual
+          definitions into <InlineCode>.gitslice/automations/*.yaml</InlineCode>, and legacy
+          per-file <InlineCode>.gitslice/*.yaml</InlineCode> files remain supported as transitional
+          fallbacks (with <InlineCode>config.yaml</InlineCode> taking precedence per section). All
+          schemas below are generated from the canonical protobuf definitions in{" "}
+          <InlineCode>proto/config/v1/*.proto</InlineCode>.
         </p>
 
         <DocTable
@@ -188,15 +193,17 @@ export function ConfigReferenceDoc() {
 
         <ul className="list-disc space-y-2 pl-5">
           <BulletPoint label="Folder-scoped spine resolution:">
-            Config files may live in any folder. Policy lookups walk upward nearest-first and stop
-            at <InlineCode>/&lt;account&gt;/.gitslice/</InlineCode> — rules never cross account
+            <InlineCode>.gitslice/config.yaml</InlineCode> may live in any folder. Policy lookups
+            walk upward nearest-first and stop at{" "}
+            <InlineCode>/&lt;account&gt;/.gitslice/</InlineCode> — rules never cross account
             boundaries.
           </BulletPoint>
           <BulletPoint label="Landed-base trust model:">
-            Server-enforced policies (<InlineCode>automations.yaml</InlineCode>,{" "}
-            <InlineCode>merge.yaml</InlineCode>, <InlineCode>owners.yaml</InlineCode>) and local{" "}
-            <InlineCode>hooks.yaml</InlineCode> are read from landed <InlineCode>main</InlineCode>,
-            never from an unsubmitted changeset.
+            Server-enforced sections (<InlineCode>checks</InlineCode>,{" "}
+            <InlineCode>automations</InlineCode>, <InlineCode>merge</InlineCode>,{" "}
+            <InlineCode>owners</InlineCode>, <InlineCode>schemas</InlineCode>) and local{" "}
+            <InlineCode>hooks</InlineCode> are read from landed <InlineCode>main</InlineCode>, never
+            from an unsubmitted changeset.
           </BulletPoint>
           <BulletPoint label="Strict schema validation:">
             Every file requires <InlineCode>version: 1</InlineCode>, rejects unknown YAML keys, and
@@ -206,7 +213,7 @@ export function ConfigReferenceDoc() {
           <BulletPoint label="Duration syntax:">
             Fields typed <InlineCode>duration</InlineCode> accept Go duration strings such as{" "}
             <InlineCode>30s</InlineCode>, <InlineCode>15m</InlineCode>, or{" "}
-            <InlineCode>1h30m</InlineCode> (and <InlineCode>cache.yaml</InlineCode>{" "}
+            <InlineCode>1h30m</InlineCode> (and <InlineCode>cache</InlineCode>{" "}
             <InlineCode>retention</InlineCode> also supports day and week suffixes such as{" "}
             <InlineCode>7d</InlineCode>, <InlineCode>14d</InlineCode>, or{" "}
             <InlineCode>2w</InlineCode>, up to <InlineCode>365d</InlineCode>).
@@ -216,8 +223,8 @@ export function ConfigReferenceDoc() {
 
       <DocSectionCard id="validate" title="Validate locally & in CI">
         <p>
-          Validate every <InlineCode>.gitslice/*.yaml</InlineCode> file before creating or
-          submitting a changeset:
+          Validate <InlineCode>.gitslice/config.yaml</InlineCode> (and any split or legacy{" "}
+          <InlineCode>.gitslice/*.yaml</InlineCode> files) before pushing or landing a changeset:
         </p>
         <CommandBlock label="validate config commands" lang="bash">{`# Validate all .gitslice/*.yaml files in the workspace (alias: gs lint)
 gs validate
@@ -226,8 +233,8 @@ gs validate
 gs validate --local
 
 # Validate a specific config file
-gs validate .gitslice/automations.yaml
-gs validate .gitslice/cache.yaml`}</CommandBlock>
+gs validate .gitslice/config.yaml
+gs validate .gitslice/automations/deploy.yaml`}</CommandBlock>
         <p>
           When updating any schema in <InlineCode>proto/config/v1/*.proto</InlineCode>, regenerate
           Go stubs and this reference page together with <InlineCode>make proto</InlineCode> (or{" "}

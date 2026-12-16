@@ -155,35 +155,27 @@ export function LandingHeroTerminal() {
               <p>
                 <span className="text-sky-400">$</span>{" "}
                 <span className="text-zinc-100">
-                  gs init --lazy orbit/monorepo /sandbox/work
+                  gs init --lazy orbit:monorepo /sandbox/work
                 </span>
               </p>
               <p className="text-zinc-400">
-                mounted 100 GiB monorepo in 203 ms (3 MiB disk; streams only opened files)
+                mounted 100 GiB monorepo in 203 ms (3 MiB disk; streams trees &amp; files on demand)
               </p>
 
               <p className="mt-4">
                 <span className="text-sky-400">$</span>{" "}
                 <span className="text-zinc-100">
-                  gs checkpoint -m &quot;tests green, before refactor&quot;
+                  gs push -m &quot;checkout: retry transient gateway errors&quot;
                 </span>
               </p>
-              <p className="text-zinc-400">saved local checkpoint #3 (nothing uploaded)</p>
+              <p className="text-zinc-400">pushed cs_7a4e1c v1 (2 files; 3 checks queued)</p>
 
               <p className="mt-4">
                 <span className="text-sky-400">$</span>{" "}
-                <span className="text-zinc-100">gs fork 3 /sandbox/work-alt</span>
-              </p>
-              <p className="text-zinc-400">
-                mounted checkpoint #3 at /sandbox/work-alt on base sha256:9f2c…
-              </p>
-
-              <p className="mt-4">
-                <span className="text-sky-400">$</span>{" "}
-                <span className="text-zinc-100">gs rewind 3</span>
+                <span className="text-zinc-100">gs land --wait</span>
               </p>
               <p className="text-emerald-400">
-                ✓ restored local edits to checkpoint #3 (previous state saved as #4)
+                ✓ queued #1 → 3/3 checks green → landed on refs/global/main
               </p>
             </div>
           </div>

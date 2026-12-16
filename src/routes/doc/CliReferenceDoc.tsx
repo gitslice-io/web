@@ -14,7 +14,7 @@ export function CliReferenceDoc() {
   return (
     <div>
       <PageHeader
-        description="Install options, global flags, and a complete command lookup for daily gs work. CLI commands accept account/slice and account:slice interchangeably."
+        description="Install options, global flags, and a complete command lookup for daily gs work. Slices use canonical account:slice handles (and accept account/slice interchangeably)."
         section="cli"
         title="CLI Reference"
       />

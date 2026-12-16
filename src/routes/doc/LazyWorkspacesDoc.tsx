@@ -13,19 +13,19 @@ import {
 
 const workspaceModeRows: Array<[string, string, string]> = [
   [
-    "gs init (CoW checkout)",
-    "Full local files cloned via copy-on-write from one shared cache (APFS clonefile / Linux XFS & Btrfs FICLONE); no mount daemon needed.",
+    "gs init (auto-sized)",
+    "Picks a copy-on-write shared-cache checkout for small/medium slices or a unified --lazy mount for large slices automatically. Single-path slices project files flat at the workspace root (pass --preserve-root for legacy <account>/<dir>/ nesting).",
+    "Everyday development — one command that adapts to slice size automatically."
+  ],
+  [
+    "gs init --eager (CoW checkout)",
+    "Forces full local files cloned via copy-on-write from one shared cache (APFS clonefile / Linux XFS & Btrfs FICLONE); no mount daemon needed.",
     "Full builds, reading most of the slice, Windows, or containers without mount support."
   ],
   [
     "gs init --lazy",
-    "Mounts the slice immediately; fetches the directory listing up front and file contents on first read (kext-less local NFSv3 on macOS, FUSE 3 on Linux).",
-    "Touching a small part of a large repo, parallel coding agents, code review, or quick edits."
-  ],
-  [
-    "gs init --lazy --lazy-tree",
-    "Same as --lazy, plus loads subdirectories on demand via ListDirectory instead of downloading the full tree listing up front.",
-    "Very large monorepos (100k+ files) or ephemeral sandboxes where startup latency matters most."
+    "Forces an on-demand lazy mount (kext-less local NFSv3 on macOS, FUSE 3 on Linux). Loads directory trees and file contents on first access with zero upfront full-tree download.",
+    "Large monorepos (100k+ files), parallel coding agents, code review, or ephemeral sandboxes."
   ],
   [
     "Zero checkout (CLI / MCP)",
@@ -38,17 +38,19 @@ export function LazyWorkspacesDoc() {
   return (
     <div>
       <PageHeader
-        description="Choose between copy-on-write checkouts and on-demand lazy mounts. With --lazy, file contents arrive on first read, local edits stay on your machine until you create a changeset, and checkpoints let you rewind or fork approaches cheaply."
+        description="Auto-sized gs init picks between copy-on-write checkouts (--eager) and unified on-demand lazy mounts (--lazy). With --lazy, directory trees and file contents arrive on first access and local edits stay on your machine until you run gs push."
         section="lazy"
         title="Lazy Workspaces"
       />
 
       <DocSectionCard id="when-to-use" title="When to use one">
         <p>
-          Standard <InlineCode>gs init</InlineCode> already shares one local object cache across
-          workspaces using filesystem copy-on-write (cutting disk usage by ~98% with zero FUSE). Use{" "}
-          <InlineCode>gs init --lazy</InlineCode> when you do not even want to materialize untouched
-          files up front:
+          <InlineCode>gs init</InlineCode> inspects slice size automatically: small and medium
+          slices open as flat copy-on-write checkouts sharing one local object cache (cutting disk
+          usage by ~98% with zero FUSE), while large slices open as unified{" "}
+          <InlineCode>--lazy</InlineCode> mounts without materializing untouched files up front.
+          Override the automatic choice anytime with <InlineCode>--eager</InlineCode> or{" "}
+          <InlineCode>--lazy</InlineCode>:
         </p>
         <DocTable
           ariaLabel="Workspace modes comparison"
@@ -57,7 +59,7 @@ export function LazyWorkspacesDoc() {
           rows={workspaceModeRows}
         />
         <p>
-          On the 97,390-file Linux kernel tree (<InlineCode>sandbox/linux</InlineCode>), 100
+          On the 97,390-file Linux kernel tree (<InlineCode>sandbox:linux</InlineCode>), 100
           workspaces take 5.68 GiB with CoW or 6.84 GiB with <InlineCode>--lazy</InlineCode> (versus
           238.93 GiB with <InlineCode>git worktree</InlineCode>), and cold{" "}
           <InlineCode>--lazy</InlineCode> mounts on a 100 GiB tree open in ~203 ms. For deeper
@@ -89,24 +91,26 @@ export function LazyWorkspacesDoc() {
             params={{ account: "sandbox", slice: "linux" }}
             to="/slices/$account/$slice"
           >
-            sandbox/linux
+            sandbox:linux
           </Link>{" "}
-          snapshot with <InlineCode>gs init --lazy sandbox/linux ~/linux-demo</InlineCode> and open
+          snapshot with <InlineCode>gs init --lazy sandbox:linux ~/linux-demo</InlineCode> and open
           a draft changeset immediately.
         </p>
         <p>
           Works out of the box on macOS (kext-less local NFSv3 loopback — no macFUSE install or
-          reboot required) and on Linux with FUSE 3 (see Requirements below). Inside the mount,
-          files sit at their full account-rooted path (for example,{" "}
-          <InlineCode>acme/payments/charge.go</InlineCode>). Pass{" "}
-          <InlineCode>--read-only</InlineCode> for inspection or review mounts, or{" "}
-          <InlineCode>--lazy-tree</InlineCode> to load subdirectories on demand too.
+          reboot required) and on Linux with FUSE 3 (see Requirements below). Single-path slices
+          project files flat at the workspace root (for example,{" "}
+          <InlineCode>charge.go</InlineCode> instead of{" "}
+          <InlineCode>acme/payments/charge.go</InlineCode>; pass{" "}
+          <InlineCode>--preserve-root</InlineCode> if you need the legacy account-rooted layout,
+          which multi-path slices still use automatically). Pass{" "}
+          <InlineCode>--read-only</InlineCode> for inspection or review mounts.
         </p>
-        <CommandBlock label="lazy workspace quickstart commands" lang="bash">{`gs init --lazy acme/payments ~/work/payments   # mounts; fetches the listing only
+        <CommandBlock label="lazy workspace quickstart commands" lang="bash">{`gs init --lazy acme:payments ~/work/payments    # mounts; loads trees & files on demand
 cd ~/work/payments
-$EDITOR acme/payments/charge.go                 # fetched on first open
-gs status                                       # shows local edits, like any workspace
-gs create --all --message "payments: retry declined charges" --submit`}</CommandBlock>
+$EDITOR charge.go                               # fetched on first open (flat single-path root)
+gs status                                       # shows local edits and peer draft overlaps
+gs push -m "payments: retry declined charges" --land`}</CommandBlock>
         <p>
           A lazy mount persists as a normal workspace: <InlineCode>gs unmount &lt;dir&gt;</InlineCode>{" "}
           stops serving it while keeping local edits, and{" "}
@@ -122,11 +126,11 @@ gs create --all --message "payments: retry declined charges" --submit`}</Command
 
       <DocSectionCard id="fetching" title="How files are fetched">
         <ul className="space-y-2.5">
-          <BulletPoint label="Listing and metadata:">
-            By default, <InlineCode>ls</InlineCode>, <InlineCode>stat</InlineCode>, and directory
-            walks are answered from the cached listing with no network round trip. Pass{" "}
-            <InlineCode>--lazy-tree</InlineCode> on very large slices to fetch subdirectory listings
-            on demand instead of up front.
+          <BulletPoint label="On-demand directory trees & metadata:">
+            Every <InlineCode>--lazy</InlineCode> mount loads subdirectory listings lazily on first
+            traversal and caches them locally, so <InlineCode>ls</InlineCode>,{" "}
+            <InlineCode>stat</InlineCode>, and repeated directory walks stay fast even on
+            100,000+-file monorepos without downloading the entire tree up front.
           </BulletPoint>
           <BulletPoint label="First read and sibling batching:">
             Opening an uncached file fetches it from the server together with small sibling files in
@@ -149,8 +153,8 @@ gs create --all --message "payments: retry declined charges" --submit`}</Command
             usable offline.
           </BulletPoint>
           <BulletPoint label="Background patterns:">
-            <InlineCode>{"gs init --lazy <slice> <dir> --prefetch 'acme/app/**/*.go'"}</InlineCode>{" "}
-            warms matching files in the background immediately and after every{" "}
+            <InlineCode>{"gs init --lazy <slice> <dir> --prefetch '**/*.go'"}</InlineCode> warms
+            matching files in the background immediately and after every{" "}
             <InlineCode>gs sync</InlineCode>.
           </BulletPoint>
           <BulletPoint label="Shared machine cache:">
@@ -162,7 +166,7 @@ gs create --all --message "payments: retry declined charges" --submit`}</Command
             fetched. Once the cache exceeds <InlineCode>GITSLICE_CACHE_MAX_BYTES</InlineCode> (or{" "}
             <InlineCode>GS_CACHE_MAX</InlineCode>; default <InlineCode>10GiB</InlineCode>;{" "}
             <InlineCode>off</InlineCode> disables automatic pruning), least-recently-used unpinned
-            blobs are evicted while preserving checkpoints, sync conflicts, active{" "}
+            blobs are evicted while preserving sync conflicts, active{" "}
             <InlineCode>lazyfs</InlineCode> references, and in-progress <InlineCode>.tmp</InlineCode>{" "}
             files. Inspect with <InlineCode>gs cache stats</InlineCode> (or{" "}
             <InlineCode>gs cache status</InlineCode>) and prune immediately with{" "}
@@ -174,10 +178,11 @@ gs create --all --message "payments: retry declined charges" --submit`}</Command
       <DocSectionCard id="edits" title="Where your edits live">
         <p>
           Writes stay in the workspace&apos;s local overlay on disk. Nothing is uploaded until you
-          run <InlineCode>gs create</InlineCode> or <InlineCode>gs modify</InlineCode>, which send
-          only the paths you changed. Because <InlineCode>gs status</InlineCode> and{" "}
-          <InlineCode>gs diff</InlineCode> read the local overlay rather than scanning the entire
-          tree, they stay instant at any slice size.
+          run <InlineCode>gs push</InlineCode> (which creates a changeset or uploads a new revision{" "}
+          <InlineCode>v2</InlineCode>, <InlineCode>v3</InlineCode>, …), sending only the paths you
+          changed. Because <InlineCode>gs status</InlineCode> and <InlineCode>gs diff</InlineCode>{" "}
+          read the local overlay rather than scanning the entire tree, they stay instant at any
+          slice size.
         </p>
         <ul className="space-y-2.5">
           <BulletPoint label="Discard local edits:">
@@ -191,40 +196,12 @@ gs create --all --message "payments: retry declined charges" --submit`}</Command
             <InlineCode>gs down</InlineCode>) update the mount&apos;s base snapshot without
             rewriting or fetching untouched files; new content is fetched only when read.
           </BulletPoint>
-        </ul>
-      </DocSectionCard>
-
-      <DocSectionCard id="checkpoints" title="Checkpoints, rewind and fork">
-        <p>
-          A checkpoint snapshots your local edits on this machine so you can return to them later;
-          nothing is uploaded. Humans and agents use checkpoints to try an approach and back out
-          cheaply.
-        </p>
-        <CommandBlock label="checkpoint, rewind, and fork commands" lang="bash">{`gs checkpoint -m "tests pass, before the refactor"
-gs checkpoint list           # newest first, numbered
-gs rewind 3                  # restore local edits from checkpoint 3
-gs rewind                    # restore the newest checkpoint that differs from now
-gs fork 3 ~/work/payments-b  # mount checkpoint 3 as a second workspace`}</CommandBlock>
-        <ul className="space-y-2.5">
-          <BulletPoint label="Automatic safety net:">
-            <InlineCode>gs</InlineCode> automatically takes a checkpoint before{" "}
-            <InlineCode>gs sync</InlineCode>, <InlineCode>gs switch</InlineCode>,{" "}
-            <InlineCode>gs restore</InlineCode>, and <InlineCode>gs rewind</InlineCode> modify your
-            files, keeping the last 50 automatic checkpoints. Manual checkpoints taken with{" "}
-            <InlineCode>gs checkpoint</InlineCode> are kept until the workspace is deleted.
-          </BulletPoint>
-          <BulletPoint label="Undoable rewinds:">
-            Rewinding automatically checkpoints the state it replaces, so running{" "}
-            <InlineCode>gs rewind</InlineCode> again undoes the rewind.
-          </BulletPoint>
-          <BulletPoint label="Side-by-side forks:">
-            <InlineCode>gs fork</InlineCode> mounts a new lazy workspace showing the checkpoint on
-            the exact base commit it was taken on, so two approaches can be compared side by side.
-            (Checkpoints taken before a <InlineCode>gs sync</InlineCode> moved the base are opened
-            with <InlineCode>gs fork</InlineCode> rather than rewound in place.)
+          <BulletPoint label="Explore alternatives side by side:">
+            Open a second workspace on the same slice or open changeset (
+            <InlineCode>gs init --changeset &lt;cs&gt; ~/work/alt</InlineCode>) — shared CoW and
+            lazy storage make extra workspaces nearly free.
           </BulletPoint>
         </ul>
-        <p>Checkpoints are currently supported in lazy workspaces only.</p>
       </DocSectionCard>
 
       <DocSectionCard id="cache-and-gc" title="Local cache, FastCDC chunking & object-store GC">

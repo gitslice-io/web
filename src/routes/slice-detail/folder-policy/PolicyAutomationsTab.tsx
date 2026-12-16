@@ -57,8 +57,9 @@ export function PolicyAutomationsTab({
         </div>
         {checks.length === 0 ? (
           <SliceNotice title="No checks apply here.">
-            Add a <code>.gitslice/automations.yaml</code> to this folder or one above it. Mark a
-            changeset automation <code>required: true</code> to gate submissions touching its paths.
+            Add a <code>checks:</code> section in <code>.gitslice/config.yaml</code> in this folder
+            or an ancestor folder (checks default to <code>required: true</code> on changesets;
+            legacy <code>.gitslice/automations.yaml</code> is also supported).
           </SliceNotice>
         ) : (
           <div className="grid min-w-0 gap-2">
@@ -80,12 +81,13 @@ export function PolicyAutomationsTab({
             params={{ section: "automations" } as never}
             to="/doc/$section"
           >
-            automations.yaml docs
+            config.yaml &amp; automations docs
           </Link>
         </div>
         {automations.length === 0 ? (
           <SliceNotice title="No automations apply here.">
-            Add a <code>.gitslice/automations.yaml</code> to this folder or one above it.
+            Add an <code>automations:</code> section in <code>.gitslice/config.yaml</code> (or split
+            files under <code>.gitslice/automations/*.yaml</code>) in this folder or one above it.
           </SliceNotice>
         ) : (
           <div className="grid gap-3">

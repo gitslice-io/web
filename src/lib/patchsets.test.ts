@@ -138,17 +138,17 @@ describe("patchsetOptionLabel", () => {
 describe("patchsetDotLabel", () => {
   it("returns compact label with number", () => {
     const patchset: Patchset = { number: "3" };
-    expect(patchsetDotLabel(patchset)).toBe("P3");
+    expect(patchsetDotLabel(patchset)).toBe("v3");
   });
 
   it("returns compact label with short id", () => {
     const patchset: Patchset = { id: "ps_abcdefghij123456789012" };
-    expect(patchsetDotLabel(patchset)).toBe("Pabcdefghij12");
+    expect(patchsetDotLabel(patchset)).toBe("vabcdefghij12");
   });
 
-  it("returns just P when neither number nor id", () => {
+  it("returns just v when neither number nor id", () => {
     const patchset: Patchset = {};
-    expect(patchsetDotLabel(patchset)).toBe("P");
+    expect(patchsetDotLabel(patchset)).toBe("v");
   });
 });
 
@@ -179,8 +179,8 @@ describe("shortPatchsetId", () => {
 describe("timelineIndexForValue", () => {
   const steps = [
     { id: "", label: "Base" },
-    { id: "ps_1", label: "P1" },
-    { id: "ps_2", label: "P2" }
+    { id: "ps_1", label: "v1" },
+    { id: "ps_2", label: "v2" }
   ];
 
   it("returns index for matching value", () => {

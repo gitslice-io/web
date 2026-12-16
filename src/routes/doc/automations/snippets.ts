@@ -110,7 +110,6 @@ automations:
 
 export const UNIFIED_CI_SNIPPET = `version: 1
 defaults:
-  required: true
   timeout: 20m
   cache: ["/cache/go-build"]
   build:
@@ -122,19 +121,15 @@ services:
     image: postgres:16-alpine
     env: { POSTGRES_HOST_AUTH_METHOD: trust }
     ready: "pg_isready -U postgres -h 127.0.0.1"
-automations:
+checks:
   unit:
-    on: [changeset.created, changeset.updated, manual]
     paths: ["**/*.go"]
-    action:
-      bash:
-        run: go test ./...
+    runs_on: [ci]
+    run: go test ./...
   e2e:
-    on: [changeset.created, changeset.updated]
-    action:
-      bash:
-        services: [postgres]
-        run: DATABASE_URL="postgres://postgres@postgres:5432/postgres?sslmode=disable" go test ./tests/...`;
+    services: [postgres]
+    runs_on: [ci]
+    run: DATABASE_URL="postgres://postgres@postgres:5432/postgres?sslmode=disable" go test ./tests/...`;
 
 export const SCIP_AUTOMATION_SNIPPET = `version: 1
 automations:
