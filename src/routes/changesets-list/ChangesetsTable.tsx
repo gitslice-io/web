@@ -12,6 +12,7 @@ import type { StatusTab } from "../../lib/changesetFilters";
 import { isMergeableStatus, mergeErrorMessage } from "../../lib/changesetStatus";
 import { cn } from "../../lib/cn";
 import { changesetLabel, shortChangesetId } from "../../lib/objectId";
+import { notificationsKeyPrefix } from "../../queries/notifications";
 import { displaySubmitBlockedReason } from "../stackPageUtils";
 import {
   evaluateListTriage,
@@ -232,7 +233,10 @@ function ChangesetRow({
   const [rowError, setRowError] = useState("");
 
   const invalidateList = async () => {
-    await queryClient.invalidateQueries({ queryKey });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey }),
+      queryClient.invalidateQueries({ queryKey: notificationsKeyPrefix })
+    ]);
   };
 
   const mergeMutation = useMutation({

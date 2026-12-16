@@ -206,4 +206,42 @@ describe("NotificationCenter", () => {
     expect(desktop.left).toBe(1120 - 384);
     expect(desktop.top).toBe(64);
   });
+
+  it("refreshes notifications when the bell popover is opened", async () => {
+    auth.current = { authKind: "clerk", isLoaded: true, isSignedIn: true };
+    api.listNotifications
+      .mockResolvedValueOnce({
+        actionableCount: 0,
+        unreadCount: 0,
+        pendingClaims: [],
+        pendingInvitations: [],
+        notifications: []
+      })
+      .mockResolvedValueOnce({
+        actionableCount: 1,
+        unreadCount: 1,
+        pendingClaims: [],
+        pendingInvitations: [],
+        notifications: [
+          {
+            id: "notif_landed",
+            kind: "changeset.submitted",
+            title: "alice landed #42",
+            body: "Ship landing notification fix",
+            href: "/cs/abcd123456",
+            read: false,
+            createdAt: new Date().toISOString()
+          }
+        ]
+      });
+
+    renderCenter();
+
+    const trigger = await screen.findByRole("button", { name: "Notifications" });
+    expect(api.listNotifications).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(trigger);
+    expect(await screen.findByText("alice landed #42")).toBeInTheDocument();
+    expect(api.listNotifications).toHaveBeenCalledTimes(2);
+  });
 });

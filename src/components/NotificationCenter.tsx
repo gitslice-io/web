@@ -192,7 +192,13 @@ export function NotificationCenter() {
           "relative inline-flex min-h-8 min-w-8 items-center justify-center rounded-md px-1.5 py-1.5 text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 sm:min-h-9 sm:min-w-9 sm:px-2",
           open && "bg-slate-100 text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50"
         )}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => {
+          const next = !open;
+          setOpen(next);
+          if (next) {
+            void queryClient.invalidateQueries({ queryKey: notificationsKeyPrefix });
+          }
+        }}
         ref={triggerRef}
         title={triggerLabel}
         type="button"

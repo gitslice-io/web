@@ -6,6 +6,7 @@ import { type ApiClient } from "../../../api/useApi";
 import { getErrorMessage } from "../../../lib/errors";
 import { shortChangesetId } from "../../../lib/objectId";
 import { changesetKey, changesetQuery, changesetsListKeyPrefix } from "../../../queries/changesets";
+import { notificationsKeyPrefix } from "../../../queries/notifications";
 import {
   currentChangesetPatchset,
   fileEditToPendingEdit,
@@ -470,6 +471,7 @@ export function useDraftChangesetController({
         changesetId: id,
         expectedCurrentPatchsetId: latest.currentPatchsetId
       });
+      void queryClient.invalidateQueries({ queryKey: notificationsKeyPrefix });
 
       if (sessionRef.current.generation !== generation) {
         syncChangesetCache(id);
@@ -490,7 +492,7 @@ export function useDraftChangesetController({
         dispatch({ type: "actionStatus", actionStatus: "idle" });
       }
     }
-  }, [api, dispatch, syncChangesetCache]);
+  }, [api, dispatch, queryClient, syncChangesetCache]);
 
   const discardDraft = useCallback(async () => {
     const generation = sessionRef.current.generation;
