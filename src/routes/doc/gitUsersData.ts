@@ -36,7 +36,7 @@ export const gitQuestions = [
   {
     question: "What happens if main moves while I'm working?",
     answer:
-      "Run gs sync to bring your workspace onto the latest base and merge local edits. Folder owners can also set merge_on_submit: true in .gitslice/merge.yaml so non-overlapping stale changesets are merged server-side as a fresh patchset (re-running checks and approvals) when submitted."
+      "Run gs sync to bring your workspace onto the latest base and merge local edits. Folder owners can also set merge_on_submit: true under merge: in .gitslice/config.yaml so non-overlapping stale changesets are merged server-side as a fresh patchset (re-running checks and approvals) when submitted."
   },
   {
     question: "Can I use a slice as a Go module?",
@@ -81,6 +81,6 @@ export const gitQuestions = [
   {
     question: "How do local pre-commit hooks work without .git/?",
     answer:
-      "Define local pre-create, pre-modify, and commit-msg hooks in .gitslice/hooks.yaml (with doublestar paths filters, timeouts, and autofix: true re-scanning). Hooks are always loaded from the landed base snapshot and require explicit opt-in per workspace via gs hooks trust. Pass --no-verify to gs create or gs modify when you need to bypass them."
+      "Define local pre-create, pre-modify, and commit-msg hooks under hooks: in .gitslice/config.yaml (with doublestar paths filters, timeouts, and autofix: true re-scanning). Hooks are always loaded from the landed base snapshot and require explicit opt-in per workspace via gs hooks trust. Pass --no-verify to gs create or gs modify when you need to bypass them."
   }
 ];

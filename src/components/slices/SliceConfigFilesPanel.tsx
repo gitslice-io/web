@@ -91,24 +91,6 @@ export function SliceConfigFilesPanel({
     }
   ];
 
-  const legacyConfigLinks = [
-    {
-      path: `${policyRoot}/.gitslice/automations.yaml`,
-      slice: policySlice,
-      title: "automations.yaml"
-    },
-    {
-      path: `${policyRoot}/.gitslice/owners.yaml`,
-      slice: policySlice,
-      title: "owners.yaml"
-    },
-    {
-      path: `${policyRoot}/.gitslice/merge.yaml`,
-      slice: policySlice,
-      title: "merge.yaml"
-    }
-  ];
-
   return (
     <SlicePanel>
       <div className="space-y-5">
@@ -189,21 +171,6 @@ export function SliceConfigFilesPanel({
                 Open file
               </Link>
             </div>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-zinc-400">
-          <span>Legacy per-file configs (still supported as fallback):</span>
-          {legacyConfigLinks.map((item) => (
-            <Link
-              className="font-mono text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
-              key={item.path}
-              params={{ account, slice: item.slice }}
-              search={{ path: item.path }}
-              to="/slices/$account/$slice"
-            >
-              {item.title}
-            </Link>
           ))}
         </div>
 

@@ -56,7 +56,7 @@ export function CodeIntelligenceSection() {
       <CommandBlock
         label="zero-token reusable SCIP automation examples"
         lang="yaml"
-        title=".gitslice/automations.yaml"
+        title=".gitslice/config.yaml"
       >
         {SCIP_AUTOMATION_SNIPPET}
       </CommandBlock>
@@ -147,7 +147,7 @@ export function ReusableTemplatesSection() {
       <CommandBlock
         label="template and caller example"
         lang="yaml"
-        title="deploy-cloudrun.yaml + automations.yaml"
+        title="deploy-cloudrun.yaml + .gitslice/config.yaml"
       >
         {REUSABLE_TEMPLATE_SNIPPET}
       </CommandBlock>
@@ -202,7 +202,7 @@ export function OfficialTemplatesSection() {
       <CommandBlock
         label="first-party catalog examples"
         lang="yaml"
-        title=".gitslice/automations.yaml"
+        title=".gitslice/config.yaml"
       >
         {OFFICIAL_CATALOG_SNIPPET}
       </CommandBlock>

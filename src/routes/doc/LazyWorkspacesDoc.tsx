@@ -225,8 +225,8 @@ gs push -m "payments: retry declined charges" --land`}</CommandBlock>
             Pass <InlineCode>--warm-cache</InlineCode> to <InlineCode>gs init</InlineCode> (or run{" "}
             <InlineCode>gs cache mount</InlineCode> inside an existing workspace) to hydrate build
             directories declared in{" "}
-            <DocLink hash="cache" section="config">
-              .gitslice/cache.yaml
+            <DocLink hash="config" section="config">
+              cache: in .gitslice/config.yaml
             </DocLink>
             , and upload updated build outputs with <InlineCode>gs cache push</InlineCode>.
           </BulletPoint>

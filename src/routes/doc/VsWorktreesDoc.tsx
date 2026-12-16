@@ -31,7 +31,7 @@ const comparisonRows: Array<[string, string, string]> = [
   [
     "Concurrent edits & lockfiles",
     "Line-based diff3 and raw <<<<<<< conflict markers; parallel agents retry on main and hot lockfiles.",
-    "Built-in 48-language AST auto-merge, server-side merge on submit, per-path .gitslice/merge.yaml lockfile rules, and structured symbol-level conflicts when resolution is genuinely needed."
+    "Built-in 48-language AST auto-merge, server-side merge on submit, per-path merge: lockfile rules in .gitslice/config.yaml, and structured symbol-level conflicts when resolution is genuinely needed."
   ],
   [
     "Workspace & branch hygiene",
@@ -410,9 +410,10 @@ gs -C ./work-a create --all -m "Harden token validation" --submit && gs workspac
           </BulletPoint>
           <BulletPoint label="Tooling that reads .git/ internals directly:">
             Gitslice workspaces intentionally omit <InlineCode>.git/</InlineCode> (using{" "}
-            <InlineCode>.gitslice/hooks.yaml</InlineCode> for local hooks and Git smart-HTTP for Git
-            clients). If a build script inspects <InlineCode>.git/HEAD</InlineCode> directly and
-            cannot be adapted, keep a standard Git clone for that step.
+            <InlineCode>hooks:</InlineCode> in <InlineCode>.gitslice/config.yaml</InlineCode> for
+            local hooks and Git smart-HTTP for Git clients). If a build script inspects{" "}
+            <InlineCode>.git/HEAD</InlineCode> directly and cannot be adapted, keep a standard Git
+            clone for that step.
           </BulletPoint>
           <BulletPoint label="Your current PR workflow is already fast:">
             If you are not hitting stacked-PR rebase churn, worktree bloat, merge-queue retries, or

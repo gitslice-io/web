@@ -49,9 +49,8 @@ export function PolicyOwnersTab({
         ) : null}
         {ownerRules.length === 0 ? (
           <SliceNotice title="No owner rules apply here.">
-            Add an <code>owners:</code> section in <code>.gitslice/config.yaml</code> (or legacy{" "}
-            <code>.gitslice/owners.yaml</code>) in this folder or an ancestor folder to require
-            owner or human approvals on matching paths.
+            Add an <code>owners:</code> section in <code>.gitslice/config.yaml</code> in this folder
+            or an ancestor folder to require owner or human approvals on matching paths.
           </SliceNotice>
         ) : (
           <ul className="divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200 dark:divide-zinc-800 dark:border-zinc-800">

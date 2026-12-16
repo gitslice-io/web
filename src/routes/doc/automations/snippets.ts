@@ -210,7 +210,7 @@ action:
       gcloud run deploy "$INPUT_SERVICE" --region="$INPUT_REGION" --image="$INPUT_IMAGE"
       gs-auto set-output service_url "https://$INPUT_SERVICE.run.app"
 
-# /acme/services/billing/.gitslice/automations.yaml  (caller)
+# /acme/services/billing/.gitslice/config.yaml  (caller)
 version: 1
 automations:
   deploy-prod:
@@ -338,12 +338,12 @@ automations:
         allowed_hosts:             # optional extra egress allowlist hosts (merged with --agent-egress-allow)
           - registry.npmjs.org
           - "*.github.com"
-        warm_cache: true           # optional: hydrate .gitslice/cache.yaml via gs init --warm-cache (default true)`;
+        warm_cache: true           # optional: hydrate cache: mounts in .gitslice/config.yaml via gs init --warm-cache (default true)`;
 
 export const INSPECT_RUN_CLI_SNIPPET = `gs ci [--stream] [--cpus <n>] [--memory <size>]          # run applicable changeset checks locally (prints failure tails)
 gs ci logs [check] [--all] [--tail n]                    # inspect saved logs from the last local gs ci run
 gs auto ls [folder]                                      # automations applying at a folder
-gs auto validate [file|dir]                              # validate automations.yaml before uploading
+gs auto validate [file|dir]                              # validate .gitslice/config.yaml automations before uploading
 gs auto inspect /acme/platform/templates/deploy-cloudrun # inspect a reusable template & tags
 gs auto runs --changeset <id> [--event push]             # runs for a changeset (or --automation, --account)
 gs auto show <run-id>                                    # run status, template, outputs, and pipeline steps

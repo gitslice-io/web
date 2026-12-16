@@ -260,25 +260,28 @@ describe("DocPage", () => {
     expect(screen.queryByText(/gs checkpoint/)).not.toBeInTheDocument();
   });
 
-  it("renders the proto-generated Config Reference for .gitslice/config.yaml and all .gitslice/*.yaml files without internal proto fields", async () => {
+  it("renders the proto-generated Config Reference for .gitslice/config.yaml and .gitslice/slices/<slice>.yaml without internal proto fields", async () => {
     params.current = { section: "config" };
     render(<DocPage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Config Reference" })).toBeInTheDocument();
     for (const heading of [
       ".gitslice/config.yaml",
+      ".gitslice/slices/<slice>.yaml"
+    ]) {
+      expect(screen.getByRole("heading", { level: 2, name: heading })).toBeInTheDocument();
+    }
+    for (const removed of [
       ".gitslice/agent.yaml",
       ".gitslice/automations.yaml",
       ".gitslice/cache.yaml",
       ".gitslice/hooks.yaml",
       ".gitslice/merge.yaml",
-      ".gitslice/owners.yaml",
-      ".gitslice/slices/<slice>.yaml"
+      ".gitslice/owners.yaml"
     ]) {
-      expect(screen.getByRole("heading", { level: 2, name: heading })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { level: 2, name: removed })).not.toBeInTheDocument();
     }
     expect(screen.getByText("proto/config/v1/config.proto")).toBeInTheDocument();
-    expect(screen.getByText("proto/config/v1/automations.proto")).toBeInTheDocument();
-    expect(screen.getByText("proto/config/v1/cache.proto")).toBeInTheDocument();
+    expect(screen.getByText("proto/config/v1/slice.proto")).toBeInTheDocument();
     expect(screen.getAllByText("AutomationDefaults").length).toBeGreaterThan(0);
     expect(screen.getAllByText("CacheMount").length).toBeGreaterThan(0);
     expect(screen.getAllByText("regenerate:<check>").length).toBeGreaterThan(0);

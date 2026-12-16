@@ -190,9 +190,8 @@ function GroupCard({
 }
 
 // An account's named groups (@account/name): reusable lists of people and agents
-// referenced in slice sharing, owners.yaml / --approvers rules, and optionally
-// runs_on runner targeting. Groups grant nothing on their own and members do not
-// have to belong to the owning account.
+// referenced in slice sharing and owners: / --approvers rules. Groups grant nothing
+// on their own and members do not have to belong to the owning account.
 export function AccountGroups({
   account,
   className = "mt-10",
@@ -308,10 +307,11 @@ export function AccountGroups({
             <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">Groups</h2>
             <InfoPopover docHash="groups" docSection="concepts" label="About Groups">
               Named <span className="font-mono">@{account}/&lt;name&gt;</span> lists of people and
-              agents for slice access and code review (<span className="font-mono">owners.yaml</span>
-              , <span className="font-mono">--approvers</span>), plus optional{" "}
-              <span className="font-mono">runs_on</span> targeting. Groups grant nothing on their
-              own.{manage ? null : " Owners and admins manage groups."}
+              agents for slice access and code review (
+              <span className="font-mono">owners:</span> in{" "}
+              <span className="font-mono">.gitslice/config.yaml</span>,{" "}
+              <span className="font-mono">--approvers</span>). Groups grant nothing on their own.
+              {manage ? null : " Owners and admins manage groups."}
             </InfoPopover>
           </div>
           <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-zinc-400">
@@ -407,7 +407,7 @@ export function AccountGroups({
         creating ? null : (
           <SliceNotice title="No groups yet">
             {manage
-              ? `Create a group (for example @${account}/reviewers) to reuse sets of people and agents across slice sharing and owners.yaml rules.`
+              ? `Create a group (for example @${account}/reviewers) to reuse sets of people and agents across slice sharing and .gitslice/config.yaml owners rules.`
               : `${account} does not have any groups yet.`}
           </SliceNotice>
         )
@@ -441,9 +441,9 @@ export function AccountGroups({
               <span className="font-mono font-medium text-zinc-950 dark:text-zinc-50">
                 {pendingDelete.handle || `@${account}/${pendingDelete.name ?? ""}`}
               </span>
-              ? Any slice permissions, <span className="font-mono">owners.yaml</span> approval
-              rules, or <span className="font-mono">runs_on</span> targets referencing this group
-              will stop matching its members.
+              ? Any slice permissions or <span className="font-mono">owners:</span> approval rules in{" "}
+              <span className="font-mono">.gitslice/config.yaml</span> referencing this group will
+              stop matching its members.
             </>
           ) : null
         }

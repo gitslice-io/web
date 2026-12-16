@@ -79,7 +79,7 @@ export const docNavGroups: DocNavGroup[] = [
         toc: [
           { id: "git-to-gitslice", title: "Git to Gitslice" },
           { id: "daily-workflow", title: "Familiar workflow, native submit" },
-          { id: "local-hooks", title: "Local hooks (.gitslice/hooks.yaml)" },
+          { id: "local-hooks", title: "Local hooks (.gitslice/config.yaml)" },
           { id: "faq", title: "Common questions" }
         ]
       },
@@ -116,7 +116,7 @@ export const docNavGroups: DocNavGroup[] = [
           {
             question: "How do I share Rust target/ or Go build caches across parallel agent workspaces?",
             answer:
-              "Configure .gitslice/cache.yaml to declare warm build-cache mounts (such as target/ or .gocache) and initialize new workspaces with gs init --warm-cache. Gitslice uses hybrid FastCDC chunking to hydrate warm build artifacts in seconds while keeping disposable compiler outputs separate from durable source history."
+              "Configure cache: in .gitslice/config.yaml to declare warm build-cache mounts (such as target/ or .gocache) and initialize new workspaces with gs init --warm-cache. Gitslice uses hybrid FastCDC chunking to hydrate warm build artifacts in seconds while keeping disposable compiler outputs separate from durable source history."
           },
           {
             question: "Do I have to migrate off GitHub to use Gitslice?",
@@ -262,17 +262,11 @@ export const docNavGroups: DocNavGroup[] = [
         groupId: "reference",
         groupTitle: "Reference",
         title: "Config Reference",
-        description: "Auto-generated YAML schema reference for .gitslice/config.yaml and all supported .gitslice/*.yaml files.",
+        description: "Auto-generated YAML schema reference for .gitslice/config.yaml and .gitslice/slices/<slice>.yaml.",
         toc: [
           { id: "overview", title: "Overview & shared rules" },
           { id: "validate", title: "Validate locally & in CI" },
           { id: "config", title: ".gitslice/config.yaml" },
-          { id: "agent", title: ".gitslice/agent.yaml" },
-          { id: "automations", title: ".gitslice/automations.yaml" },
-          { id: "cache", title: ".gitslice/cache.yaml" },
-          { id: "hooks", title: ".gitslice/hooks.yaml" },
-          { id: "merge", title: ".gitslice/merge.yaml" },
-          { id: "owners", title: ".gitslice/owners.yaml" },
           { id: "slice", title: ".gitslice/slices/<slice>.yaml" }
         ]
       },

@@ -55,13 +55,14 @@ gs submit`}</CommandBlock>
         </p>
       </DocSectionCard>
 
-      <DocSectionCard id="local-hooks" title="Local hooks (.gitslice/hooks.yaml)">
+      <DocSectionCard id="local-hooks" title="Local hooks (.gitslice/config.yaml)">
         <p>
           Gitslice workspaces do not carry a <InlineCode>.git/</InlineCode> directory, so local
-          pre-commit formatters, fast linters, and commit-message checks live in versioned{" "}
-          <InlineCode>.gitslice/hooks.yaml</InlineCode> files:
+          pre-commit formatters, fast linters, and commit-message checks live under{" "}
+          <InlineCode>hooks:</InlineCode> in versioned{" "}
+          <InlineCode>.gitslice/config.yaml</InlineCode> files:
         </p>
-        <CommandBlock label="example .gitslice/hooks.yaml" lang="yaml">{`version: 1
+        <CommandBlock label="example .gitslice/config.yaml hooks" lang="yaml" title=".gitslice/config.yaml">{`version: 1
 hooks:
   - name: format-go
     events: [pre-create, pre-modify]
@@ -72,13 +73,14 @@ hooks:
   - name: commit-msg-format
     events: [commit-msg]
     run: "echo \\"$GS_MESSAGE\\" | grep -qE '^(feat|fix|chore|docs):'"`}</CommandBlock>
-        <CommandBlock label="local hooks commands" lang="bash">{`gs hooks status          # inspect hooks.yaml in the workspace base and trust state
+        <CommandBlock label="local hooks commands" lang="bash">{`gs hooks status          # inspect hooks in the workspace base .gitslice/config.yaml and trust state
 gs hooks trust           # explicitly opt in for this workspace
 gs hooks run pre-create  # run matching trusted hooks on demand
 gs create -m "fix: typo" --no-verify   # bypass local hooks for one command`}</CommandBlock>
         <ul className="space-y-2.5">
           <BulletPoint label="Landed base only + explicit trust:">
-            Gitslice reads <InlineCode>.gitslice/hooks.yaml</InlineCode> strictly from the
+            Gitslice reads <InlineCode>hooks:</InlineCode> in{" "}
+            <InlineCode>.gitslice/config.yaml</InlineCode> strictly from the
             workspace&apos;s landed base snapshot (never unreviewed local edits) and never executes
             hooks until you opt in with <InlineCode>gs hooks trust</InlineCode>. If the landed file
             changes after <InlineCode>gs sync</InlineCode>, you are prompted to re-trust it.

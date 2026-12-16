@@ -24,8 +24,7 @@ export function HowAutomationsWorkSection() {
         <BulletPoint label="Committed beside your code in .gitslice/config.yaml:">
           Put <InlineCode>checks:</InlineCode> and <InlineCode>automations:</InlineCode> in a
           folder&apos;s unified <InlineCode>.gitslice/config.yaml</InlineCode> (or split large
-          suites into <InlineCode>.gitslice/automations/*.yaml</InlineCode>; legacy{" "}
-          <InlineCode>.gitslice/automations.yaml</InlineCode> remains supported as a fallback).
+          suites into <InlineCode>.gitslice/automations/*.yaml</InlineCode>).
           Changes in that folder or below it evaluate its rules and those of every ancestor
           folder, regardless of which slice authored the change. Inspect effective automations,
           checks, owners, and secrets with <InlineCode>gs policy</InlineCode> or the folder{" "}

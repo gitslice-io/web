@@ -58,8 +58,7 @@ export function PolicyAutomationsTab({
         {checks.length === 0 ? (
           <SliceNotice title="No checks apply here.">
             Add a <code>checks:</code> section in <code>.gitslice/config.yaml</code> in this folder
-            or an ancestor folder (checks default to <code>required: true</code> on changesets;
-            legacy <code>.gitslice/automations.yaml</code> is also supported).
+            or an ancestor folder (checks default to <code>required: true</code> on changesets).
           </SliceNotice>
         ) : (
           <div className="grid min-w-0 gap-2">

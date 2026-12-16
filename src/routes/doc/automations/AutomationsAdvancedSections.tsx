@@ -31,7 +31,7 @@ export function PipelinesSection() {
       <CommandBlock
         label="pipeline example"
         lang="yaml"
-        title="services/billing/.gitslice/automations.yaml"
+        title="services/billing/.gitslice/config.yaml"
       >
         {PIPELINE_SNIPPET}
       </CommandBlock>
@@ -57,7 +57,7 @@ export function AgentAutomationsSection() {
       <CommandBlock
         label="action.agent example"
         lang="yaml"
-        title=".gitslice/automations.yaml"
+        title=".gitslice/config.yaml"
       >
         {AGENT_ACTION_SNIPPET}
       </CommandBlock>
@@ -81,7 +81,7 @@ export function AgentAutomationsSection() {
         <InlineCode>action.agent</InlineCode> with two opt-in repository guardrails:
       </p>
       <ul className="space-y-2.5">
-        <BulletPoint label="Folder file-schema validation (.gitslice/schemas.yaml):">
+        <BulletPoint label="Folder file-schema validation (schemas: in .gitslice/config.yaml):">
           Map path globs to JSON Schema files validating JSON, YAML, or Markdown YAML frontmatter.
           Enforced both locally via <InlineCode>gs validate</InlineCode> and server-side on{" "}
           <InlineCode>gs submit</InlineCode> so agent-authored specs and state files always

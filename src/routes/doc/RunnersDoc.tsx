@@ -396,8 +396,8 @@ gs runner poll --account <account> --label coding-agent \\
       <DocSectionCard id="warm-build-caches" title="Warm build-cache hydration & writeback">
         <p>
           When a slice or folder declares{" "}
-          <DocLink hash="cache" section="config">
-            .gitslice/cache.yaml
+          <DocLink hash="config" section="config">
+            cache: in .gitslice/config.yaml
           </DocLink>
           , <InlineCode>gs runner</InlineCode> automatically hydrates warm build-cache directories
           before executing checks — and hydrates disposable <InlineCode>action.agent</InlineCode>{" "}

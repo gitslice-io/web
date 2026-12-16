@@ -45,8 +45,9 @@ export function SecretsDoc() {
             <DocLink section="automations">Automations &amp; CI checks</DocLink> declare needed
             secrets in <InlineCode>secrets: [...]</InlineCode> and read them as environment
             variables matching the secret name (such as <InlineCode>DEPLOY_TOKEN</InlineCode>),
-            resolved from the folder of the <InlineCode>.gitslice/automations.yaml</InlineCode> that
-            defines them. A secret overrides an entry&apos;s own <InlineCode>env</InlineCode> map of
+            resolved from the folder of the <InlineCode>.gitslice/config.yaml</InlineCode> (or{" "}
+            <InlineCode>.gitslice/automations/*.yaml</InlineCode>) that defines them. A secret
+            overrides an entry&apos;s own <InlineCode>env</InlineCode> map of
             the same name.{" "}
             <DocLink hash="setup" section="mirrors">
               Git mirrors

@@ -34,7 +34,7 @@ export const actionTypeRows: Array<[string, string, string]> = [
 export const agentActionFieldRows: Array<[string, string]> = [
   [
     "runs_on (required)",
-    "Runner label(s) (primary, e.g. [coding-agent] or [prod-vm]), plus legacy @account/group or agent ID targets (up to 16)."
+    "Runner label(s) (primary, e.g. [coding-agent] or [prod-vm]) or runner/agent ID targets (up to 16)."
   ],
   [
     "harness",

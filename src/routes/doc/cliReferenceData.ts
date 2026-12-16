@@ -81,7 +81,7 @@ export const commandGroups: CommandGroup[] = [
       ],
       [
         "gs validate [path...]",
-        "Validate .gitslice/config.yaml, .gitslice/automations/*.yaml, slice manifests, legacy .gitslice/*.yaml files, and standalone templates locally and against the server (alias: gs lint)."
+        "Validate .gitslice/config.yaml, .gitslice/automations/*.yaml, slice manifests, and standalone templates locally and against the server (alias: gs lint)."
       ],
       [
         "gs schema [command...]",
@@ -137,7 +137,7 @@ export const commandGroups: CommandGroup[] = [
       ["gs status", "Show pending local workspace edits against the base snapshot, projected files_under root, per-file +N -M counts, and automatic peer open-draft overlap warnings."],
       [
         "gs hooks status | trust | untrust | run [pre-create|pre-modify|commit-msg]",
-        "Inspect, opt in to, revoke, or run local workspace hooks defined in landed .gitslice/config.yaml (or legacy .gitslice/hooks.yaml); bypass with --no-verify on gs push / gs create / gs modify."
+        "Inspect, opt in to, revoke, or run local workspace hooks defined under hooks: in landed .gitslice/config.yaml; bypass with --no-verify on gs push / gs create / gs modify."
       ],
       ["gs diff [--against <changeset>]", "Inspect pending workspace edits (with automatic peer open-draft overlap warnings), commit/revision diffs (-U N), or compare overlapping paths against another open changeset (--against)."],
       [
@@ -150,7 +150,7 @@ export const commandGroups: CommandGroup[] = [
       ],
       [
         "gs workspace agent-setup [--harness claude|codex|agy|opencode|pi|all] [--conversation-hooks] [--dry-run]",
-        "Project .gitslice/config.yaml (agent: section, or legacy .gitslice/agent.yaml) ignore rules into .claude/settings.json (preserving existing user settings) and symlink configured skills into selected coding agent harness directories; add --conversation-hooks to install lightweight cursor-tracking hooks for Claude Code, Codex CLI, and Cursor."
+        "Project .gitslice/config.yaml (agent: section) ignore rules into .claude/settings.json (preserving existing user settings) and symlink configured skills into selected coding agent harness directories; add --conversation-hooks to install lightweight cursor-tracking hooks for Claude Code, Codex CLI, and Cursor."
       ],
       [
         "gs workspace agent-hook <harness> <event>",
@@ -180,7 +180,7 @@ export const commandGroups: CommandGroup[] = [
       ],
       [
         "gs cache mount [--name <name>] [--scope main|draft:<id>] [--json]",
-        "Hydrate warm build-cache mount(s) declared in .gitslice/config.yaml (cache: section, or legacy .gitslice/cache.yaml) into the current workspace (default --scope: draft:<active-cs> when an active changeset is checked out, else main; best-effort on cache miss)."
+        "Hydrate warm build-cache mount(s) declared under cache: in .gitslice/config.yaml into the current workspace (default --scope: draft:<active-cs> when an active changeset is checked out, else main; best-effort on cache miss)."
       ],
       [
         "gs cache push [--name <name>] [--scope main|draft:<id>] [--changeset <id>] [--force] [--json]",
@@ -361,7 +361,7 @@ export const commandGroups: CommandGroup[] = [
     title: "Automations",
     commands: [
       ["gs auto ls [folder]", "List checks and automations that apply at a folder (its own and ancestor folders)."],
-      ["gs auto validate [file|dir]", "Validate .gitslice/config.yaml, .gitslice/automations/*.yaml, or legacy .gitslice/automations.yaml syntax, expressions, and runtime policies before uploading."],
+      ["gs auto validate [file|dir]", "Validate .gitslice/config.yaml and .gitslice/automations/*.yaml syntax, expressions, and runtime policies before uploading."],
       ["gs auto inspect <uses-ref>", "Inspect a reusable automation template's inputs, secret slots, network hosts, commit, and available tags."],
       ["gs auto runs --changeset <id> [--event push]", "List automation runs for a changeset (or --automation, --account, --event), newest first."],
       ["gs auto show <run-id>", "Inspect status, actor attribution, inputs, template provenance, outputs, and pipeline steps for a run."],

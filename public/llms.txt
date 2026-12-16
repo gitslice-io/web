@@ -224,7 +224,7 @@ referencing secret names only) lives in `/<account>/.gitslice/slices/<slice>.yam
 owner/admin approval. Visibility, members/RBAC, encrypted secret values, runners,
 and slice lifecycle stay in Slice Settings / CLI.
 
-Set `merge_on_submit: true` in `<folder>/.gitslice/merge.yaml` (strictest `false`
+Set `merge_on_submit: true` under `merge:` in `<folder>/.gitslice/config.yaml` (strictest `false`
 wins across multi-directory changesets; legacy `gs slice update <account>/<slice>
 --merge-on-submit on` remains as a fallback) to let the server merge a changeset
 whose base went stale onto the latest base when it is submitted, instead of
@@ -282,12 +282,13 @@ GS_TRACE=/path/trace.jsonl to log every server and tool call as JSON lines.
 Enable compiler-grade SCIP code intelligence with zero user tokens or folder secrets
 using official reusable templates `/gitslice/automations/codeintel-scip@v2.1.0` (Go default;
 supports go|typescript|python|rust|custom) or `/gitslice/automations/codeintel-scip-ts@v2.1.0`
-(Node.js 22 runtime) in `.gitslice/automations.yaml`, or upload from external CI /
+(Node.js 22 runtime) in `.gitslice/config.yaml`, or upload from external CI /
 locally with `gs codeintel upload <file.scip>` (`gs codeintel list|resolve|delete`).
 
 ## Automations and CI checks
 
-CI checks and automations live together in `<folder>/.gitslice/automations.yaml`.
+CI checks and automations live together in `<folder>/.gitslice/config.yaml` (large
+suites can also split individual definitions into `<folder>/.gitslice/automations/*.yaml`).
 Automations trigger on `changeset.created`, `changeset.updated`, `changeset.approved`,
 `changeset.submitted`, `changeset.mirrored`, `push`, `tag.created`, `check_run.completed`,
 `issue.*` (`created`, `updated`, `commented`, `labeled`, `assigned`, `closed`, `reopened`),
@@ -298,12 +299,13 @@ runners, or Cloudflare Containers), `agent` (Bring-Your-Own-Agent sandboxed runn
 and `steps` (multi-step pipeline).
 
 Set file-level `defaults:` and `services:`, add `required: true` on any changeset
-`action.bash` automation, and Gitslice automatically projects and settles a patchset
-CheckRun that gates `gs submit`. Containerized runs use `image` or `build` (mutually
-exclusive); `build` accepts `dockerfile`, `context`, `inputs`, and `timeout`, rebuilds
-only when the Dockerfile or listed inputs change, and keeps the two newest images per
-Dockerfile. Top-level `services` starts fresh sidecar containers (such as Postgres or
-Redis) on a private per-run network reachable by service name.
+`action.bash` automation (or declare checks directly under `checks:`), and Gitslice
+automatically projects and settles a patchset CheckRun that gates `gs submit`.
+Containerized runs use `image` or `build` (mutually exclusive); `build` accepts
+`dockerfile`, `context`, `inputs`, and `timeout`, rebuilds only when the Dockerfile
+or listed inputs change, and keeps the two newest images per Dockerfile. Top-level
+`services` starts fresh sidecar containers (such as Postgres or Redis) on a private
+per-run network reachable by service name.
 
     version: 1
     defaults:
@@ -321,21 +323,15 @@ Redis) on a private per-run network reachable by service name.
         ready: "pg_isready -U postgres -h 127.0.0.1"
         ready_timeout: "60s"
         memory: "1g"
-    automations:
+    checks:
       test:
-        on: [changeset.created, changeset.updated]
         paths: ["**/*.go"]
-        action:
-          bash:
-            run: "go test ./..."
+        run: "go test ./..."
       e2e:
-        on: [changeset.created, changeset.updated]
-        action:
-          bash:
-            services: [postgres]
-            env:
-              GITSLICE_TEST_DATABASE_URL: "postgres://postgres@postgres:5432/postgres?sslmode=disable"
-            run: "go test ./tests/..."
+        services: [postgres]
+        env:
+          GITSLICE_TEST_DATABASE_URL: "postgres://postgres@postgres:5432/postgres?sslmode=disable"
+        run: "go test ./tests/..."
 
 Run the Gitslice runner daemon on any Linux or macOS machine — either in
 `--events-only` mode (default recommended for coding agents: instant push event
@@ -348,7 +344,7 @@ Podman for containerized checks):
     gs runner install --events-only --name my-events
     # Optional: full CI & automation runner (container checks + runs_on jobs + events):
     gs runner doctor
-    gs runner install --account <account> --name my-runner
+    gs runner install --account <account> --name my-runner --label ci
     gs runner stats [runner] [--window 24h|7d|30d] [--json]
     gs runner expose my-runner <account>:<slice>
     gs account set-runner <account> <runner-id>
@@ -356,7 +352,7 @@ Podman for containerized checks):
 One unified runner (`gs runner start --account <account> --label linux`) handles
 push events, container CI checks, and `runs_on` automation jobs; passing
 `--events-only` keeps it strictly as a persistent push-event listener. Local `gs ci`
-runs applicable changeset `action.bash` automations against pending workspace edits.
+runs applicable changeset checks against pending workspace edits.
 
 Definitions come from the target branch head, so a changed automation takes effect
 when it lands; changes under `.gitslice/` need an account owner's or admin's approval.
@@ -372,7 +368,7 @@ An automation that needs a token or key declares it in `secrets: [...]` and read
 from an environment variable filled from a folder-scoped account secret. A secret
 belongs to an account and applies to attached folders (and everything below them);
 an automation receives only the secrets it declares that apply at the folder of the
-`automations.yaml` that defines it, and logs mask values of 4 or more characters as
+`config.yaml` (or `.gitslice/automations/*.yaml`) that defines it, and logs mask values of 4 or more characters as
 ***. Only the account's owners and admins manage secrets. Pipe values in so they stay
 out of shell history:
 

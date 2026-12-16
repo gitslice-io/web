@@ -109,12 +109,6 @@ function ConfigObjectBlock({
 
 const GUIDE_HASH_BY_SLUG: Partial<Record<string, string>> = {
   config: "slice-config",
-  agent: "agent-harness",
-  automations: "automations-yaml",
-  cache: "warm-build-caches",
-  hooks: "local-hooks",
-  merge: "submit-lifecycle",
-  owners: "slice-roles",
   slice: "slice-config"
 };
 
@@ -162,19 +156,18 @@ export function ConfigReferenceDoc() {
   return (
     <div>
       <PageHeader
-        description="Complete YAML syntax reference for .gitslice/config.yaml and every supported .gitslice/ configuration file, generated directly from proto/config/v1/*.proto."
+        description="Complete YAML syntax reference for .gitslice/config.yaml and .gitslice/slices/<slice>.yaml, generated directly from proto/config/v1/*.proto."
         section="config"
         title="Config Reference"
       />
 
       <DocSectionCard id="overview" title="Overview & shared rules">
         <p>
-          Start with a single <InlineCode>.gitslice/config.yaml</InlineCode> per folder for CI
+          Configure each folder in a single <InlineCode>.gitslice/config.yaml</InlineCode> for CI
           checks, automations, code owners, merge rules, warm build-cache mounts, local hooks, file
           schemas, and agent harness settings. Large automation suites can also split individual
-          definitions into <InlineCode>.gitslice/automations/*.yaml</InlineCode>, and legacy
-          per-file <InlineCode>.gitslice/*.yaml</InlineCode> files remain supported as transitional
-          fallbacks (with <InlineCode>config.yaml</InlineCode> taking precedence per section). All
+          definitions into <InlineCode>.gitslice/automations/*.yaml</InlineCode>, and account-root
+          slice manifests live in <InlineCode>.gitslice/slices/&lt;slice&gt;.yaml</InlineCode>. All
           schemas below are generated from the canonical protobuf definitions in{" "}
           <InlineCode>proto/config/v1/*.proto</InlineCode>.
         </p>
@@ -223,8 +216,10 @@ export function ConfigReferenceDoc() {
 
       <DocSectionCard id="validate" title="Validate locally & in CI">
         <p>
-          Validate <InlineCode>.gitslice/config.yaml</InlineCode> (and any split or legacy{" "}
-          <InlineCode>.gitslice/*.yaml</InlineCode> files) before pushing or landing a changeset:
+          Validate <InlineCode>.gitslice/config.yaml</InlineCode>, split{" "}
+          <InlineCode>.gitslice/automations/*.yaml</InlineCode> files, and{" "}
+          <InlineCode>.gitslice/slices/&lt;slice&gt;.yaml</InlineCode> manifests before pushing or
+          landing a changeset:
         </p>
         <CommandBlock label="validate config commands" lang="bash">{`# Validate all .gitslice/*.yaml files in the workspace (alias: gs lint)
 gs validate

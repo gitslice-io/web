@@ -111,9 +111,9 @@ export function AccountRunnerPanel({
               Default runner pool
             </h2>
             <InfoPopover docHash="pools-and-exposure" docSection="runners" label="About default runner pool">
-              Containerized <span className="font-mono">.gitslice/automations.yaml</span> actions
-              under <span className="font-mono">/{account}</span> run on the first online runner in
-              this pool unless a slice overrides it.
+              Containerized <span className="font-mono">.gitslice/config.yaml</span> checks and
+              automations under <span className="font-mono">/{account}</span> run on the first
+              online runner in this pool unless a slice overrides it.
             </InfoPopover>
           </div>
           {pool.length > 0 ? (

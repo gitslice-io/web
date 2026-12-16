@@ -305,8 +305,7 @@ GS_TRACE=/tmp/gs-mcp-trace.jsonl gs mcp --slice acme:payments`}</CommandBlock>
         </p>
         <p>
           Slices can also check in an <InlineCode>agent:</InlineCode> section in{" "}
-          <InlineCode>.gitslice/config.yaml</InlineCode> (or legacy{" "}
-          <InlineCode>.gitslice/agent.yaml</InlineCode>) declaring extra{" "}
+          <InlineCode>.gitslice/config.yaml</InlineCode> declaring extra{" "}
           <InlineCode>guides</InlineCode>, <InlineCode>ignore</InlineCode> globs, fast{" "}
           <InlineCode>verify</InlineCode> commands, recommended <InlineCode>skills</InlineCode>,{" "}
           <InlineCode>mcp</InlineCode> hints, and target <InlineCode>harnesses</InlineCode> (
@@ -360,12 +359,11 @@ gs workspace agent-setup --harness all`}</CommandBlock>
           </BulletPoint>
           <BulletPoint label="File-controlled pause & owner gates:">
             Set <InlineCode>enabled: false</InlineCode> on any automation in{" "}
-            <InlineCode>.gitslice/config.yaml</InlineCode> (or legacy{" "}
-            <InlineCode>.gitslice/automations.yaml</InlineCode>) to pause scheduled, event, webhook,
-            or manual runs via a normal commit. Gate sensitive paths on human approval with{" "}
-            <InlineCode>owners:</InlineCode> in <InlineCode>.gitslice/config.yaml</InlineCode> (or{" "}
-            <InlineCode>.gitslice/owners.yaml</InlineCode>) while letting routine agent changesets
-            pass CI and land end-to-end.
+            <InlineCode>.gitslice/config.yaml</InlineCode> (or{" "}
+            <InlineCode>.gitslice/automations/*.yaml</InlineCode>) to pause scheduled, event,
+            webhook, or manual runs via a normal commit. Gate sensitive paths on human approval with{" "}
+            <InlineCode>owners:</InlineCode> in <InlineCode>.gitslice/config.yaml</InlineCode>{" "}
+            while letting routine agent changesets pass CI and land end-to-end.
           </BulletPoint>
           <BulletPoint label="Frontmatter metadata search:">
             Query structured Markdown YAML frontmatter alongside code with{" "}

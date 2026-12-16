@@ -99,9 +99,7 @@ Changeset:            edits inside acme:payments -> v1, v2, ... -> gs land -> na
             <InlineCode>agent:</InlineCode>, <InlineCode>schemas:</InlineCode>, and{" "}
             <InlineCode>merge:</InlineCode> (including{" "}
             <InlineCode>merge_on_submit: true | false</InlineCode>). Large automation suites can
-            also split definitions into <InlineCode>.gitslice/automations/*.yaml</InlineCode>, and
-            legacy per-file <InlineCode>.gitslice/*.yaml</InlineCode> files remain supported as
-            fallbacks.
+            also split definitions into <InlineCode>.gitslice/automations/*.yaml</InlineCode>.
           </BulletPoint>
           <BulletPoint label="Slice manifest (/<account>/.gitslice/slices/<slice>.yaml):">
             Lives at the account root in <InlineCode>&lt;account&gt;:home</InlineCode> and declares
@@ -167,8 +165,7 @@ mirror:
           ephemeral build artifacts. Declare warm build-cache mounts (such as Rust{" "}
           <InlineCode>target/</InlineCode>, JavaScript <InlineCode>node_modules/</InlineCode>, or Go
           build caches) under <InlineCode>cache:</InlineCode> in{" "}
-          <InlineCode>.gitslice/config.yaml</InlineCode> (or legacy{" "}
-          <InlineCode>.gitslice/cache.yaml</InlineCode>) so local workspaces, coding agent
+          <InlineCode>.gitslice/config.yaml</InlineCode> so local workspaces, coding agent
           sandboxes, and <DocLink hash="warm-build-caches" section="runners">gs runner</DocLink> CI
           jobs hydrate pre-warmed artifact trees on checkout without polluting source commits:
         </p>
@@ -397,15 +394,13 @@ owners:
           <BulletPoint label="Where groups are used:">
             Reference <InlineCode>@account/&lt;name&gt;</InlineCode> in{" "}
             <InlineCode>gs slice share</InlineCode> (or Slice Settings → People) for slice access,
-            in <InlineCode>--approvers</InlineCode> and{" "}
-            <DocLink hash="owners" section="config">.gitslice/owners.yaml</DocLink> for code review
-            rules, and optionally in{" "}
+            and in <InlineCode>--approvers</InlineCode> and{" "}
+            <DocLink hash="config" section="config">owners: in .gitslice/config.yaml</DocLink> for
+            code review rules. (For targeting self-hosted runners in{" "}
             <DocLink hash="runs-on-targeting" section="runners">
-              action.bash.runs_on
-            </DocLink>{" "}
-            to match self-hosted runners authenticated as agents in the group (for general CI
-            runner fleets, prefer server-trusted runner labels via{" "}
-            <InlineCode>gs runner label</InlineCode>).
+              runs_on
+            </DocLink>
+            , use server-trusted runner labels via <InlineCode>gs runner label</InlineCode>.)
           </BulletPoint>
         </ul>
         <CommandBlock label="Account group commands" lang="bash">{`# Create a group and add people or agents

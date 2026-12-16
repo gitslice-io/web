@@ -294,9 +294,10 @@ gs slice mirror set acme/app --mode follow \\
         </ul>
         <p>
           Need local pre-create or commit-message hooks without <InlineCode>.git/hooks</InlineCode>?
-          Configure <InlineCode>.gitslice/hooks.yaml</InlineCode> — see{" "}
+          Configure <InlineCode>hooks:</InlineCode> in{" "}
+          <InlineCode>.gitslice/config.yaml</InlineCode> — see{" "}
           <DocLink hash="local-hooks" section="git-users">For Git Users</DocLink> or the{" "}
-          <DocLink hash="hooks" section="config">Config Reference</DocLink>.
+          <DocLink hash="config" section="config">Config Reference</DocLink>.
         </p>
       </DocSectionCard>
 
