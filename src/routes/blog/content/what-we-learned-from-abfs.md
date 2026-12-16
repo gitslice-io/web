@@ -107,3 +107,10 @@ gs cache status
 ```
 
 See the [Lazy Workspaces docs](/doc/lazy) for mount management, prefetch patterns, local checkpoints, and cache tuning.
+
+**Further reading:**
+- [Copy-on-Write Shared-Storage Workspaces](/blogs/cow-shared-storage-workspaces) — when you want native disk throughput without a FUSE/NFS mount boundary, APFS `clonefile` and Linux XFS/Btrfs `FICLONE` cut parallel agent SSD usage by 98.1%.
+- [Warm Build-Cache Slices: Turning 10-Minute Rust & 3-Minute Go Builds Into Seconds](/blogs/warm-build-cache-slices) — content-addressed FastCDC build caches for ephemeral workspaces and CI runners (`29.1x` faster Go builds, `24.8x` faster Rust `astral-sh/ruff` builds).
+- [How a Neon Agent Swarm Made Our Go VCS Up to 865x Faster](/blogs/neon-swarm-go-vcs-rewrite) — follow-up v0.3.0 benchmarks including `355x` faster lazy `Rmdir` and `-45.3%` `nfsfs` LOC.
+- [Gitslice vs. Git Worktrees](/doc/vs-worktrees) — concrete trade-offs, benchmarks, and when plain Git worktrees are simpler.
+- [Start Here](/doc/start) — install `gs` and land your first changeset alongside GitHub in under two minutes.
