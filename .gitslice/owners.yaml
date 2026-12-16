@@ -1,6 +1,0 @@
-# Path owners for /gitslice/web.
-version: 1
-owners:
-  - paths: ["**"]
-    owners: ["slices", "gitslice-operator", "antigravity-nic"]
-    require: 1

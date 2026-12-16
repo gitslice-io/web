@@ -1,5 +1,19 @@
-# Automations, CI checks, and production deploy runbooks for /gitslice/web.
+# Unified configuration (owners, hooks, CI checks, automations, and deploy runbooks) for /gitslice/web.
 version: 1
+
+owners:
+  - paths: ["**"]
+    owners: ["slices", "gitslice-operator", "antigravity-nic"]
+    require: 1
+
+hooks:
+  - name: blog-og-card
+    events: [pre-create, pre-modify]
+    paths:
+      - "src/routes/blog/content/**"
+      - "public/blog/og/**"
+    run: 'missing=0; for f in src/routes/blog/content/*.md; do slug="$(basename "$f" .md)"; og="public/blog/og/${slug}.png"; if [ ! -s "$og" ]; then echo "missing blog OG card: $og (required 1200x630 PNG)"; missing=1; fi; done; if [ ! -s public/blog/og/index.png ]; then echo "missing blog index OG card: public/blog/og/index.png"; missing=1; fi; exit "$missing"'
+    timeout: "15s"
 
 defaults:
   local_ci: trusted
@@ -39,7 +53,7 @@ automations:
     timeout: 10m
     action:
       bash:
-        runs_on: ["@gitslice/prod-vm-runners"]
+        runs_on: ["prod-vm"]
         checkout: folder
         env: {OP: deploy-web}
         script: ops/deploy-web.sh
@@ -61,7 +75,7 @@ automations:
     timeout: 5m
     action:
       bash:
-        runs_on: ["@gitslice/prod-vm-runners"]
+        runs_on: ["prod-vm"]
         checkout: folder
         env: {OP: rollback-web}
         script: ops/deploy-web.sh
