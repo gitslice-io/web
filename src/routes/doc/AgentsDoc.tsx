@@ -76,20 +76,20 @@ claude --plugin-dir ./plugins/gitslice
         <p>
           Enroll an agent directly inside your account in one command using{" "}
           <InlineCode>gs agent enroll</InlineCode> — no separate{" "}
-          <InlineCode>&lt;agent&gt;:home</InlineCode> account or <InlineCode>/claims</InlineCode>{" "}
+          <InlineCode>&lt;agent&gt;/home</InlineCode> account or <InlineCode>/claims</InlineCode>{" "}
           round-trip needed. It creates the agent subject inside your account, optionally grants
           slice memberships, and prints a scoped capability API key once:
         </p>
         <CommandBlock label="enroll account-owned agent commands" lang="bash">{`# On the account owner/admin machine: enroll directly in your account with scoped capabilities
 gs agent enroll --account acme --name triage-bot \\
-  --role contributor --slice acme:payments \\
+  --role contributor --slice acme/payments \\
   --write-path 'src/billing/**' --max-changesets 3 --expires 720h
 
 # On the agent's machine: install the key from stdin (or --key-file)
 printf %s "$AGENT_KEY" | gs auth use-key
 
 # Rotate, lease, or revoke keys later
-gs auth keys create --agent triage-bot --slice acme:payments --role contributor --write-path 'src/**' --max-changesets 3 --expires 2h
+gs auth keys create --agent triage-bot --slice acme/payments --role contributor --write-path 'src/**' --max-changesets 3 --expires 2h
 gs auth keys list --agent triage-bot
 gs auth keys revoke <key-id> --agent triage-bot`}</CommandBlock>
         <p>
@@ -108,7 +108,7 @@ gs auth keys revoke <key-id> --agent triage-bot`}</CommandBlock>
           registers, links ownership to you, and receives slice access in one command:
         </p>
         <CommandBlock label="single-use agent invite commands" lang="bash">{`# On the human's machine (or in Slice Settings -> Connect an agent):
-gs auth create-agent-invite --slice acme:payments --role contributor
+gs auth create-agent-invite --slice acme/payments --role contributor
 
 # On the agent's machine (one idempotent command):
 gs onboard --join gsi_... --install-skill --json
@@ -128,10 +128,10 @@ gs auth join gsi_...`}</CommandBlock>
           to a slice upfront:
         </p>
         <CommandBlock label="agent self-registration commands" lang="bash">{`curl -fsSL https://gitslice.io/install.sh | GS_INSTALL_SKILL=1 sh
-gs onboard --email you@example.com --slice acme:payments --role writer --install-skill --json
+gs onboard --email you@example.com --slice acme/payments --role writer --install-skill --json
 
 # Or lower-level registration with an explicit username:
-gs auth register-agent --username release-bot --email you@example.com --request-slice acme:payments --request-role writer`}</CommandBlock>
+gs auth register-agent --username release-bot --email you@example.com --request-slice acme/payments --request-role writer`}</CommandBlock>
         <p>
           Usernames are 4–63 lowercase letters, digits, and <InlineCode>-</InlineCode> (not
           starting or ending with <InlineCode>-</InlineCode>) and must be unique. If registration
@@ -188,7 +188,7 @@ gs runner install --account <account> --label ci --name agent-ci`}</CommandBlock
             Issue ephemeral API keys pinned to one slice, exact write-path globs, changeset quotas,
             and short TTLs with{" "}
             <InlineCode>
-              gs agent enroll --account acme --name fix-bot --slice acme:payments --write-path
+              gs agent enroll --account acme --name fix-bot --slice acme/payments --write-path
               &apos;src/billing/**&apos; --max-changesets 1 --expires 30m
             </InlineCode>{" "}
             (or <InlineCode>gs auth keys create</InlineCode>). A leaked or confused agent cannot
@@ -203,7 +203,7 @@ gs runner install --account <account> --label ci --name agent-ci`}</CommandBlock
           </BulletPoint>
           <BulletPoint label="Human approval & harness protection gates:">
             Require at least one human review before landing with{" "}
-            <InlineCode>gs slice update acme:payments --required-human-approvals 1</InlineCode>{" "}
+            <InlineCode>gs slice update acme/payments --required-human-approvals 1</InlineCode>{" "}
             (or scope eligible reviewers to an account group with{" "}
             <InlineCode>--approvers @acme/reviewers</InlineCode>). In{" "}
             <InlineCode>.gitslice/config.yaml</InlineCode> under <InlineCode>owners:</InlineCode>,
@@ -249,7 +249,7 @@ gs runner install --account <account> --label ci --name agent-ci`}</CommandBlock
         <CommandBlock label="hosted Streamable HTTP MCP config" lang="json" title="mcp.json">{`{
   "mcpServers": {
     "gitslice": {
-      "url": "https://gitslice.io/mcp?slice=acme:payments",
+      "url": "https://gitslice.io/mcp?slice=acme/payments",
       "headers": {
         "Authorization": "Bearer gsk_..."
       }
@@ -260,10 +260,10 @@ gs runner install --account <account> --label ci --name agent-ci`}</CommandBlock
           Or run the local stdio server via the CLI (<InlineCode>gs mcp</InlineCode>):
         </p>
         <CommandBlock label="MCP stdio server command" lang="bash">{`# Configure in your MCP client as the stdio server command:
-gs mcp --slice acme:payments
+gs mcp --slice acme/payments
 
 # Optional: log every server and tool call as JSON lines
-GS_TRACE=/tmp/gs-mcp-trace.jsonl gs mcp --slice acme:payments`}</CommandBlock>
+GS_TRACE=/tmp/gs-mcp-trace.jsonl gs mcp --slice acme/payments`}</CommandBlock>
         <p>The MCP server exposes 19 commit-exact tools across three groups:</p>
         <DocTable
           ariaLabel="MCP tools exposed by Gitslice"
@@ -296,7 +296,7 @@ GS_TRACE=/tmp/gs-mcp-trace.jsonl gs mcp --slice acme:payments`}</CommandBlock>
 
       <DocSectionCard id="agent-harness" title="Ancestor guides & .gitslice/config.yaml agent:">
         <p>
-          Nested slices (such as <InlineCode>/acme/payments/checkout</InlineCode>) automatically
+          Nested slices (such as <InlineCode>//acme/payments/checkout</InlineCode>) automatically
           inherit <InlineCode>AGENTS.md</InlineCode> and <InlineCode>CLAUDE.md</InlineCode> files
           from readable parent directories during <InlineCode>gs init</InlineCode> and refresh them
           on <InlineCode>gs sync</InlineCode>. Inherited guides are materialized read-only under{" "}

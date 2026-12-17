@@ -145,7 +145,7 @@ describe("SlicesList on Home", () => {
     expect(monorepo).toBeInTheDocument();
     expect(monorepo.firstElementChild).toHaveClass("flex-col", "lg:flex-row");
     expect(within(monorepo).getByRole("button", { name: "About Monorepo" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Browse /nic" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Browse //nic" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Changesets" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Folder policy" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "About Slices" })).toBeInTheDocument();
@@ -166,6 +166,6 @@ describe("SlicesList on Home", () => {
     renderWithQuery(<SlicesList />);
 
     expect(await screen.findByText("Frontend web application and docs")).toBeInTheDocument();
-    expect(screen.getByText("/nic/web")).toBeInTheDocument();
+    expect(screen.getByText("//nic/web")).toBeInTheDocument();
   });
 });

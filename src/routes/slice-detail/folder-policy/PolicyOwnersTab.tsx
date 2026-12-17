@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 
 import type { FolderOwnerRule, FolderPolicyProblem } from "../../../api/types";
 import { SliceNotice } from "../../../components/slices/SlicePageParts";
+import { formatDepotPath } from "../../../lib/repoPaths";
 import { InheritanceBadge, ProblemNotices } from "./PolicyShared";
 
 export interface PolicyOwnersTabProps {
@@ -44,7 +45,7 @@ export function PolicyOwnersTab({
         </div>
         {ownerConfigPath ? (
           <p className="mb-2 break-all font-mono text-xs text-slate-500 dark:text-zinc-400">
-            {ownerConfigPath}
+            {formatDepotPath(ownerConfigPath)}
           </p>
         ) : null}
         {ownerRules.length === 0 ? (
@@ -97,7 +98,7 @@ export function PolicyOwnersTab({
         ) : ciDaemonIds.length > 0 ? (
           <div className="rounded-md border border-slate-200 px-3 py-2.5 text-xs dark:border-zinc-800">
             <p className="text-slate-600 dark:text-zinc-400">
-              Inherited from <span className="font-mono">/{account}</span> default runner pool:
+              Inherited from <span className="font-mono">//{account}</span> default runner pool:
             </p>
             <ul className="mt-2 grid gap-1">
               {ciDaemonIds.map((id, i) => (
@@ -119,7 +120,7 @@ export function PolicyOwnersTab({
                 params={{ account }}
                 to="/accounts/$account"
               >
-                /{account}
+                //{account}
               </Link>
             ) : (
               "the account page"

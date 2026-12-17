@@ -1,6 +1,6 @@
 export const gitTranslations: Array<[string, string]> = [
   ["Git repository", "Slice (a named projection over one or more folders)"],
-  ["git clone <url>", "gs init <account>:<slice> [dir] (auto-sized CoW or --lazy; override with --eager / --lazy)"],
+  ["git clone <url>", "gs init <account>/<slice> [dir] (auto-sized CoW or --lazy; override with --eager / --lazy)"],
   ["Working tree", "Workspace (bound to one slice; flat root for single-path slices, --preserve-root for account-rooted)"],
   ["Pull request", "Changeset (the review and landing unit for one slice)"],
   ["Local commit / push to PR branch", "Revision (v1, v2, ...) pushed with gs push"],
@@ -31,7 +31,7 @@ export const gitQuestions = [
   {
     question: "How do I import an existing Git repository?",
     answer:
-      "You do not have to migrate off GitHub to start: attach a follower mirror (--mode follow --open-prs) to keep GitHub as source of truth while landing through normal PRs. When you want to import a repo into Gitslice, run gs migrate github <owner/repo> or gs import <git-url-or-local-path> --mount /<account>/<project> (shallow by default; pass --deep and optionally --max-commits to preserve commit history with automatic resume)."
+      "You do not have to migrate off GitHub to start: attach a follower mirror (--mode follow --open-prs) to keep GitHub as source of truth while landing through normal PRs. When you want to import a repo into Gitslice, run gs migrate github <owner/repo> or gs import <git-url-or-local-path> --mount //<account>/<project> (shallow by default; pass --deep and optionally --max-commits to preserve commit history with automatic resume)."
   },
   {
     question: "What happens if main moves while I'm working?",

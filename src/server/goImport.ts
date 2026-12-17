@@ -57,7 +57,7 @@ function gitsliceSliceModule(slice: string, nestedSubpath = ""): GoModule {
 }
 
 // Stage 2 of design/21_self_hosting.md: Gitslice serves its own modules.
-// Standalone library slices (gitslice:core, gitslice:vfs, gitslice:client)
+// Standalone library slices (gitslice/core, gitslice/vfs, gitslice/client)
 // point at their own slice Git projection (`gitslice/<slice>.git`) with subdir
 // `gitslice/<subpath>`.
 //

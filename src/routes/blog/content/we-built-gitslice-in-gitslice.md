@@ -28,7 +28,7 @@ title: One Week of Building Gitslice in Gitslice (Dec 6 – Dec 12, 2026)
 items:
   - label: Landed Commits (7 Days)
     value: "200+"
-    detail: "99 commits (10,863 path edits) in gitslice:gitslice + 109 commits (7,300 path edits) in gitslice:web"
+    detail: "99 commits (10,863 path edits) in gitslice/gitslice + 109 commits (7,300 path edits) in gitslice/web"
     accent: sky
   - label: Disjoint Public Slices
     value: "11"
@@ -36,7 +36,7 @@ items:
     accent: emerald
   - label: CLI Releases Shipped
     value: "61"
-    detail: "v0.4.0 through v0.4.52 — latest 6 cut directly from the narrow gitslice:cli slice"
+    detail: "v0.4.0 through v0.4.52 — latest 6 cut directly from the narrow gitslice/cli slice"
     accent: violet
   - label: Local Workspace Overhead
     value: "36.5 MiB"
@@ -52,19 +52,19 @@ Gitslice resolves that tradeoff by letting you carve **disjoint slices** over on
 
 ```mermaid
 flowchart LR
-  Graph["Global Source Graph (/gitslice)"]
-  Graph --> Core["gitslice:core, vfs, client<br/>(Reusable Go modules)"]
-  Graph --> Src["gitslice:gitslice<br/>(Server + CLI + E2E tests)"]
-  Graph --> Narrow["gitslice:cli & gitslice:server<br/>(Narrow domain slices)"]
-  Graph --> Web["gitslice:web<br/>(Web app, docs & blog)"]
-  Graph --> Aux["gitslice:plugins, deploy, automations<br/>(Plugins, Helm & templates)"]
+  Graph["Global Source Graph (//gitslice)"]
+  Graph --> Core["gitslice/core, vfs, client<br/>(Reusable Go modules)"]
+  Graph --> Src["gitslice/gitslice<br/>(Server + CLI + E2E tests)"]
+  Graph --> Narrow["gitslice/cli & gitslice/server<br/>(Narrow domain slices)"]
+  Graph --> Web["gitslice/web<br/>(Web app, docs & blog)"]
+  Graph --> Aux["gitslice/plugins, deploy, automations<br/>(Plugins, Helm & templates)"]
 ```
 
 In practice, that means:
 
-- **Faster agent context and builds:** An agent fixing a web tab bar checks out `gitslice:web` (688 files hydrated from local cache in ~1 second) and runs only web unit tests and the frontend build. It never waits on Go Postgres E2E suites.
-- **Narrow native releases:** CLI releases (`v0.4.47` through `v0.4.52`) are cut directly from `gitslice:cli`, which contains only the CLI and its contracts—zero server or database dependencies.
-- **Atomic cross-domain history:** Because every slice is a view over one global graph, changesets across `gitslice:gitslice` and `gitslice:web` share one linear history without submodule bumps or cross-repo sync scripts.
+- **Faster agent context and builds:** An agent fixing a web tab bar checks out `gitslice/web` (688 files hydrated from local cache in ~1 second) and runs only web unit tests and the frontend build. It never waits on Go Postgres E2E suites.
+- **Narrow native releases:** CLI releases (`v0.4.47` through `v0.4.52`) are cut directly from `gitslice/cli`, which contains only the CLI and its contracts—zero server or database dependencies.
+- **Atomic cross-domain history:** Because every slice is a view over one global graph, changesets across `gitslice/gitslice` and `gitslice/web` share one linear history without submodule bumps or cross-repo sync scripts.
 
 See [Concepts](/doc/concepts) for how slices, path boundaries, and visibility work.
 
@@ -76,7 +76,7 @@ In our day-to-day workflow, every task starts in a disposable CoW workspace (`gs
 
 ```bash title=disposable-agent-workspace.sh
 # Materialize an isolated workspace sharing 98% of disk blocks via APFS/XFS CoW
-gs init gitslice:web ./work-fix-tabs
+gs init gitslice/web ./work-fix-tabs
 
 # Or mount a 100 GiB monorepo cold in ~200 ms on ~3 MiB of disk (cloud sandboxes / CI)
 gs init --lazy orbit/monorepo /sandbox/work
@@ -165,7 +165,7 @@ rows:
 
 ## 4. Local Runners With Docker, Podman, or Apple `container`
 
-Every changeset in `gitslice:gitslice` and `gitslice:web` is verified by folder-scoped automations in `.gitslice/automations.yaml` running on connected `gs runner` daemons—including Go unit tests, Postgres E2E suites, frontend builds, and automated deploys on submit.
+Every changeset in `gitslice/gitslice` and `gitslice/web` is verified by folder-scoped automations in `.gitslice/automations.yaml` running on connected `gs runner` daemons—including Go unit tests, Postgres E2E suites, frontend builds, and automated deploys on submit.
 
 Runners now auto-detect **Docker**, **Podman**, and **Apple's native `container` CLI** on macOS Apple Silicon (running each check in its own lightweight Linux VM without Docker Desktop):
 
@@ -191,7 +191,7 @@ Read https://gitslice.io/llms.txt, install gs, and register yourself under my em
 ```callout
 type: tip
 title: Try it on the live public slices
-body: "Every slice mentioned in this post—gitslice:gitslice, gitslice:web, gitslice:cli, gitslice:core, gitslice:vfs, and gitslice:client—is publicly readable on gitslice.io. Run `gs init gitslice:cli ./gs-cli` or `gs init --lazy sandbox/linux ~/linux-demo` to measure CoW and lazy mount speed on your own machine."
+body: "Every slice mentioned in this post—gitslice/gitslice, gitslice/web, gitslice/cli, gitslice/core, gitslice/vfs, and gitslice/client—is publicly readable on gitslice.io. Run `gs init gitslice/cli ./gs-cli` or `gs init --lazy sandbox/linux ~/linux-demo` to measure CoW and lazy mount speed on your own machine."
 ```
 
 Read the [Start Here guide](/doc), browse the [CLI Reference](/doc/cli), or check [Config Reference](/doc/config) for every `.gitslice/merge.yaml` and `.gitslice/automations.yaml` option.

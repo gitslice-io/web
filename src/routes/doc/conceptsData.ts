@@ -2,12 +2,12 @@ export const conceptCards = [
   {
     title: "One monorepo per account",
     description:
-      "Every account (/nic, /acme) has one unified monorepo. Checks, automations, path owners, merge rules, caches, hooks, and secrets live on folders inside it (.gitslice/config.yaml) and cascade downward — regardless of which slice you use to edit them."
+      "Every account (//nic, //acme) has one unified monorepo. Checks, automations, path owners, merge rules, caches, hooks, and secrets live on folders inside it (.gitslice/config.yaml) and cascade downward — regardless of which slice you use to edit them."
   },
   {
     title: "Slices (Views)",
     description:
-      "A slice is a named view over one or more subdirectories under /<account>/<dir> (the account root /<account> and /<account>/.gitslice/** are reserved for <account>:home). Canonical slice handles use account:slice (and accept account/slice as an input alias). Declarative settings (description, included paths, Git mirror) live in /<account>/.gitslice/slices/<slice>.yaml, while visibility and member roles stay in Slice Settings."
+      "A slice is a named view over one or more subdirectories under //<account>/<dir> (the account root //<account> and //<account>/.gitslice/** are reserved for <account>/home). Canonical slice handles use account/slice (and accept legacy account:slice as an input alias). Declarative settings (description, included paths, Git mirror) live in //<account>/.gitslice/slices/<slice>.yaml, while visibility and member roles stay in Slice Settings."
   },
   {
     title: "Workspaces",

@@ -1,6 +1,23 @@
 import { describe, expect, it } from "vitest";
 
-import { sliceBreadcrumbItems } from "./sliceRoutes";
+import { formatSliceRef, parseSliceRef, sliceBreadcrumbItems } from "./sliceRoutes";
+
+describe("formatSliceRef and parseSliceRef", () => {
+  it("formats slice refs with slash separator", () => {
+    expect(formatSliceRef({ account: "gitslice", slice: "gitslice" })).toBe("gitslice/gitslice");
+    expect(formatSliceRef({ account: "acme", slice: "payment" })).toBe("acme/payment");
+    expect(formatSliceRef({ account: "acme" })).toBe("");
+    expect(formatSliceRef(undefined)).toBe("");
+  });
+
+  it("parses both canonical slash and legacy colon slice refs", () => {
+    expect(parseSliceRef("gitslice/gitslice")).toEqual({ account: "gitslice", slice: "gitslice" });
+    expect(parseSliceRef("gitslice:gitslice")).toEqual({ account: "gitslice", slice: "gitslice" });
+    expect(parseSliceRef("  acme / payment  ")).toEqual({ account: "acme", slice: "payment" });
+    expect(parseSliceRef("acme")).toBeNull();
+    expect(parseSliceRef("")).toBeNull();
+  });
+});
 
 describe("sliceBreadcrumbItems", () => {
   it("names the viewer's own account too, as theirs", () => {
@@ -9,6 +26,7 @@ describe("sliceBreadcrumbItems", () => {
     expect(items.map((item) => item.label)).toEqual(["@nic", "notes"]);
     expect(items[0].title).toBe("Your account");
     expect(items[0].to).toBe("/accounts/$account");
+    expect(items[1].title).toBe("nic/notes");
   });
 
   it("ignores case when comparing accounts", () => {
@@ -20,6 +38,7 @@ describe("sliceBreadcrumbItems", () => {
 
     expect(items.map((item) => item.label)).toEqual(["@acme", "payment"]);
     expect(items[0].title).toBe("acme, an account you belong to");
+    expect(items[1].title).toBe("acme/payment");
   });
 
   it("names the owner for someone else's slice", () => {
@@ -30,6 +49,7 @@ describe("sliceBreadcrumbItems", () => {
     expect(items[0].to).toBe("/accounts/$account");
     expect(items[0].params).toEqual({ account: "gitslice" });
     expect(items[1].to).toBe("/slices/$account/$slice");
+    expect(items[1].title).toBe("gitslice/gitslice");
   });
 
   it("names the owner for a visitor who is not signed in", () => {

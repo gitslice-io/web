@@ -3,6 +3,7 @@ import { useMemo } from "react";
 
 import { isPathNotFoundError } from "../../../api/rpcError";
 import { useApi } from "../../../api/useApi";
+import { formatDepotPath, normalizeDepotPathInput } from "../../../lib/repoPaths";
 import { pathExistsKey, pathSuggestKey } from "../../../queries/repository";
 import { globalRefQuery } from "../../../queries/slices";
 import {
@@ -28,7 +29,7 @@ export function useSlicePathInspector({
   const lastSlash = pathDraft.lastIndexOf("/");
   const partial = lastSlash >= 0 ? pathDraft.slice(lastSlash + 1) : pathDraft;
   const draftDirPath = lastSlash >= 0 ? pathDraft.slice(0, lastSlash) : "";
-  const dirPath = draftDirPath === "" ? "/" : draftDirPath;
+  const dirPath = draftDirPath === "" ? "/" : normalizeDepotPathInput(draftDirPath) || "/";
 
   const pathSuggestionsQuery = useQuery({
     enabled: Boolean(commitId),
@@ -54,11 +55,11 @@ export function useSlicePathInspector({
     for (const raw of includedPaths) {
       const trimmed = raw.trim();
       if (isCheckableNewDirPath(trimmed)) {
-        unique.add(trimmed);
+        unique.add(normalizeDepotPathInput(trimmed));
       }
     }
     if (isCheckableNewDirPath(trimmedPathDraft)) {
-      unique.add(trimmedPathDraft);
+      unique.add(normalizeDepotPathInput(trimmedPathDraft));
     }
     return Array.from(unique);
   }, [allowNewDirs, commitId, includedPaths, trimmedPathDraft]);
@@ -103,8 +104,12 @@ export function useSlicePathInspector({
     const unique = new Set<string>();
     for (const raw of includedPaths) {
       const trimmed = raw.trim();
-      if (pathStatusByPath.get(trimmed) === "new-dir") {
-        unique.add(trimmed);
+      if (!isCheckableNewDirPath(trimmed)) {
+        continue;
+      }
+      const wirePath = normalizeDepotPathInput(trimmed);
+      if (pathStatusByPath.get(wirePath) === "new-dir") {
+        unique.add(formatDepotPath(wirePath));
       }
     }
     return Array.from(unique);
@@ -113,7 +118,7 @@ export function useSlicePathInspector({
   const draftIsNewDir =
     allowNewDirs &&
     isCheckableNewDirPath(trimmedPathDraft) &&
-    pathStatusByPath.get(trimmedPathDraft) === "new-dir";
+    pathStatusByPath.get(normalizeDepotPathInput(trimmedPathDraft)) === "new-dir";
 
   const pathSuggestions = useMemo(
     () => filterAndSortPathSuggestions(pathSuggestionsQuery.data?.entries, partial),

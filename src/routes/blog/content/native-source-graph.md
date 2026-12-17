@@ -38,9 +38,9 @@ One principle shapes the entire system:
 
 In practice, that gives teams and coding agents five guarantees out of the box:
 
-- **One global commit graph.** Accounts organize code under canonical paths such as `/acme/payments/...` inside a single shared history rather than juggling disconnected repositories.
+- **One global commit graph.** Accounts organize code under canonical paths such as `//acme/payments/...` inside a single shared history rather than juggling disconnected repositories.
 - **Content-addressed immutable history.** Blobs, trees, and commits are identified by cryptographic hashes rather than Git SHAs. Deterministic Git object IDs are generated at the edge when projecting a slice for Git clients.
-- **Queryable history and indexes.** Refs, slice definitions, changesets, and changed-path indexes are indexed alongside immutable snapshots, so questions like "which commits touched `/acme/payments`?" or "do two open changesets collide?" resolve directly without walking packfiles.
+- **Queryable history and indexes.** Refs, slice definitions, changesets, and changed-path indexes are indexed alongside immutable snapshots, so questions like "which commits touched `//acme/payments`?" or "do two open changesets collide?" resolve directly without walking packfiles.
 - **Slices as lightweight views.** A [slice](/doc/concepts) is a named projection over any set of paths — one service, a library plus its consumers, or an entire team directory. Slices can overlap freely without duplicating history.
 - **Validated changesets as the write model.** Humans and agents don't blindly force commits onto shared history; they propose reviewable changesets scoped to a slice, and the server validates path bases, required checks, and owners before advancing main.
 

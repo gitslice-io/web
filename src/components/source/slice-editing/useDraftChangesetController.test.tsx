@@ -84,7 +84,7 @@ describe("useDraftChangesetController", () => {
         useDraftChangesetController({
           api,
           commitId: "commit_1",
-          sliceLabel: "acme:app",
+          sliceLabel: "acme/app",
           sliceRef: { account: "acme", slice: "app" },
           authorUsername: "nic"
         }),

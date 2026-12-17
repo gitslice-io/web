@@ -1,4 +1,4 @@
-// Native gitslice:cli ReleaseService lookups, R2 fallback helpers, semver
+// Native gitslice/cli ReleaseService lookups, R2 fallback helpers, semver
 // ordering, and release-notes normalization shared by /releases handlers.
 
 import cliReleasesData from "../routes/cliReleases.json";

@@ -87,7 +87,7 @@ gs slice mirror set acme/app --url https://github.com/acme/app.git --token-secre
 What gets pushed:
 
 - **The main branch.** Every landed commit is mirrored with its author, timestamps, and commit message, plus a `Gitslice-Commit` trailer linking back to the Gitslice commit.
-- **Natural repository roots.** If your slice covers one top-level folder such as `/acme/app`, that folder becomes the root of the mirrored repository — matching what contributors expect on GitHub rather than nesting everything under `acme/app/`. Slices spanning multiple folders preserve their full paths.
+- **Natural repository roots.** If your slice covers one top-level folder such as `//acme/app`, that folder becomes the root of the mirrored repository — matching what contributors expect on GitHub rather than nesting everything under `acme/app/`. Slices spanning multiple folders preserve their full paths.
 - **Tags.** Newly created tags are pushed once; existing remote tags are never overwritten or moved.
 
 A backup that can overwrite history isn't much of a backup, so push mode only advances your remote branch via fast-forward pushes:
@@ -143,7 +143,7 @@ Mirroring draft branches (`--mirror-changesets`) was step one; **`--open-prs`** 
 ```callout
 type: tip
 title: Single-folder slices in follower mode
-body: Follower mode maps the remote repository root into one slice folder (for example, /acme/app). Create a slice with a single root folder before enabling --mode follow.
+body: Follower mode maps the remote repository root into one slice folder (for example, //acme/app). Create a slice with a single root folder before enabling --mode follow.
 ```
 
 ## 5. Per-user GitHub PR identity (`gs auth github`)

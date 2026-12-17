@@ -30,7 +30,7 @@ function flag(value: unknown): true | undefined {
 export interface SearchPageSearch {
   // Code search query text (literal or RE2 regex).
   q?: string;
-  // Optional slice scope, as account:slice (account/slice also opens).
+  // Optional slice scope, as account/slice (account:slice also opens).
   slice?: string;
   // Optional account slug scope when slice is unset.
   account?: string;

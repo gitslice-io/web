@@ -26,7 +26,7 @@ In a **Git monorepo**, cross-layer refactors are atomic—you can update a proto
 
 In **Git polyrepos**, you get hard compile, visibility, and deploy boundaries. You also inherit a tax on every cross-cutting change: four pull requests across four repositories, version-bump choreography, skew between clients and servers, and broken intermediate states whenever an interface evolves.
 
-Gitslice was designed to eliminate that false binary. Because we self-host Gitslice on Gitslice itself, we recently reorganized our own account (`/gitslice`) into **disjoint directories, ten standalone Go modules, and declarative domain slices**—without giving up atomic cross-layer commits. Here is why we did it, how we executed it, and how it compares to Git.
+Gitslice was designed to eliminate that false binary. Because we self-host Gitslice on Gitslice itself, we recently reorganized our own account (`//gitslice`) into **disjoint directories, ten standalone Go modules, and declarative domain slices**—without giving up atomic cross-layer commits. Here is why we did it, how we executed it, and how it compares to Git.
 
 ```metrics
 title: Gitslice's Own Boundary Split
@@ -45,7 +45,7 @@ items:
     accent: violet
   - label: Cross-Slice Tax
     value: "0 PRs"
-    detail: One atomic changeset via gitslice:home when layers move together
+    detail: One atomic changeset via gitslice/home when layers move together
     accent: amber
 ```
 
@@ -53,10 +53,10 @@ items:
 
 ## 1. Why We Broke Up Our Own Monolith
 
-Even though our storage kernel (`core/`, `vfs/`, `client/`) was already split into reusable Go modules, the rest of `/gitslice/src` had grown into a classic single-folder monolith:
+Even though our storage kernel (`core/`, `vfs/`, `client/`) was already split into reusable Go modules, the rest of `//gitslice/src` had grown into a classic single-folder monolith:
 
 1. **A 60-package flat `internal/` soup.** Because Go's `internal/` visibility rule applies at the parent directory, placing all 60 packages directly under `src/internal/` meant *any* package in the repository could import *any* other package. When we traced the actual import graph, 30 packages were strictly server-only (`postgres`, `storage`, `gitcompat`, `secretbox`, `automations`) and 6 were strictly CLI/daemon-only (`cli`, `agentd`, `checkexec`, `mountd`, `remoteshell`, `selfupdate`). Worse, a single accidental import—`mountd` importing `internal/qos` for a priority header constant—transitively pulled server-side metrics and auth context into the `gs` CLI binary.
-2. **Public open-source code mixed with private production ops.** Our public slice `gitslice:gitslice` mirrors `/gitslice/src` to GitHub. Yet production VM activation scripts, release pipelines, edge-worker configs, the web app, and coding-agent plugin bundles were all living under that same `/gitslice/src` root alongside the open-source Go server and CLI.
+2. **Public open-source code mixed with private production ops.** Our public slice `gitslice/gitslice` mirrors `//gitslice/src` to GitHub. Yet production VM activation scripts, release pipelines, edge-worker configs, the web app, and coding-agent plugin bundles were all living under that same `//gitslice/src` root alongside the open-source Go server and CLI.
 3. **Over-broad agent blast radius.** Coding agents working on web documentation, edge workers, or CLI ergonomics should not have database migrations, production deploy scripts, or unrelated subsystems sitting in their workspace—even when those subsystems live in the same source graph.
 
 We wanted **three real boundaries at once**:
@@ -67,29 +67,29 @@ We wanted **three real boundaries at once**:
 
 ---
 
-## 2. How We Structured `/gitslice`
+## 2. How We Structured `//gitslice`
 
-Instead of stuffing everything under one root or fracturing into disconnected Git repositories, we promoted independent runtimes to **disjoint sibling directories directly under `/gitslice/`**, split the Go core into **independent modules with a strict DAG**, and layered **declarative slices** over them via `/gitslice/.gitslice/slices/*.yaml`.
+Instead of stuffing everything under one root or fracturing into disconnected Git repositories, we promoted independent runtimes to **disjoint sibling directories directly under `//gitslice/`**, split the Go core into **independent modules with a strict DAG**, and layered **declarative slices** over them via `//gitslice/.gitslice/slices/*.yaml`.
 
 ```mermaid
 flowchart TB
-  Home["gitslice:home (private umbrella · /gitslice)"]
-  OSS["gitslice:gitslice (public OSS mirror · /gitslice/src)"]
+  Home["gitslice/home (private umbrella · //gitslice)"]
+  OSS["gitslice/gitslice (public OSS mirror · //gitslice/src)"]
 
-  subgraph Account["Account Root (/gitslice)"]
-    Ops["/gitslice/ops\n(gitslice:ops · private)"]
-    Web["/gitslice/web\n(gitslice:web)"]
-    Workers["/gitslice/workers\n(gitslice:workers + gs-exec)"]
-    Plugins["/gitslice/plugins\n(gitslice:plugins)"]
-    Autos["/gitslice/automations\n(gitslice:automations)"]
+  subgraph Account["Account Root (//gitslice)"]
+    Ops["//gitslice/ops\n(gitslice/ops · private)"]
+    Web["//gitslice/web\n(gitslice/web)"]
+    Workers["//gitslice/workers\n(gitslice/workers + gs-exec)"]
+    Plugins["//gitslice/plugins\n(gitslice/plugins)"]
+    Autos["//gitslice/automations\n(gitslice/automations)"]
 
     subgraph Libs["Standalone Released Go Library Slices"]
-      Core["/gitslice/core\n(gitslice:core · v0.2.0)"]
-      VFS["/gitslice/vfs\n(gitslice:vfs · v0.2.1)"]
-      Client["/gitslice/client\n(gitslice:client · v0.2.0)"]
+      Core["//gitslice/core\n(gitslice/core · v0.2.0)"]
+      VFS["//gitslice/vfs\n(gitslice/vfs · v0.2.1)"]
+      Client["//gitslice/client\n(gitslice/client · v0.2.0)"]
     end
 
-    subgraph Src["/gitslice/src (Go Product Core + Self-Host Deploy)"]
+    subgraph Src["//gitslice/src (Go Product Core + Self-Host Deploy)"]
       Proto["proto/ (go.mod)"]
       Contracts["contracts/ (go.mod)"]
       Server["server/ (go.mod + server/internal/*)"]
@@ -122,42 +122,42 @@ Before moving a single directory out of `src/`, we cleaned up the Go dependency 
   - `cli/` (`gitslice.io/gitslice/cli`) — Cobra commands, `cli/mountd/`, standalone `cli/cmd/gs`, and local daemon packages locked inside `cli/internal/`. Zero imports of `server`, `vfs`, `pgx`, or cloud storage SDKs—not even in unit tests (the 19 in-memory CLI↔Server integration tests moved to the umbrella `tests/climem/` suite).
 - **Wired a root `go.work` plus thin `cmd/` shims.** Full-stack developers get seamless cross-module editing via `go.work` and external users keep `go install gitslice.io/gitslice/cmd/gs@latest`, while CI runs `GOWORK=off go test ./...` inside every module individually to guarantee standalone builds never silently regress.
 
-### Step 2: Lift independent runtimes and released libraries out of `/gitslice/src`
+### Step 2: Lift independent runtimes and released libraries out of `//gitslice/src`
 
-Next, using `gitslice:home` (`/gitslice`) as the private maintainer umbrella, we moved both independent runtimes and stable, independently versioned Go libraries to disjoint sibling directories under `/gitslice/`:
+Next, using `gitslice/home` (`//gitslice`) as the private maintainer umbrella, we moved both independent runtimes and stable, independently versioned Go libraries to disjoint sibling directories under `//gitslice/`:
 
-- **`/gitslice/core` (`gitslice:core`), `/gitslice/vfs` (`gitslice:vfs`), and `/gitslice/client` (`gitslice:client`):** Our reusable Go storage kernel (`core`), versioned filesystem (`vfs`), and workspace/FUSE/NFS client stack (`client`, `client/fusefs`, `client/nfsfs`) each live in their own public top-level slice with standalone CI and independent semver tags (`gitslice/<mod>/v0.2.x` served directly from `https://gitslice.io/git/gitslice/<mod>.git` and indexed by `proxy.golang.org`). Dropping local `replace => ../` directives forces real versioned package boundaries even for our own server and CLI.
-- **`/gitslice/ops` (`gitslice:ops`, private):** Production VM activation scripts, release pipelines, and deployment runbooks moved out of the public OSS tree into a private slice.
-- **`/gitslice/web` (`gitslice:web`):** The TanStack Start web app, documentation, and blog—with its own `.gitslice/automations.yaml` for tests and deployment.
-- **`/gitslice/workers` (`gitslice:workers`):** All four edge workers—absorbing the tiny stdlib-only `gs-exec` helper directly into `workers/automation-dispatch/gs-exec/` so container builds are completely self-contained.
-- **`/gitslice/plugins` (`gitslice:plugins`):** The distributable coding-agent plugin bundle, mirroring how `/gitslice/automations` already lives as a sibling slice.
-- **`/gitslice/src` (`gitslice:gitslice`, public):** Stays focused on the co-evolving product core (`proto/`, `contracts/`, `server/`, `cli/`), self-hosted `deploy/` stack, and cross-module integration tests—mirrored cleanly to GitHub.
+- **`//gitslice/core` (`gitslice/core`), `//gitslice/vfs` (`gitslice/vfs`), and `//gitslice/client` (`gitslice/client`):** Our reusable Go storage kernel (`core`), versioned filesystem (`vfs`), and workspace/FUSE/NFS client stack (`client`, `client/fusefs`, `client/nfsfs`) each live in their own public top-level slice with standalone CI and independent semver tags (`gitslice/<mod>/v0.2.x` served directly from `https://gitslice.io/git/gitslice/<mod>.git` and indexed by `proxy.golang.org`). Dropping local `replace => ../` directives forces real versioned package boundaries even for our own server and CLI.
+- **`//gitslice/ops` (`gitslice/ops`, private):** Production VM activation scripts, release pipelines, and deployment runbooks moved out of the public OSS tree into a private slice.
+- **`//gitslice/web` (`gitslice/web`):** The TanStack Start web app, documentation, and blog—with its own `.gitslice/automations.yaml` for tests and deployment.
+- **`//gitslice/workers` (`gitslice/workers`):** All four edge workers—absorbing the tiny stdlib-only `gs-exec` helper directly into `workers/automation-dispatch/gs-exec/` so container builds are completely self-contained.
+- **`//gitslice/plugins` (`gitslice/plugins`):** The distributable coding-agent plugin bundle, mirroring how `//gitslice/automations` already lives as a sibling slice.
+- **`//gitslice/src` (`gitslice/gitslice`, public):** Stays focused on the co-evolving product core (`proto/`, `contracts/`, `server/`, `cli/`), self-hosted `deploy/` stack, and cross-module integration tests—mirrored cleanly to GitHub.
 
 ### Step 3: Codify narrow slices with file-backed manifests
 
-With `core`, `vfs`, and `client` consumed as real released Go modules—and `contracts`/`server` decoupled from `client` (including moving server-only `edgefetch` into `server/internal/edgefetch` and replacing concrete `*clientcache.ObjectCache` fields in `contracts` with narrow interfaces and callbacks)—our narrow product slices in `/gitslice/.gitslice/slices/*.yaml` (documented in [Config Reference](/doc/config)) shrink to just three directories each:
+With `core`, `vfs`, and `client` consumed as real released Go modules—and `contracts`/`server` decoupled from `client` (including moving server-only `edgefetch` into `server/internal/edgefetch` and replacing concrete `*clientcache.ObjectCache` fields in `contracts` with narrow interfaces and callbacks)—our narrow product slices in `//gitslice/.gitslice/slices/*.yaml` (documented in [Config Reference](/doc/config)) shrink to just three directories each:
 
-```yaml title=/gitslice/.gitslice/slices/cli.yaml
+```yaml title=//gitslice/.gitslice/slices/cli.yaml
 version: 1
 description: Narrow Go CLI slice (proto, contracts, cli) for standalone gs CLI development
 paths:
-  - /gitslice/src/cli
-  - /gitslice/src/contracts
-  - /gitslice/src/proto
+  - //gitslice/src/cli
+  - //gitslice/src/contracts
+  - //gitslice/src/proto
 ```
 
-```yaml title=/gitslice/.gitslice/slices/server.yaml
+```yaml title=//gitslice/.gitslice/slices/server.yaml
 version: 1
 description: Narrow Go backend slice (proto, contracts, server) for standalone server development
 paths:
-  - /gitslice/src/contracts
-  - /gitslice/src/proto
-  - /gitslice/src/server
+  - //gitslice/src/contracts
+  - //gitslice/src/proto
+  - //gitslice/src/server
 ```
 
-Because **every Gitslice workspace preserves canonical `/<account>/<dir>` paths**, a relative `replace` directive like `gitslice.io/gitslice/contracts => ../contracts` or `gitslice.io/gitslice/proto => ../proto` in `cli/go.mod` and `server/go.mod` resolves to the **exact same filesystem path** whether you checked out `gitslice:cli`, `gitslice:server`, `gitslice:gitslice`, or `gitslice:home`—so cross-cutting RPC and schema changes stay atomic without path remapping, submodule SHA pinning, or `git subtree` hacks. Meanwhile, well-defined libraries (`core`, `vfs`, `client`) graduate out of `/gitslice/src` into standalone slices consumed as real versioned Go modules.
+Because **every Gitslice workspace preserves canonical `//<account>/<dir>` paths**, a relative `replace` directive like `gitslice.io/gitslice/contracts => ../contracts` or `gitslice.io/gitslice/proto => ../proto` in `cli/go.mod` and `server/go.mod` resolves to the **exact same filesystem path** whether you checked out `gitslice/cli`, `gitslice/server`, `gitslice/gitslice`, or `gitslice/home`—so cross-cutting RPC and schema changes stay atomic without path remapping, submodule SHA pinning, or `git subtree` hacks. Meanwhile, well-defined libraries (`core`, `vfs`, `client`) graduate out of `//gitslice/src` into standalone slices consumed as real versioned Go modules.
 
-And because **policies attach to directories, not slices**, `owners.yaml`, `automations.yaml`, and folder secrets apply identically no matter which slice opens a changeset. A CLI agent checked out on `gitslice:cli` gets read access to `proto/` and `contracts/` so it can compile locally, while `proto/.gitslice/owners.yaml` still enforces API-owner review if it proposes a schema change.
+And because **policies attach to directories, not slices**, `owners.yaml`, `automations.yaml`, and folder secrets apply identically no matter which slice opens a changeset. A CLI agent checked out on `gitslice/cli` gets read access to `proto/` and `contracts/` so it can compile locally, while `proto/.gitslice/owners.yaml` still enforces API-owner review if it proposes a schema change.
 
 ---
 
@@ -167,11 +167,11 @@ And because **policies attach to directories, not slices**, `owners.yaml`, `auto
 title: Git Monorepo vs. Git Polyrepos vs. Gitslice Disjoint Slices
 columns: [Dimension, Git Monorepo, Git Polyrepos, Gitslice Disjoint Slices]
 rows:
-  - [Cross-layer changes (proto + server + CLI + web), "Atomic in 1 commit", "Multi-PR dance + version bumps + skew", "Atomic in 1 changeset via umbrella slice (gitslice:home)"]
-  - [Public + private code in one graph, "Not possible (whole repo is public or private)", "Separate repos; hard to coordinate changes", "Native: private /gitslice/ops beside public /gitslice/src"]
+  - [Cross-layer changes (proto + server + CLI + web), "Atomic in 1 commit", "Multi-PR dance + version bumps + skew", "Atomic in 1 changeset via umbrella slice (gitslice/home)"]
+  - [Public + private code in one graph, "Not possible (whole repo is public or private)", "Separate repos; hard to coordinate changes", "Native: private //gitslice/ops beside public //gitslice/src"]
   - [Compile-time & dependency isolation, "Easy to leak via shared root go.mod / internal/", "Hard isolation per repo", "Hard isolation via per-dir go.mod + nested internal/ + GOWORK=off CI"]
-  - [Permission & agent blast radius, "Everyone & every agent sees the whole repo", "Per-repo RBAC, but breaks shared-contract dev", "Narrow multi-path slices (gitslice:web, gitslice:cli, gitslice:server)"]
-  - [Partial checkouts & relative paths, "git sparse-checkout still downloads repo history & breaks assumptions", "Each repo roots at / — relative links break across repos", "Account-rooted canonical paths (/gitslice/<dir>) keep ../contracts & ../proto identical everywhere"]
+  - [Permission & agent blast radius, "Everyone & every agent sees the whole repo", "Per-repo RBAC, but breaks shared-contract dev", "Narrow multi-path slices (gitslice/web, gitslice/cli, gitslice/server)"]
+  - [Partial checkouts & relative paths, "git sparse-checkout still downloads repo history & breaks assumptions", "Each repo roots at / — relative links break across repos", "Account-rooted canonical paths (//gitslice/<dir>) keep ../contracts & ../proto identical everywhere"]
   - [Policy, secrets & CI ownership, "Centralized root workflows; secrets scoped to whole repo", "Duplicated CI & secret sprawl across repos", "Folder-scoped .gitslice/{owners,automations,merge}.yaml + folder secrets"]
 ```
 
@@ -179,10 +179,10 @@ rows:
 
 Teams often ask whether `git sparse-checkout` or `git submodule` achieves the same result in Git:
 
-- **`git sparse-checkout` is purely a client-side working-tree filter.** It does not enforce server-side visibility or RBAC (you still cannot keep `/gitslice/ops` private inside a public Git repo), it does not give you per-folder secret isolation, and every checkout still operates against the same repo-wide permissions and mirror boundary.
+- **`git sparse-checkout` is purely a client-side working-tree filter.** It does not enforce server-side visibility or RBAC (you still cannot keep `//gitslice/ops` private inside a public Git repo), it does not give you per-folder secret isolation, and every checkout still operates against the same repo-wide permissions and mirror boundary.
 - **`git submodule` / `git subtree` give you repo isolation at the cost of atomicity.** Changing a shared contract requires landing and tagging the upstream repo, bumping a commit pointer in each downstream repo, and living with version skew between them.
 
-In Gitslice, **directories are the unit of policy and compilation, while slices are composable views over those directories**. You can give a frontend agent [`gitslice:web`](/slices/gitslice/web), give a backend agent [`gitslice:server`](/slices/gitslice/server), mirror each public slice to its own standalone GitHub repository (`gitslice-io/{gitslice,web,workers,plugins,deploy,cli,server,automations}`), lock `gitslice:ops` to private maintainer access, and still land a single atomic changeset across all of them from `gitslice:home` whenever a system-wide refactor calls for it.
+In Gitslice, **directories are the unit of policy and compilation, while slices are composable views over those directories**. You can give a frontend agent [`gitslice/web`](/slices/gitslice/web), give a backend agent [`gitslice/server`](/slices/gitslice/server), mirror each public slice to its own standalone GitHub repository (`gitslice-io/{gitslice,web,workers,plugins,deploy,cli,server,automations}`), lock `gitslice/ops` to private maintainer access, and still land a single atomic changeset across all of them from `gitslice/home` whenever a system-wide refactor calls for it.
 
 ---
 
@@ -215,7 +215,7 @@ That means you do not have to split your codebase across separate accounts—or 
 
 Every pattern in this post is live on Gitslice's own public slices and documentation:
 
-- Browse our disjoint public slices directly: [`gitslice:gitslice`](/slices/gitslice/gitslice), [`gitslice:core`](/slices/gitslice/core), [`gitslice:vfs`](/slices/gitslice/vfs), [`gitslice:client`](/slices/gitslice/client), [`gitslice:cli`](/slices/gitslice/cli), [`gitslice:server`](/slices/gitslice/server), [`gitslice:web`](/slices/gitslice/web), [`gitslice:workers`](/slices/gitslice/workers), [`gitslice:plugins`](/slices/gitslice/plugins), [`gitslice:deploy`](/slices/gitslice/deploy), and [`gitslice:automations`](/slices/gitslice/automations).
+- Browse our disjoint public slices directly: [`gitslice/gitslice`](/slices/gitslice/gitslice), [`gitslice/core`](/slices/gitslice/core), [`gitslice/vfs`](/slices/gitslice/vfs), [`gitslice/client`](/slices/gitslice/client), [`gitslice/cli`](/slices/gitslice/cli), [`gitslice/server`](/slices/gitslice/server), [`gitslice/web`](/slices/gitslice/web), [`gitslice/workers`](/slices/gitslice/workers), [`gitslice/plugins`](/slices/gitslice/plugins), [`gitslice/deploy`](/slices/gitslice/deploy), and [`gitslice/automations`](/slices/gitslice/automations).
 - Read the [Concepts](/doc/concepts) guide for how slices, changesets, and folder ownership work together.
 - Browse the auto-generated [Config Reference](/doc/config) for `.gitslice/{owners,automations,merge,hooks,agent}.yaml` syntax.
 - See [Git Mirrors](/doc/mirrors) and [Automations](/doc/automations) to mirror public slices to separate GitHub repositories while keeping private ops isolated.

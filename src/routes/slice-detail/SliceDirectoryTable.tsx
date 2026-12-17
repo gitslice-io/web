@@ -60,7 +60,7 @@ export function SliceDirectoryTable({
   if (!sortedEntries.length) {
     const initCmd =
       sliceRef?.account && sliceRef?.slice
-        ? `gs init ${sliceRef.account}:${sliceRef.slice} .`
+        ? `gs init ${sliceRef.account}/${sliceRef.slice} .`
         : "";
     return (
       <div className="p-6 sm:p-8">

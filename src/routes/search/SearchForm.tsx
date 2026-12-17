@@ -113,7 +113,7 @@ export function SearchForm({
             {parsedSlice ? (
               <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs dark:border-zinc-800 dark:bg-zinc-950">
                 <span className="truncate font-mono font-medium text-zinc-900 dark:text-zinc-100">
-                  {parsedSlice.account}:{parsedSlice.slice}
+                  {parsedSlice.account}/{parsedSlice.slice}
                 </span>
                 <button
                   className="ml-auto rounded px-1.5 py-0.5 text-slate-600 transition hover:bg-slate-200 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
@@ -160,7 +160,7 @@ export function SearchForm({
                 id={scopeId}
                 name="account"
                 onChange={(event) => onDraftScopeInputChange(event.target.value)}
-                placeholder="account or account:slice"
+                placeholder="account or account/slice"
                 spellCheck={false}
                 type="text"
                 value={draftScopeInput}
@@ -183,7 +183,7 @@ export function SearchForm({
               id={pathId}
               name="path"
               onChange={(event) => onDraftPathChange(event.target.value)}
-              placeholder="e.g. web/src or /gitslice/service"
+              placeholder="e.g. web/src or //gitslice/service"
               spellCheck={false}
               type="text"
               value={draftPath}

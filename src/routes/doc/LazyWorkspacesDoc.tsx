@@ -59,7 +59,7 @@ export function LazyWorkspacesDoc() {
           rows={workspaceModeRows}
         />
         <p>
-          On the 97,390-file Linux kernel tree (<InlineCode>sandbox:linux</InlineCode>), 100
+          On the 97,390-file Linux kernel tree (<InlineCode>sandbox/linux</InlineCode>), 100
           workspaces take 5.68 GiB with CoW or 6.84 GiB with <InlineCode>--lazy</InlineCode> (versus
           238.93 GiB with <InlineCode>git worktree</InlineCode>), and cold{" "}
           <InlineCode>--lazy</InlineCode> mounts on a 100 GiB tree open in ~203 ms. For deeper
@@ -91,9 +91,9 @@ export function LazyWorkspacesDoc() {
             params={{ account: "sandbox", slice: "linux" }}
             to="/slices/$account/$slice"
           >
-            sandbox:linux
+            sandbox/linux
           </Link>{" "}
-          snapshot with <InlineCode>gs init --lazy sandbox:linux ~/linux-demo</InlineCode> and open
+          snapshot with <InlineCode>gs init --lazy sandbox/linux ~/linux-demo</InlineCode> and open
           a draft changeset immediately.
         </p>
         <p>
@@ -106,7 +106,7 @@ export function LazyWorkspacesDoc() {
           which multi-path slices still use automatically). Pass{" "}
           <InlineCode>--read-only</InlineCode> for inspection or review mounts.
         </p>
-        <CommandBlock label="lazy workspace quickstart commands" lang="bash">{`gs init --lazy acme:payments ~/work/payments    # mounts; loads trees & files on demand
+        <CommandBlock label="lazy workspace quickstart commands" lang="bash">{`gs init --lazy acme/payments ~/work/payments    # mounts; loads trees & files on demand
 cd ~/work/payments
 $EDITOR charge.go                               # fetched on first open (flat single-path root)
 gs status                                       # shows local edits and peer draft overlaps

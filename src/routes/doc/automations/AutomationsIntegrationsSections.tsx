@@ -45,10 +45,10 @@ export function CodeIntelligenceSection() {
           Zero tokens, zero secrets, zero custom images:
         </span>{" "}
         add the official first-party reusable templates{" "}
-        <InlineCode>/gitslice/automations/codeintel-scip@v2.1.0</InlineCode> (Go default; also supports{" "}
+        <InlineCode>//gitslice/automations/codeintel-scip@v2.1.0</InlineCode> (Go default; also supports{" "}
         <InlineCode>typescript</InlineCode>, <InlineCode>python</InlineCode>,{" "}
         <InlineCode>rust</InlineCode>, or <InlineCode>custom</InlineCode>) or{" "}
-        <InlineCode>/gitslice/automations/codeintel-scip-ts@v2.1.0</InlineCode> (curated Node.js 22
+        <InlineCode>//gitslice/automations/codeintel-scip-ts@v2.1.0</InlineCode> (curated Node.js 22
         runtime for TypeScript/JS). Every Gitslice automation run authenticates SCIP uploads
         automatically over its scoped run bridge—no <InlineCode>GS_CODEINTEL_TOKEN</InlineCode>{" "}
         or folder <InlineCode>secrets:</InlineCode> required:
@@ -160,7 +160,7 @@ export function ReusableTemplatesSection() {
           other accounts, expose its folder in a public slice and cut an immutable tag with{" "}
           <InlineCode>gs tag create v1.0.0</InlineCode>, then inspect it with{" "}
           <InlineCode>
-            gs auto inspect /&lt;account&gt;/&lt;folder&gt;/&lt;name&gt;@v1.0.0
+            gs auto inspect //&lt;account&gt;/&lt;folder&gt;/&lt;name&gt;@v1.0.0
           </InlineCode>
           .
         </BulletPoint>

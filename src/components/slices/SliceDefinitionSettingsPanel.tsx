@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import type { Slice, SliceDefinition } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { shortHash } from "../../lib/objectId";
+import { formatDepotPath } from "../../lib/repoPaths";
 import { accountSlicesKeyPrefix } from "../../queries/accounts";
 import { sliceRefKey, slicesKeyPrefix } from "../../queries/slices";
 import {
@@ -46,7 +47,7 @@ export function SliceDefinitionSettingsPanel({
 
   useEffect(() => {
     setVisibility(toVisibilityOption(slice.definition?.visibility));
-    setIncludedPaths(slice.definition?.includedPaths ?? []);
+    setIncludedPaths((slice.definition?.includedPaths ?? []).map(formatDepotPath));
     setClientErrors([]);
   }, [slice.definitionHash, slice.id]);
 

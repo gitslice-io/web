@@ -924,7 +924,7 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
           {
             "key": "uses",
             "type": "string",
-            "description": "Path and optional pinned ref/tag to a reusable template YAML file (for example, \"/gitslice/automations/github-actions-ci\")."
+            "description": "Path and optional pinned ref/tag to a reusable template YAML file (for example, \"//gitslice/automations/github-actions-ci\")."
           },
           {
             "key": "with",
@@ -1165,7 +1165,7 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
           {
             "key": "uses",
             "type": "string",
-            "description": "Path and optional pinned ref/tag to a reusable template YAML file (for example, \"/gitslice/automations/github-actions-ci\")."
+            "description": "Path and optional pinned ref/tag to a reusable template YAML file (for example, \"//gitslice/automations/github-actions-ci\")."
           },
           {
             "key": "with",
@@ -1180,7 +1180,7 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
     "filename": "slices/<slice>.yaml",
     "slug": "slice",
     "title": ".gitslice/slices/<slice>.yaml",
-    "summary": "SliceManifestFile is the canonical schema for /<account>/.gitslice/slices/<slice>.yaml. Declares a slice's description, included folder paths, and optional Git mirror configuration. Visibility, members/RBAC, secret values, and runtime mirror state stay in the server database.",
+    "summary": "SliceManifestFile is the canonical schema for //<account>/.gitslice/slices/<slice>.yaml. Declares a slice's description, included folder paths, and optional Git mirror configuration. Visibility, members/RBAC, secret values, and runtime mirror state stay in the server database.",
     "resolution": "Lives at /<account>/.gitslice/slices/<slice>.yaml in the account root (<account>:home). Always read from the landed head; custom slices cannot include /<account> or /<account>/.gitslice/**. Edits require account admin approval (and human admin approval when widening a public/shared slice or changing mirror target/secrets).",
     "guideSection": "concepts",
     "guideLabel": "Concepts guide",
@@ -1191,7 +1191,7 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
         "id": "slice-slicemanifestfile",
         "path": "Top-level",
         "messageName": "SliceManifestFile",
-        "description": "SliceManifestFile is the canonical schema for /<account>/.gitslice/slices/<slice>.yaml. Declares a slice's description, included folder paths, and optional Git mirror configuration. Visibility, members/RBAC, secret values, and runtime mirror state stay in the server database.",
+        "description": "SliceManifestFile is the canonical schema for //<account>/.gitslice/slices/<slice>.yaml. Declares a slice's description, included folder paths, and optional Git mirror configuration. Visibility, members/RBAC, secret values, and runtime mirror state stay in the server database.",
         "fields": [
           {
             "key": "version",
@@ -1211,7 +1211,7 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
             "key": "paths",
             "type": "string[]",
             "required": true,
-            "description": "Canonical subdirectory paths included in this slice (all under /<account>/<dir>, non-overlapping). Custom slices cannot include the account root /<account> or /<account>/.gitslice/**; the home slice is locked to [\"/<account>\"]."
+            "description": "Canonical subdirectory depot paths included in this slice (all under //<account>/<dir>, non-overlapping; single-slash /<account>/<dir> is also accepted). Custom slices cannot include the account root //<account> or //<account>/.gitslice/**; the home slice is locked to [\"//<account>\"]."
           },
           {
             "key": "mirror",

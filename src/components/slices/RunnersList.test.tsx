@@ -152,7 +152,7 @@ describe("RunnersList", () => {
     const input = screen.getByLabelText("Share laptop-ci with a slice");
     const share = screen.getByRole("button", { name: "Share" });
     expect(share).toBeDisabled();
-    fireEvent.change(input, { target: { value: "gitslice:gitslice" } });
+    fireEvent.change(input, { target: { value: "gitslice/gitslice" } });
     fireEvent.click(share);
     await waitFor(() =>
       expect(exposeRunner).toHaveBeenCalledWith({ daemonId: "agent_own", slice: { account: "gitslice", slice: "gitslice" } })

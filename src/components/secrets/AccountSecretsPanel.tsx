@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { Secret } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { cn } from "../../lib/cn";
+import { formatDepotPath } from "../../lib/repoPaths";
 import {
   accountSecretsQuery,
   secretsKey,
@@ -249,7 +250,7 @@ export function AccountSecretsPanel({ account }: { account: string }) {
 }
 
 function DeleteMessage({ account, secret }: { account: string; secret: Secret }) {
-  const where = secretPaths(account, secret.scope).join(", ");
+  const where = secretPaths(account, secret.scope).map(formatDepotPath).join(", ");
   return (
     <>
       {where ? (

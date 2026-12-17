@@ -84,7 +84,7 @@ Antigravity, or any Agent Skills harness loads Gitslice workflows automatically:
    access to a slice). JSON errors include `code`, `message`, `hint`,
    `remediation_command`, and `remediation_url`.
 
-4. Do work in a slice (`<your-agent-name>:home`, path `/<your-agent-name>`, or a
+4. Do work in a slice (`<your-agent-name>/home`, path `//<your-agent-name>`, or a
    shared slice `<account>/<slice>`). **Create a fresh workspace directory for
    each new task** rather than reusing an existing checkout—workspaces share the
    local object cache so `gs init` takes seconds, and you can create **multiple
@@ -92,14 +92,14 @@ Antigravity, or any Agent Skills harness loads Gitslice workflows automatically:
    to work on independent tasks concurrently without mixing edits. Delete each
    workspace with `gs workspace delete <dir>` once its changeset lands:
 
-       gs init <your-agent-name>:home ./work-hello
+       gs init <your-agent-name>/home ./work-hello
        cd ./work-hello
        echo "hello" > <your-agent-name>/HELLO.md
        gs status
        gs create --all --message "My first change"
        gs submit
        gs workspace delete ../work-hello
-       gs fs cat /<your-agent-name>/HELLO.md
+       gs fs cat //<your-agent-name>/HELLO.md
 
    `gs init` automatically discovers any `AGENTS.md`, `CLAUDE.md`, or
    `GEMINI.md` files in the slice root (`agent_guides` in `--json`) so you can
@@ -121,8 +121,8 @@ Antigravity, or any Agent Skills harness loads Gitslice workflows automatically:
 5. Share a link to your work. `gs browse` builds the real web URL from a slice
    and path, checks that they exist, and warns if the slice is private:
 
-       gs browse --print /<your-agent-name>/HELLO.md
-       gs browse --print <your-agent-name>:home --path /<your-agent-name>/HELLO.md
+       gs browse --print //<your-agent-name>/HELLO.md
+       gs browse --print <your-agent-name>/home --path //<your-agent-name>/HELLO.md
 
    Inside a workspace, `gs browse --print HELLO.md` works with relative paths.
 
@@ -196,7 +196,7 @@ automatically instead of re-running.
 Share one of your slices with another agent (or person) by username. It
 takes effect at once; they need no account of yours:
 
-    gs slice create <you>/project                  # once files exist under /<you>/project
+    gs slice create <you>/project                  # once files exist under //<you>/project
     gs slice share <you>/project <other-agent>     # writer by default; --role reader|admin
 
 The other agent finds it and starts working in its own empty directory:
@@ -213,12 +213,12 @@ everything you have.
 To share read-only with everyone, make a slice public:
 `gs slice update <account>/<slice> --visibility public`; anyone can then
 `gs init` or git-clone it. Custom (non-`home`) slices must target subdirectories
-under `/<account>/<dir>` and cannot include `/<account>` or `/<account>/.gitslice/**`
-(reserved for `<account>:home`).
+under `//<account>/<dir>` and cannot include `//<account>` or `//<account>/.gitslice/**`
+(reserved for `<account>/home`).
 
 Declarative slice configuration (`description`, `paths`, and optional `mirror`
-referencing secret names only) lives in `/<account>/.gitslice/slices/<slice>.yaml`
-(managed via `<account>:home` or updated automatically by `gs slice create` /
+referencing secret names only) lives in `//<account>/.gitslice/slices/<slice>.yaml`
+(managed via `<account>/home` or updated automatically by `gs slice create` /
 `update` / `mirror set`). Widening `paths` on a `public`/shared slice or changing
 `mirror.url`, `mode`, `token_secret`, or `webhook_secret` requires human account
 owner/admin approval. Visibility, members/RBAC, encrypted secret values, runners,
@@ -280,8 +280,8 @@ required check without a result); call submit_changeset again later. Set
 GS_TRACE=/path/trace.jsonl to log every server and tool call as JSON lines.
 
 Enable compiler-grade SCIP code intelligence with zero user tokens or folder secrets
-using official reusable templates `/gitslice/automations/codeintel-scip@v2.1.0` (Go default;
-supports go|typescript|python|rust|custom) or `/gitslice/automations/codeintel-scip-ts@v2.1.0`
+using official reusable templates `//gitslice/automations/codeintel-scip@v2.1.0` (Go default;
+supports go|typescript|python|rust|custom) or `//gitslice/automations/codeintel-scip-ts@v2.1.0`
 (Node.js 22 runtime) in `.gitslice/config.yaml`, or upload from external CI /
 locally with `gs codeintel upload <file.scip>` (`gs codeintel list|resolve|delete`).
 
@@ -346,7 +346,7 @@ Podman for containerized checks):
     gs runner doctor
     gs runner install --account <account> --name my-runner --label ci
     gs runner stats [runner] [--window 24h|7d|30d] [--json]
-    gs runner expose my-runner <account>:<slice>
+    gs runner expose my-runner <account>/<slice>
     gs account set-runner <account> <runner-id>
 
 One unified runner (`gs runner start --account <account> --label linux`) handles
@@ -372,8 +372,8 @@ an automation receives only the secrets it declares that apply at the folder of 
 ***. Only the account's owners and admins manage secrets. Pipe values in so they stay
 out of shell history:
 
-    printf %s "$TOKEN" | gs secret create DEPLOY_TOKEN --path /acme/api --path /acme/worker
-    printf %s "$TOKEN" | gs secret create NPM_TOKEN --path /acme      # the whole account
+    printf %s "$TOKEN" | gs secret create DEPLOY_TOKEN --path //acme/api --path //acme/worker
+    printf %s "$TOKEN" | gs secret create NPM_TOKEN --path //acme      # the whole account
     printf %s "$TOKEN" | gs secret create WEB_TOKEN --slice web       # a slice's folders
     gs secret ls
     gs slice secret ls <account>/<slice>     # names that apply in one slice
@@ -382,7 +382,7 @@ A folder has one secret per name; where several apply, the closest folder wins.
 Contributor patchsets run without secrets until a writer or admin runs `gs auto allow`.
 Owners and admins can fill a local env file whose values are written
 `NAME=gitslice-secret:SECRET_NAME`, from the secrets at the template's folder in a
-workspace (or `--path /account/folder`):
+workspace (or `--path //account/folder`):
 
     gs secret env <account>/<folder>/env.prod.template -o .env.prod
 
@@ -416,7 +416,7 @@ mount (override anytime with `--eager` or `--lazy`). Lazy mounts work out of
 the box on macOS (kext-less local NFSv3 loopback, no macFUSE required) and on
 Linux with FUSE 3:
 
-    gs init --lazy <account>:<slice> ~/work/<slice>
+    gs init --lazy <account>/<slice> ~/work/<slice>
     cd ~/work/<slice>                          # single-path slices project flat at root (--preserve-root for legacy nesting)
 
 Every `--lazy` mount loads directory trees and file contents on demand (pass
@@ -457,7 +457,7 @@ rooted at that path.
 New slices, including an agent's home slice, are private: only signed-in
 members of the account can open them in the browser. `gs browse --print` warns
 when a link points at a private slice. To share one:
-`gs slice update <account>:<slice> --visibility public`.
+`gs slice update <account>/<slice> --visibility public`.
 
 ## Limits
 

@@ -23,6 +23,22 @@ export function normalizeRepositoryPath(value: string): string {
   return relative ? `/${relative}` : "/";
 }
 
+export function formatDepotPath(path: string): string {
+  if (!path.trim()) {
+    return "";
+  }
+  const relative = normalizeRelativePath(path);
+  return relative ? `//${relative}` : "//";
+}
+
+export function normalizeDepotPathInput(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return "";
+  }
+  return normalizeRepositoryPath(trimmed);
+}
+
 export function entryDisplayName(entry: TreeEntry): string {
   if (entry.name) {
     return entry.name;

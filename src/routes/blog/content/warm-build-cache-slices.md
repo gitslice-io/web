@@ -241,7 +241,7 @@ gs cache push
 3. Spin up a brand-new agent workspace with a pre-warmed build directory—or let [`gs runner`](/doc/runners#warm-build-caches) hydrate and write back automatically on green checks:
 
 ```bash
-gs init acme:app ./agent-2 --warm-cache
+gs init acme/app ./agent-2 --warm-cache
 gs cache stats
 gs cache prune --max-size 10GB --dry-run
 ```

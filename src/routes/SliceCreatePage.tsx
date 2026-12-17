@@ -18,6 +18,7 @@ import {
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { Button, buttonClassName } from "../components/ui/Button";
 import { canAdmin, kindLabel } from "../lib/accounts";
+import { normalizeDepotPathInput } from "../lib/repoPaths";
 import { toSliceRouteParams } from "../lib/sliceRoutes";
 import { accountSlicesKeyPrefix } from "../queries/accounts";
 import { pathExistsKeyPrefix, pathSuggestKeyPrefix } from "../queries/repository";
@@ -105,8 +106,12 @@ export function SliceCreatePage() {
     event.preventDefault();
 
     const nextNameError = validateSliceName(sliceName);
+    const normalizedPendingDraft = pendingPathDraft
+      ? normalizeDepotPathInput(pendingPathDraft)
+      : "";
     const effectivePaths =
-      pendingPathDraft && !includedPaths.includes(pendingPathDraft)
+      pendingPathDraft &&
+      !includedPaths.some((path) => normalizeDepotPathInput(path) === normalizedPendingDraft)
         ? [...includedPaths, pendingPathDraft]
         : includedPaths;
     const validation = validateIncludedPaths(effectivePaths);

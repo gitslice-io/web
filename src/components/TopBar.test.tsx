@@ -84,12 +84,12 @@ describe("TopBar", () => {
     routerLocation.pathname = "/slices/gitslice/gitslice";
     render(<TopBar />);
     const input = screen.getByRole("searchbox", { name: "Search code" });
-    expect(input).toHaveAttribute("placeholder", "Search gitslice:gitslice…");
+    expect(input).toHaveAttribute("placeholder", "Search gitslice/gitslice…");
     fireEvent.change(input, { target: { value: "SearchCode" } });
     fireEvent.submit(input.closest("form")!);
     expect(navigateMock).toHaveBeenCalledWith({
       to: "/search",
-      search: { q: "SearchCode", slice: "gitslice:gitslice" }
+      search: { q: "SearchCode", slice: "gitslice/gitslice" }
     });
   });
 });

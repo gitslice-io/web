@@ -32,7 +32,7 @@ export function MonorepoCard({ account, homeSlice, className }: MonorepoCardProp
             <Link
               className="group flex min-w-0 items-center gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950 dark:focus-visible:outline-zinc-100"
               params={homeRouteParams}
-              title={`Browse /${account}`}
+              title={`Browse //${account}`}
               to="/slices/$account/$slice"
             >
               <span
@@ -51,12 +51,12 @@ export function MonorepoCard({ account, homeSlice, className }: MonorepoCardProp
                   <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
                 </svg>
               </span>
-              <span className="sr-only">{`Browse /${account}`}</span>
+              <span className="sr-only">{`Browse //${account}`}</span>
               <span
                 aria-hidden="true"
                 className="min-w-0 truncate font-mono text-sm font-semibold text-zinc-950 transition group-hover:text-sky-700 dark:text-zinc-50 dark:group-hover:text-sky-300"
               >
-                /{account}
+                //{account}
               </span>
               <span
                 aria-hidden="true"
@@ -76,7 +76,7 @@ export function MonorepoCard({ account, homeSlice, className }: MonorepoCardProp
             <VisibilityBadge visibility={homeSlice.definition?.visibility} />
             <InfoPopover docSection="concepts" label="About Monorepo">
               One unified source tree for everything in{" "}
-              <span className="whitespace-nowrap font-mono">/{account}</span>. Checks, automations,
+              <span className="whitespace-nowrap font-mono">//{account}</span>. Checks, automations,
               path owners, and secrets live on folders inside it.
             </InfoPopover>
           </div>
@@ -85,7 +85,7 @@ export function MonorepoCard({ account, homeSlice, className }: MonorepoCardProp
         <div className="flex items-center gap-4 border-t border-slate-100 bg-slate-50/70 px-3.5 py-2 text-xs font-medium dark:border-zinc-800/80 dark:bg-zinc-950/50 sm:px-4 lg:shrink-0 lg:border-l lg:border-t-0 lg:bg-transparent lg:py-3 dark:lg:bg-transparent">
           <Link
             className="inline-flex items-center gap-1.5 text-slate-600 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
-            search={{ slice: `${account}:${homeRouteParams.slice}` }}
+            search={{ slice: `${account}/${homeRouteParams.slice}` }}
             to="/changesets"
           >
             <svg

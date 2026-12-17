@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { formatDepotPath } from "../../lib/repoPaths";
 import { SlicePanel } from "./SlicePageParts";
 import { AddPathCombobox } from "./definition-form/AddPathCombobox";
 import { EditablePathsList, LockedPathsList } from "./definition-form/IncludedPathsList";
@@ -39,7 +40,7 @@ export function SliceDefinitionForm({
   includedPathsLocked = false
 }: SliceDefinitionFormProps) {
   const cleanAccount = account?.trim().replace(/^\/+|\/+$/g, "") ?? "";
-  const defaultPathDraft = cleanAccount ? `/${cleanAccount}/` : "/";
+  const defaultPathDraft = cleanAccount ? `//${cleanAccount}/` : "//";
   const previousDefaultPathDraft = useRef(defaultPathDraft);
   const [pathDraft, setPathDraft] = useState(defaultPathDraft);
   const trimmedPathDraft = pathDraft.trim();
@@ -49,7 +50,8 @@ export function SliceDefinitionForm({
       if (
         currentDraft === previousDefaultPathDraft.current ||
         currentDraft.trim() === "" ||
-        currentDraft === "/"
+        currentDraft === "/" ||
+        currentDraft === "//"
       ) {
         return defaultPathDraft;
       }
@@ -66,8 +68,9 @@ export function SliceDefinitionForm({
       pathDraft
     });
 
-  const canAddPath = !disabled && trimmedPathDraft !== "" && trimmedPathDraft !== "/";
-  const normalizedDefaultDraft = defaultPathDraft.replace(/\/+$/, "");
+  const canAddPath =
+    !disabled && trimmedPathDraft !== "" && trimmedPathDraft !== "/" && trimmedPathDraft !== "//";
+  const normalizedDefaultDraft = defaultPathDraft.replace(/\/+$/, "") || "//";
   const hasUnaddedDraft =
     canAddPath &&
     trimmedPathDraft !== defaultPathDraft &&
@@ -83,7 +86,7 @@ export function SliceDefinitionForm({
     }
 
     const nextPath = trimmedPathDraft;
-    if (!nextPath || nextPath === "/") {
+    if (!nextPath || nextPath === "/" || nextPath === "//") {
       return;
     }
 
@@ -92,9 +95,9 @@ export function SliceDefinitionForm({
   }
 
   function selectPathSuggestion(entry: NamedTreeEntry) {
-    const basePath = dirPath === "/" ? "" : dirPath;
+    const basePath = dirPath === "/" ? "//" : `${formatDepotPath(dirPath)}/`;
     const suffix = entry.kind === "ENTRY_KIND_DIRECTORY" ? "/" : "";
-    setPathDraft(`${basePath}/${entry.name}${suffix}`);
+    setPathDraft(`${basePath}${entry.name}${suffix}`);
   }
 
   function updatePath(index: number, value: string) {
@@ -124,8 +127,8 @@ export function SliceDefinitionForm({
             {includedPathsLocked
               ? "Home slice paths are managed automatically."
               : allowNewDirs
-                ? "Account-rooted paths (e.g. /acme/payment). Missing paths are created with the slice."
-                : "Account-rooted paths (e.g. /acme/payment)."}
+                ? "Account-rooted paths (e.g. //acme/payment). Missing paths are created with the slice."
+                : "Account-rooted paths (e.g. //acme/payment)."}
           </p>
         </div>
 

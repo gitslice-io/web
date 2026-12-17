@@ -65,20 +65,20 @@ export function ConceptsDoc() {
           </DocLink>
           .
         </p>
-        <CommandBlock label="object hierarchy example" lang="text" title="Source graph hierarchy">{`Global source graph:  /acme/services/payments/...
-                      /acme/libs/money/...
+        <CommandBlock label="object hierarchy example" lang="text" title="Source graph hierarchy">{`Global source graph:  //acme/services/payments/...
+                      //acme/libs/money/...
 
-Single-path slice acme:billing:
-                      includes /acme/services/billing
+Single-path slice acme/billing:
+                      includes //acme/services/billing
 Workspace (flat):     ~/work/billing/
                         charge.go                  (pass --preserve-root for acme/services/billing/charge.go)
 
-Multi-path slice acme:payments:
-                      includes /acme/services/payments and /acme/libs/money
+Multi-path slice acme/payments:
+                      includes //acme/services/payments and //acme/libs/money
 Workspace:            ~/work/payments/
                         acme/services/payments/charge.go
                         acme/libs/money/currency.go
-Changeset:            edits inside acme:payments -> v1, v2, ... -> gs land -> native commit on refs/global/main`}</CommandBlock>
+Changeset:            edits inside acme/payments -> v1, v2, ... -> gs land -> native commit on refs/global/main`}</CommandBlock>
       </DocSectionCard>
 
       <DocSectionCard id="slice-config" title="File-backed slice configuration">
@@ -101,8 +101,8 @@ Changeset:            edits inside acme:payments -> v1, v2, ... -> gs land -> na
             <InlineCode>merge_on_submit: true | false</InlineCode>). Large automation suites can
             also split definitions into <InlineCode>.gitslice/automations/*.yaml</InlineCode>.
           </BulletPoint>
-          <BulletPoint label="Slice manifest (/<account>/.gitslice/slices/<slice>.yaml):">
-            Lives at the account root in <InlineCode>&lt;account&gt;:home</InlineCode> and declares
+          <BulletPoint label="Slice manifest (//<account>/.gitslice/slices/<slice>.yaml):">
+            Lives at the account root in <InlineCode>&lt;account&gt;/home</InlineCode> and declares
             the slice&apos;s <InlineCode>description</InlineCode>, <InlineCode>paths</InlineCode>,
             and optional <InlineCode>mirror</InlineCode> (referencing secret names only). Keeping
             manifests at the account root gives multi-directory slices one unambiguous config file
@@ -110,10 +110,10 @@ Changeset:            edits inside acme:payments -> v1, v2, ... -> gs land -> na
           </BulletPoint>
           <BulletPoint label="Custom slice path boundary:">
             Custom (non-<InlineCode>home</InlineCode>) slices must target subdirectories under{" "}
-            <InlineCode>/&lt;account&gt;/&lt;dir&gt;</InlineCode> and cannot include the account
-            root <InlineCode>/&lt;account&gt;</InlineCode> or{" "}
-            <InlineCode>/&lt;account&gt;/.gitslice/**</InlineCode> — both are reserved for{" "}
-            <InlineCode>&lt;account&gt;:home</InlineCode> so public or shared slices never expose
+            <InlineCode>//&lt;account&gt;/&lt;dir&gt;</InlineCode> and cannot include the account
+            root <InlineCode>//&lt;account&gt;</InlineCode> or{" "}
+            <InlineCode>//&lt;account&gt;/.gitslice/**</InlineCode> — both are reserved for{" "}
+            <InlineCode>&lt;account&gt;/home</InlineCode> so public or shared slices never expose
             account-root manifests or sibling private folders.
           </BulletPoint>
           <BulletPoint label="Control plane (Slice Settings):">
@@ -139,12 +139,12 @@ Changeset:            edits inside acme:payments -> v1, v2, ... -> gs land -> na
         <CommandBlock
           label="slice manifest example"
           lang="yaml"
-          title="/acme/.gitslice/slices/payments.yaml"
+          title="//acme/.gitslice/slices/payments.yaml"
         >{`version: 1
 description: Payments service and shared money library
 paths:
-  - /acme/services/payments
-  - /acme/libs/money
+  - //acme/services/payments
+  - //acme/libs/money
 mirror:
   mode: push
   url: https://github.com/acme/payments.git
@@ -216,7 +216,7 @@ cache:
           </BulletPoint>
         </ul>
         <CommandBlock label="warm build-cache CLI commands" lang="bash">{`# Hydrate cache mounts from .gitslice/config.yaml automatically during workspace init
-gs init acme:app ./work-app --warm-cache
+gs init acme/app ./work-app --warm-cache
 
 # Or hydrate / upload / inspect / delete warm build-cache snapshots inside a workspace
 gs cache mount

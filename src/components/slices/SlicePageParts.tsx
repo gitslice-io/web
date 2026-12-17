@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { Slice } from "../../api/types";
 import { cn } from "../../lib/cn";
 import { getErrorMessage } from "../../lib/errors";
+import { formatDepotPath } from "../../lib/repoPaths";
 import { formatSliceRef } from "../../lib/sliceRoutes";
 import { Alert, type AlertTone } from "../ui/Alert";
 
@@ -153,7 +154,7 @@ export function formatPathPreview(paths: string[], max = 2) {
     return "No paths";
   }
 
-  const visiblePaths = paths.slice(0, max).join(", ");
+  const visiblePaths = paths.slice(0, max).map(formatDepotPath).join(", ");
   const remaining = paths.length - max;
 
   return remaining > 0 ? `${visiblePaths} and ${remaining} more` : visiblePaths;

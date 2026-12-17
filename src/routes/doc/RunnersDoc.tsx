@@ -229,25 +229,25 @@ gs runner uninstall my-runner`}</CommandBlock>
           Runners belonging to an account automatically match label-targeted jobs for any slice in
           that account without per-slice <InlineCode>expose</InlineCode>. You can also pin an
           account-wide default runner pool (inherited by every slice under{" "}
-          <InlineCode>/&lt;account&gt;</InlineCode>), override a specific slice, or add backup
+          <InlineCode>//&lt;account&gt;</InlineCode>), override a specific slice, or add backup
           runners for automatic failover. Use <InlineCode>gs runner expose</InlineCode> only when
           sharing a runner across account boundaries:
         </p>
         <CommandBlock label="Runner pool and exposure commands" lang="bash">{`# List runners registered for your account (or eligible for a specific slice)
 gs runner status
-gs runner status --slice <account>:<slice>
+gs runner status --slice <account>/<slice>
 
 # Cross-account sharing only: expose your runner to another account's slice
-gs runner expose my-runner <other-account>:<slice>
-gs runner unexpose my-runner <other-account>:<slice>
+gs runner expose my-runner <other-account>/<slice>
+gs runner unexpose my-runner <other-account>/<slice>
 
 # Optional: set an account-wide default runner pool (inherited by all slices)
 gs account set-runner <account> <runner-id>
 gs account set-runner <account> <backup-runner-id> --add
 
 # Or configure a per-slice pool
-gs slice set-runner <account>:<slice> <runner-id>
-gs slice set-runner <account>:<slice> <backup-runner-id> --add
+gs slice set-runner <account>/<slice> <runner-id>
+gs slice set-runner <account>/<slice> <backup-runner-id> --add
 
 # Give a runner a friendly display name shown in the web UI and check runs
 gs runner rename <runner-id> "Mac Studio CI"`}</CommandBlock>

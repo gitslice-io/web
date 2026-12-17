@@ -117,7 +117,7 @@ describe("changesets list", () => {
     // Header declutter: slice-scoped breadcrumb avoids repeating Changesets, while keeping accessible h1.
     const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(within(breadcrumb).queryByText("Changesets")).toBeNull();
-    expect(screen.getByRole("heading", { level: 1, name: "gitslice:gitslice Changesets" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "gitslice/gitslice Changesets" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Show more" }));
     expect(await screen.findByText("older")).toBeInTheDocument();

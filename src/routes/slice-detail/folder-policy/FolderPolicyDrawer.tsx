@@ -6,6 +6,7 @@ import { scopeFromDraft, type SecretDraft } from "../../../components/secrets/Se
 import { SliceNotice } from "../../../components/slices/SlicePageParts";
 import { Drawer } from "../../../components/ui/Drawer";
 import { cn } from "../../../lib/cn";
+import { formatDepotPath } from "../../../lib/repoPaths";
 import { folderPolicyKey, folderPolicyQuery } from "../../../queries/automations";
 import { secretsKey, sliceSecretsKeyPrefix } from "../../../queries/secrets";
 import { PolicyAutomationsTab } from "./PolicyAutomationsTab";
@@ -139,7 +140,7 @@ export function FolderPolicyDrawer({
       size="xl"
       subtitle={
         <>
-          <p className="mt-0.5 break-all font-mono text-xs text-slate-600 dark:text-zinc-300">{folder}</p>
+          <p className="mt-0.5 break-all font-mono text-xs text-slate-600 dark:text-zinc-300">{formatDepotPath(folder)}</p>
           <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
             Effective rules, checks, automations, and secrets for this folder at the head of main.
           </p>

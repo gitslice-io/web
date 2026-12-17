@@ -40,8 +40,8 @@ export function SliceSettingsPage() {
   const slicePermissions = useSlicePermissions(slice ?? routeSliceRef);
   const sliceRouteParams = toSliceRouteParams(slice?.ref ?? routeSliceRef);
   const sliceRouteKey = sliceRouteParams
-    ? `${sliceRouteParams.account}:${sliceRouteParams.slice}`
-    : `${routeAccount}:${routeSlice}`;
+    ? `${sliceRouteParams.account}/${sliceRouteParams.slice}`
+    : `${routeAccount}/${routeSlice}`;
 
   if (sliceQuery.isLoading) {
     return (

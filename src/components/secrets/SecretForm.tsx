@@ -4,6 +4,7 @@ import { useId, useState, type FormEvent } from "react";
 import type { Secret, SecretScope } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { cn } from "../../lib/cn";
+import { formatDepotPath, normalizeDepotPathInput } from "../../lib/repoPaths";
 import { secretScopeSlicesKey } from "../../queries/secrets";
 import { getErrorMessage } from "../slices/SlicePageParts";
 import { Button } from "../ui/Button";
@@ -21,14 +22,16 @@ export interface SecretDraft {
   name: string;
   // "" when editing means: keep the current value.
   value: string;
-  // Absolute folders, such as /acme/services.
+  // Wire-format account-rooted folders, such as /acme/services.
   paths: string[];
 }
 
-// secretPaths reads a scope's folders. A server older than folders sends
-// allSlices (the account root) or slices, which have no folder to show.
+// secretPaths reads a scope's folders in wire /account/... form. A server older
+// than folders sends allSlices (the account root) or slices, which have no folder to show.
 export function secretPaths(account: string, scope: SecretScope | undefined): string[] {
-  if ((scope?.paths ?? []).length > 0) return scope?.paths ?? [];
+  if ((scope?.paths ?? []).length > 0) {
+    return (scope?.paths ?? []).map(normalizeDepotPathInput).filter(Boolean);
+  }
   return scope?.allSlices ? [`/${account}`] : [];
 }
 
@@ -37,24 +40,25 @@ export function draftFromSecret(account: string, secret: Secret): SecretDraft {
 }
 
 export function scopeFromDraft(draft: SecretDraft): SecretScope {
-  return { paths: draft.paths };
+  return { paths: draft.paths.map(normalizeDepotPathInput).filter(Boolean) };
 }
 
-// scopeLabel names the folders a secret applies to.
+// scopeLabel names the folders a secret applies to in //account/... display syntax.
 export function scopeLabel(account: string, scope: SecretScope | undefined) {
   const paths = secretPaths(account, scope);
-  if (paths.length > 0) return paths.join(", ");
+  if (paths.length > 0) return paths.map(formatDepotPath).join(", ");
   const slices = (scope?.slices ?? []).map((ref) => ref.slice ?? "").filter(Boolean);
   return slices.length > 0 ? `Slices ${slices.join(", ")}` : "No folders";
 }
 
-// normalizeSecretPath cleans a typed folder the way the server will: one
-// leading slash, no trailing or doubled slashes. "" when it is not a folder
-// of the account.
+// normalizeSecretPath accepts both //account/... and legacy /account/... and
+// cleans a typed folder to wire /account/... form (no trailing or doubled
+// slashes). Returns "" when it is not a folder of the account.
 export function normalizeSecretPath(account: string, raw: string): string {
-  const parts = raw.trim().split("/").filter(Boolean);
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/")) return "";
+  const parts = trimmed.split("/").filter(Boolean);
   if (parts.length === 0 || parts[0] !== account || parts.some((part) => part === "." || part === "..")) return "";
-  if (!raw.trim().startsWith("/")) return "";
   return `/${parts.join("/")}`;
 }
 
@@ -90,7 +94,10 @@ export function SecretForm({
 }) {
   const api = useApi();
   const valueId = useId();
-  const [draft, setDraft] = useState<SecretDraft>(initial);
+  const [draft, setDraft] = useState<SecretDraft>(() => ({
+    ...initial,
+    paths: initial.paths.map(normalizeDepotPathInput).filter(Boolean)
+  }));
   const [problem, setProblem] = useState("");
   const [showValue, setShowValue] = useState(false);
   const [multiline, setMultiline] = useState(() => initial.value.includes("\n"));
@@ -101,7 +108,10 @@ export function SecretForm({
     queryKey: secretScopeSlicesKey(account),
     queryFn: async () =>
       ((await api.listSlices({ account, pageSize: 200 })).slices ?? [])
-        .map((slice) => ({ label: slice.ref?.slice ?? "", paths: slice.definition?.includedPaths ?? [] }))
+        .map((slice) => ({
+          label: slice.ref?.slice ?? "",
+          paths: (slice.definition?.includedPaths ?? []).map(normalizeDepotPathInput).filter(Boolean)
+        }))
         .filter((choice) => choice.label !== "" && choice.paths.length > 0)
   });
   const choices: FolderChoice[] = [{ label: `All of ${account}`, paths: [`/${account}`] }, ...(slicesQuery.data ?? [])];
@@ -109,7 +119,7 @@ export function SecretForm({
   function addPaths(paths: string[]) {
     setDraft((current) => ({
       ...current,
-      paths: Array.from(new Set([...current.paths, ...paths])).sort()
+      paths: Array.from(new Set([...current.paths, ...paths.map(normalizeDepotPathInput).filter(Boolean)])).sort()
     }));
   }
 
@@ -121,7 +131,7 @@ export function SecretForm({
     if (typed.trim() === "") return;
     const path = normalizeSecretPath(account, typed);
     if (path === "") {
-      setProblem(`A folder starts with /${account}, such as /${account}/services.`);
+      setProblem(`A folder starts with //${account}, such as //${account}/services.`);
       return;
     }
     setProblem("");
@@ -252,23 +262,26 @@ export function SecretForm({
           <p className="text-xs text-slate-500 dark:text-zinc-400">No folders yet.</p>
         ) : (
           <ul aria-label="Folders" className="flex flex-wrap gap-1.5">
-            {draft.paths.map((path) => (
-              <li
-                className="flex min-w-0 max-w-full items-center gap-1 rounded-md border border-slate-200 bg-slate-50 py-0.5 pl-2 pr-1 dark:border-zinc-800 dark:bg-zinc-950"
-                key={path}
-              >
-                <code className="truncate font-mono text-xs text-zinc-900 dark:text-zinc-100">{path}</code>
-                <button
-                  aria-label={`Remove ${path}`}
-                  className="rounded px-1.5 py-0.5 text-xs text-slate-500 hover:bg-slate-200 hover:text-zinc-950 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
-                  disabled={busy}
-                  onClick={() => removePath(path)}
-                  type="button"
+            {draft.paths.map((path) => {
+              const displayPath = formatDepotPath(path);
+              return (
+                <li
+                  className="flex min-w-0 max-w-full items-center gap-1 rounded-md border border-slate-200 bg-slate-50 py-0.5 pl-2 pr-1 dark:border-zinc-800 dark:bg-zinc-950"
+                  key={path}
                 >
-                  ×
-                </button>
-              </li>
-            ))}
+                  <code className="truncate font-mono text-xs text-zinc-900 dark:text-zinc-100">{displayPath}</code>
+                  <button
+                    aria-label={`Remove ${displayPath}`}
+                    className="rounded px-1.5 py-0.5 text-xs text-slate-500 hover:bg-slate-200 hover:text-zinc-950 disabled:opacity-50 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50"
+                    disabled={busy}
+                    onClick={() => removePath(path)}
+                    type="button"
+                  >
+                    ×
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         )}
         <div className="flex min-w-0 gap-2">
@@ -285,7 +298,7 @@ export function SecretForm({
                 addTyped();
               }
             }}
-            placeholder={`/${account}/services`}
+            placeholder={`//${account}/services`}
             spellCheck={false}
             value={typed}
           />
@@ -301,7 +314,7 @@ export function SecretForm({
               key={choice.label}
               onClick={() => addPaths(choice.paths)}
               size="xs"
-              title={choice.paths.join(", ")}
+              title={choice.paths.map(formatDepotPath).join(", ")}
             >
               {choice.label}
             </Button>

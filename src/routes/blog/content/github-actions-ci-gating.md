@@ -67,11 +67,11 @@ You can move a live repository over (or shadow-test it alongside GitHub) in five
 Import the repository with full history and create a slice over it:
 
 ```bash
-gs import https://github.com/acme/app.git /acme/app --deep
-gs slice create acme/app --path /acme/app
+gs import https://github.com/acme/app.git //acme/app --deep
+gs slice create acme/app --path //acme/app
 ```
 
-Because the slice covers a single top-level folder (`/acme/app`), Gitslice automatically maps that folder to the repository root when mirroring back to GitHub.
+Because the slice covers a single top-level folder (`//acme/app`), Gitslice automatically maps that folder to the repository root when mirroring back to GitHub.
 
 ### Step 2: Enable Git mirroring with draft changesets
 
@@ -104,7 +104,7 @@ Your build steps, matrices, caches, and runners stay untouched.
 
 ### Step 4: Wire the reusable `github-actions-ci` template
 
-Add a short automation in `.gitslice/automations.yaml` that listens to `changeset.mirrored` and calls the official reusable template `/gitslice/automations/github-actions-ci@v2.0.0`:
+Add a short automation in `.gitslice/automations.yaml` that listens to `changeset.mirrored` and calls the official reusable template `//gitslice/automations/github-actions-ci@v2.0.0`:
 
 ```yaml title=.gitslice/automations.yaml
 version: 1
@@ -118,7 +118,7 @@ automations:
       GITHUB_TOKEN: GITHUB_MIRROR_TOKEN
     network: [api.github.com]
     action:
-      uses: /gitslice/automations/github-actions-ci@v2.0.0
+      uses: //gitslice/automations/github-actions-ci@v2.0.0
       with:
         check_name: github-ci
         # Optional: list specific GitHub job names (omit to require all jobs on the commit)
@@ -164,7 +164,7 @@ gs slice mirror set acme/app \
   --url https://github.com/acme/app.git \
   --token-secret GITHUB_MIRROR_TOKEN \
   --mirror-changesets
-gs auto inspect /gitslice/automations/github-actions-ci@v2.0.0
+gs auto inspect //gitslice/automations/github-actions-ci@v2.0.0
 ```
 
 Read the [Git Mirrors docs](/doc/mirrors) and [Automations docs](/doc/automations) for full configuration details, including custom branch prefixes (`--changeset-ref-prefix`), `if_no_checks` policies for path-filtered workflows, and `severity: warn` rollouts.

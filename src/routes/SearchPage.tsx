@@ -52,12 +52,16 @@ export function SearchPage() {
 
   const hasScopeForQuery = Boolean(parsedSlice || activeAccount || isSignedIn);
 
+  const wirePathPrefix = activePath.startsWith("//")
+    ? activePath.slice(1)
+    : activePath;
+
   const searchQuery = useQuery({
     ...codeSearchQuery(api, {
       query: activeQuery,
       ...(parsedSlice ? { slice: parsedSlice } : {}),
       ...(!parsedSlice && activeAccount ? { account: activeAccount } : {}),
-      ...(activePath ? { pathPrefix: activePath } : {}),
+      ...(wirePathPrefix ? { pathPrefix: wirePathPrefix } : {}),
       ...(activeGlob ? { glob: activeGlob } : {}),
       regex: activeRegex,
       caseSensitive: activeCase,
@@ -86,7 +90,7 @@ export function SearchPage() {
     }
     const asSlice = parseSliceRef(trimmed);
     if (asSlice) {
-      return { slice: `${asSlice.account}:${asSlice.slice}` };
+      return { slice: `${asSlice.account}/${asSlice.slice}` };
     }
     return { account: trimmed };
   }
@@ -111,7 +115,7 @@ export function SearchPage() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const scopeParams = parsedSlice
-      ? { slice: `${parsedSlice.account}:${parsedSlice.slice}` }
+      ? { slice: `${parsedSlice.account}/${parsedSlice.slice}` }
       : resolveDraftScope(draftScopeInput);
     applyNavigation(
       buildSearchParams(scopeParams, {
@@ -136,7 +140,7 @@ export function SearchPage() {
 
   function applyOptionUpdate(patch: { regex?: boolean; case?: boolean; ignored?: boolean }) {
     const scopeParams = parsedSlice
-      ? { slice: `${parsedSlice.account}:${parsedSlice.slice}` }
+      ? { slice: `${parsedSlice.account}/${parsedSlice.slice}` }
       : resolveDraftScope(draftScopeInput);
     applyNavigation(
       buildSearchParams(scopeParams, {
@@ -161,7 +165,7 @@ export function SearchPage() {
   breadcrumbItems.push({ label: "Search" });
 
   const scopeTitle = parsedSlice
-    ? `Search ${parsedSlice.account}:${parsedSlice.slice}`
+    ? `Search ${parsedSlice.account}/${parsedSlice.slice}`
     : activeAccount
       ? `Search @${activeAccount}`
       : "Search code";

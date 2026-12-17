@@ -1,6 +1,7 @@
 import type { FolderCheckDefinition, FolderPolicyProblem } from "../../../api/types";
 import { SliceNotice } from "../../../components/slices/SlicePageParts";
 import { cn } from "../../../lib/cn";
+import { formatDepotPath, normalizeDepotPathInput } from "../../../lib/repoPaths";
 
 export function ProblemNotices({ problems }: { problems: FolderPolicyProblem[] }) {
   if (problems.length === 0) {
@@ -27,7 +28,7 @@ export function InheritanceBadge({
   if (!sourceFolder) {
     return null;
   }
-  const inherited = sourceFolder !== currentFolder;
+  const inherited = normalizeDepotPathInput(sourceFolder) !== normalizeDepotPathInput(currentFolder);
   return (
     <span
       className={cn(
@@ -37,7 +38,7 @@ export function InheritanceBadge({
           : "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
       )}
     >
-      {inherited ? `Inherited from ${sourceFolder}` : "Defined here"}
+      {inherited ? `Inherited from ${formatDepotPath(sourceFolder)}` : "Defined here"}
     </span>
   );
 }

@@ -90,7 +90,7 @@ For security, secrets are sealed as opaque placeholders by default: outbound HTT
 Because every folder in Gitslice already has a canonical path and immutable slice tags, any folder outside `.gitslice/` can publish standalone reusable automation templates as plain `<name>.yaml` files — no `.gitslice/` admin approval required to iterate on them, and no separate registry:
 
 ```yaml
-# /acme/platform/templates/deploy-service.yaml
+# //acme/platform/templates/deploy-service.yaml
 version: 1
 description: Standard service rollout
 inputs:
@@ -111,7 +111,7 @@ action:
 Any other folder calls it with `action.uses`, binds static parameters in `with:`, and maps its own folder secrets to the template's secret slots:
 
 ```yaml
-# /acme/services/billing/.gitslice/automations.yaml
+# //acme/services/billing/.gitslice/automations.yaml
 version: 1
 automations:
   deploy-prod:
@@ -121,7 +121,7 @@ automations:
       DEPLOY_TOKEN: BILLING_PROD_DEPLOY_TOKEN
     network: [api.example.com]
     action:
-      uses: /acme/platform/templates/deploy-service@v1.0.0
+      uses: //acme/platform/templates/deploy-service@v1.0.0
       with:
         service: billing
         env: prod
@@ -136,14 +136,14 @@ Notice three details that make reuse safe and ergonomic:
 Before adopting a template, inspect its inputs, required secret slots, network hosts, resolved commit, and available tags in one command:
 
 ```bash
-gs auto inspect /acme/platform/templates/deploy-service@v1.0.0
+gs auto inspect //acme/platform/templates/deploy-service@v1.0.0
 ```
 
-You can also pin ready-to-use official templates from the public `/gitslice/automations` slice — including `github-actions-ci`, `validate-config`, `slack-notify`, `github-dispatch`, `linear-sync`, `vercel-deploy`, and `cloudflare-deploy` — without writing boilerplate glue scripts:
+You can also pin ready-to-use official templates from the public `gitslice/automations` slice — including `github-actions-ci`, `validate-config`, `slack-notify`, `github-dispatch`, `linear-sync`, `vercel-deploy`, and `cloudflare-deploy` — without writing boilerplate glue scripts:
 
 ```bash
-gs auto inspect /gitslice/automations/slack-notify@v2.0.0
-gs auto inspect /gitslice/automations/github-actions-ci@v2.0.0
+gs auto inspect //gitslice/automations/slack-notify@v2.0.0
+gs auto inspect //gitslice/automations/github-actions-ci@v2.0.0
 ```
 
 ## 4. Multi-step pipelines with typed outputs
@@ -151,7 +151,7 @@ gs auto inspect /gitslice/automations/github-actions-ci@v2.0.0
 When a workflow spans multiple stages, chain up to 20 sequential steps with `action.steps`. Each step can call a reusable template (`uses`) or run inline `bash`, `worker`, `http`, or `check` actions, emit named outputs (`gs-auto set-output` in bash or `gs.setOutput` in workers), and pass them downstream with `${{ steps.<id>.outputs.<key> }}`:
 
 ```yaml
-# /acme/services/billing/.gitslice/automations.yaml
+# //acme/services/billing/.gitslice/automations.yaml
 version: 1
 automations:
   release:
@@ -168,7 +168,7 @@ automations:
               TAG="v$(date +%Y%m%d%H%M)"
               gs-auto set-output image "registry.example.com/acme/billing:$TAG"
         - id: deploy
-          uses: /acme/platform/templates/deploy-service@v1.0.0
+          uses: //acme/platform/templates/deploy-service@v1.0.0
           with:
             service: billing
             env: prod
@@ -190,7 +190,7 @@ You can catch schema issues and test automations locally before submitting chang
 ```bash
 # Validate .gitslice/ configs and standalone reusable templates before uploading
 gs validate
-gs validate --kind template /acme/platform/templates/deploy-service.yaml
+gs validate --kind template //acme/platform/templates/deploy-service.yaml
 
 # Run an automation as defined in an open draft changeset
 gs auto run deploy-staging --from-changeset <id> --follow
@@ -207,7 +207,7 @@ Everything is available now in the web UI (under any folder's **Policy** drawer)
 
 ```bash
 gs auto ls [folder]
-gs auto inspect /<account>/<folder>/<template>[@<tag>]
+gs auto inspect //<account>/<folder>/<template>[@<tag>]
 gs auto run <id> [-i key=value]... [--yes] --follow
 gs auto show <run-id>
 ```

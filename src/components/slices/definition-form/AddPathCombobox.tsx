@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { cn } from "../../../lib/cn";
+import { formatDepotPath } from "../../../lib/repoPaths";
 import type { NamedTreeEntry } from "./pathValidation";
 
 interface AddPathComboboxProps {
@@ -129,7 +130,7 @@ export function AddPathCombobox({
                   handleAdd();
                 }
               }}
-              placeholder="/acme/proto/payment"
+              placeholder="//acme/proto/payment"
               ref={pathDraftInput}
               role="combobox"
               spellCheck={false}
@@ -182,7 +183,7 @@ export function AddPathCombobox({
       </div>
       {draftIsNewDir ? (
         <p className="text-xs text-amber-800 dark:text-amber-300">
-          <code className="font-mono">{trimmedPathDraft}</code> does not exist yet and will be created as a new directory.
+          <code className="font-mono">{formatDepotPath(trimmedPathDraft)}</code> does not exist yet and will be created as a new directory.
         </p>
       ) : hasUnaddedDraft ? (
         <p className="text-xs text-slate-500 dark:text-zinc-400">

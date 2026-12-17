@@ -2,10 +2,10 @@
 // upgrade and the docs never name the store that holds the bytes.
 //
 // New gs CLI releases are built natively on Gitslice and published directly to
-// the public gitslice:cli slice via ReleaseService (backed by ObjectStore).
+// the public gitslice/cli slice via ReleaseService (backed by ObjectStore).
 // Historical releases (v0.4.0-v0.4.46 and agents-demo-2026-10-02) remain in R2
 // under releases/<tag>/ as a transparent fallback when a tag is not present in
-// gitslice:cli Releases.
+// gitslice/cli Releases.
 
 // Tags and asset names: letters, digits, '.', '_', '+' and '-', starting with
 
@@ -225,7 +225,7 @@ function plain(status: number, message: string, maxAge = 60) {
 const notFound = () => plain(404, "No such gs release or file. See https://gitslice.io/releases/latest.");
 const unavailable = () => plain(503, "gs releases are unavailable right now; try again in a minute.", 0);
 
-// releaseResponse answers /releases URLs from native gitslice:cli Releases
+// releaseResponse answers /releases URLs from native gitslice/cli Releases
 // first, falling back to R2 for historical releases:
 //   /releases, /releases/latest          -> /releases/tag/<latest>
 //   /releases/badge.json                 -> Shields.io endpoint JSON for latest

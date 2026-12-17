@@ -54,8 +54,8 @@ describe("validateChangesetDetailSearch", () => {
 
 describe("validateChangesetsSearch", () => {
   it("keeps the slice, a known status and the text as typed", () => {
-    expect(validateChangesetsSearch({ slice: " acme:payment ", status: "landed", q: "fix bug " })).toEqual({
-      slice: "acme:payment",
+    expect(validateChangesetsSearch({ slice: " acme/payment ", status: "landed", q: "fix bug " })).toEqual({
+      slice: "acme/payment",
       status: "landed",
       q: "fix bug "
     });
@@ -93,7 +93,7 @@ describe("validateSearchPageSearch", () => {
     expect(
       validateSearchPageSearch({
         q: "BuildShardedIndex",
-        slice: " gitslice:gitslice ",
+        slice: " gitslice/gitslice ",
         account: " gitslice ",
         path: " internal/searchshard ",
         glob: " *.go ",
@@ -103,7 +103,7 @@ describe("validateSearchPageSearch", () => {
       })
     ).toEqual({
       q: "BuildShardedIndex",
-      slice: "gitslice:gitslice",
+      slice: "gitslice/gitslice",
       account: "gitslice",
       path: "internal/searchshard",
       glob: "*.go",

@@ -57,7 +57,7 @@ describe("HistoryDrawer", () => {
           open
           selectedPath="/gitslice/gitslice/web/src/routes/HomePage.tsx"
           sliceId="slice_gitslice_home"
-          sliceLabel="gitslice:home"
+          sliceLabel="gitslice/home"
           sliceRef={{ account: "gitslice", slice: "home" }}
         />
       </QueryClientProvider>
@@ -103,7 +103,7 @@ describe("HistoryDrawer", () => {
           open
           selectedPath=""
           sliceId="slice_acme_app"
-          sliceLabel="acme:app"
+          sliceLabel="acme/app"
           sliceRef={{ account: "acme", slice: "app" }}
         />
       </QueryClientProvider>

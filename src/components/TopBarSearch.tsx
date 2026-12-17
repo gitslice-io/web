@@ -32,8 +32,8 @@ export function deriveSearchScope(pathname: string, currentSearch?: SearchPageSe
     const account = decodeURIComponent(sliceMatch[1]);
     const slice = decodeURIComponent(sliceMatch[2]);
     return {
-      slice: `${account}:${slice}`,
-      placeholder: `Search ${account}:${slice}…`
+      slice: `${account}/${slice}`,
+      placeholder: `Search ${account}/${slice}…`
     };
   }
 

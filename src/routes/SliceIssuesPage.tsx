@@ -199,7 +199,7 @@ export function SliceIssuesPage() {
   return (
     <section className="mx-auto w-full max-w-[100rem]">
       <h1 className="sr-only">
-        {account}:{slice} Issues
+        {account}/{slice} Issues
       </h1>
       <PageHeader
         breadcrumb={

@@ -8,19 +8,31 @@ export type PathExistence = "existing-dir" | "existing-file" | "new-dir" | "unkn
 
 export type NamedTreeEntry = TreeEntry & { name: string };
 
+function stripDepotPrefix(trimmed: string): string | null {
+  if (trimmed.startsWith("//")) {
+    return trimmed.slice(2);
+  }
+  if (trimmed.startsWith("/")) {
+    return trimmed.slice(1);
+  }
+  return null;
+}
+
 export function isCheckableNewDirPath(raw: string): boolean {
   const trimmed = raw.trim();
+  const body = stripDepotPrefix(trimmed);
   if (
     !trimmed ||
-    !trimmed.startsWith("/") ||
-    trimmed === "/" ||
-    trimmed.endsWith("/") ||
-    trimmed.includes("//") ||
-    trimmed.includes("\0")
+    body === null ||
+    body === "" ||
+    body.startsWith("/") ||
+    body.endsWith("/") ||
+    body.includes("//") ||
+    body.includes("\0")
   ) {
     return false;
   }
-  const segments = trimmed.split("/").filter(Boolean);
+  const segments = body.split("/").filter(Boolean);
   return segments.length >= 2 && !segments.some((s) => s === "." || s === "..");
 }
 
@@ -64,31 +76,36 @@ export function toVisibilityOption(value?: string): VisibilityOption {
 
 export function validateIncludedPaths(paths: string[]) {
   const errors: string[] = [];
-  const normalizedPaths = paths.map((path) => path.trim()).filter(Boolean);
+  const trimmedPaths = paths.map((path) => path.trim()).filter(Boolean);
+  const normalizedPaths: string[] = [];
   const seen = new Set<string>();
 
   if (paths.some((path) => !path.trim())) {
     errors.push("Included paths cannot be blank.");
   }
 
-  if (normalizedPaths.length === 0) {
+  if (trimmedPaths.length === 0) {
     errors.push("At least one included path is required.");
   }
 
-  normalizedPaths.forEach((path) => {
-    if (!path.startsWith("/")) {
-      errors.push(`${path} must start with /.`);
+  trimmedPaths.forEach((path) => {
+    const body = stripDepotPrefix(path);
+    if (body === null) {
+      errors.push(`${path} must start with //.`);
     }
 
-    if (path === "/") {
-      errors.push("/ must include an account segment.");
+    if (path === "/" || path === "//") {
+      errors.push(`${path} must include an account segment.`);
     }
 
-    if (path.length > 1 && path.endsWith("/")) {
+    if (body !== null && body.length > 0 && body.endsWith("/")) {
       errors.push(`${path} must not end with /.`);
     }
 
-    if (path.includes("//")) {
+    if (
+      (body !== null && (body.startsWith("/") || body.includes("//"))) ||
+      (body === null && path.includes("//"))
+    ) {
       errors.push(`${path} must not contain empty path segments.`);
     }
 
@@ -96,14 +113,14 @@ export function validateIncludedPaths(paths: string[]) {
       errors.push(`${path} contains an invalid null character.`);
     }
 
-    const segments = path.split("/").filter(Boolean);
+    const segments = (body ?? path).split("/").filter(Boolean);
     if (segments.some((segment) => segment === "." || segment === "..")) {
       errors.push(`${path} must not contain . or .. path segments.`);
     }
 
     if (segments.length === 1) {
       errors.push(
-        `${path} must include a folder under /${segments[0]} (the account root is reserved for the home slice).`
+        `${path} must include a folder under //${segments[0]} (the account root is reserved for the home slice).`
       );
     }
 
@@ -111,11 +128,13 @@ export function validateIncludedPaths(paths: string[]) {
       errors.push(`${path} cannot target account-root .gitslice configuration.`);
     }
 
-    if (seen.has(path)) {
+    const wirePath = body !== null && segments.length > 0 ? `/${segments.join("/")}` : path;
+    if (seen.has(wirePath)) {
       errors.push(`${path} is duplicated.`);
     }
 
-    seen.add(path);
+    seen.add(wirePath);
+    normalizedPaths.push(wirePath);
   });
 
   return {

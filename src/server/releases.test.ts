@@ -185,7 +185,7 @@ describe("releaseResponse", () => {
     expect(response?.headers.get("Location")).toBeNull();
   });
 
-  it("serves newer native gitslice:cli releases first and skips incomplete releases missing checksums.txt", async () => {
+  it("serves newer native gitslice/cli releases first and skips incomplete releases missing checksums.txt", async () => {
     const nativeReleases = [
       {
         id: "rel_partial",
@@ -212,7 +212,7 @@ describe("releaseResponse", () => {
         tagName: "v0.4.47",
         commitId: "sha256:02a2c2f0839eabcdef",
         title: "gs v0.4.47",
-        body: "Native release from <gitslice:cli>\n\n- cli: cut releases on gitslice:cli (02a2c2f0839e)\n- web: serve /releases from ReleaseService",
+        body: "Native release from <gitslice/cli>\n\n- cli: cut releases on gitslice/cli (02a2c2f0839e)\n- web: serve /releases from ReleaseService",
         draft: false,
         prerelease: false,
         publishedAt: "2026-12-08T06:30:00Z",
@@ -299,8 +299,8 @@ describe("releaseResponse", () => {
     const html = await page!.text();
     expect(html).toContain("gs v0.4.47");
     expect(html).toContain("href=\"/slices/gitslice/cli/releases\"");
-    expect(html).toContain("Native release from &lt;gitslice:cli&gt;");
-    expect(html).toContain("cli: cut releases on gitslice:cli (02a2c2f0839e)");
+    expect(html).toContain("Native release from &lt;gitslice/cli&gt;");
+    expect(html).toContain("cli: cut releases on gitslice/cli (02a2c2f0839e)");
     expect(html).toContain("2026-12-08");
     expect(html).toContain("02a2c2f0839e");
     expect(html).toContain("href=\"/releases/download/v0.4.47/gs_linux_amd64.tar.gz\"");

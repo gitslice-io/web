@@ -81,7 +81,7 @@ afterEach(() => {
 
 describe("SearchPage", () => {
   it("renders grouped search results with highlighted snippets and line deep links", async () => {
-    routeSearch.current = { q: "BuildShardedIndex", slice: "gitslice:gitslice" };
+    routeSearch.current = { q: "BuildShardedIndex", slice: "gitslice/gitslice" };
     searchCodeMock.mockResolvedValue({
       commitId: "sha256:238cd4bbf9160000",
       indexSource: "searchshard",

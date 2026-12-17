@@ -564,7 +564,7 @@ describe("slice detail route page", () => {
     fireEvent.click(within(banner).getByRole("button", { name: "Copy install command" }));
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith(
-        "curl -fsSL https://gitslice.io/install.sh | sh && gs init nic:home"
+        "curl -fsSL https://gitslice.io/install.sh | sh && gs init nic/home"
       )
     );
 

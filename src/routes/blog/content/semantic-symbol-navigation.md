@@ -96,10 +96,10 @@ rows:
 
 Traditionally, enabling compiler-grade code intelligence meant creating a bot account, minting a long-lived upload token, storing it as a CI secret in every repository, rotating it before expiry, and maintaining custom Docker images with pinned indexers.
 
-Gitslice eliminates all of that with two official first-party reusable templates published in `/gitslice/automations`:
+Gitslice eliminates all of that with two official first-party reusable templates published in `//gitslice/automations`:
 
-- **`/gitslice/automations/codeintel-scip@v2.1.0`** — Go runtime default (`scip-go`), also supporting `indexer: typescript | python | rust | custom`.
-- **`/gitslice/automations/codeintel-scip-ts@v2.1.0`** — Node.js 22 runtime (`@sourcegraph/scip-typescript`), also supporting `indexer: python | custom`.
+- **`//gitslice/automations/codeintel-scip@v2.1.0`** — Go runtime default (`scip-go`), also supporting `indexer: typescript | python | rust | custom`.
+- **`//gitslice/automations/codeintel-scip-ts@v2.1.0`** — Node.js 22 runtime (`@sourcegraph/scip-typescript`), also supporting `indexer: python | custom`.
 
 Add compiler-exact SCIP indexing to a Go folder with **zero `secrets:`**, **zero `GS_CODEINTEL_TOKEN`**, and **zero custom images**:
 
@@ -111,7 +111,7 @@ automations:
     paths: ["**/*.go", "**/go.mod", "**/go.sum"]
     network: [proxy.golang.org, sum.golang.org]
     action:
-      uses: /gitslice/automations/codeintel-scip@v2.1.0
+      uses: //gitslice/automations/codeintel-scip@v2.1.0
 ```
 
 For TypeScript or JavaScript projects, use `codeintel-scip-ts`:
@@ -124,7 +124,7 @@ automations:
     paths: ["**/*.ts", "**/*.tsx", "package.json", "tsconfig.json"]
     network: [registry.npmjs.org]
     action:
-      uses: /gitslice/automations/codeintel-scip-ts@v2.1.0
+      uses: //gitslice/automations/codeintel-scip-ts@v2.1.0
       with:
         install_command: "pnpm install --frozen-lockfile"
 ```
@@ -151,7 +151,7 @@ gs codeintel upload index.scip --slice acme/payments
 
 # Inspect, query, or clean up uploaded indexes
 gs codeintel list --slice acme/payments --limit 20
-gs codeintel resolve /acme/payments/store.go:42:10 --slice acme/payments
+gs codeintel resolve //acme/payments/store.go:42:10 --slice acme/payments
 gs codeintel delete <index-id>
 ```
 
@@ -183,7 +183,7 @@ Instead of grepping `Get(` across the repo, an agent resolves the exact interfac
   "tool": "go_to_definition",
   "arguments": {
     "slice": "acme/payments",
-    "path": "/acme/payments/handler.go",
+    "path": "//acme/payments/handler.go",
     "line": 84,
     "col": 21
   }
@@ -197,11 +197,11 @@ Instead of grepping `Get(` across the repo, an agent resolves the exact interfac
   "kind": "method",
   "hover_markdown": "```go\nfunc (Store) Get(ctx context.Context, id string) (*Charge, error)\n```",
   "definitions": [
-    { "path": "/acme/payments/store.go", "start_line": 18, "start_col": 2 }
+    { "path": "//acme/payments/store.go", "start_line": 18, "start_col": 2 }
   ],
   "implementations": [
-    { "path": "/acme/payments/postgres_store.go", "start_line": 64, "start_col": 24 },
-    { "path": "/acme/payments/memory_store.go", "start_line": 31, "start_col": 22 }
+    { "path": "//acme/payments/postgres_store.go", "start_line": 64, "start_col": 24 },
+    { "path": "//acme/payments/memory_store.go", "start_line": 31, "start_col": 22 }
   ]
 }
 ```
@@ -217,7 +217,7 @@ Combined with Gitslice's [commit-exact codebase maps and agent harnesses](/blogs
 ## 5. Try it on your slice today
 
 1. **Try Tier 1 right now:** Open any source file or changeset diff in your Gitslice slice and click a symbol (or `Cmd/Ctrl+Click` to jump straight to its definition).
-2. **Turn on Tier 2 + Tier 3 with zero secrets:** Add `/gitslice/automations/codeintel-scip@v2.1.0` or `/gitslice/automations/codeintel-scip-ts@v2.1.0` to your folder's `.gitslice/automations.yaml`, verify with `gs auto validate`, and land it.
+2. **Turn on Tier 2 + Tier 3 with zero secrets:** Add `//gitslice/automations/codeintel-scip@v2.1.0` or `//gitslice/automations/codeintel-scip-ts@v2.1.0` to your folder's `.gitslice/automations.yaml`, verify with `gs auto validate`, and land it.
 3. **Give your coding agents exact symbol resolution:** Point your MCP client at `https://gitslice.io/mcp` (or `gs mcp --slice <account>/<slice>`) and call `go_to_definition`, `symbol_hover`, and `find_references`.
 
 Read [Automations & CI: Code intelligence (SCIP uploads)](/doc/automations#code-intelligence), [Agents: MCP server](/doc/agents#mcp), [Folder automations](/blogs/folder-automations), and the [CLI Reference](/doc/cli#history) for complete configuration and command details — and if you want a first-party SCIP template for another language ecosystem, let us know with `gs feedback`.

@@ -42,7 +42,7 @@ export const agentActionFieldRows: Array<[string, string]> = [
   ],
   [
     "slice / role",
-    "Target account:slice (or account/slice) and ephemeral GS_TOKEN role: reader, contributor (default), or writer."
+    "Target account/slice (or legacy account:slice) and ephemeral GS_TOKEN role: reader, contributor (default), or writer."
   ],
   [
     "write_paths / max_changesets",
@@ -77,7 +77,7 @@ export const fieldRows: Array<[string, string]> = [
   ],
   [
     "filter",
-    "Optional event filters: labels (match added/present issue labels), slices (account:slice scope), and actor_roles (e.g. [admin, writer])."
+    "Optional event filters: labels (match added/present issue labels), slices (account/slice scope), and actor_roles (e.g. [admin, writer])."
   ],
   [
     "schedule",
@@ -89,7 +89,7 @@ export const fieldRows: Array<[string, string]> = [
   ],
   [
     "paths",
-    'Globs relative to the folder, "/" for the account root, "!" to exclude. Default: any change under the folder.'
+    'Globs relative to the folder, "//" (or legacy "/") for the account root, "!" to exclude. Default: any change under the folder.'
   ],
   [
     "changes",

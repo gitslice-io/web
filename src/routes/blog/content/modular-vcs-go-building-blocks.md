@@ -315,7 +315,7 @@ When you want arbitrary compilers, shells, and coding agents to browse that `laz
 
 ## 5. Keep the $5, Grab the Modules
 
-All four modules are open-source under the Apache-2.0 license, developed and independently released from their own standalone public slices ([`gitslice:core`](/slices/gitslice/core), [`gitslice:vfs`](/slices/gitslice/vfs), and [`gitslice:client`](/slices/gitslice/client)):
+All four modules are open-source under the Apache-2.0 license, developed and independently released from their own standalone public slices ([`gitslice/core`](/slices/gitslice/core), [`gitslice/vfs`](/slices/gitslice/vfs), and [`gitslice/client`](/slices/gitslice/client)):
 
 ```bash
 go get gitslice.io/gitslice/core@latest
@@ -331,5 +331,5 @@ And if you would rather not build a VCS at all — and just want parallel landin
 **Further reading:**
 - [How a Neon Agent Swarm Made Our Go VCS Up to 865x Faster (and Cut 45% of Mount Code)](/blogs/neon-swarm-go-vcs-rewrite) — `benchstat`-verified `v0.3.0` rewrites across `core`, `vfs`, `client`, `fusefs`, and `nfsfs` (865x faster file history, 258x faster slice diffs, 355x faster lazy `Rmdir`, -45% NFS mount LOC).
 - [Semantic Symbol Navigation for Humans & Coding Agents — With Zero Tokens](/blogs/semantic-symbol-navigation) — 3-tier SCIP code intelligence (`<5 ms` lookups, draft diff-mapping, MCP `go_to_definition`/`symbol_hover`/`find_references`) in 6 lines of YAML.
-- [Disjoint Slices, Real Boundaries](/blogs/disjoint-slices-real-boundaries) — how we split Gitslice into 10 Go modules and 11+ slices under one source graph with `/gitslice/automations/forbid-deps`.
+- [Disjoint Slices, Real Boundaries](/blogs/disjoint-slices-real-boundaries) — how we split Gitslice into 10 Go modules and 11+ slices under one source graph with `//gitslice/automations/forbid-deps`.
 - [Fail-Safe AST Merge Across 48 Languages](/blogs/ast-merge-for-coding-agents) — pure-Go (`CGO_ENABLED=0`) semistructured merge across server and CLI.

@@ -29,7 +29,7 @@ export function toSliceRouteParams(
 
 export function formatSliceRef(ref: SliceRef | null | undefined): string {
   const params = toSliceRouteParams(ref);
-  return params ? `${params.account}:${params.slice}` : "";
+  return params ? `${params.account}/${params.slice}` : "";
 }
 
 export function parseSliceRef(value: unknown): SliceRouteParams | null {
@@ -69,7 +69,7 @@ export function sliceBreadcrumbItems(
       title: accountRelation(params.account, viewerAccounts),
       to: "/accounts/$account"
     },
-    { label: params.slice, params, title: `${params.account}:${params.slice}`, to: "/slices/$account/$slice" }
+    { label: params.slice, params, title: formatSliceRef(params), to: "/slices/$account/$slice" }
   ];
 }
 

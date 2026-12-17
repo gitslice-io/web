@@ -111,7 +111,7 @@ $ gs modify --all
 updated 3a18c204ef patchset 2
 updated dependents: cs_8b4ee46085...
 conflicts: 8b4ee46085
-  /acme/billing/invoice.go
+  //acme/billing/invoice.go
 Resolve conflicts in the file(s) above, then run gs restack --continue.
 ```
 

@@ -72,7 +72,7 @@ From a user and self-hoster standpoint, two guarantees matter most:
 export GS_EDGE_URL="https://edge.gitslice.internal"
 
 # Or force direct gRPC reads (for local dev or air-gapped CI networks)
-GS_DISABLE_EDGE_READ=1 gs init acme:app ./work-app
+GS_DISABLE_EDGE_READ=1 gs init acme/app ./work-app
 ```
 
 ## 2. Direct disk streaming for large uncached uploads
@@ -121,7 +121,7 @@ Upgrade to the latest `gs` CLI to pick up edge read support, direct large-file s
 
 ```bash
 gs upgrade
-gs init acme:app ./work-app && cd ./work-app
+gs init acme/app ./work-app && cd ./work-app
 gs push --all -m "ship faster" --land
 ```
 

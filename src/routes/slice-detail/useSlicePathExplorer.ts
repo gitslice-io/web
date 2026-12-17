@@ -85,8 +85,8 @@ export function useSlicePathExplorer({
   const sliceId = slice?.id ?? "";
   const sliceRouteParams = toSliceRouteParams(sliceRef);
   const sliceRouteKey = sliceRouteParams
-    ? `${sliceRouteParams.account}:${sliceRouteParams.slice}`
-    : `${routeAccount}:${routeSlice}`;
+    ? `${sliceRouteParams.account}/${sliceRouteParams.slice}`
+    : `${routeAccount}/${routeSlice}`;
   const sliceLabel = sliceDisplayName(slice);
   const commitId = at || (latestQuery.data?.commitId ?? "");
   const canFindFiles = Boolean(commitId && slice);

@@ -155,7 +155,7 @@ export function LandingHeroTerminal() {
               <p>
                 <span className="text-sky-400">$</span>{" "}
                 <span className="text-zinc-100">
-                  gs init --lazy orbit:monorepo /sandbox/work
+                  gs init --lazy orbit/monorepo /sandbox/work
                 </span>
               </p>
               <p className="text-zinc-400">

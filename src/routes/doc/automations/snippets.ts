@@ -1,42 +1,42 @@
 export const officialTemplateRows: Array<[string, string]> = [
   [
-    "/gitslice/automations/slack-notify@v2.0.0",
+    "//gitslice/automations/slack-notify@v2.0.0",
     "Secret: SLACK_WEBHOOK_PATH · Host: hooks.slack.com · Output: delivered"
   ],
   [
-    "/gitslice/automations/github-dispatch@v2.0.0",
+    "//gitslice/automations/github-dispatch@v2.0.0",
     "Secret: GITHUB_TOKEN · Host: api.github.com · Outputs: dispatched_url, mode"
   ],
   [
-    "/gitslice/automations/github-actions-ci@v2.0.0",
+    "//gitslice/automations/github-actions-ci@v2.0.0",
     "Secret: GITHUB_TOKEN · Host: api.github.com · Outputs: git_sha, repo, ref, outcome, total_checks, failed_checks"
   ],
   [
-    "/gitslice/automations/validate-config@v2.0.0",
+    "//gitslice/automations/validate-config@v2.0.0",
     "Secret: none · Hosts: gitslice.io, api.gitslice.io · Outputs: gs_version, severity, target"
   ],
   [
-    "/gitslice/automations/linear-sync@v2.0.0",
+    "//gitslice/automations/linear-sync@v2.0.0",
     "Secret: LINEAR_API_KEY · Host: api.linear.app · Outputs: issue_keys, issue_urls, synced_count"
   ],
   [
-    "/gitslice/automations/vercel-deploy@v2.0.0",
+    "//gitslice/automations/vercel-deploy@v2.0.0",
     "Secret: VERCEL_DEPLOY_HOOK_PATH · Host: api.vercel.com · Outputs: job_id, job_state"
   ],
   [
-    "/gitslice/automations/cloudflare-deploy@v2.0.0",
+    "//gitslice/automations/cloudflare-deploy@v2.0.0",
     "Secret: CLOUDFLARE_API_TOKEN · Hosts: api.cloudflare.com, registry.npmjs.org · Outputs: version_id, deployment_url"
   ],
   [
-    "/gitslice/automations/forbid-deps@v2.1.0",
+    "//gitslice/automations/forbid-deps@v2.1.0",
     "Secret: none · Hosts: none · Outputs: violations_count, checked_files, skipped_files, truncated, status"
   ],
   [
-    "/gitslice/automations/codeintel-scip@v2.1.0",
+    "//gitslice/automations/codeintel-scip@v2.1.0",
     "Secret: none (automatic per-run token) · Hosts: proxy.golang.org, sum.golang.org · Outputs: index_id, slice, commit_id, indexer_name, document_count, symbol_count, occurrence_count"
   ],
   [
-    "/gitslice/automations/codeintel-scip-ts@v2.1.0",
+    "//gitslice/automations/codeintel-scip-ts@v2.1.0",
     "Secret: none (automatic per-run token) · Host: registry.npmjs.org · Outputs: index_id, slice, commit_id, indexer_name, document_count, symbol_count, occurrence_count"
   ]
 ];
@@ -139,7 +139,7 @@ automations:
     paths: ["**/*.go", "**/go.mod", "**/go.sum"]
     network: [proxy.golang.org, sum.golang.org]
     action:
-      uses: /gitslice/automations/codeintel-scip@v2.1.0
+      uses: //gitslice/automations/codeintel-scip@v2.1.0
 
   # TypeScript / JavaScript (Node.js 22 runtime; zero secrets required)
   codeintel-ts:
@@ -147,7 +147,7 @@ automations:
     paths: ["**/*.ts", "**/*.tsx", "package.json", "tsconfig.json"]
     network: [registry.npmjs.org]
     action:
-      uses: /gitslice/automations/codeintel-scip-ts@v2.1.0
+      uses: //gitslice/automations/codeintel-scip-ts@v2.1.0
       with:
         install_command: "pnpm install --frozen-lockfile"`;
 
@@ -158,7 +158,7 @@ gs codeintel upload index.scip --slice acme/payments
 gs codeintel list --slice acme/payments --limit 20
 
 # Resolve a symbol (1-based path:line:col) from the terminal
-gs codeintel resolve /acme/payments/server.go:42:10 --slice acme/payments
+gs codeintel resolve //acme/payments/server.go:42:10 --slice acme/payments
 
 # Remove an uploaded index by ID
 gs codeintel delete <index-id>`;
@@ -192,7 +192,7 @@ export const WORKER_SCRIPT_SNIPPET = `export default {
   },
 };`;
 
-export const REUSABLE_TEMPLATE_SNIPPET = `# /acme/platform/templates/deploy-cloudrun.yaml  (standalone reusable template, outside .gitslice/)
+export const REUSABLE_TEMPLATE_SNIPPET = `# //acme/platform/templates/deploy-cloudrun.yaml  (standalone reusable template, outside .gitslice/)
 version: 1
 description: Deploy a service to Google Cloud Run
 inputs:
@@ -210,7 +210,7 @@ action:
       gcloud run deploy "$INPUT_SERVICE" --region="$INPUT_REGION" --image="$INPUT_IMAGE"
       gs-auto set-output service_url "https://$INPUT_SERVICE.run.app"
 
-# /acme/services/billing/.gitslice/config.yaml  (caller)
+# //acme/services/billing/.gitslice/config.yaml  (caller)
 version: 1
 automations:
   deploy-prod:
@@ -221,12 +221,12 @@ automations:
     reveal: [BILLING_PROD_GCP_KEY]         # caller explicitly grants reveal + direct egress
     egress: direct
     action:
-      uses: /acme/platform/templates/deploy-cloudrun # same-account live; cross-account must pin @v1.0.0 or @sha256:...
+      uses: //acme/platform/templates/deploy-cloudrun # same-account live; cross-account must pin @v1.0.0 or @sha256:...
       with:
         service: billing-api               # bound here; "region" and "image" stay promptable inputs`;
 
 export const OFFICIAL_CATALOG_SNIPPET = `# Inspect any template's full input schema, secrets, hosts, and tags:
-#   gs auto inspect /gitslice/automations/slack-notify@v2.0.0
+#   gs auto inspect //gitslice/automations/slack-notify@v2.0.0
 
 version: 1
 automations:
@@ -236,7 +236,7 @@ automations:
     secrets: [SLACK_WEBHOOK_PATH]
     network: [hooks.slack.com]
     action:
-      uses: /gitslice/automations/slack-notify@v2.0.0
+      uses: //gitslice/automations/slack-notify@v2.0.0
       with:
         status: success
         include_files: true
@@ -247,7 +247,7 @@ automations:
     secrets: [GITHUB_TOKEN]
     network: [api.github.com]
     action:
-      uses: /gitslice/automations/github-dispatch@v2.0.0
+      uses: //gitslice/automations/github-dispatch@v2.0.0
       with:
         owner: acme
         repo: app-mirror
@@ -261,7 +261,7 @@ automations:
     secrets: [LINEAR_API_KEY]
     network: [api.linear.app]
     action:
-      uses: /gitslice/automations/linear-sync@v2.0.0
+      uses: //gitslice/automations/linear-sync@v2.0.0
       with:
         team_prefix: ENG
         target_state: Done
@@ -273,7 +273,7 @@ automations:
     secrets: [VERCEL_DEPLOY_HOOK_PATH]
     network: [api.vercel.com]
     action:
-      uses: /gitslice/automations/vercel-deploy@v2.0.0
+      uses: //gitslice/automations/vercel-deploy@v2.0.0
       with:
         project_url: https://app.acme.com
 
@@ -283,7 +283,7 @@ automations:
     secrets: [CLOUDFLARE_API_TOKEN]
     network: [api.cloudflare.com, registry.npmjs.org]
     action:
-      uses: /gitslice/automations/cloudflare-deploy@v2.0.0
+      uses: //gitslice/automations/cloudflare-deploy@v2.0.0
       with:
         account_id: "0123456789abcdef0123456789abcdef"
         directory: worker
@@ -307,7 +307,7 @@ automations:
               TAG="v$(date +%Y%m%d%H%M)"
               gs-auto set-output image "gcr.io/acme/billing:$TAG"
         - id: deploy
-          uses: /acme/platform/templates/deploy-cloudrun
+          uses: //acme/platform/templates/deploy-cloudrun
           with:
             service: billing-api
             image: \${{ steps.build.outputs.image }}
@@ -344,7 +344,7 @@ export const INSPECT_RUN_CLI_SNIPPET = `gs ci [--stream] [--cpus <n>] [--memory 
 gs ci logs [check] [--all] [--tail n]                    # inspect saved logs from the last local gs ci run
 gs auto ls [folder]                                      # automations applying at a folder
 gs auto validate [file|dir]                              # validate .gitslice/config.yaml automations before uploading
-gs auto inspect /acme/platform/templates/deploy-cloudrun # inspect a reusable template & tags
+gs auto inspect //acme/platform/templates/deploy-cloudrun # inspect a reusable template & tags
 gs auto runs --changeset <id> [--event push]             # runs for a changeset (or --automation, --account)
 gs auto show <run-id>                                    # run status, template, outputs, and pipeline steps
 gs auto logs --changeset <id> [automation] --follow      # stream logs by changeset (follows collapsed runs)

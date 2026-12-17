@@ -109,7 +109,7 @@ export function validateChangesetDetailSearch(search: Record<string, unknown>): 
 export type ChangesetsTriageParam = "ready" | "failing" | "needs_review" | "mine";
 
 export interface ChangesetsSearch {
-  // The slice, as account:slice (account/slice also opens).
+  // The slice, as account/slice (account:slice also opens).
   slice?: string;
   // The status group; open is the default and stays out of the address.
   status?: StatusTab;

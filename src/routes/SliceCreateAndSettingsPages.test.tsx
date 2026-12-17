@@ -128,8 +128,8 @@ describe("slice creation and settings route pages", () => {
     renderSliceRoute(<SliceSettingsPage />);
 
     // Links directly to the unified folder config and account-root slice manifest (no legacy fallback links).
-    expect(await screen.findByText("/nic/.gitslice/config.yaml")).toBeInTheDocument();
-    expect(screen.getByText("/nic/.gitslice/slices/billing.yaml")).toBeInTheDocument();
+    expect(await screen.findByText("//nic/.gitslice/config.yaml")).toBeInTheDocument();
+    expect(screen.getByText("//nic/.gitslice/slices/billing.yaml")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "automations.yaml" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "owners.yaml" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "merge.yaml" })).not.toBeInTheDocument();
@@ -192,15 +192,15 @@ describe("slice creation and settings route pages", () => {
     fireEvent.change(screen.getByLabelText(/Slice name/), { target: { value: "glassbox" } });
 
     const addInput = screen.getByLabelText(/Add path/);
-    fireEvent.change(addInput, { target: { value: "/gitslice/glassbox" } });
+    fireEvent.change(addInput, { target: { value: "//gitslice/glassbox" } });
     // Even before clicking Add path, the draft indicates it's a new directory.
     expect(await screen.findByText(/does not exist yet and will be created as a new directory/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Add path" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("New directory will be created: /gitslice/glassbox");
+    expect(await screen.findByRole("status")).toHaveTextContent("New directory will be created: //gitslice/glassbox");
     expect(screen.getByText("New dir")).toBeInTheDocument();
 
-    // Adding an existing path distinguishes it from the new directory.
+    // Adding an existing path (legacy single-slash input also accepted) distinguishes it from the new directory.
     fireEvent.change(addInput, { target: { value: "/gitslice/existing" } });
     fireEvent.click(screen.getByRole("button", { name: "Add path" }));
     expect(await screen.findByText("Existing dir")).toBeInTheDocument();
@@ -222,15 +222,19 @@ describe("slice creation and settings route pages", () => {
   });
 
   it("rejects the account root and account-root .gitslice paths for custom slices", () => {
+    expect(validateIncludedPaths(["//gitslice"]).errors).toEqual([
+      "//gitslice must include a folder under //gitslice (the account root is reserved for the home slice)."
+    ]);
     expect(validateIncludedPaths(["/gitslice"]).errors).toEqual([
-      "/gitslice must include a folder under /gitslice (the account root is reserved for the home slice)."
+      "/gitslice must include a folder under //gitslice (the account root is reserved for the home slice)."
     ]);
-    expect(validateIncludedPaths(["/gitslice/.gitslice"]).errors).toEqual([
-      "/gitslice/.gitslice cannot target account-root .gitslice configuration."
+    expect(validateIncludedPaths(["//gitslice/.gitslice"]).errors).toEqual([
+      "//gitslice/.gitslice cannot target account-root .gitslice configuration."
     ]);
-    expect(validateIncludedPaths(["/gitslice/.gitslice/slices"]).errors).toEqual([
-      "/gitslice/.gitslice/slices cannot target account-root .gitslice configuration."
+    expect(validateIncludedPaths(["//gitslice/.gitslice/slices"]).errors).toEqual([
+      "//gitslice/.gitslice/slices cannot target account-root .gitslice configuration."
     ]);
+    expect(validateIncludedPaths(["//gitslice/src"]).errors).toEqual([]);
     expect(validateIncludedPaths(["/gitslice/src"]).errors).toEqual([]);
   });
 });

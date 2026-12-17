@@ -117,7 +117,7 @@ describe("SliceReleasesPage", () => {
     // Header declutter: breadcrumb avoids repeating Releases while keeping accessible h1.
     const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(within(breadcrumb).queryByText("Releases")).toBeNull();
-    expect(screen.getByRole("heading", { level: 1, name: "gitslice:gitslice Releases & Tags" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "gitslice/gitslice Releases & Tags" })).toBeInTheDocument();
   });
 
   it("switches to Tags view, lists tags with links to browse commits, and lets writers create a tag", async () => {

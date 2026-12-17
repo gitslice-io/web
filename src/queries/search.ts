@@ -20,7 +20,7 @@ export function codeSearchQueryKey(params: CodeSearchQueryParams) {
   return [
     "codeSearch",
     params.query,
-    params.slice ? `${params.slice.account ?? ""}:${params.slice.slice ?? ""}` : "",
+    params.slice ? `${params.slice.account ?? ""}/${params.slice.slice ?? ""}` : "",
     params.account ?? "",
     params.pathPrefix ?? "",
     params.glob ?? "",

@@ -78,8 +78,8 @@ gs slice mirror push acme/app     # trigger a push now
 gs slice mirror rm acme/app       # stop mirroring`}</CommandBlock>
         <p>
           Mirror configuration is stored in the slice&apos;s account-root manifest at{" "}
-          <InlineCode>/&lt;account&gt;/.gitslice/slices/&lt;slice&gt;.yaml</InlineCode> (managed
-          through <InlineCode>&lt;account&gt;:home</InlineCode>, or updated automatically by{" "}
+          <InlineCode>//&lt;account&gt;/.gitslice/slices/&lt;slice&gt;.yaml</InlineCode> (managed
+          through <InlineCode>&lt;account&gt;/home</InlineCode>, or updated automatically by{" "}
           <InlineCode>gs slice mirror set</InlineCode> / <InlineCode>rm</InlineCode>). In the web
           app, open the slice&apos;s{" "}
           <span className="font-semibold text-zinc-950 dark:text-zinc-50">Settings</span> →{" "}
@@ -155,7 +155,7 @@ gs slice mirror rm acme/app       # stop mirroring`}</CommandBlock>
             remote stands.
           </BulletPoint>
           <BulletPoint label="Repository root layout:">
-            A slice with a single root folder (such as <InlineCode>/acme/app</InlineCode>) is pushed
+            A slice with a single root folder (such as <InlineCode>//acme/app</InlineCode>) is pushed
             with that folder as the Git repository root. A slice spanning multiple root folders is
             pushed with full paths preserved.
           </BulletPoint>
@@ -339,7 +339,7 @@ gs slice mirror push acme/app`}</CommandBlock>
           </BulletPoint>
           <BulletPoint label="Account-root manifest with human-admin gate:">
             Mirror URLs, modes, and token secret names live in{" "}
-            <InlineCode>/&lt;account&gt;/.gitslice/slices/&lt;slice&gt;.yaml</InlineCode> (outside
+            <InlineCode>//&lt;account&gt;/.gitslice/slices/&lt;slice&gt;.yaml</InlineCode> (outside
             every custom slice&apos;s folders). Any changeset adding or modifying{" "}
             <InlineCode>mirror.url</InlineCode>, <InlineCode>mirror.mode</InlineCode>,{" "}
             <InlineCode>mirror.token_secret</InlineCode>, or{" "}

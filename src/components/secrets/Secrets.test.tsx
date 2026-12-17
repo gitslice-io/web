@@ -54,9 +54,9 @@ describe("AccountSecretsPanel", () => {
     };
     renderWithQuery(<AccountSecretsPanel account="acme" />);
     expect(await screen.findByText("DEPLOY_TOKEN")).toBeInTheDocument();
-    expect(screen.getByText("/acme/api, /acme/web")).toBeInTheDocument();
-    // Grouped by folder: NPM_TOKEN and OLD_TOKEN share /acme.
-    const acme = screen.getByRole("region", { name: "/acme" });
+    expect(screen.getByText("//acme/api, //acme/web")).toBeInTheDocument();
+    // Grouped by folder: NPM_TOKEN and OLD_TOKEN share //acme.
+    const acme = screen.getByRole("region", { name: "//acme" });
     expect(within(acme).getByText("2 secrets")).toBeInTheDocument();
     expect(within(acme).getByText("NPM_TOKEN")).toBeInTheDocument();
     expect(within(acme).getByText("OLD_TOKEN")).toBeInTheDocument();
@@ -104,13 +104,16 @@ describe("AccountSecretsPanel", () => {
 
     // A folder outside the account is refused before it is sent.
     const folder = screen.getByLabelText("Add a folder");
-    fireEvent.change(folder, { target: { value: "/other/x" } });
+    fireEvent.change(folder, { target: { value: "//other/x" } });
     fireEvent.click(screen.getByRole("button", { name: "Add folder" }));
-    expect(await screen.findByText("A folder starts with /acme, such as /acme/services.")).toBeInTheDocument();
+    expect(await screen.findByText("A folder starts with //acme, such as //acme/services.")).toBeInTheDocument();
+    // Accepts canonical //account/... and deduplicates legacy /account/... inputs.
+    fireEvent.change(folder, { target: { value: "//acme/services/billing/" } });
+    fireEvent.keyDown(folder, { key: "Enter" });
     fireEvent.change(folder, { target: { value: "/acme//services/billing/" } });
     fireEvent.keyDown(folder, { key: "Enter" });
     fireEvent.click(await screen.findByRole("button", { name: "web" }));
-    expect(screen.getByRole("button", { name: "Remove /acme/shared/ui" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Remove //acme/shared/ui" })).toBeInTheDocument();
 
     fireEvent.click(lastButton("Add secret"));
     await waitFor(() => expect(createSecret).toHaveBeenCalled());
@@ -134,7 +137,7 @@ describe("AccountSecretsPanel", () => {
     renderWithQuery(<AccountSecretsPanel account="acme" />);
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     expect(screen.getByPlaceholderText("DEPLOY_TOKEN")).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Remove /acme/api" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove //acme/api" }));
     fireEvent.click(screen.getByRole("button", { name: "All of acme" }));
     fireEvent.click(screen.getByRole("button", { name: "Save secret" }));
     await waitFor(() => expect(updateSecret).toHaveBeenCalled());
@@ -155,7 +158,7 @@ describe("AccountSecretsPanel", () => {
     renderWithQuery(<AccountSecretsPanel account="acme" />);
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent("Checks in /acme will no longer get");
+    expect(dialog).toHaveTextContent("Checks in //acme will no longer get");
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete secret" }));
     await waitFor(() => expect(deleteSecret).toHaveBeenCalledWith({ id: "sec_2" }));
   });

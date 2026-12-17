@@ -336,7 +336,7 @@ export function changeset(
     baseKind: options.parentChangesetId ? "patchset" : "commit",
     currentPatchsetId: patchsetId,
     currentPatchsetNumber: patchsetNumber,
-    handle: `acme:payment@${id.replace("cs_", "")}`,
+    handle: `acme/payment@${id.replace("cs_", "")}`,
     id,
     parentChangesetId: options.parentChangesetId,
     parentPatchsetId: options.parentPatchsetId,

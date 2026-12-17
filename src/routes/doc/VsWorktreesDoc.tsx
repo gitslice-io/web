@@ -321,7 +321,7 @@ gs -C ./work-b push --new --all -m "Add billing retries"
 gs move <cs-b> --onto <cs-a>
 
 # 3. Optional: enroll an account-owned agent bounded to one path glob and short TTL
-gs agent enroll --account acme --name auth-bot --slice acme:app --write-path "app/auth/**" --max-changesets 1 --expires 30m
+gs agent enroll --account acme --name auth-bot --slice acme/app --write-path "app/auth/**" --max-changesets 1 --expires 30m
 
 # 4. Push & enqueue landing (server AST merge + required CI) and delete the disposable workspace
 gs -C ./work-a push --all -m "Harden token validation" --land && gs workspace delete ./work-a`}</CommandBlock>

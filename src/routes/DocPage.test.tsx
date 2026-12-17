@@ -118,7 +118,7 @@ describe("DocPage", () => {
     expect(screen.getByText(/gs auth register-agent --username release-bot/)).toBeInTheDocument();
     expect(screen.getByText(/gs auth keys revoke <key-id> --agent triage-bot/)).toBeInTheDocument();
     expect(screen.getByText(/gs auth web-login --expires 2h --slice acme\/payments --role reader --open/)).toBeInTheDocument();
-    expect(screen.getByText(/gs mcp --slice acme:payments/)).toBeInTheDocument();
+    expect(screen.getByText(/gs mcp --slice acme\/payments/)).toBeInTheDocument();
     expect(screen.getByText(/19 commit-exact tools/)).toBeInTheDocument();
     expect(screen.getAllByText(/go_to_definition/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/symbol_hover/).length).toBeGreaterThan(0);
@@ -132,7 +132,7 @@ describe("DocPage", () => {
     render(<DocPage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Git Mirrors" })).toBeInTheDocument();
     expect(screen.getByText(/gs slice mirror set acme\/app --url https:\/\/github.com\/acme\/app.git/)).toBeInTheDocument();
-    expect(screen.getAllByText("/<account>/.gitslice/slices/<slice>.yaml").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("//<account>/.gitslice/slices/<slice>.yaml").length).toBeGreaterThan(0);
     expect(screen.getByText("Configuration")).toBeInTheDocument();
     expect(
       screen.getByText("https://gitslice.io/git/webhooks/github/<account>/<slice>")
@@ -199,8 +199,8 @@ describe("DocPage", () => {
     expect(screen.getByRole("cell", { name: "warm_cache" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "CI checks, Dockerfile builds & services" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Code intelligence (SCIP uploads)" })).toBeInTheDocument();
-    expect(screen.getAllByText(/\/gitslice\/automations\/codeintel-scip-ts@v2\.1\.0/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\/gitslice\/automations\/codeintel-scip@v2\.1\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-ts@v2\.1\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip@v2\.1\.0/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/secrets: \[GS_CODEINTEL_TOKEN\]/)).not.toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "gs.revealSecret(name)" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "gs.runToken()" })).toBeInTheDocument();
@@ -221,7 +221,7 @@ describe("DocPage", () => {
   it("lists accurate global flags (without --server) and gs push, gs land, gs agent enroll, sync, MCP, and codeintel in the CLI reference without deleted commands", async () => {
     params.current = { section: "cli" };
     render(<DocPage />);
-    expect(await screen.findByText("gs doctor [account:slice]")).toBeInTheDocument();
+    expect(await screen.findByText("gs doctor [account/slice]")).toBeInTheDocument();
     expect(screen.queryByText("brew install gitslice-io/tap/gitslice")).not.toBeInTheDocument();
     expect(screen.queryByRole("cell", { name: "--server <host:port>" })).not.toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "--template <tmpl>" })).toBeInTheDocument();
@@ -234,7 +234,7 @@ describe("DocPage", () => {
     expect(screen.getByText("gs reorder <cs1> <cs2> [cs3...]")).toBeInTheDocument();
     expect(screen.getByText("gs restack [--continue]")).toBeInTheDocument();
     expect(screen.getByText("gs sync")).toBeInTheDocument();
-    expect(screen.getByText("gs mcp [--slice <account>:<slice>]")).toBeInTheDocument();
+    expect(screen.getByText("gs mcp [--slice <account>/<slice>]")).toBeInTheDocument();
     expect(screen.getByText(/gs codeintel upload <file\.scip>/)).toBeInTheDocument();
     expect(screen.getByText(/gs codeintel list/)).toBeInTheDocument();
     expect(screen.getByText("gs codeintel delete <index-id>")).toBeInTheDocument();
@@ -313,7 +313,7 @@ describe("DocPage", () => {
     expect(screen.getByText("gs cache delete <snapshot-id> [--slice <slice>] [--json]")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "gs init <account>:<slice> [dir] [--eager | --lazy] [--preserve-root] [--warm-cache] [--trust-hooks]"
+        "gs init <account>/<slice> [dir] [--eager | --lazy] [--preserve-root] [--warm-cache] [--trust-hooks]"
       )
     ).toBeInTheDocument();
     expect(

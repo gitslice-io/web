@@ -38,8 +38,8 @@ export function SecretsDoc() {
           <BulletPoint label="Folder-scoped under an account:">
             A secret belongs to a personal or organization account and applies to the folders you
             attach it to plus everything below them (for example,{" "}
-            <InlineCode>/acme/services/billing</InlineCode>). Attaching it to{" "}
-            <InlineCode>/acme</InlineCode> covers the entire account.
+            <InlineCode>//acme/services/billing</InlineCode>). Attaching it to{" "}
+            <InlineCode>//acme</InlineCode> covers the entire account.
           </BulletPoint>
           <BulletPoint label="Injected into checks, automations, and mirrors:">
             <DocLink section="automations">Automations &amp; CI checks</DocLink> declare needed
@@ -57,9 +57,9 @@ export function SecretsDoc() {
           <BulletPoint label="Closest folder wins:">
             A folder holds at most one secret per name. When multiple ancestor folders define the
             same name, the closest folder takes precedence: a{" "}
-            <InlineCode>DEPLOY_TOKEN</InlineCode> on <InlineCode>/acme/web</InlineCode> overrides
-            one on <InlineCode>/acme</InlineCode> for anything under{" "}
-            <InlineCode>/acme/web</InlineCode>.
+            <InlineCode>DEPLOY_TOKEN</InlineCode> on <InlineCode>//acme/web</InlineCode> overrides
+            one on <InlineCode>//acme</InlineCode> for anything under{" "}
+            <InlineCode>//acme/web</InlineCode>.
           </BulletPoint>
           <BulletPoint label="Encrypted and masked in logs:">
             Values are stored encrypted, never shown in the web UI, and masked as{" "}
@@ -90,13 +90,13 @@ export function SecretsDoc() {
 printf %s "$TOKEN" | gs secret create WEB_TOKEN
 
 # scope to specific folders in your active account (pass --account for another)
-printf %s "$TOKEN" | gs secret create DEPLOY_TOKEN --path /acme/api --path /acme/worker
+printf %s "$TOKEN" | gs secret create DEPLOY_TOKEN --path //acme/api --path //acme/worker
 
 # scope to the whole account monorepo
-printf %s "$NPM_TOKEN" | gs secret create NPM_TOKEN --path /acme
+printf %s "$NPM_TOKEN" | gs secret create NPM_TOKEN --path //acme
 
 gs secret ls                                            # names, folders, last updater
-gs secret update <secret-id|NAME> --add-path /acme/web  # or --remove-path, --path
+gs secret update <secret-id|NAME> --add-path //acme/web # or --remove-path, --path
 printf %s "$NEW" | gs secret update <secret-id|NAME> --value
 gs secret rm <secret-id|NAME>`}</CommandBlock>
         <p>
@@ -161,7 +161,7 @@ R2_SECRET_ACCESS_KEY=gitslice-secret:R2_SECRET_ACCESS_KEY`}</CommandBlock>
           <InlineCode>--path</InlineCode>:
         </p>
         <CommandBlock label="fill local env file commands" lang="bash">{`gs secret env acme/api/env.prod.template -o .env.prod    # inside a workspace
-gs secret env env.prod.template --path /acme/api -o .env.prod`}</CommandBlock>
+gs secret env env.prod.template --path //acme/api -o .env.prod`}</CommandBlock>
         <ul className="space-y-2">
           <li>
             The output file is written with permissions <InlineCode>0600</InlineCode> (readable only

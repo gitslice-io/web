@@ -36,7 +36,7 @@ export function SliceReleasesPage() {
   const account = params.account ?? "";
   const slice = params.slice ?? "";
   const sliceRef = useMemo(() => ({ account, slice }), [account, slice]);
-  const sliceRouteKey = `${account}:${slice}`;
+  const sliceRouteKey = `${account}/${slice}`;
 
   const view: ReleasesView = search.view === "tags" ? "tags" : "releases";
   const [composerOpen, setComposerOpen] = useState(false);
@@ -105,7 +105,7 @@ export function SliceReleasesPage() {
   return (
     <section className="mx-auto w-full max-w-[100rem]">
       <h1 className="sr-only">
-        {account}:{slice} Releases &amp; Tags
+        {account}/{slice} Releases &amp; Tags
       </h1>
       <PageHeader
         breadcrumb={

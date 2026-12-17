@@ -96,7 +96,7 @@ describe("SliceIssuesPage", () => {
     // Header declutter: breadcrumb avoids repeating Issues while keeping an accessible h1.
     const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(within(breadcrumb).queryByText("Issues")).toBeNull();
-    expect(screen.getByRole("heading", { level: 1, name: "gitslice:gitslice Issues" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "gitslice/gitslice Issues" })).toBeInTheDocument();
 
     // Inline status dropdown updates URL search params (pushing history so Back returns here).
     const statusSelect = screen.getByRole("combobox", { name: "Issue status" });

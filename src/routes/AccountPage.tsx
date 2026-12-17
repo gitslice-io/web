@@ -186,7 +186,7 @@ export function AccountPage() {
             {membership ? (
               <>
                 Focused views, access boundaries, and Git mirrors over{" "}
-                <span className="whitespace-nowrap font-mono">/{account}</span>. Others see only
+                <span className="whitespace-nowrap font-mono">//{account}</span>. Others see only
                 public slices.
               </>
             ) : (
@@ -238,7 +238,7 @@ export function AccountPage() {
         </SliceNotice>
       ) : viewSlices.length === 0 ? (
         <SliceNotice title="No additional slice views yet">
-          Browse everything in <span className="whitespace-nowrap font-mono">/{account}</span> above, or create a slice view to scope checkouts,
+          Browse everything in <span className="whitespace-nowrap font-mono">//{account}</span> above, or create a slice view to scope checkouts,
           share specific folders, or mirror a folder to Git.
         </SliceNotice>
       ) : (

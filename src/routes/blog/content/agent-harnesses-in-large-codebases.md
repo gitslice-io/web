@@ -48,9 +48,9 @@ rows:
 
 One of the strongest recommendations in Anthropic's guide is **initializing agents in subdirectories, not at the repository root**, while layering lean `CLAUDE.md` / `AGENTS.md` guides from root to subsystem. That works well until a monorepo hits millions of files — even Anthropic notes that huge directory trees are where simple local hierarchy starts to strain.
 
-In Gitslice, a [slice](/doc/concepts) is already a scoped projection over the exact folders a team or agent owns — say `/acme/payments/checkout` inside a much larger source graph. Whether you check it out with [copy-on-write workspaces](/blogs/cow-shared-storage-workspaces) or mount it on demand as a [lazy workspace](/doc/lazy), your agent literally cannot wander into ten million lines of unrelated code.
+In Gitslice, a [slice](/doc/concepts) is already a scoped projection over the exact folders a team or agent owns — say `//acme/payments/checkout` inside a much larger source graph. Whether you check it out with [copy-on-write workspaces](/blogs/cow-shared-storage-workspaces) or mount it on demand as a [lazy workspace](/doc/lazy), your agent literally cannot wander into ten million lines of unrelated code.
 
-The one tradeoff with narrow slices used to be losing parent-level guidance such as `/acme/AGENTS.md` or `/acme/payments/CLAUDE.md` that sat above the slice's root.
+The one tradeoff with narrow slices used to be losing parent-level guidance such as `//acme/AGENTS.md` or `//acme/payments/CLAUDE.md` that sat above the slice's root.
 
 Now, **`gs init` and `gs sync` automatically inherit readable ancestor guides** for every nested slice:
 

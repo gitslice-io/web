@@ -349,7 +349,7 @@ describe("home, account, and organization route pages", () => {
 
     await screen.findByText("botparley");
     const monorepo = screen.getByRole("region", { name: "Monorepo" });
-    expect(within(monorepo).getByRole("link", { name: "Browse /sunny" })).toBeInTheDocument();
+    expect(within(monorepo).getByRole("link", { name: "Browse //sunny" })).toBeInTheDocument();
     expect(within(monorepo).getByRole("link", { name: "Folder policy" })).toBeInTheDocument();
     expect(within(monorepo).getByRole("button", { name: "About Monorepo" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Slices" })).toBeInTheDocument();
@@ -786,7 +786,7 @@ describe("home, account, and organization route pages", () => {
     renderSliceRoute(<AccountPage />);
 
     expect(await screen.findByText("TanStack Start web app, docs, and blog for gitslice.io")).toBeInTheDocument();
-    expect(screen.getByText("/gitslice/web")).toBeInTheDocument();
+    expect(screen.getByText("//gitslice/web")).toBeInTheDocument();
     expect(screen.getByText("scratch")).toBeInTheDocument();
   });
 });

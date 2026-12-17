@@ -190,7 +190,7 @@ export function ChangesetsPage() {
     <section className="mx-auto w-full max-w-[100rem]">
       {sliceRef ? (
         <h1 className="sr-only">
-          {account}:{slice} Changesets
+          {account}/{slice} Changesets
         </h1>
       ) : null}
       <PageHeader

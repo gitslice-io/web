@@ -92,7 +92,7 @@ export const commandGroups: CommandGroup[] = [
         "Inspect or directly invoke core gRPC methods using protojson payloads (unary and server-streaming)."
       ],
       [
-        "gs doctor [account:slice]",
+        "gs doctor [account/slice]",
         "Check version, server, sign-in, workspace and slice access; says how to fix each problem."
       ],
       ["gs context", "Show resolved CLI config, server, signed-in user, workspace, and active changeset."],
@@ -121,16 +121,16 @@ export const commandGroups: CommandGroup[] = [
     title: "Workspace & lazy mounts",
     commands: [
       [
-        "gs init <account>:<slice> [dir] [--eager | --lazy] [--preserve-root] [--warm-cache] [--trust-hooks]",
+        "gs init <account>/<slice> [dir] [--eager | --lazy] [--preserve-root] [--warm-cache] [--trust-hooks]",
         "Create a workspace in dir (created if missing) or the current empty directory. Automatically chooses a copy-on-write shared-cache checkout for small/medium slices or a unified --lazy mount for large slices (override with --eager or --lazy). Single-path slices project files flat at the workspace root by default (pass --preserve-root for the legacy <account>/<dir>/ layout). Pass --warm-cache to hydrate cache mounts from .gitslice/config.yaml and --trust-hooks to trust landed hooks."
       ],
       [
-        "gs init [account:slice] [dir] --changeset <id-or-handle>",
+        "gs init [account/slice] [dir] --changeset <id-or-handle>",
         "Materialize an open changeset (and its stack base/ancestors) directly into a fresh workspace and activate it (infers the slice when omitted; also works with --eager, --lazy, --preserve-root, --warm-cache, and --trust-hooks)."
       ],
       ["gs -C <dir> <command>", "Run any gs command as if it started in dir, like git -C."],
       [
-        "gs init --lazy <account>:<slice> [dir]",
+        "gs init --lazy <account>/<slice> [dir]",
         "Force an on-demand lazy mount (kext-less local NFSv3 on macOS, FUSE 3 on Linux). Loads directory trees and file contents on demand; supports --preserve-root, --backend auto|nfs|fuse, --prefetch <glob>, --redirect <path>, --read-only, --warm-cache, --trust-hooks, and --changeset <id-or-handle>."
       ],
       ["gs sync", "Sync the workspace to the latest remote base commit, advance open stack entries, and surface automatic peer open-draft overlap warnings (--merge line|manual|ours|theirs, --no-regenerate)."],
@@ -265,11 +265,11 @@ export const commandGroups: CommandGroup[] = [
         "Search source code and Markdown YAML frontmatter (fm:key=value [text]) across the workspace slice, --account, or --all accessible accounts (--glob, --regex, --path, --case-sensitive, --json)."
       ],
       [
-        "gs codeintel upload <file.scip> [--slice <account:slice>] [--commit <id>] [--indexer <name>] [--indexer-version <ver>] [--path-prefix <prefix>] [--no-compress]",
+        "gs codeintel upload <file.scip> [--slice <account/slice>] [--commit <id>] [--indexer <name>] [--indexer-version <ver>] [--path-prefix <prefix>] [--no-compress]",
         "Upload a SCIP index (auto-gzipped; --commit defaults to GITSLICE_COMMIT or slice head) for compiler-grade go-to-definition, hover, implementations, and references."
       ],
       [
-        "gs codeintel list [--slice <account:slice>] [--commit <id>] [--limit <n>]",
+        "gs codeintel list [--slice <account/slice>] [--commit <id>] [--limit <n>]",
         "List uploaded SCIP code-intelligence indexes for a slice (optionally filtered to a single commit; default limit 50)."
       ],
       [
@@ -277,7 +277,7 @@ export const commandGroups: CommandGroup[] = [
         "Delete an uploaded SCIP code-intelligence index by ID."
       ],
       [
-        "gs codeintel resolve <path>:<line>:<col> [--slice <account:slice>] [--commit <id>] [--changeset <id>] [--patchset <id>] [--symbol-hint <name>] [--limit <n>]",
+        "gs codeintel resolve <path>:<line>:<col> [--slice <account/slice>] [--commit <id>] [--changeset <id>] [--patchset <id>] [--symbol-hint <name>] [--limit <n>]",
         "Resolve definitions, implementations, references, and hover docs at a 1-based line and column (3-tier: exact SCIP, ancestor diff-mapped SCIP, or import-aware heuristic)."
       ],
       ["gs show <commit|changeset>", "Inspect an accepted native commit or a changeset by ID or handle."],
@@ -319,7 +319,7 @@ export const commandGroups: CommandGroup[] = [
     commands: [
       ["gs slice list", "List slices in your account and slices shared with you."],
       ["gs slice info | paths <slice>", "Inspect a slice's settings, visibility, or included folder paths."],
-      ["gs slice create <account>:<slice>", "Create a new slice definition over one or more folders."],
+      ["gs slice create <account>/<slice>", "Create a new slice definition over one or more folders."],
       [
         "gs slice update <slice>",
         "Change included paths, --visibility, --required-approvals, --required-human-approvals, --approvers, --merge-on-submit, --merge-queue-mode (off|path_disjoint_auto_rebase), or --description."
@@ -392,11 +392,11 @@ export const commandGroups: CommandGroup[] = [
     title: "Agents & MCP",
     commands: [
       [
-        "gs agent enroll --account <acct> --name <name> [--display-name <text>] [--role contributor|reader|writer|admin] [--slice <account:slice>]... [--write-path <glob>]... [--max-changesets <n>] [--expires 720h]",
-        "Primary account-owned agent onboarding: enrolls an agent directly inside your account (no separate <agent>:home account or /claims step), optionally grants slice memberships, and mints a scoped capability API key once."
+        "gs agent enroll --account <acct> --name <name> [--display-name <text>] [--role contributor|reader|writer|admin] [--slice <account/slice>]... [--write-path <glob>]... [--max-changesets <n>] [--expires 720h]",
+        "Primary account-owned agent onboarding: enrolls an agent directly inside your account (no separate <agent>/home account or /claims step), optionally grants slice memberships, and mints a scoped capability API key once."
       ],
       [
-        "gs mcp [--slice <account>:<slice>]",
+        "gs mcp [--slice <account>/<slice>]",
         "Serve Gitslice over MCP (stdio) for coding agents without a local checkout (set GS_TRACE for JSONL logs)."
       ],
       [

@@ -302,8 +302,8 @@ const sliceIssuesRoute = createRoute({
   validateSearch: validateSliceIssuesSearch,
   head: ({ params }) =>
     staticPageHead(
-      `Issues · ${params.account}:${params.slice}`,
-      `Browse open and closed issues for ${params.account}:${params.slice} on Gitslice.`,
+      `Issues · ${params.account}/${params.slice}`,
+      `Browse open and closed issues for ${params.account}/${params.slice} on Gitslice.`,
       `/slices/${encodeURIComponent(params.account)}/${encodeURIComponent(params.slice)}/issues`
     ),
   component: lazyPages.SliceIssuesPage
@@ -314,8 +314,8 @@ const sliceIssueDetailRoute = createRoute({
   path: "slices/$account/$slice/issues/$number",
   head: ({ params }) =>
     staticPageHead(
-      `Issue #${params.number} · ${params.account}:${params.slice}`,
-      `View issue #${params.number} in ${params.account}:${params.slice} on Gitslice.`,
+      `Issue #${params.number} · ${params.account}/${params.slice}`,
+      `View issue #${params.number} in ${params.account}/${params.slice} on Gitslice.`,
       `/slices/${encodeURIComponent(params.account)}/${encodeURIComponent(params.slice)}/issues/${encodeURIComponent(params.number)}`
     ),
   component: lazyPages.SliceIssueDetailPage
@@ -327,8 +327,8 @@ const sliceReleasesRoute = createRoute({
   validateSearch: validateSliceReleasesSearch,
   head: ({ params }) =>
     staticPageHead(
-      `Releases · ${params.account}:${params.slice}`,
-      `Download releases and view release notes for ${params.account}:${params.slice} on Gitslice.`,
+      `Releases · ${params.account}/${params.slice}`,
+      `Download releases and view release notes for ${params.account}/${params.slice} on Gitslice.`,
       `/slices/${encodeURIComponent(params.account)}/${encodeURIComponent(params.slice)}/releases`
     ),
   component: lazyPages.SliceReleasesPage

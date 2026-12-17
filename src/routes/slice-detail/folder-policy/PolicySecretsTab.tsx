@@ -4,6 +4,7 @@ import type { FolderSecretEntry } from "../../../api/types";
 import { SecretForm, type SecretDraft } from "../../../components/secrets/SecretForm";
 import { SliceNotice } from "../../../components/slices/SlicePageParts";
 import { Button } from "../../../components/ui/Button";
+import { formatDepotPath, normalizeDepotPathInput } from "../../../lib/repoPaths";
 import { InheritanceBadge } from "./PolicyShared";
 
 export interface PolicySecretsTabProps {
@@ -31,11 +32,14 @@ export function PolicySecretsTab({
   secretError,
   secrets
 }: PolicySecretsTabProps) {
+  const displayFolder = formatDepotPath(folder);
+  const wireFolder = normalizeDepotPathInput(folder);
+
   return (
     <div className="grid gap-4 px-4 py-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="max-w-md text-xs leading-5 text-slate-600 dark:text-zinc-400">
-          Secrets defined on <span className="font-mono">{folder}</span> or inherited from an ancestor folder are
+          Secrets defined on <span className="font-mono">{displayFolder}</span> or inherited from an ancestor folder are
           injected into checks and automations here.
         </p>
         {canManageSecrets && !addingSecret ? (
@@ -55,7 +59,7 @@ export function PolicySecretsTab({
         <SecretForm
           account={account}
           busy={isPending}
-          initial={{ name: "", paths: [folder], value: "" }}
+          initial={{ name: "", paths: wireFolder ? [wireFolder] : [], value: "" }}
           onCancel={onCancelAdd}
           onSubmit={onSubmitSecret}
           submitLabel="Add secret"
@@ -65,7 +69,7 @@ export function PolicySecretsTab({
       {secrets.length === 0 ? (
         <SliceNotice title="No secrets apply here.">
           {canManageSecrets
-            ? `Add a secret scoped to ${folder} (or /${account} for the whole monorepo).`
+            ? `Add a secret scoped to ${displayFolder} (or //${account} for the whole monorepo).`
             : "Only writers and admins of this folder see secret names. Values are never shown in the UI."}
         </SliceNotice>
       ) : (
@@ -101,7 +105,7 @@ function SecretRow({ folder, secret }: { folder: string; secret: FolderSecretEnt
         <p className="break-all font-mono text-sm font-semibold text-zinc-950 dark:text-zinc-50">{secret.name}</p>
         {(secret.paths ?? []).length > 1 ? (
           <p className="mt-0.5 break-all font-mono text-[11px] text-slate-500 dark:text-zinc-400">
-            scopes: {(secret.paths ?? []).join(", ")}
+            scopes: {(secret.paths ?? []).map(formatDepotPath).join(", ")}
           </p>
         ) : null}
       </div>

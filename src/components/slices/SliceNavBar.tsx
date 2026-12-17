@@ -41,7 +41,7 @@ export function SliceNavBar({
   if (!account || !slice) {
     return null;
   }
-  const sliceLabel = `${account}:${slice}`;
+  const sliceLabel = `${account}/${slice}`;
   const params = { account, slice };
 
   const tabClass = (isActive: boolean) =>

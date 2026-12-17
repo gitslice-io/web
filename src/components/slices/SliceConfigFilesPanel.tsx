@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Slice, SliceRef } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { shortHash } from "../../lib/objectId";
+import { formatDepotPath, normalizeDepotPathInput } from "../../lib/repoPaths";
 import { sliceGitMirrorKey, sliceGitMirrorQuery } from "../../queries/slices";
 import { Timestamp } from "../Timestamp";
 import { Button } from "../ui/Button";
@@ -40,7 +41,7 @@ export function SliceConfigFilesPanel({
   // inside that directory; for multi-directory slices, point to the account
   // root folder where account-wide defaults live.
   const policyRoot =
-    includedPaths.length === 1 ? includedPaths[0] : `/${account}`;
+    includedPaths.length === 1 ? normalizeDepotPathInput(includedPaths[0]) : `/${account}`;
   const policySlice = includedPaths.length === 1 ? sliceName : "home";
 
   const [pushMessage, setPushMessage] = useState("");
@@ -137,7 +138,7 @@ export function SliceConfigFilesPanel({
                 className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs text-zinc-800 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200"
                 key={p}
               >
-                {p}
+                {formatDepotPath(p)}
               </code>
             ))}
           </div>
@@ -155,7 +156,7 @@ export function SliceConfigFilesPanel({
                     {item.title}
                   </span>
                   <code className="truncate font-mono text-xs text-slate-600 dark:text-zinc-400">
-                    {item.path}
+                    {formatDepotPath(item.path)}
                   </code>
                 </div>
                 <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-400">
@@ -215,7 +216,7 @@ export function SliceConfigFilesPanel({
                     </>
                   ) : null}
                   Edit mirror configuration in{" "}
-                  <code className="font-mono">{manifestPath}</code>.
+                  <code className="font-mono">{formatDepotPath(manifestPath)}</code>.
                 </p>
               </div>
               <Button

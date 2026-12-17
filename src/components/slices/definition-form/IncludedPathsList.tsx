@@ -1,3 +1,4 @@
+import { formatDepotPath, normalizeDepotPathInput } from "../../../lib/repoPaths";
 import type { PathExistence } from "./pathValidation";
 
 export function LockedPathsList({ includedPaths }: { includedPaths: readonly string[] }) {
@@ -8,7 +9,7 @@ export function LockedPathsList({ includedPaths }: { includedPaths: readonly str
           className="break-all rounded-md border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 px-3 py-2 font-mono text-sm text-slate-700 dark:text-zinc-300"
           key={index}
         >
-          {path}
+          {formatDepotPath(path)}
         </li>
       ))}
     </ul>
@@ -41,7 +42,7 @@ export function EditablePathsList({
           </div>
         ) : (
           includedPaths.map((path, index) => {
-            const status = allowNewDirs ? pathStatusByPath.get(path.trim()) : undefined;
+            const status = allowNewDirs ? pathStatusByPath.get(normalizeDepotPathInput(path)) : undefined;
             return (
               <div
                 className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]"
@@ -65,7 +66,7 @@ export function EditablePathsList({
                     className="h-10 min-w-0 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 font-mono text-sm text-zinc-950 dark:text-zinc-50 outline-none transition focus:border-slate-500 dark:focus:border-zinc-50 disabled:cursor-not-allowed disabled:bg-slate-100 dark:disabled:bg-zinc-800 disabled:text-slate-500 dark:disabled:text-zinc-400"
                     disabled={disabled}
                     onChange={(event) => onUpdatePath(index, event.target.value)}
-                    placeholder="/acme/payment"
+                    placeholder="//acme/payment"
                     spellCheck={false}
                     value={path}
                   />
@@ -97,7 +98,7 @@ export function EditablePathsList({
           {newDirPaths.map((dir, index) => (
             <span key={dir}>
               {index > 0 ? ", " : ""}
-              <code className="font-mono">{dir}</code>
+              <code className="font-mono">{formatDepotPath(dir)}</code>
             </span>
           ))}
         </div>

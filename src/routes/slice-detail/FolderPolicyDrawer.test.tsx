@@ -73,7 +73,7 @@ describe("FolderPolicyDrawer", () => {
     // Automation tab is active by default: checks (with Required + inheritance) & triggers.
     expect(await screen.findByText("lint")).toBeInTheDocument();
     expect(screen.getByText("Required")).toBeInTheDocument();
-    expect(screen.getAllByText("Inherited from /acme").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Inherited from //acme").length).toBeGreaterThan(0);
     expect(screen.getByText("web/build")).toBeInTheDocument();
     expect(screen.getByText("web/deploy")).toBeInTheDocument();
     expect(screen.getByText("https://hooks.example.com/deploy")).toBeInTheDocument();

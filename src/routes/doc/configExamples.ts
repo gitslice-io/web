@@ -63,12 +63,12 @@ automations:
       bash:
         run: "./scripts/release-notes.sh"`,
 
-  slice: `# /acme/.gitslice/slices/billing.yaml
+  slice: `# //acme/.gitslice/slices/billing.yaml
 version: 1
 description: Billing service and shared money library
 paths:
-  - /acme/services/billing
-  - /acme/libs/money
+  - //acme/services/billing
+  - //acme/libs/money
 mirror:
   mode: push
   url: https://github.com/acme/billing.git

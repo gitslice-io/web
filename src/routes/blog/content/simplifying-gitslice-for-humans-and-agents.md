@@ -49,12 +49,12 @@ items:
 
 ## 1. Flat single-path workspaces by default
 
-Previously, initializing a single-path slice such as `acme:payments` placed your files at `./acme/services/payments/...` inside the workspace directory. That mirrored the global graph path cleanly, but it meant every human opening an editor and every coding agent running tests had to `cd` through extra prefix directories first.
+Previously, initializing a single-path slice such as `acme/payments` placed your files at `./acme/services/payments/...` inside the workspace directory. That mirrored the global graph path cleanly, but it meant every human opening an editor and every coding agent running tests had to `cd` through extra prefix directories first.
 
 Single-path slices now project files **flat at the workspace root (`./`)** by default:
 
 ```bash
-gs init acme:payments ./work-payments
+gs init acme/payments ./work-payments
 cd ./work-payments
 ls
 # charge.go  charge_test.go  go.mod  .gitslice/
@@ -63,7 +63,7 @@ ls
 Multi-path slices keep their full account-rooted paths automatically so files from different directories never collide. If a script or monorepo build expects the legacy nested layout on a single-path slice, pass `--preserve-root`:
 
 ```bash
-gs init --preserve-root acme:payments ./work-payments
+gs init --preserve-root acme/payments ./work-payments
 ```
 
 `gs init` also auto-sizes new checkouts: small and medium slices use a fast copy-on-write checkout from the shared local cache (`--eager`), while very large slices automatically switch to a unified on-demand mount (`--lazy`, backed by local NFSv3 on macOS and FUSE 3 on Linux). You can still force either mode explicitly with `--eager` or `--lazy`. See [Lazy Workspaces](/doc/lazy) for mount options.
@@ -138,7 +138,7 @@ gs agent enroll \
   --account acme \
   --name fix-bot \
   --role contributor \
-  --slice acme:payments \
+  --slice acme/payments \
   --write-path "services/payments/**" \
   --max-changesets 5 \
   --expires 720h
