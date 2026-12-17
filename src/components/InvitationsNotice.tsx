@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 
 import { useAppAuth } from "../auth/AppAuthProvider";
-import { useMyInvitations } from "./slices/PendingInvitations";
+import { useMyInvitations } from "../queries/useMyInvitations";
 
 /**
  * Tells a signed-in user or agent, on every page, that there are pending

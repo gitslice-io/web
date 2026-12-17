@@ -33,6 +33,7 @@ import {
   type PublicRuntimeConfig
 } from "../lib/runtimeConfig";
 import { SITE_DESCRIPTION, SITE_TITLE, defaultSocialImageMeta } from "../lib/socialMeta";
+import { isStaticPublicPath } from "../lib/staticPaths";
 import { SelectionProvider, useSelection } from "../state/selection";
 import { THEME_BOOTSTRAP_SCRIPT } from "../theme";
 import { UsernameGate } from "./UsernameGate";
@@ -172,13 +173,18 @@ export const rootRoute = createRootRouteWithContext<RouterContext>()({
       agentSession: undefined as AgentSessionPublic | null | undefined
     };
   },
-  head: () => {
-    const runtime = getPublicRuntimeConfig();
-    const clerkPreload =
-      runtime.authProvider === "clerk"
-        ? [clerkScriptPreload(runtime.clerkPublishableKey)].filter((link) => link !== undefined)
-        : [];
-    const apiPreconnect = apiOriginPreconnect(runtime.apiBaseUrl);
+  head: ({ loaderData, matches }) => {
+    const runtime = loaderData?.runtimeConfig ?? getPublicRuntimeConfig();
+    const needsClerk =
+      runtime.authProvider === "clerk" &&
+      Boolean(loaderData?.clerkUi || loaderData?.initialSignedIn);
+    const clerkPreload = needsClerk
+      ? [clerkScriptPreload(runtime.clerkPublishableKey)].filter((link) => link !== undefined)
+      : [];
+    const leafPathname = matches[matches.length - 1]?.pathname ?? "";
+    const needsApiPreconnect =
+      Boolean(loaderData?.initialSignedIn) || !leafPathname || !isStaticPublicPath(leafPathname);
+    const apiPreconnect = needsApiPreconnect ? apiOriginPreconnect(runtime.apiBaseUrl) : undefined;
     return {
       meta: [
         { charSet: "utf-8" },
@@ -319,6 +325,26 @@ function RootDocument({ children }: { children: ReactNode }) {
   const clerkUi =
     runtimeConfig.authProvider === "clerk" ? (rootData?.clerkUi ?? clerkUiInDocument()) : false;
   const initialSignedIn = rootData?.initialSignedIn ?? signedInInDocument();
+  // Anonymous public visits (server confirmed no session and no Clerk UI) skip
+  // mounting ClerkProvider altogether, avoiding Clerk's ~100 KB JS + FAPI boot.
+  const clerkActive =
+    runtimeConfig.authProvider === "clerk" && (clerkUi || initialSignedIn !== false);
+
+  const appTree = (
+    <QueryClientProvider client={queryClient}>
+      <AppAuthProvider
+        clerkEnabled={clerkActive}
+        initialAgentSession={rootData?.agentSession ?? null}
+        initialClerkAvatarUrl={rootData?.initialClerkAvatarUrl ?? null}
+        initialOidcSession={rootData?.oidcSession}
+        initialSignedIn={initialSignedIn}
+      >
+        <HydrationBoundary state={getDehydratedQueryState()}>
+          {children}
+        </HydrationBoundary>
+      </AppAuthProvider>
+    </QueryClientProvider>
+  );
 
   return (
     <html
@@ -340,20 +366,7 @@ function RootDocument({ children }: { children: ReactNode }) {
       </head>
       <body>
         <PostHogProvider />
-        <ClerkAuthProvider ui={clerkUi}>
-          <QueryClientProvider client={queryClient}>
-            <AppAuthProvider
-              initialAgentSession={rootData?.agentSession ?? null}
-              initialClerkAvatarUrl={rootData?.initialClerkAvatarUrl ?? null}
-              initialOidcSession={rootData?.oidcSession}
-              initialSignedIn={initialSignedIn}
-            >
-              <HydrationBoundary state={getDehydratedQueryState()}>
-                {children}
-              </HydrationBoundary>
-            </AppAuthProvider>
-          </QueryClientProvider>
-        </ClerkAuthProvider>
+        {clerkActive ? <ClerkAuthProvider ui={clerkUi}>{appTree}</ClerkAuthProvider> : appTree}
         <Scripts />
       </body>
     </html>

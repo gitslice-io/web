@@ -28,31 +28,20 @@ import {
   sliceRenderedFileQueryKey
 } from "../../queries/slices";
 import { lookupOrNotFound } from "../layouts";
+import {
+  raceWithBudget,
+  SSR_INITIAL_BUDGET_MS,
+  SSR_SECONDARY_BUDGET_MS
+} from "./ssrBudget";
 
 // Upper bound on how long SSR waits for initial slice + global ref lookups so a
 // stalled backend RPC never hangs the HTML response indefinitely.
-export const SLICE_INITIAL_PREFETCH_BUDGET_MS = 2500;
+export const SLICE_INITIAL_PREFETCH_BUDGET_MS = SSR_INITIAL_BUDGET_MS;
 
 // Upper bound on how long SSR waits for path-specific prefetches. Anything that
 // finishes in time is hydrated; the rest loads client-side as before, so a slow
 // API can delay the first byte by at most this much.
-export const SLICE_PATH_PREFETCH_BUDGET_MS = 1200;
-
-async function raceWithBudget<T>(work: Promise<T>, budgetMs: number): Promise<T | undefined> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      work,
-      new Promise<undefined>((resolve) => {
-        timer = setTimeout(() => resolve(undefined), budgetMs);
-      })
-    ]);
-  } finally {
-    if (timer !== undefined) {
-      clearTimeout(timer);
-    }
-  }
-}
+export const SLICE_PATH_PREFETCH_BUDGET_MS = SSR_SECONDARY_BUDGET_MS;
 
 export function sliceSocial(
   slice: Slice,

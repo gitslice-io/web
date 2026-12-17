@@ -51,6 +51,7 @@ export const AppAuthContext = createContext<AppAuthState | null>(null);
 
 interface AppAuthProviderProps {
   children: ReactNode;
+  clerkEnabled?: boolean;
   initialAgentSession?: AgentSessionPublic | null;
   initialClerkAvatarUrl?: string | null;
   initialOidcSession?: OidcSessionPublic | null;
@@ -69,6 +70,18 @@ interface HumanAdapter {
   userId: string | null;
 }
 
+const ANONYMOUS_CLERK_HUMAN: HumanAdapter = {
+  authKind: null,
+  authProvider: "clerk",
+  isLoaded: true,
+  isSignedIn: false,
+  userId: null,
+  oidcEmail: null,
+  oidcName: null,
+  getToken: async () => null,
+  signOut: async () => undefined
+};
+
 async function parseErrorMessage(response: Response, fallback: string): Promise<string> {
   try {
     const body = (await response.json()) as { error?: unknown };
@@ -85,6 +98,18 @@ export function AppAuthProvider(props: AppAuthProviderProps) {
   const provider = getPublicRuntimeConfig().authProvider;
   if (provider === "oidc") {
     return <OidcAppAuthProvider {...props} />;
+  }
+  if (props.clerkEnabled === false) {
+    return (
+      <UnifiedAuthProvider
+        human={ANONYMOUS_CLERK_HUMAN}
+        initialAgentSession={props.initialAgentSession ?? null}
+        initialClerkAvatarUrl={null}
+        initialSignedIn={props.initialSignedIn}
+      >
+        {props.children}
+      </UnifiedAuthProvider>
+    );
   }
   return <ClerkAppAuthProvider {...props} />;
 }

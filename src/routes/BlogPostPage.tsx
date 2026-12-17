@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, useLoaderData, useParams } from "@tanstack/react-router";
 
 import { AnalyticsEvents, AnalyticsProps } from "../analytics/events";
@@ -7,16 +7,16 @@ import { CopyButton } from "../components/ui/CopyButton";
 
 import { isDarkTheme, renderMermaid, svgDataUrl } from "../lib/diagram";
 import { THEME_CHANGE_EVENT } from "../theme";
+import "./blog/blog.css";
 import { BlogTags, formatPostDate } from "./blog/BlogParts";
 import { getPostMeta } from "./blog/postIndex";
-import { renderPost } from "./blog/renderPost";
 
 interface BlogParams {
   slug?: string;
 }
 
-// The article's code blocks are highlighted and its diagrams drawn in the
-// browser, after the server-rendered HTML is on screen.
+// Any code blocks not already pre-highlighted at build time are highlighted and
+// Mermaid diagrams are drawn in the browser after the server-rendered HTML is on screen.
 function useEnhancedArticle(
   container: React.RefObject<HTMLDivElement | null>,
   html: string,
@@ -29,7 +29,7 @@ function useEnhancedArticle(
     let active = true;
 
     const blocks = Array.from(
-      root.querySelectorAll<HTMLElement>("figure.blog-code pre > code"),
+      root.querySelectorAll<HTMLElement>("figure.blog-code pre:not(.shiki) > code"),
     );
     if (blocks.length > 0) {
       void import("../components/source/highlight").then(
@@ -192,13 +192,13 @@ export function BlogPostPage() {
   const slug = params.slug ?? "";
   const post = slug ? getPostMeta(slug) : undefined;
   const data = useLoaderData({ strict: false }) as
-    | { markdown?: string | null }
+    | { html?: string | null; markdown?: string | null }
     | undefined;
   const markdown = data?.markdown ?? "";
-  const rendered = useMemo(() => renderPost(markdown), [markdown]);
+  const html = data?.html ?? "";
   const container = useRef<HTMLDivElement>(null);
   const [copyStatus, setCopyStatus] = useState("");
-  useEnhancedArticle(container, rendered.html);
+  useEnhancedArticle(container, html);
 
   useEffect(() => {
     if (!copyStatus) {
@@ -272,10 +272,10 @@ export function BlogPostPage() {
           onClick={(event) => onArticleClick(event, () => setCopyStatus("Code block copied to clipboard."))}
           ref={container}
         >
-          {markdown ? (
+          {html ? (
             <div
               className="blog-article prose prose-slate max-w-none dark:prose-invert prose-headings:font-medium prose-headings:tracking-tight prose-h2:mt-12 prose-a:text-sky-700 prose-a:underline-offset-2 dark:prose-a:text-sky-300 prose-code:text-zinc-900 prose-code:before:content-none prose-code:after:content-none dark:prose-code:text-zinc-100 [&_:not(pre)>code]:rounded [&_:not(pre)>code]:bg-slate-100 [&_:not(pre)>code]:px-1 [&_:not(pre)>code]:py-0.5 [&_:not(pre)>code]:text-[0.875em] [&_:not(pre)>code]:font-normal [&_:not(pre)>code]:[overflow-wrap:anywhere] dark:[&_:not(pre)>code]:bg-zinc-800"
-              dangerouslySetInnerHTML={{ __html: rendered.html }}
+              dangerouslySetInnerHTML={{ __html: html }}
             />
           ) : (
             <p className="text-sm text-slate-500 dark:text-zinc-400">

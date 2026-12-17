@@ -1,18 +1,23 @@
-import type { ReactNode } from "react";
+import { Suspense, lazy, type ReactNode } from "react";
 
 import { useSelection } from "../state/selection";
-import { ChooseUsernamePage } from "./ChooseUsernamePage";
+
+const ChooseUsernamePage = lazy(() =>
+  import("./ChooseUsernamePage").then((mod) => ({ default: mod.ChooseUsernamePage }))
+);
+
+const LOADING_FALLBACK = (
+  <main className="grid min-h-[100dvh] place-items-center bg-slate-50 dark:bg-zinc-950 p-6 text-sm text-slate-600 dark:text-zinc-400">
+    Loading session...
+  </main>
+);
 
 // Holds the app back until the signed-in person has a session and a username.
 export function UsernameGate({ children }: { children: ReactNode }) {
   const { error, isLoading, needsUsername } = useSelection();
 
   if (isLoading) {
-    return (
-      <main className="grid min-h-[100dvh] place-items-center bg-slate-50 dark:bg-zinc-950 p-6 text-sm text-slate-600 dark:text-zinc-400">
-        Loading session...
-      </main>
-    );
+    return LOADING_FALLBACK;
   }
 
   if (error) {
@@ -27,7 +32,11 @@ export function UsernameGate({ children }: { children: ReactNode }) {
   }
 
   if (needsUsername) {
-    return <ChooseUsernamePage />;
+    return (
+      <Suspense fallback={LOADING_FALLBACK}>
+        <ChooseUsernamePage />
+      </Suspense>
+    );
   }
 
   return <>{children}</>;

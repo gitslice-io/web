@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { PendingClaim } from "../api/types";
 import { useApi } from "../api/useApi";
@@ -10,15 +10,18 @@ import { authStatusKey, myInvitationsKey, ownedAgentsKey, pendingClaimsKey } fro
 import { notificationsKeyPrefix, notificationsQuery } from "../queries/notifications";
 import { slicesKeyPrefix } from "../queries/slices";
 import { useSelection } from "../state/selection";
-import {
-  NotificationPopoverPanel,
-  type RespondInvitationInput
-} from "./notification-center/NotificationPopoverPanel";
+import type { RespondInvitationInput } from "./notification-center/NotificationPopoverPanel";
 import {
   notificationKindMeta,
   notificationPanelPlace,
   type NotificationPanelPlace
 } from "./notification-center/notificationMeta";
+
+const loadNotificationPopoverPanel = () =>
+  import("./notification-center/NotificationPopoverPanel").then((mod) => ({
+    default: mod.NotificationPopoverPanel
+  }));
+const NotificationPopoverPanel = lazy(loadNotificationPopoverPanel);
 
 export { notificationKindMeta, notificationPanelPlace, type NotificationPanelPlace };
 
@@ -202,6 +205,12 @@ export function NotificationCenter() {
             void queryClient.invalidateQueries({ queryKey: notificationsKeyPrefix });
           }
         }}
+        onFocus={() => {
+          if (enabled) void loadNotificationPopoverPanel();
+        }}
+        onMouseEnter={() => {
+          if (enabled) void loadNotificationPopoverPanel();
+        }}
         ref={triggerRef}
         title={triggerLabel}
         type="button"
@@ -230,39 +239,41 @@ export function NotificationCenter() {
       </button>
 
       {open && place ? (
-        <NotificationPopoverPanel
-          actionError={actionError}
-          actionableCount={actionableCount}
-          isAcceptClaimPending={(claim) =>
-            acceptClaimMutation.isPending &&
-            acceptClaimMutation.variables?.agentSubjectId === claim.agentSubjectId
-          }
-          isInboxPending={inboxQuery.isPending}
-          isMarkAllReadPending={markAllReadMutation.isPending}
-          isRespondInvitationPending={(account, invitee, forAgent) =>
-            respondInvitationMutation.isPending &&
-            respondInvitationMutation.variables?.account === account &&
-            (respondInvitationMutation.variables?.username ?? "") ===
-              (forAgent ? invitee : "")
-          }
-          notifications={notifications}
-          onAcceptClaim={(claim) => acceptClaimMutation.mutate(claim)}
-          onClose={() => setOpen(false)}
-          onMarkAllRead={() => markAllReadMutation.mutate()}
-          onRespondInvitation={(input) => respondInvitationMutation.mutate(input)}
-          onSelectNotification={(item) => {
-            if (!item.read && item.id) {
-              markReadMutation.mutate(item.id);
+        <Suspense fallback={null}>
+          <NotificationPopoverPanel
+            actionError={actionError}
+            actionableCount={actionableCount}
+            isAcceptClaimPending={(claim) =>
+              acceptClaimMutation.isPending &&
+              acceptClaimMutation.variables?.agentSubjectId === claim.agentSubjectId
             }
-            setOpen(false);
-          }}
-          panelRef={panelRef}
-          pendingClaims={pendingClaims}
-          pendingInvitations={pendingInvitations}
-          personalAccount={personalAccount}
-          place={place}
-          unreadCount={unreadCount}
-        />
+            isInboxPending={inboxQuery.isPending}
+            isMarkAllReadPending={markAllReadMutation.isPending}
+            isRespondInvitationPending={(account, invitee, forAgent) =>
+              respondInvitationMutation.isPending &&
+              respondInvitationMutation.variables?.account === account &&
+              (respondInvitationMutation.variables?.username ?? "") ===
+                (forAgent ? invitee : "")
+            }
+            notifications={notifications}
+            onAcceptClaim={(claim) => acceptClaimMutation.mutate(claim)}
+            onClose={() => setOpen(false)}
+            onMarkAllRead={() => markAllReadMutation.mutate()}
+            onRespondInvitation={(input) => respondInvitationMutation.mutate(input)}
+            onSelectNotification={(item) => {
+              if (!item.read && item.id) {
+                markReadMutation.mutate(item.id);
+              }
+              setOpen(false);
+            }}
+            panelRef={panelRef}
+            pendingClaims={pendingClaims}
+            pendingInvitations={pendingInvitations}
+            personalAccount={personalAccount}
+            place={place}
+            unreadCount={unreadCount}
+          />
+        </Suspense>
       ) : null}
     </div>
   );

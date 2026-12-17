@@ -39,4 +39,16 @@ describe("router.tsx", () => {
       expect(defined.has(name), `${name} is in the lazy table`).toBe(true);
     }
   });
+
+  it("keeps blog post bodies and doc metadata out of the main entry chunk", () => {
+    expect(source).not.toMatch(/^import\s[^;]*?from\s+"\.\/blog\/postIndex";/m);
+    expect(source).not.toMatch(/^import\s[^;]*?from\s+"\.\/doc\/docData";/m);
+    const postIndexSources = import.meta.glob<string>("./blog/postIndex.ts", {
+      eager: true,
+      import: "default",
+      query: "?raw"
+    });
+    const postIndexSource = Object.values(postIndexSources)[0] ?? "";
+    expect(postIndexSource).not.toMatch(/eager:\s*true/);
+  });
 });

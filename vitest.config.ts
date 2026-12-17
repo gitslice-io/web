@@ -1,6 +1,8 @@
 import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 
+import { blogContentPlugin } from "./scripts/vite-blog-plugin.mjs";
+
 // Tests run against a plain React setup. We deliberately do NOT load the
 // TanStack Start / Nitro plugins from vite.config.ts here: those wire up the SSR
 // server build and hang vitest's workers (worker start-up timeouts). Unit tests
@@ -14,7 +16,7 @@ import react from "@vitejs/plugin-react";
 const domTests = ["src/**/*.test.tsx", "src/auth/returnTo.test.ts", "src/routes/router.test.ts", "src/lib/repoLinks.test.ts"];
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [blogContentPlugin(), react()],
   test: {
     projects: [
       {

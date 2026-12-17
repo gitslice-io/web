@@ -30,7 +30,7 @@ vi.mock("../state/selection", () => ({
   })
 }));
 
-vi.mock("./slices/PendingInvitations", () => ({
+vi.mock("../queries/useMyInvitations", () => ({
   useMyInvitations: () => ({ data: [{ account: "labs", role: "writer", invitedBy: "boss" }] })
 }));
 

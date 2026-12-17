@@ -18,8 +18,6 @@ import {
   sliceHead,
   staticPageHead
 } from "../lib/socialMeta";
-import { blogPostIndex, getPostMeta } from "./blog/postIndex";
-import { docPath, getDocSectionMeta, normalizeSection } from "./doc/docData";
 import { preloadDocSection } from "./doc/sectionLoaders";
 import { accountProfileQuery } from "../queries/accounts";
 import { authStatusQuery } from "../queries/auth";
@@ -30,6 +28,11 @@ import { appRoute, lookupOrNotFound, publicAppRoute } from "./layouts";
 import { loadChangesetDetail } from "./loaders/changesetDetailLoader";
 import { loadReaderPage } from "./loaders/readerLoader";
 import { loadSliceDetail } from "./loaders/sliceDetailLoader";
+import {
+  raceWithBudget,
+  SSR_AUTH_BUDGET_MS,
+  SSR_INITIAL_BUDGET_MS
+} from "./loaders/ssrBudget";
 import { AccountNotFound, ChangesetNotFound, PageNotFound, SliceNotFound } from "./NotFoundPage";
 import { createQueryClient, rootRoute, stripUndefined } from "./root";
 import { RouteErrorPage } from "./RouteErrorPage";
@@ -130,7 +133,10 @@ const indexRoute = createRoute({
     try {
       const { createServerApiClient, isServerSignedIn } = await import("../api/serverApi");
       if (!(await isServerSignedIn())) return;
-      await context.queryClient.ensureQueryData(authStatusQuery(await createServerApiClient()));
+      const work = context.queryClient
+        .ensureQueryData(authStatusQuery(await createServerApiClient()))
+        .catch(() => undefined);
+      await raceWithBudget(work, SSR_AUTH_BUDGET_MS);
     } catch {
       // The component keeps the existing client-side load/error behavior.
     }
@@ -144,7 +150,7 @@ const notificationsRoute = createRoute({ getParentRoute: () => appRoute, path: "
 
 // Keep DocPage mounted across /doc and /doc/$section so the search input,
 // mobile pill bar scroll position, and sidebar never remount, and preload the
-// target section chunk in the child loader before committing navigation.
+// target section chunk (and doc metadata) in the child loader before commit.
 const docRoute = createRoute({
   getParentRoute: () => publicAppRoute,
   path: "doc",
@@ -154,22 +160,30 @@ const docIndexRoute = createRoute({
   getParentRoute: () => docRoute,
   path: "/",
   loader: async () => {
-    await preloadDocSection("start");
-  },
-  head: () => {
+    const [{ docPath, getDocSectionMeta }] = await Promise.all([
+      import("./doc/docData"),
+      preloadDocSection("start")
+    ]);
     const meta = getDocSectionMeta("start");
-    return staticPageHead(`${meta.seoTitle ?? meta.title} · Docs`, meta.description, docPath(meta.id));
+    return {
+      title: `${meta.seoTitle ?? meta.title} · Docs`,
+      description: meta.description,
+      path: docPath(meta.id)
+    };
   },
+  head: ({ loaderData }) =>
+    loaderData
+      ? staticPageHead(loaderData.title, loaderData.description, loaderData.path)
+      : staticPageHead("Start Here · Docs", "Install gs, sign in, open your home slice, and land a first changeset.", "/doc"),
   component: () => null
 });
 const docSectionRoute = createRoute({
   getParentRoute: () => docRoute,
   path: "$section",
   loader: async ({ params }) => {
-    await preloadDocSection(normalizeSection(params.section));
-  },
-  head: ({ params }) => {
+    const { docPath, getDocSectionMeta, normalizeSection } = await import("./doc/docData");
     const section = normalizeSection(params.section);
+    await preloadDocSection(section);
     const meta = getDocSectionMeta(section);
     const structuredData = meta.faq?.length
       ? {
@@ -185,20 +199,33 @@ const docSectionRoute = createRoute({
           }))
         }
       : undefined;
-    return staticPageHead(
-      `${meta.seoTitle ?? meta.title} · Docs`,
-      meta.description,
-      docPath(section),
-      undefined,
-      structuredData ? { structuredData } : undefined
-    );
+    return {
+      title: `${meta.seoTitle ?? meta.title} · Docs`,
+      description: meta.description,
+      path: docPath(section),
+      structuredData
+    };
   },
+  head: ({ loaderData, params }) =>
+    loaderData
+      ? staticPageHead(
+          loaderData.title,
+          loaderData.description,
+          loaderData.path,
+          undefined,
+          loaderData.structuredData ? { structuredData: loaderData.structuredData } : undefined
+        )
+      : staticPageHead("Docs", "Gitslice documentation.", `/doc/${params.section}`),
   component: () => null
 });
 const blogsRoute = createRoute({
   getParentRoute: () => publicAppRoute,
   path: "blogs",
-  head: () => blogListHead(blogPostIndex),
+  loader: async () => {
+    const { blogPostIndex } = await import("./blog/postIndex");
+    return { posts: blogPostIndex };
+  },
+  head: ({ loaderData }) => blogListHead(loaderData?.posts ?? []),
   component: lazyPages.BlogListPage
 });
 const securityRoute = createRoute({
@@ -246,13 +273,18 @@ const termsRoute = createRoute({
 const blogPostRoute = createRoute({
   getParentRoute: () => publicAppRoute,
   path: "blogs/$slug",
-  // The post's Markdown is loaded before render, so the server sends the
-  // whole article (each body is its own code-split chunk).
+  // The post's pre-rendered HTML and raw Markdown live in its own lazy chunk so
+  // the server sends the full article without bundling blog content globally.
   loader: async ({ params }) => {
-    const { loadPostMarkdown } = await import("./blog/postIndex");
-    return { markdown: (await loadPostMarkdown(params.slug)) ?? null };
+    const { getPostMeta, loadPostBody } = await import("./blog/postIndex");
+    const [post, body] = [getPostMeta(params.slug) ?? null, (await loadPostBody(params.slug)) ?? null];
+    return {
+      post,
+      markdown: body?.markdown ?? null,
+      html: body?.html ?? null
+    };
   },
-  head: ({ params }) => blogPostHead(getPostMeta(params.slug)),
+  head: ({ loaderData }) => blogPostHead(loaderData?.post ?? undefined),
   component: lazyPages.BlogPostPage
 });
 const slicesRoute = createRoute({ getParentRoute: () => appRoute, path: "slices", head: () => noIndexHead("Slices"), component: lazyPages.HomePage });
@@ -276,7 +308,13 @@ const accountRoute = createRoute({
     try {
       const { createServerApiClient } = await import("../api/serverApi");
       const api = await createServerApiClient();
-      await lookupOrNotFound(() => context.queryClient.ensureQueryData(accountProfileQuery(api, params.account)));
+      const work = lookupOrNotFound(() =>
+        context.queryClient.ensureQueryData(accountProfileQuery(api, params.account))
+      );
+      const resolved = await raceWithBudget(work, SSR_INITIAL_BUDGET_MS);
+      if (resolved === undefined) {
+        void work.catch(() => undefined);
+      }
     } catch (error) {
       if (isNotFound(error)) throw error;
     }
@@ -286,9 +324,9 @@ const accountRoute = createRoute({
   component: lazyPages.AccountPage
 });
 
-function SliceRoutePending() {
+function RoutePending() {
   return (
-    <section aria-label="Loading slice" className="mx-auto w-full max-w-[100rem]">
+    <section aria-label="Loading page" className="mx-auto w-full max-w-[100rem]">
       <div className="space-y-4">
         <div className="h-8 w-56 animate-pulse rounded-md bg-slate-200 dark:bg-zinc-700" />
         <div className="rounded-lg border border-slate-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
@@ -307,8 +345,6 @@ const sliceDetailRoute = createRoute({
   validateSearch: validateSliceDetailSearch,
   loaderDeps: ({ search }) => ({ path: search.path ?? "", at: search.at ?? "" }),
   loader: loadSliceDetail,
-  pendingMs: 150,
-  pendingComponent: SliceRoutePending,
   notFoundComponent: SliceNotFound,
   head: ({ loaderData, params }) =>
     loaderData?.social ? sliceHead(loaderData.social) : { meta: [{ title: `${params.account}/${params.slice} · Gitslice` }] },
@@ -360,12 +396,14 @@ const sliceSettingsRoute = createRoute({
   loader: async ({ context, params }) => {
     if (!import.meta.env.SSR || !params.account || !params.slice) return;
     try {
-      const { createServerApiClient } = await import("../api/serverApi");
+      const { createServerApiClient, isServerSignedIn } = await import("../api/serverApi");
+      if (!(await isServerSignedIn())) return;
       const api = await createServerApiClient();
-      await Promise.all([
+      const work = Promise.all([
         context.queryClient.ensureQueryData(sliceRefQuery(api, params.account, params.slice)),
         context.queryClient.ensureQueryData(globalRefQuery(api))
-      ]);
+      ]).catch(() => undefined);
+      await raceWithBudget(work, SSR_INITIAL_BUDGET_MS);
     } catch {
       // The component keeps the existing client-side load/error behavior.
     }
@@ -392,7 +430,12 @@ const changesetsRoute = createRoute({
     if (!sliceRef) return;
     try {
       const { createServerApiClient } = await import("../api/serverApi");
-      await context.queryClient.prefetchInfiniteQuery(changesetsListQuery(await createServerApiClient(), sliceRef, parseStatusTab(deps.status), deps.q ?? ""));
+      const work = context.queryClient
+        .prefetchInfiniteQuery(
+          changesetsListQuery(await createServerApiClient(), sliceRef, parseStatusTab(deps.status), deps.q ?? "")
+        )
+        .catch(() => undefined);
+      await raceWithBudget(work, SSR_INITIAL_BUDGET_MS);
     } catch {
       // The component keeps the existing client-side load/error behavior.
     }
@@ -458,9 +501,12 @@ export function getRouter() {
     },
     defaultErrorComponent: RouteErrorPage,
     defaultNotFoundComponent: PageNotFound,
+    defaultPendingComponent: RoutePending,
+    defaultPendingMs: 150,
+    defaultPendingMinMs: 150,
     defaultPreload: "intent",
-    defaultPreloadDelay: 0,
-    defaultPreloadStaleTime: 0,
+    defaultPreloadDelay: 50,
+    defaultPreloadStaleTime: 30_000,
     scrollRestoration: true,
     dehydrate: () => {
       dehydratedQueryState = dehydrate(queryClient, { shouldDehydrateMutation: () => false });

@@ -151,7 +151,7 @@ describe("NotificationCenter", () => {
     });
     fireEvent.click(trigger);
 
-    expect(screen.getByRole("dialog", { name: "Notification center" })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: "Notification center" })).toBeInTheDocument();
     expect(screen.getByText("Claim agent My Bot")).toBeInTheDocument();
     expect(screen.getByText("Join acme-org")).toBeInTheDocument();
     expect(screen.getByText("bob approved your changeset")).toBeInTheDocument();
@@ -201,7 +201,7 @@ describe("NotificationCenter", () => {
 
     const trigger = await screen.findByRole("button", { name: "Notifications" });
     fireEvent.click(trigger);
-    expect(screen.getByText("You're all caught up.")).toBeInTheDocument();
+    expect(await screen.findByText("You're all caught up.")).toBeInTheDocument();
 
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("dialog", { name: "Notification center" })).not.toBeInTheDocument();

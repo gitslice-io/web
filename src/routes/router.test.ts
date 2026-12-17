@@ -28,10 +28,11 @@ describe("anti-flicker layout and preloading routing", () => {
     expect(sectionMatches.map((m) => m.routeId)).toEqual(["__root__", "/publicApp", "/publicApp/doc", "/publicApp/doc/$section"]);
   });
 
-  it("enables immediate intent preloading with zero delay", () => {
+  it("enables intent preloading with short debounce and reuse window", () => {
     const router = getRouter();
     expect(router.options.defaultPreload).toBe("intent");
-    expect(router.options.defaultPreloadDelay).toBe(0);
+    expect(router.options.defaultPreloadDelay).toBe(50);
+    expect(router.options.defaultPreloadStaleTime).toBe(30_000);
   });
 
   it("preserves /app and /publicApp route IDs under the shared root shell", () => {

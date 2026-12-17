@@ -21,3 +21,14 @@ declare const __BUILD_ID__: string | undefined;
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+declare module "virtual:blog-meta" {
+  import type { BlogPostMeta } from "./routes/blog/frontmatter";
+  export const blogPostIndex: BlogPostMeta[];
+}
+
+declare module "*.md?blog-post" {
+  const body: { markdown: string; html: string };
+  export default body;
+}
+

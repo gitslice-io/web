@@ -17,10 +17,26 @@ function get(path: string, headers: Record<string, string> = html, method = "GET
 }
 
 describe("pageCacheKey", () => {
-  it("covers the pages read from the API, and nothing else", () => {
+  it("covers anonymous static and public pages, and excludes private/auth/asset routes", () => {
     for (const path of [
+      "/",
+      "/doc",
+      "/doc/concepts",
+      "/blogs",
+      "/blogs/disjoint-slices",
+      "/pricing",
+      "/security",
+      "/changelog",
+      "/about",
+      "/privacy",
+      "/terms",
+      "/status",
+      "/search",
       "/slices/a/b",
       "/slices/a/b?path=%2Fx",
+      "/slices/a/b/issues",
+      "/slices/a/b/issues/42",
+      "/slices/a/b/releases",
       "/read/a/b",
       "/read/a/b/docs/PRIVACY.md",
       "/cs/1234",
@@ -29,7 +45,7 @@ describe("pageCacheKey", () => {
     ]) {
       expect(pageCacheKey(get(path), "b1"), path).toBeDefined();
     }
-    for (const path of ["/", "/doc", "/login", "/slices/new", "/slices/a/b/settings", "/accounts/a/secrets", "/git/a/b.git", "/assets/x.js"]) {
+    for (const path of ["/login", "/signup", "/cli-login", "/slices/new", "/slices/a/b/settings", "/accounts/a/secrets", "/git/a/b.git", "/assets/x.js"]) {
       expect(pageCacheKey(get(path), "b1"), path).toBeUndefined();
     }
   });
@@ -38,6 +54,7 @@ describe("pageCacheKey", () => {
     expect(pageCacheKey(get("/slices/a/b", { ...html, cookie: "__session=abc" }), "b1")).toBeUndefined();
     expect(pageCacheKey(get("/slices/a/b", { ...html, cookie: "__client_uat=1790000000" }), "b1")).toBeUndefined();
     expect(pageCacheKey(get("/slices/a/b", { ...html, authorization: "Bearer x" }), "b1")).toBeUndefined();
+    expect(pageCacheKey(get("/", { ...html, cookie: "__session=abc" }), "b1")).toBeUndefined();
   });
 
   it("leaves out other methods, non-page requests and Clerk's own addresses", () => {
@@ -46,14 +63,25 @@ describe("pageCacheKey", () => {
     expect(pageCacheKey(get("/slices/a/b?__clerk_handshake=x"), "b1")).toBeUndefined();
   });
 
-  it("differs by build, by address and by whether the visitor banner shows", () => {
-    const base = pageCacheKey(get("/slices/a/b?path=%2Fx&z=1"), "b1");
-    expect(pageCacheKey(get("/slices/a/b?z=1&path=%2Fx"), "b1")).toBe(base);
-    expect(pageCacheKey(get("/slices/a/b?path=%2Fx&z=1"), "b2")).not.toBe(base);
-    expect(pageCacheKey(get("/slices/a/b?path=%2Fy&z=1"), "b1")).not.toBe(base);
-    expect(pageCacheKey(get("/slices/a/b?path=%2Fx&z=1", { ...html, cookie: "gitslice_welcome=1" }), "b1")).not.toBe(base);
+  it("differs by build, allowlisted query params, and visitor banner where shown; strips tracking params", () => {
+    const base = pageCacheKey(get("/slices/a/b?path=%2Fx&at=abc"), "b1");
+    expect(pageCacheKey(get("/slices/a/b?at=abc&path=%2Fx"), "b1")).toBe(base);
+    expect(pageCacheKey(get("/slices/a/b?path=%2Fx&at=abc&utm_source=hn&fbclid=123"), "b1")).toBe(base);
+    expect(pageCacheKey(get("/slices/a/b?path=%2Fx&at=abc"), "b2")).not.toBe(base);
+    expect(pageCacheKey(get("/slices/a/b?path=%2Fy&at=abc"), "b1")).not.toBe(base);
+    expect(pageCacheKey(get("/slices/a/b?path=%2Fx&at=abc", { ...html, cookie: "gitslice_welcome=1" }), "b1")).not.toBe(base);
     // A signed-out browser's own cookies do not split the cache.
-    expect(pageCacheKey(get("/slices/a/b?path=%2Fx&z=1", { ...html, cookie: "__client_uat=0; ph_x=1" }), "b1")).toBe(base);
+    expect(pageCacheKey(get("/slices/a/b?path=%2Fx&at=abc", { ...html, cookie: "__client_uat=0; ph_x=1" }), "b1")).toBe(base);
+    // Routes without VisitorBanner share one key regardless of welcome cookie.
+    expect(pageCacheKey(get("/", { ...html, cookie: "gitslice_welcome=1" }), "b1")).toBe(
+      pageCacheKey(get("/?utm_campaign=launch"), "b1")
+    );
+    expect(pageCacheKey(get("/doc/concepts", { ...html, cookie: "gitslice_welcome=1" }), "b1")).toBe(
+      pageCacheKey(get("/doc/concepts?ref=twitter"), "b1")
+    );
+    expect(pageCacheKey(get("/read/a/b", { ...html, cookie: "gitslice_welcome=1" }), "b1")).toBe(
+      pageCacheKey(get("/read/a/b"), "b1")
+    );
   });
 });
 

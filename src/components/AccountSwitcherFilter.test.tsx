@@ -20,7 +20,7 @@ vi.mock("../state/selection", () => ({
   })
 }));
 
-vi.mock("./slices/PendingInvitations", () => ({ useMyInvitations: () => ({ data: [] }) }));
+vi.mock("../queries/useMyInvitations", () => ({ useMyInvitations: () => ({ data: [] }) }));
 
 import { AccountSwitcher } from "./AccountSwitcher";
 

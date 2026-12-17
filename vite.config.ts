@@ -3,6 +3,8 @@ import react from "@vitejs/plugin-react";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import { nitro } from "nitro/vite";
 
+import { blogContentPlugin } from "./scripts/vite-blog-plugin.mjs";
+
 const nitroPreset =
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env
     ?.NITRO_PRESET || "cloudflare-module";
@@ -14,6 +16,7 @@ export default defineConfig({
     __BUILD_ID__: JSON.stringify(Date.now().toString(36))
   },
   plugins: [
+    blogContentPlugin(),
     tanstackStart({
       router: {
         entry: "routes/router",

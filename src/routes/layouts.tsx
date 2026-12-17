@@ -4,6 +4,7 @@ import { isNotFoundError } from "../api/rpcError";
 import { RequireAuth } from "../auth/RequireAuth";
 import { visitorBannerWanted } from "../lib/visitorBanner";
 import { authStatusQuery } from "../queries/auth";
+import { raceWithBudget, SSR_AUTH_BUDGET_MS } from "./loaders/ssrBudget";
 import { rootRoute } from "./root";
 
 // lookupOrNotFound runs the server render's lookup of the page's own subject
@@ -39,7 +40,10 @@ export const appRoute = createRoute({
         // the RPC that would be guaranteed to fail without a session token.
         if (!(await isServerSignedIn())) return;
         const api = await createServerApiClient();
-        await context.queryClient.ensureQueryData(authStatusQuery(api));
+        const work = context.queryClient
+          .ensureQueryData(authStatusQuery(api))
+          .catch(() => undefined);
+        await raceWithBudget(work, SSR_AUTH_BUDGET_MS);
       } catch {
         // The component keeps the existing client-side load/error behavior.
       }
@@ -67,7 +71,10 @@ export const publicAppRoute = createRoute({
       try {
         const { createServerApiClient, isServerSignedIn } = await import("../api/serverApi");
         if (await isServerSignedIn()) {
-          await context.queryClient.ensureQueryData(authStatusQuery(await createServerApiClient()));
+          const work = context.queryClient
+            .ensureQueryData(authStatusQuery(await createServerApiClient()))
+            .catch(() => undefined);
+          await raceWithBudget(work, SSR_AUTH_BUDGET_MS);
         }
       } catch {
         // The component keeps the existing client-side load/error behavior.

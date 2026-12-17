@@ -1,39 +1,59 @@
-import { parseBlogPostFile, type BlogPost, type BlogPostMeta } from "./frontmatter";
+import { blogPostIndex } from "virtual:blog-meta";
+
+import type { BlogPost, BlogPostMeta } from "./frontmatter";
 
 export type { BlogPost, BlogPostMeta };
+export { blogPostIndex };
 
-// Every Markdown file in ./content/*.md is discovered automatically at build
-// time from its YAML frontmatter — adding a new post requires no edits here.
-const rawPostModules = import.meta.glob<string>("./content/*.md", {
-  eager: true,
+export interface BlogPostBody {
+  markdown: string;
+  html: string;
+}
+
+// Each post body is pre-rendered (and syntax-highlighted in production builds)
+// into its own lazy chunk via scripts/vite-blog-plugin.mjs so neither the 25
+// Markdown articles nor the YAML/Markdown parsers enter the main bundle.
+const postBodyLoaders = import.meta.glob<BlogPostBody>("./content/*.md", {
   import: "default",
-  query: "?raw"
+  query: "?blog-post"
 });
 
-const allPosts: BlogPost[] = Object.entries(rawPostModules)
-  .map(([filePath, raw]) => {
-    const slug = filePath.replace(/^.*\/([^/]+)\.md$/, "$1");
-    return parseBlogPostFile(slug, raw);
-  })
-  .sort((left, right) => right.date.localeCompare(left.date) || left.slug.localeCompare(right.slug));
+const postMetaBySlug = new Map<string, BlogPostMeta>(
+  blogPostIndex.map((post) => [post.slug, post])
+);
 
-const postsBySlug = new Map<string, BlogPost>(allPosts.map((post) => [post.slug, post]));
-
-export const blogPostIndex: BlogPostMeta[] = allPosts.map(({ markdown: _markdown, ...meta }) => meta);
+const bodyLoadersBySlug = new Map<string, () => Promise<BlogPostBody>>(
+  Object.entries(postBodyLoaders).map(([filePath, loader]) => [
+    filePath.replace(/^.*\/([^/]+)\.md$/, "$1"),
+    loader
+  ])
+);
 
 export function getPostMeta(slug: string): BlogPostMeta | undefined {
-  const post = postsBySlug.get(slug);
-  if (!post) {
+  return postMetaBySlug.get(slug);
+}
+
+export async function loadPostBody(slug: string): Promise<BlogPostBody | undefined> {
+  const loader = bodyLoadersBySlug.get(slug);
+  if (!loader) {
     return undefined;
   }
-  const { markdown: _markdown, ...meta } = post;
-  return meta;
+  return loader();
 }
 
 export async function loadPostMarkdown(slug: string): Promise<string | undefined> {
-  return postsBySlug.get(slug)?.markdown;
+  const body = await loadPostBody(slug);
+  return body?.markdown;
 }
 
 export async function loadPost(slug: string): Promise<BlogPost | undefined> {
-  return postsBySlug.get(slug);
+  const meta = postMetaBySlug.get(slug);
+  if (!meta) {
+    return undefined;
+  }
+  const body = await loadPostBody(slug);
+  if (!body) {
+    return undefined;
+  }
+  return { ...meta, markdown: body.markdown };
 }

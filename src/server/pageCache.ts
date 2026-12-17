@@ -1,32 +1,96 @@
 import { hasSessionCookie } from "../lib/sessionCookie";
-import { visitorBannerWanted } from "../lib/visitorBanner";
+import { isStaticPublicPath } from "../lib/staticPaths";
+import { visitorBannerHiddenOn, visitorBannerWanted } from "../lib/visitorBanner";
 import { isDeepBrowseUrl } from "./requestGuard";
 
-// A short edge cache for the pages a visitor with no session reads from the
-// API: a slice, a changeset, a list of changesets, an account. Rendering one
-// costs several API round trips (about half a second); everyone with no
-// session is served the same HTML, so the Worker keeps it for a moment.
+// An edge cache for anonymous HTML responses across static pages (landing,
+// docs, blog, pricing, security, legal) and public API-backed pages (slices,
+// reader, changesets, accounts, issues, releases, changelog, status, search).
 //
 // - Only a request that cannot be signed in is served from it or stored: no
 //   session cookie, no Authorization header. Signed-in people always get a
 //   fresh render.
-// - A copy is fresh for PAGE_FRESH_MS. After that, and up to PAGE_STALE_MS,
-//   it is still served at once while a new render replaces it in the
-//   background. The browser then refetches the page's data itself (the
-//   queries in the HTML are older than their stale time), so what a visitor
-//   reads catches up a moment after the page appears.
-// - The key holds the build, so a deploy never serves HTML that names the
-//   previous build's scripts.
+// - Dynamic pages stay fresh for PAGE_FRESH_MS and serve stale-while-revalidate
+//   up to PAGE_STALE_MS. Static pages are build-immutable (keyed by __BUILD_ID__)
+//   so they use longer fresh/stale windows.
+// - Arbitrary tracking query parameters (utm_*, fbclid, etc.) are excluded from
+//   the cache key via per-route allowlists so marketing links hit the cache.
+// - The visitor banner cookie only splits the key on routes that actually show
+//   VisitorBanner.
 // - Nothing runs on a timer: a copy is only refreshed by a request for it.
 
 export const PAGE_FRESH_MS = 2 * 60_000;
 export const PAGE_STALE_MS = 15 * 60_000;
+export const STATIC_PAGE_FRESH_MS = 15 * 60_000;
+export const STATIC_PAGE_STALE_MS = 60 * 60_000;
 
 const STORED_AT_HEADER = "x-gitslice-page-stored-at";
 // Shown on the response: "hit", "stale" (served, being refreshed) or "miss".
 export const PAGE_CACHE_HEADER = "x-gitslice-page-cache";
 
-const CACHEABLE_PATH = /^\/(?:slices\/[^/]+\/[^/]+|read\/[^/]+\/[^/]+(?:\/.*)?|cs\/[^/]+|changesets|accounts\/[^/]+)\/?$/;
+const DYNAMIC_CACHEABLE_PATH =
+  /^\/(?:slices\/[^/]+\/[^/]+(?:\/(?:issues(?:\/[^/]+)?|releases))?|read\/[^/]+\/[^/]+(?:\/.*)?|cs\/[^/]+|changesets|accounts\/[^/]+|changelog|status|search)\/?$/;
+
+const SLICE_DETAIL_PATH = /^\/slices\/[^/]+\/[^/]+\/?$/;
+const SLICE_ISSUES_PATH = /^\/slices\/[^/]+\/[^/]+\/issues\/?$/;
+const SLICE_RELEASES_PATH = /^\/slices\/[^/]+\/[^/]+\/releases\/?$/;
+const READ_PATH = /^\/read\/[^/]+\/[^/]+(?:\/.*)?$/;
+const CHANGESET_PATH = /^\/cs\/[^/]+\/?$/;
+const CHANGESETS_PATH = /^\/changesets\/?$/;
+const ACCOUNT_PATH = /^\/accounts\/[^/]+\/?$/;
+const SEARCH_PATH = /^\/search\/?$/;
+
+const ALLOWED_PARAMS_SLICE_DETAIL = new Set([
+  "path",
+  "history",
+  "tags",
+  "policy",
+  "triggers",
+  "blame",
+  "blameAt",
+  "at"
+]);
+const ALLOWED_PARAMS_SLICE_ISSUES = new Set(["status", "label", "q"]);
+const ALLOWED_PARAMS_SLICE_RELEASES = new Set(["view"]);
+const ALLOWED_PARAMS_READ = new Set(["at"]);
+const ALLOWED_PARAMS_CHANGESET = new Set(["from", "to", "file", "view", "side", "diff", "conversation"]);
+const ALLOWED_PARAMS_CHANGESETS = new Set(["slice", "status", "q", "triage"]);
+const ALLOWED_PARAMS_ACCOUNT = new Set(["tab"]);
+const ALLOWED_PARAMS_SEARCH = new Set(["q", "scope", "account", "slice", "path", "ext", "mode", "page"]);
+
+function isStaticCacheablePath(pathname: string): boolean {
+  return isStaticPublicPath(pathname);
+}
+
+function isCacheablePath(pathname: string): boolean {
+  return isStaticCacheablePath(pathname) || DYNAMIC_CACHEABLE_PATH.test(pathname);
+}
+
+function allowedQueryParamsForPath(pathname: string): Set<string> | null {
+  if (SLICE_DETAIL_PATH.test(pathname)) return ALLOWED_PARAMS_SLICE_DETAIL;
+  if (SLICE_ISSUES_PATH.test(pathname)) return ALLOWED_PARAMS_SLICE_ISSUES;
+  if (SLICE_RELEASES_PATH.test(pathname)) return ALLOWED_PARAMS_SLICE_RELEASES;
+  if (READ_PATH.test(pathname)) return ALLOWED_PARAMS_READ;
+  if (CHANGESET_PATH.test(pathname)) return ALLOWED_PARAMS_CHANGESET;
+  if (CHANGESETS_PATH.test(pathname)) return ALLOWED_PARAMS_CHANGESETS;
+  if (ACCOUNT_PATH.test(pathname)) return ALLOWED_PARAMS_ACCOUNT;
+  if (SEARCH_PATH.test(pathname)) return ALLOWED_PARAMS_SEARCH;
+  return null;
+}
+
+function routeShowsVisitorBanner(pathname: string): boolean {
+  if (pathname === "/" || READ_PATH.test(pathname)) {
+    return false;
+  }
+  return !visitorBannerHiddenOn(pathname);
+}
+
+function ttlForPath(pathname: string): { freshMs: number; staleMs: number } {
+  if (isStaticCacheablePath(pathname)) {
+    return { freshMs: STATIC_PAGE_FRESH_MS, staleMs: STATIC_PAGE_STALE_MS };
+  }
+  return { freshMs: PAGE_FRESH_MS, staleMs: PAGE_STALE_MS };
+}
 
 // pageCacheKey is the cache key for a request that may be served from the
 // page cache, or undefined for one that must be rendered for itself.
@@ -35,7 +99,7 @@ export function pageCacheKey(request: Request, buildId: string): string | undefi
     return undefined;
   }
   const url = new URL(request.url);
-  if (!CACHEABLE_PATH.test(url.pathname)) {
+  if (!isCacheablePath(url.pathname)) {
     return undefined;
   }
   if (!(request.headers.get("accept") ?? "").includes("text/html")) {
@@ -48,17 +112,25 @@ export function pageCacheKey(request: Request, buildId: string): string | undefi
   if (hasSessionCookie(cookies)) {
     return undefined;
   }
-  const params = [...url.searchParams.entries()];
+  const allParams = [...url.searchParams.entries()];
   // Clerk's own parameters (a handshake, a development session) are for this
   // browser alone.
-  if (params.some(([name]) => name.startsWith("__clerk"))) {
+  if (allParams.some(([name]) => name.startsWith("__clerk"))) {
     return undefined;
   }
+  const allowed = allowedQueryParamsForPath(url.pathname);
+  const params = allowed
+    ? allParams.filter(([name]) => allowed.has(name))
+    : [];
   params.sort(([a, av], [b, bv]) => (a === b ? av.localeCompare(bv) : a.localeCompare(b)));
   const search = new URLSearchParams(params).toString();
-  // The one thing the HTML differs by for visitors with no session.
-  const banner = visitorBannerWanted(cookies) ? "1" : "0";
-  return `${url.origin}/__page-cache/${encodeURIComponent(buildId)}/banner-${banner}${url.pathname}${search ? `?${search}` : ""}`;
+  const normalizedPath = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : "/";
+  const banner = routeShowsVisitorBanner(normalizedPath)
+    ? visitorBannerWanted(cookies)
+      ? "1"
+      : "0"
+    : "none";
+  return `${url.origin}/__page-cache/${encodeURIComponent(buildId)}/banner-${banner}${normalizedPath}${search ? `?${search}` : ""}`;
 }
 
 // storablePage says whether a rendered response may be kept: a complete HTML
@@ -99,7 +171,12 @@ function withCacheState(response: Response, state: string, noindex: boolean): Re
   return new Response(response.body, { headers, status: response.status, statusText: response.statusText });
 }
 
-async function renderAndStore(request: Request, key: string, options: PageCacheOptions & { cache: PageCacheStore }) {
+async function renderAndStore(
+  request: Request,
+  key: string,
+  staleMs: number,
+  options: PageCacheOptions & { cache: PageCacheStore }
+) {
   const response = await options.render(request);
   if (!storablePage(response)) {
     return response;
@@ -107,7 +184,7 @@ async function renderAndStore(request: Request, key: string, options: PageCacheO
   const now = (options.now ?? Date.now)();
   const headers = new Headers(response.headers);
   headers.set(STORED_AT_HEADER, String(now));
-  headers.set("cache-control", `public, s-maxage=${Math.ceil(PAGE_STALE_MS / 1000)}`);
+  headers.set("cache-control", `public, s-maxage=${Math.ceil(staleMs / 1000)}`);
   const body = await response.arrayBuffer();
   const store = options.cache
     .put(key, new Response(body, { headers, status: 200 }))
@@ -135,16 +212,18 @@ export async function servePage(request: Request, options: PageCacheOptions): Pr
   } catch {
     return options.render(request);
   }
-  const noindex = isDeepBrowseUrl(new URL(request.url));
+  const url = new URL(request.url);
+  const { freshMs, staleMs } = ttlForPath(url.pathname);
+  const noindex = isDeepBrowseUrl(url);
   if (stored) {
     const age = (options.now ?? Date.now)() - Number(stored.headers.get(STORED_AT_HEADER) ?? 0);
-    if (age >= 0 && age < PAGE_FRESH_MS) {
+    if (age >= 0 && age < freshMs) {
       return withCacheState(stored, "hit", noindex);
     }
-    if (age >= 0 && age < PAGE_STALE_MS && options.waitUntil) {
-      options.waitUntil(renderAndStore(request, key, withCache).catch(() => undefined));
+    if (age >= 0 && age < staleMs && options.waitUntil) {
+      options.waitUntil(renderAndStore(request, key, staleMs, withCache).catch(() => undefined));
       return withCacheState(stored, "stale", noindex);
     }
   }
-  return withCacheState(await renderAndStore(request, key, withCache), "miss", noindex);
+  return withCacheState(await renderAndStore(request, key, staleMs, withCache), "miss", noindex);
 }

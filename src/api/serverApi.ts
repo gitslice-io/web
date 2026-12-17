@@ -12,22 +12,44 @@ import {
 } from "../lib/oidcSession";
 import { readClerkAvatarCookie } from "../lib/clerkAvatar";
 import { getInternalApiBaseUrl, getPublicRuntimeConfig } from "../lib/runtimeConfig";
-import { hasOidcSessionCookie, hasSessionCookie } from "../lib/sessionCookie";
+import { hasClerkSessionCookie, hasOidcSessionCookie, hasSessionCookie } from "../lib/sessionCookie";
 import { createApiClient } from "./client";
 import type { ApiClient } from "./useApi";
+
+interface ServerClerkAuthState {
+  isAuthenticated: boolean;
+  userId: string | null;
+  getToken: () => Promise<string | null>;
+}
+
+const UNAUTHENTICATED_CLERK_STATE: ServerClerkAuthState = {
+  isAuthenticated: false,
+  userId: null,
+  getToken: async () => null
+};
 
 async function readServerCookieHeader(): Promise<string> {
   const { getRequestHeader } = await import("@tanstack/react-start/server");
   return getRequestHeader("cookie") ?? "";
 }
 
+async function readServerRequest(): Promise<Request | undefined> {
+  try {
+    const { getRequest } = await import("@tanstack/react-start/server");
+    return getRequest();
+  } catch {
+    return undefined;
+  }
+}
+
 async function readServerAgentCookie() {
   return readAgentSessionCookie(await readServerCookieHeader());
 }
 
-// Deduplicate POST /auth/oidc/token across rootRoute and child loaders within
-// the same SSR request.
+// Deduplicate POST /auth/oidc/token and Clerk auth() across rootRoute and child
+// loaders within the same SSR request.
 const oidcSessionByRequest = new WeakMap<Request, Promise<OidcTokenResponseBody | null>>();
+const clerkAuthByRequest = new WeakMap<Request, Promise<ServerClerkAuthState>>();
 
 async function fetchServerOidcSession(): Promise<OidcTokenResponseBody | null> {
   const cookieHeader = await readServerCookieHeader();
@@ -61,13 +83,7 @@ async function fetchServerOidcSession(): Promise<OidcTokenResponseBody | null> {
 }
 
 async function readServerOidcSession(): Promise<OidcTokenResponseBody | null> {
-  let req: Request | undefined;
-  try {
-    const { getRequest } = await import("@tanstack/react-start/server");
-    req = getRequest();
-  } catch {
-    req = undefined;
-  }
+  const req = await readServerRequest();
   if (!req) {
     return fetchServerOidcSession();
   }
@@ -80,15 +96,32 @@ async function readServerOidcSession(): Promise<OidcTokenResponseBody | null> {
   return pending;
 }
 
-async function readServerClerkAuth() {
-  if (getPublicRuntimeConfig().authProvider !== "clerk") {
-    return {
-      isAuthenticated: false as const,
-      userId: null as string | null,
-      getToken: async () => null as string | null
-    };
+async function fetchServerClerkAuth(req?: Request): Promise<ServerClerkAuthState> {
+  const cookieHeader = req?.headers.get("cookie") ?? (await readServerCookieHeader());
+  const hasAuthorization = Boolean(req?.headers.get("authorization"));
+  // Anonymous requests with neither a Clerk session cookie nor an Authorization
+  // header cannot authenticate via Clerk — skip invoking Clerk auth().
+  if (!hasClerkSessionCookie(cookieHeader) && !hasAuthorization) {
+    return UNAUTHENTICATED_CLERK_STATE;
   }
   return auth();
+}
+
+async function readServerClerkAuth(): Promise<ServerClerkAuthState> {
+  if (getPublicRuntimeConfig().authProvider !== "clerk") {
+    return UNAUTHENTICATED_CLERK_STATE;
+  }
+  const req = await readServerRequest();
+  if (!req) {
+    return fetchServerClerkAuth();
+  }
+  const existing = clerkAuthByRequest.get(req);
+  if (existing) {
+    return existing;
+  }
+  const pending = fetchServerClerkAuth(req);
+  clerkAuthByRequest.set(req, pending);
+  return pending;
 }
 
 // getServerClerkAvatarUrl reads the userId-scoped Clerk avatar cookie when the

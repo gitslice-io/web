@@ -347,7 +347,7 @@ describe("prefetchChangesetDetailSSR", () => {
       lookup: async (fn) => fn()
     });
 
-    expect(social.title).toBe("Feature");
+    expect(social?.title).toBe("Feature");
     expect(mockApi.getChangeset).toHaveBeenCalledWith({ changesetId: "cs_abc" });
     expect(mockApi.diffChangeset).toHaveBeenCalledWith(
       {

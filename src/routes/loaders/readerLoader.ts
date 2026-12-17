@@ -20,6 +20,7 @@ import {
   normalizeRepositoryPath
 } from "../../lib/repoPaths";
 import type { ReaderSocial } from "../../lib/socialMeta";
+import { initialTreeExpansion } from "../../lib/sourceTree";
 import { nestedReadmeQueryKey } from "../../queries/repository";
 import {
   globalRefQuery,
@@ -32,7 +33,11 @@ import {
   sliceRenderedFileQueryKey
 } from "../../queries/slices";
 import { lookupOrNotFound } from "../layouts";
-import { SLICE_PATH_PREFETCH_BUDGET_MS } from "./sliceDetailLoader";
+import {
+  SLICE_INITIAL_PREFETCH_BUDGET_MS,
+  SLICE_PATH_PREFETCH_BUDGET_MS
+} from "./sliceDetailLoader";
+import { raceWithBudget } from "./ssrBudget";
 
 export function readerSocial(
   slice: Slice,
@@ -63,6 +68,7 @@ export interface PrefetchReaderOptions {
   origin: string;
   lookup?: <T>(fn: () => Promise<T>) => Promise<T>;
   budgetMs?: number;
+  initialBudgetMs?: number;
 }
 
 export async function prefetchReaderSSR({
@@ -74,13 +80,20 @@ export async function prefetchReaderSSR({
   at = "",
   origin,
   lookup = lookupOrNotFound,
-  budgetMs = SLICE_PATH_PREFETCH_BUDGET_MS
+  budgetMs = SLICE_PATH_PREFETCH_BUDGET_MS,
+  initialBudgetMs = SLICE_INITIAL_PREFETCH_BUDGET_MS
 }: PrefetchReaderOptions): Promise<ReaderSocial | undefined> {
   const ref = { account, slice: sliceName };
-  const [slice, latest] = await Promise.all([
+  const initialWork = Promise.all([
     lookup(() => queryClient.ensureQueryData(sliceRefQuery(api, account, sliceName))),
     at ? Promise.resolve(undefined) : queryClient.ensureQueryData(globalRefQuery(api))
   ]);
+  const initial = await raceWithBudget(initialWork, initialBudgetMs);
+  if (!initial) {
+    void initialWork.catch(() => undefined);
+    return undefined;
+  }
+  const [slice, latest] = initial;
 
   let documentTitle = "";
   let documentSummary = "";
@@ -108,6 +121,25 @@ export async function prefetchReaderSSR({
       })
     );
 
+  // Speculatively prefetch single-folder slice root README.md alongside the
+  // directory walk (matching sliceDetailLoader) so /read/<account>/<slice> does
+  // not pay 3-4 serial round trips before starting RenderFile.
+  const guessedReadmePath =
+    !selectedPath && includedPaths.length === 1
+      ? `${normalizeRepositoryPath(includedPaths[0]).replace(/\/$/, "")}/README.md`
+      : "";
+  const guessedReadmeKey = sliceRenderedFileQueryKey(sliceRef, commitId, guessedReadmePath);
+  if (guessedReadmePath) {
+    void queryClient
+      .prefetchQuery(sliceRenderedFileQuery(api, sliceRef, commitId, guessedReadmePath))
+      .catch(() => undefined);
+  }
+  const dropGuessedReadme = () => {
+    if (guessedReadmePath) {
+      queryClient.removeQueries({ exact: true, queryKey: guessedReadmeKey });
+    }
+  };
+
   const loadFolderReadme = async (path: string) => {
     const entries = await listing(path);
     const readme = await findNestedReadme(entries, listing);
@@ -119,9 +151,13 @@ export async function prefetchReaderSSR({
       );
     }
     if (!readme) {
+      dropGuessedReadme();
       return;
     }
     const readmePath = normalizeRepositoryPath(readme.path ?? "");
+    if (readmePath !== guessedReadmePath) {
+      dropGuessedReadme();
+    }
     if (Number(readme.size ?? 0) > README_MAX_BYTES) {
       await queryClient.ensureQueryData(sliceFileQuery(api, sliceRef, commitId, readmePath));
       return;
@@ -136,7 +172,10 @@ export async function prefetchReaderSSR({
     }
   };
 
-  const work: Promise<unknown>[] = [];
+  // Pre-warm ancestor directory listings in parallel so findNestedReadme hits
+  // cache immediately instead of stepping down one RPC per level.
+  const navigatorPaths = new Set(initialTreeExpansion(selectedPath, includedPaths, false));
+  const work: Promise<unknown>[] = Array.from(navigatorPaths, listing);
 
   let pathNotFound: unknown;
   if (selectedPath && !isSliceProjectionDirectoryPath(selectedPath, includedPaths)) {
@@ -198,10 +237,7 @@ export async function prefetchReaderSSR({
     work.push(loadFolderReadme(selectedPath));
   }
 
-  await Promise.race([
-    Promise.allSettled(work),
-    new Promise((resolve) => setTimeout(resolve, budgetMs))
-  ]);
+  await raceWithBudget(Promise.allSettled(work), budgetMs);
 
   if (pathNotFound) {
     throw pathNotFound;
@@ -214,12 +250,64 @@ export async function prefetchReaderSSR({
   });
 }
 
+async function prefetchReaderClient({
+  queryClient,
+  api,
+  account,
+  slice: sliceName,
+  selectedPath,
+  at = ""
+}: {
+  queryClient: QueryClient;
+  api: ApiClient;
+  account: string;
+  slice: string;
+  selectedPath: string;
+  at?: string;
+}): Promise<void> {
+  try {
+    const [slice, latest] = await Promise.all([
+      queryClient.ensureQueryData(sliceRefQuery(api, account, sliceName)),
+      at ? Promise.resolve(undefined) : queryClient.ensureQueryData(globalRefQuery(api))
+    ]);
+    const commitId = at || (latest?.commitId ?? "");
+    const sliceRef = slice.ref ?? { account, slice: sliceName };
+    const includedPaths = slice.definition?.includedPaths ?? [];
+    if (!commitId) {
+      return;
+    }
+    for (const path of new Set(initialTreeExpansion(selectedPath, includedPaths, false))) {
+      void queryClient.prefetchQuery(
+        sliceDirectoryQuery(api, sliceRef, commitId, path, {
+          allowMissingDirectory: isSliceProjectionDirectoryPath(path, includedPaths)
+        })
+      );
+    }
+    if (!selectedPath && includedPaths.length === 1) {
+      const guessedReadmePath = `${normalizeRepositoryPath(includedPaths[0]).replace(/\/$/, "")}/README.md`;
+      void queryClient.prefetchQuery(sliceRenderedFileQuery(api, sliceRef, commitId, guessedReadmePath));
+    } else if (selectedPath && !isSliceProjectionDirectoryPath(selectedPath, includedPaths)) {
+      void queryClient.prefetchQuery(slicePathQuery(api, sliceRef, commitId, selectedPath));
+      if (isMarkdownFilePath(selectedPath)) {
+        void queryClient.prefetchQuery(sliceRenderedFileQuery(api, sliceRef, commitId, selectedPath));
+      } else if (/[^/]\.[^/]+$/.test(selectedPath)) {
+        void queryClient.prefetchQuery(sliceFileQuery(api, sliceRef, commitId, selectedPath));
+      }
+    }
+  } catch {
+    // Best-effort client prefetch; ReaderPage handles errors/retries.
+  }
+}
+
 export async function loadReaderPage({
   context,
   deps,
   params
 }: {
-  context: { queryClient: QueryClient };
+  context: {
+    getClientApi?: () => ApiClient | undefined;
+    queryClient: QueryClient;
+  };
   deps: { at?: string };
   params: { account: string; slice: string; _splat?: string };
 }): Promise<{ social: ReaderSocial | undefined }> {
@@ -229,6 +317,17 @@ export async function loadReaderPage({
     const known = context.queryClient.getQueryData(sliceRefKey(params.account, params.slice));
     if (known) {
       social = readerSocial(known, params, selectedPath, window.location.origin, {
+        at: deps.at
+      });
+    }
+    const clientApi = context.getClientApi?.();
+    if (clientApi) {
+      void prefetchReaderClient({
+        queryClient: context.queryClient,
+        api: clientApi,
+        account: params.account,
+        slice: params.slice,
+        selectedPath,
         at: deps.at
       });
     }

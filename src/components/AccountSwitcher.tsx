@@ -6,7 +6,7 @@ import { AppAuthContext } from "../auth/AppAuthProvider";
 import { accountHomeIsProfile, kindLabel, type Membership } from "../lib/accounts";
 import { cn } from "../lib/cn";
 import { useSelection } from "../state/selection";
-import { useMyInvitations } from "./slices/PendingInvitations";
+import { useMyInvitations } from "../queries/useMyInvitations";
 import { AccountAvatar } from "./AccountAvatar";
 import { MobileOverlayScrim, POPOVER_SURFACE_CLASS } from "./ui/OverlaySurface";
 

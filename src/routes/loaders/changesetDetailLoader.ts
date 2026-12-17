@@ -22,6 +22,11 @@ import {
   sortedPatchsets
 } from "../../lib/patchsets";
 import { lookupOrNotFound } from "../layouts";
+import {
+  raceWithBudget,
+  SSR_INITIAL_BUDGET_MS,
+  SSR_SECONDARY_BUDGET_MS
+} from "./ssrBudget";
 
 export function changesetSocial(
   changeset: Changeset,
@@ -50,6 +55,8 @@ export interface PrefetchChangesetDetailOptions {
   to?: string;
   origin: string;
   lookup?: <T>(fn: () => Promise<T>) => Promise<T>;
+  initialBudgetMs?: number;
+  secondaryBudgetMs?: number;
 }
 
 export async function prefetchChangesetDetailSSR({
@@ -60,11 +67,18 @@ export async function prefetchChangesetDetailSSR({
   from,
   to,
   origin,
-  lookup = lookupOrNotFound
-}: PrefetchChangesetDetailOptions): Promise<ChangesetSocial> {
-  const changeset = await lookup(() =>
+  lookup = lookupOrNotFound,
+  initialBudgetMs = SSR_INITIAL_BUDGET_MS,
+  secondaryBudgetMs = SSR_SECONDARY_BUDGET_MS
+}: PrefetchChangesetDetailOptions): Promise<ChangesetSocial | undefined> {
+  const changesetWork = lookup(() =>
     queryClient.ensureQueryData(changesetQuery(api, changesetId))
   );
+  const changeset = await raceWithBudget(changesetWork, initialBudgetMs);
+  if (!changeset) {
+    void changesetWork.catch(() => undefined);
+    return undefined;
+  }
   const social = changesetSocial(changeset, changesetId, origin);
 
   const canonicalChangesetId = changeset.id || changesetId;
@@ -87,9 +101,10 @@ export async function prefetchChangesetDetailSSR({
     "";
   const authoringSlice = changeset.authoringSlice;
 
-  const panels: Promise<unknown>[] = [
-    queryClient.prefetchQuery(automationRunsQuery(api, canonicalChangesetId))
-  ];
+  const panels: Promise<unknown>[] = [];
+  if (signedIn) {
+    panels.push(queryClient.prefetchQuery(automationRunsQuery(api, canonicalChangesetId)));
+  }
   if (changeset.stackId && typeof api.getStack === "function") {
     panels.push(queryClient.prefetchQuery(stackQuery(api, changeset.stackId)));
   }
@@ -119,25 +134,78 @@ export async function prefetchChangesetDetailSSR({
   const usesLazyFileDiffs =
     changedPathsForDiff(selectedFromPatchset, selectedToPatchset).length > FULL_DIFF_PATH_LIMIT;
 
-  await Promise.allSettled([
-    ...panels,
-    usesLazyFileDiffs
-      ? queryClient.ensureQueryData(
-          changesetDiffStatsQuery(api, canonicalChangesetId, fromPatchset, toPatchset)
-        )
-      : queryClient.ensureQueryData(
-          changesetDiffQuery(api, canonicalChangesetId, fromPatchset, toPatchset)
-        ),
-    ...(authoringSlice?.account && authoringSlice?.slice
-      ? [
-          queryClient.ensureQueryData(
-            dependentChangesetsQuery(api, authoringSlice, changeset.id ?? "")
+  await raceWithBudget(
+    Promise.allSettled([
+      ...panels,
+      usesLazyFileDiffs
+        ? queryClient.ensureQueryData(
+            changesetDiffStatsQuery(api, canonicalChangesetId, fromPatchset, toPatchset)
           )
-        ]
-      : [])
-  ]);
+        : queryClient.ensureQueryData(
+            changesetDiffQuery(api, canonicalChangesetId, fromPatchset, toPatchset)
+          ),
+      ...(authoringSlice?.account && authoringSlice?.slice
+        ? [
+            queryClient.ensureQueryData(
+              dependentChangesetsQuery(api, authoringSlice, changeset.id ?? "")
+            )
+          ]
+        : [])
+    ]),
+    secondaryBudgetMs
+  );
 
   return social;
+}
+
+async function prefetchChangesetDetailClient({
+  queryClient,
+  api,
+  changesetId,
+  from,
+  to
+}: {
+  queryClient: QueryClient;
+  api: ApiClient;
+  changesetId: string;
+  from?: string;
+  to?: string;
+}): Promise<void> {
+  try {
+    const changeset = await queryClient.ensureQueryData(changesetQuery(api, changesetId));
+    const canonicalId = changeset.id || changesetId;
+    const patchsets = sortedPatchsets(changeset);
+    const ids = new Set(patchsets.map((p) => p.id).filter((id): id is string => Boolean(id)));
+    const parsedFrom = parseDiffEndpointSelector(from, ids);
+    const fromPatchset = parsedFrom?.raw ?? "";
+    const parsedTo = parseDiffEndpointSelector(to, ids);
+    const toPatchset =
+      parsedTo?.raw ??
+      (changeset.currentPatchsetId || patchsets[patchsets.length - 1]?.id || "");
+    const selectedFrom = parsedFrom
+      ? patchsets.find((p) => p.id === parsedFrom.patchsetId)
+      : parsedTo?.isBase
+        ? patchsets[0]
+        : undefined;
+    const selectedTo = patchsets.find((p) => p.id === (parsedTo?.patchsetId ?? toPatchset));
+    const usesLazyFileDiffs =
+      changedPathsForDiff(selectedFrom, selectedTo).length > FULL_DIFF_PATH_LIMIT;
+
+    if (usesLazyFileDiffs) {
+      void queryClient.prefetchQuery(
+        changesetDiffStatsQuery(api, canonicalId, fromPatchset, toPatchset)
+      );
+    } else {
+      void queryClient.prefetchQuery(
+        changesetDiffQuery(api, canonicalId, fromPatchset, toPatchset)
+      );
+    }
+    if (changeset.stackId && typeof api.getStack === "function") {
+      void queryClient.prefetchQuery(stackQuery(api, changeset.stackId));
+    }
+  } catch {
+    // Best-effort client prefetch; ChangesetDetailPage handles errors/retries.
+  }
 }
 
 export async function loadChangesetDetail({
@@ -146,16 +214,31 @@ export async function loadChangesetDetail({
   location,
   params
 }: {
-  context: { queryClient: QueryClient };
+  context: {
+    getClientApi?: () => ApiClient | undefined;
+    queryClient: QueryClient;
+  };
   deps?: { from?: string; to?: string };
   location?: { search?: { from?: string; to?: string } };
   params: { id: string };
 }): Promise<{ social: ChangesetSocial | undefined }> {
   let social: ChangesetSocial | undefined;
+  const from = deps?.from ?? location?.search?.from;
+  const to = deps?.to ?? location?.search?.to;
   if (!import.meta.env.SSR) {
     const known = context.queryClient.getQueryData(changesetKey(params.id));
     if (known) {
       social = changesetSocial(known, params.id, window.location.origin);
+    }
+    const clientApi = context.getClientApi?.();
+    if (clientApi) {
+      void prefetchChangesetDetailClient({
+        queryClient: context.queryClient,
+        api: clientApi,
+        changesetId: params.id,
+        from,
+        to
+      });
     }
   }
   if (import.meta.env.SSR) {
@@ -166,8 +249,6 @@ export async function loadChangesetDetail({
         createServerApiClient(),
         isServerSignedIn()
       ]);
-      const from = deps?.from ?? location?.search?.from;
-      const to = deps?.to ?? location?.search?.to;
       social = await prefetchChangesetDetailSSR({
         queryClient: context.queryClient,
         api,

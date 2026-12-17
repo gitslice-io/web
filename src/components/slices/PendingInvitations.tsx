@@ -1,31 +1,16 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import { useApi } from "../../api/useApi";
-import { useAppAuth } from "../../auth/AppAuthProvider";
 import { AccountLink } from "../AccountAvatar";
 import { useSelection } from "../../state/selection";
 import { SliceLoadingBlock, SliceNotice, getErrorMessage } from "./SlicePageParts";
 import { accountInvitationsKey, accountMembersKey } from "../../queries/accounts";
 import { authStatusKey, myInvitationsKey } from "../../queries/auth";
 import { notificationsKeyPrefix } from "../../queries/notifications";
+import { useMyInvitations } from "../../queries/useMyInvitations";
 
-export { myInvitationsKey as MY_INVITATIONS_KEY };
-
-// useMyInvitations is the signed-in user's pending invitations to organizations
-// (including invitations addressed to agents they co-own). Failures count as
-// none, so it never blocks a page.
-export function useMyInvitations() {
-  const api = useApi();
-  const { isLoaded, isSignedIn } = useAppAuth();
-  return useQuery({
-    enabled: Boolean(isLoaded && isSignedIn),
-    queryKey: myInvitationsKey,
-    queryFn: async () => (await api.listMyInvitations({})).invitations ?? [],
-    retry: false,
-    staleTime: 60_000
-  });
-}
+export { myInvitationsKey as MY_INVITATIONS_KEY, useMyInvitations };
 
 // PendingInvitations lists invitations to organizations, to accept or decline.
 // Accepting your own invitation makes the organization one of your accounts and
