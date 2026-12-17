@@ -1,7 +1,8 @@
-import { ClerkProvider, useAuth } from "@clerk/tanstack-react-start";
+import { ClerkProvider, useAuth, useUser } from "@clerk/tanstack-react-start";
 import { useEffect, useRef, type ReactNode } from "react";
 
 import { aliasUser, identifyUser, resetUser } from "../analytics/posthog";
+import { clearClerkAvatarCookie, rememberClerkAvatarCookie } from "../lib/clerkAvatar";
 import { getPublicRuntimeConfig } from "../lib/runtimeConfig";
 
 const CLERK_APPEARANCE = {
@@ -66,6 +67,7 @@ export function ClerkAuthProvider({ children, ui = true }: ClerkAuthProviderProp
 
 function ClerkAnalyticsIdentity() {
   const { isLoaded, isSignedIn, userId } = useAuth();
+  const { isLoaded: userLoaded, user } = useUser();
   const identifiedUserId = useRef<string | undefined>();
 
   useEffect(() => {
@@ -89,6 +91,19 @@ function ClerkAnalyticsIdentity() {
       identifiedUserId.current = undefined;
     }
   }, [isLoaded, isSignedIn, userId]);
+
+  useEffect(() => {
+    if (!isLoaded) {
+      return;
+    }
+    if (!isSignedIn) {
+      clearClerkAvatarCookie();
+      return;
+    }
+    if (userLoaded && user?.id && user.imageUrl) {
+      rememberClerkAvatarCookie(user.id, user.imageUrl);
+    }
+  }, [isLoaded, isSignedIn, user?.id, user?.imageUrl, userLoaded]);
 
   return null;
 }

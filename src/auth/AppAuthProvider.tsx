@@ -12,6 +12,7 @@ import {
 } from "react";
 
 import { ACTIVE_ACCOUNT_KEY } from "../lib/accounts";
+import { clearClerkAvatarCookie } from "../lib/clerkAvatar";
 import {
   AGENT_AUTH_HEADER,
   isAgentSessionExpired,
@@ -34,6 +35,7 @@ export interface AppAuthState {
   agentKeyId: string | null;
   authKind: AuthKind;
   authProvider?: WebAuthProvider;
+  clerkAvatarUrl?: string | null;
   getToken: () => Promise<string | null>;
   initialSignedIn?: boolean;
   isLoaded: boolean;
@@ -50,6 +52,7 @@ export const AppAuthContext = createContext<AppAuthState | null>(null);
 interface AppAuthProviderProps {
   children: ReactNode;
   initialAgentSession?: AgentSessionPublic | null;
+  initialClerkAvatarUrl?: string | null;
   initialOidcSession?: OidcSessionPublic | null;
   initialSignedIn?: boolean;
 }
@@ -89,6 +92,7 @@ export function AppAuthProvider(props: AppAuthProviderProps) {
 function ClerkAppAuthProvider({
   children,
   initialAgentSession = null,
+  initialClerkAvatarUrl = null,
   initialSignedIn
 }: AppAuthProviderProps) {
   const clerk = useClerkAuth();
@@ -116,6 +120,7 @@ function ClerkAppAuthProvider({
     <UnifiedAuthProvider
       human={human}
       initialAgentSession={initialAgentSession}
+      initialClerkAvatarUrl={initialClerkAvatarUrl}
       initialSignedIn={initialSignedIn}
     >
       {children}
@@ -259,11 +264,13 @@ function UnifiedAuthProvider({
   children,
   human,
   initialAgentSession,
+  initialClerkAvatarUrl = null,
   initialSignedIn
 }: {
   children: ReactNode;
   human: HumanAdapter;
   initialAgentSession: AgentSessionPublic | null;
+  initialClerkAvatarUrl?: string | null;
   initialSignedIn?: boolean;
 }) {
   const queryClient = useQueryClient();
@@ -461,6 +468,7 @@ function UnifiedAuthProvider({
 
   const signOut = useCallback(async (): Promise<void> => {
     if (humanSignedIn) {
+      clearClerkAvatarCookie();
       await queryClient.cancelQueries();
       await human.signOut();
       queryClient.clear();
@@ -481,6 +489,7 @@ function UnifiedAuthProvider({
   const value = useMemo<AppAuthState>(() => {
     if (humanSignedIn) {
       return {
+        clerkAvatarUrl: human.authKind === "clerk" ? initialClerkAvatarUrl : null,
         initialSignedIn,
         isLoaded: true,
         isSignedIn: true,
@@ -499,6 +508,7 @@ function UnifiedAuthProvider({
     }
     if (agentActive && agentSession) {
       return {
+        clerkAvatarUrl: null,
         initialSignedIn,
         isLoaded: true,
         isSignedIn: true,
@@ -516,6 +526,7 @@ function UnifiedAuthProvider({
       };
     }
     return {
+      clerkAvatarUrl: human.isLoaded ? null : initialClerkAvatarUrl,
       initialSignedIn,
       isLoaded: human.isLoaded,
       isSignedIn: false,
@@ -531,7 +542,17 @@ function UnifiedAuthProvider({
       signInWithAgentKey,
       signOut
     };
-  }, [agentActive, agentSession, getToken, human, humanSignedIn, initialSignedIn, signInWithAgentKey, signOut]);
+  }, [
+    agentActive,
+    agentSession,
+    getToken,
+    human,
+    humanSignedIn,
+    initialClerkAvatarUrl,
+    initialSignedIn,
+    signInWithAgentKey,
+    signOut
+  ]);
 
   return <AppAuthContext.Provider value={value}>{children}</AppAuthContext.Provider>;
 }

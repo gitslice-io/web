@@ -135,10 +135,16 @@ export const rootRoute = createRootRouteWithContext<RouterContext>()({
     const runtimeConfig = getPublicRuntimeConfig();
     if (import.meta.env.SSR) {
       const { getRequestHeader } = await import("@tanstack/react-start/server");
-      const { getServerAgentSession, getServerOidcSession, isServerSignedIn } = await import("../api/serverApi");
+      const {
+        getServerAgentSession,
+        getServerClerkAvatarUrl,
+        getServerOidcSession,
+        isServerSignedIn
+      } = await import("../api/serverApi");
       const cookieHeader = getRequestHeader("cookie") ?? "";
-      const [serverSignedIn, oidcSession, agentSession] = await Promise.all([
+      const [serverSignedIn, initialClerkAvatarUrl, oidcSession, agentSession] = await Promise.all([
         isServerSignedIn(),
+        getServerClerkAvatarUrl(cookieHeader),
         getServerOidcSession(),
         getServerAgentSession()
       ]);
@@ -148,6 +154,7 @@ export const rootRoute = createRootRouteWithContext<RouterContext>()({
           runtimeConfig.authProvider === "clerk"
             ? clerkUiWanted(location.pathname, cookieHeader)
             : false,
+        initialClerkAvatarUrl,
         initialSignedIn: serverSignedIn || hasSessionCookie(cookieHeader),
         oidcSession,
         agentSession
@@ -156,6 +163,7 @@ export const rootRoute = createRootRouteWithContext<RouterContext>()({
     return {
       runtimeConfig,
       clerkUi: runtimeConfig.authProvider === "clerk" ? clerkUiInDocument() : false,
+      initialClerkAvatarUrl: undefined as string | null | undefined,
       initialSignedIn: signedInInDocument(),
       oidcSession: undefined as OidcSessionPublic | null | undefined,
       agentSession: undefined as AgentSessionPublic | null | undefined
@@ -286,6 +294,7 @@ function RootDocument({ children }: { children: ReactNode }) {
     | {
         runtimeConfig?: PublicRuntimeConfig;
         clerkUi?: boolean;
+        initialClerkAvatarUrl?: string | null;
         initialSignedIn?: boolean;
         oidcSession?: OidcSessionPublic | null;
         agentSession?: AgentSessionPublic | null;
@@ -321,6 +330,7 @@ function RootDocument({ children }: { children: ReactNode }) {
           <QueryClientProvider client={queryClient}>
             <AppAuthProvider
               initialAgentSession={rootData?.agentSession ?? null}
+              initialClerkAvatarUrl={rootData?.initialClerkAvatarUrl ?? null}
               initialOidcSession={rootData?.oidcSession}
               initialSignedIn={initialSignedIn}
             >

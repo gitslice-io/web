@@ -65,10 +65,60 @@ function NavIcon({ section }: { section: NavSection }) {
   );
 }
 
+function UserAvatarFallback({
+  account,
+  avatarUrl
+}: {
+  account: string;
+  avatarUrl?: string | null;
+}) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const src = avatarUrl && failedSrc !== avatarUrl ? avatarUrl : null;
+  if (src) {
+    return (
+      <img
+        alt=""
+        aria-hidden="true"
+        className="size-8 shrink-0 rounded-full bg-slate-100 object-cover dark:bg-zinc-800"
+        data-testid="user-avatar-fallback-img"
+        decoding="async"
+        draggable={false}
+        onError={() => setFailedSrc(src)}
+        src={src}
+      />
+    );
+  }
+  const initial = account.trim().slice(0, 1).toUpperCase();
+  return (
+    <span
+      aria-hidden="true"
+      className="grid size-8 shrink-0 place-items-center rounded-full bg-slate-200 text-xs font-semibold text-slate-600 dark:bg-zinc-800 dark:text-zinc-300"
+      data-testid="user-avatar-fallback"
+    >
+      {initial ? (
+        initial
+      ) : (
+        <svg
+          className="size-4 text-slate-400 dark:text-zinc-500"
+          fill="none"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={1.8}
+          viewBox="0 0 24 24"
+        >
+          <circle cx="12" cy="8" r="4" />
+          <path d="M5 20a7 7 0 0 1 14 0" />
+        </svg>
+      )}
+    </span>
+  );
+}
+
 export function TopBar() {
   const { account } = useSelection();
   const home = useHomeTarget();
-  const { authKind, authProvider, initialSignedIn, isLoaded, isSignedIn } = useAppAuth();
+  const { authKind, authProvider, clerkAvatarUrl, initialSignedIn, isLoaded, isSignedIn } = useAppAuth();
   const { selfHosted } = getPublicRuntimeConfig();
   // Use the server's session decision before client auth finishes loading so
   // visitor links, NotificationCenter, AccountSwitcher, and Sign in/up do not
@@ -102,6 +152,10 @@ export function TopBar() {
     (section === "slices" && isSlicesActive) ||
     (section === "doc" && isDocActive) ||
     (section === "blog" && isBlogActive);
+
+  const userAvatarFallback = (
+    <UserAvatarFallback account={account} avatarUrl={clerkAvatarUrl} />
+  );
 
   return (
     <header className="relative z-[35] border-b border-slate-200 bg-white/95 px-2 backdrop-blur transition-colors duration-200 dark:border-zinc-800 dark:bg-zinc-950/90 sm:px-4 lg:px-6">
@@ -201,30 +255,37 @@ export function TopBar() {
               </Link>
             </div>
           ) : !isLoaded || needsClerkUi ? (
-            <div
-              aria-hidden
-              className="size-8 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-zinc-700"
-            />
+            <div className="flex size-8 shrink-0 items-center justify-center">
+              {userAvatarFallback}
+            </div>
           ) : authKind === "agent" ? (
             <AgentAccountMenu />
           ) : authKind === "oidc" ? (
             <OidcAccountMenu />
           ) : (
-            // Pin the avatar to the same 2rem box as the loading placeholder so
-            // swapping from placeholder → UserButton (and Clerk's own internal
-            // mount) causes no layout shift. Clerk's default trigger size is
-            // larger than our placeholder, which is the residual jump.
-            <div className="flex size-8 shrink-0 items-center justify-center">
-              <UserButton
-                appearance={{
-                  elements: {
-                    rootBox: "size-8",
-                    userButtonBox: "size-8",
-                    userButtonTrigger: "size-8 rounded-full p-0",
-                    userButtonAvatarBox: "size-8"
-                  }
-                }}
-              />
+            // Pin the avatar to a 2rem box and keep the fallback underlay
+            // behind UserButton (plus UserButton's own fallback prop while
+            // Clerk mounts) so the profile picture slot is never blank white.
+            <div className="relative flex size-8 shrink-0 items-center justify-center">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 flex items-center justify-center"
+              >
+                {userAvatarFallback}
+              </div>
+              <div className="relative z-10 flex size-8 items-center justify-center">
+                <UserButton
+                  appearance={{
+                    elements: {
+                      rootBox: "size-8",
+                      userButtonBox: "size-8",
+                      userButtonTrigger: "size-8 rounded-full p-0",
+                      userButtonAvatarBox: "size-8 bg-slate-100 dark:bg-zinc-800"
+                    }
+                  }}
+                  fallback={userAvatarFallback}
+                />
+              </div>
             </div>
           )}
         </div>

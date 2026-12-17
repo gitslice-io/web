@@ -8,17 +8,25 @@ const auth = vi.hoisted(() => ({
   current: {
     authKind: null as "clerk" | "oidc" | "agent" | null,
     authProvider: "clerk" as const,
+    clerkAvatarUrl: null as string | null,
     initialSignedIn: undefined as boolean | undefined,
     isLoaded: true,
     isSignedIn: false
   }
 }));
+const selection = vi.hoisted(() => ({
+  current: { account: "" }
+}));
 const routerLocation = vi.hoisted(() => ({ pathname: "/", search: {} as Record<string, unknown> }));
 const navigateMock = vi.hoisted(() => vi.fn());
+const userButtonProps = vi.hoisted(() => ({ last: null as { fallback?: ReactNode } | null }));
 
 vi.mock("@clerk/tanstack-react-start", () => ({
   useAuth: () => auth.current,
-  UserButton: () => <span>user</span>
+  UserButton: (props: { fallback?: ReactNode }) => {
+    userButtonProps.last = props;
+    return <span>user</span>;
+  }
 }));
 
 vi.mock("../auth/AppAuthProvider", () => ({
@@ -44,9 +52,10 @@ vi.mock("@tanstack/react-router", () => ({
     select ? select({ location: routerLocation }) : routerLocation.pathname
 }));
 
-vi.mock("../state/selection", () => ({ useSelection: () => ({ account: "" }) }));
+vi.mock("../state/selection", () => ({ useSelection: () => selection.current }));
 
-// The theme toggle and notification center are not under test here.
+// The account switcher, theme toggle, and notification center are tested separately.
+vi.mock("./AccountSwitcher", () => ({ AccountSwitcher: () => null }));
 vi.mock("./ThemeToggle", () => ({ ThemeToggle: () => null }));
 vi.mock("./NotificationCenter", () => ({ NotificationCenter: () => null }));
 
@@ -57,10 +66,13 @@ afterEach(() => {
   auth.current = {
     authKind: null,
     authProvider: "clerk",
+    clerkAvatarUrl: null,
     initialSignedIn: undefined,
     isLoaded: true,
     isSignedIn: false
   };
+  selection.current = { account: "" };
+  userButtonProps.last = null;
   routerLocation.pathname = "/";
   routerLocation.search = {};
   navigateMock.mockReset();
@@ -122,6 +134,33 @@ describe("TopBar", () => {
     expect(screen.getByRole("link", { name: "Blog" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sign in" })).toBeInTheDocument();
     expect(screen.queryByTestId("account-switcher-placeholder")).not.toBeInTheDocument();
+  });
+
+  it("renders a cached profile photo or initial fallback before and during Clerk UserButton mount so the slot is never blank", () => {
+    const photo = "https://img.clerk.com/eyJ0eXBlIjoicHJveHkifQ?width=80&height=80&fit=crop&quality=80";
+    auth.current = {
+      ...auth.current,
+      clerkAvatarUrl: photo,
+      initialSignedIn: true,
+      isLoaded: false,
+      isSignedIn: false
+    };
+    render(<TopBar />);
+    expect(screen.getByTestId("user-avatar-fallback-img")).toHaveAttribute("src", photo);
+
+    cleanup();
+    selection.current = { account: "nic" };
+    auth.current = {
+      ...auth.current,
+      authKind: "clerk",
+      clerkAvatarUrl: null,
+      initialSignedIn: true,
+      isLoaded: true,
+      isSignedIn: true
+    };
+    render(<TopBar />);
+    expect(screen.getByTestId("user-avatar-fallback")).toHaveTextContent("N");
+    expect(userButtonProps.last?.fallback).toBeTruthy();
   });
 
   it("layers above sticky page headers (z-30) and below drawer backdrops (z-40)", () => {

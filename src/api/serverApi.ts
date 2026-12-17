@@ -10,6 +10,7 @@ import {
   type OidcSessionPublic,
   type OidcTokenResponseBody
 } from "../lib/oidcSession";
+import { readClerkAvatarCookie } from "../lib/clerkAvatar";
 import { getInternalApiBaseUrl, getPublicRuntimeConfig } from "../lib/runtimeConfig";
 import { hasOidcSessionCookie, hasSessionCookie } from "../lib/sessionCookie";
 import { createApiClient } from "./client";
@@ -81,9 +82,25 @@ async function readServerOidcSession(): Promise<OidcTokenResponseBody | null> {
 
 async function readServerClerkAuth() {
   if (getPublicRuntimeConfig().authProvider !== "clerk") {
-    return { isAuthenticated: false as const, getToken: async () => null as string | null };
+    return {
+      isAuthenticated: false as const,
+      userId: null as string | null,
+      getToken: async () => null as string | null
+    };
   }
   return auth();
+}
+
+// getServerClerkAvatarUrl reads the userId-scoped Clerk avatar cookie when the
+// request carries an authenticated Clerk session so TopBar paints the user's
+// real photo immediately on SSR without an extra Clerk API round trip.
+export async function getServerClerkAvatarUrl(cookieHeader?: string): Promise<string | null> {
+  const clerkAuth = await readServerClerkAuth();
+  if (!clerkAuth.isAuthenticated || !clerkAuth.userId) {
+    return null;
+  }
+  const cookies = cookieHeader ?? (await readServerCookieHeader());
+  return readClerkAvatarCookie(cookies, clerkAuth.userId);
 }
 
 // getServerOidcSession returns public metadata for an active OIDC web session
