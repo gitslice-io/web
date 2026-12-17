@@ -4,4 +4,6 @@ allowBuilds:
   esbuild: true
   sharp: true
   workerd: true
+overrides:
+  katex: '>=0.18.2'
 verifyDepsBeforeRun: false
