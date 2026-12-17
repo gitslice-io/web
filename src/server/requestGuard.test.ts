@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import {
   crawlerDeepBrowseResponse,
+  hasPathTraversalSegment,
   isBulkCrawlerUserAgent,
   isDeepBrowseUrl,
   malformedUriResponse
 } from "./requestGuard";
+import { gitProxyTarget } from "./gitProxy";
 
 describe("malformedUriResponse", () => {
   it("rejects bare and truncated percent-encoding with 400 noindex", async () => {
@@ -124,5 +126,52 @@ describe("crawlerDeepBrowseResponse", () => {
         new Request(deepUrl, { headers: { "user-agent": "python-requests/2.32.0", authorization: "Bearer tok" } })
       )
     ).toBeNull();
+  });
+});
+
+describe("hasPathTraversalSegment and gitProxyTarget", () => {
+  it("flags encoded dot segments, slashes, backslashes, and NUL bytes", () => {
+    for (const pathname of [
+      "/og/%2e%2e/metrics",
+      "/og/%2E/x",
+      "/git/%2e%2e/auth/oidc/session",
+      "/auth/oidc/login%2f..%2fmetrics",
+      "/og/foo%5cbar",
+      "/og/foo%00bar",
+      "/og/%ZZ"
+    ]) {
+      expect(hasPathTraversalSegment(pathname), pathname).toBe(true);
+    }
+    for (const pathname of [
+      "/og/slices/sunny/neo.png",
+      "/repo-images/gitslice/gitslice/sha256:abc/foo..bar.png",
+      "/git/gitslice/gitslice.git/info/refs",
+      "/auth/oidc/callback"
+    ]) {
+      expect(hasPathTraversalSegment(pathname), pathname).toBe(false);
+    }
+  });
+
+  it("refuses to proxy /git/* URLs with percent-encoded traversal segments", () => {
+    const proc = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
+    const prev = proc?.env?.INTERNAL_API_BASE_URL;
+    if (proc?.env) {
+      proc.env.INTERNAL_API_BASE_URL = "http://gitslice-server:8080";
+    }
+    try {
+      expect(
+        gitProxyTarget(new Request("https://gitslice.io/git/gitslice/gitslice.git/info/refs?service=git-upload-pack"))
+      ).toBe("http://gitslice-server:8080/git/gitslice/gitslice.git/info/refs?service=git-upload-pack");
+      expect(gitProxyTarget(new Request("https://gitslice.io/git/%2e%2e/metrics"))).toBeNull();
+      expect(gitProxyTarget(new Request("https://gitslice.io/git/a%2fb"))).toBeNull();
+    } finally {
+      if (proc?.env) {
+        if (prev === undefined) {
+          delete proc.env.INTERNAL_API_BASE_URL;
+        } else {
+          proc.env.INTERNAL_API_BASE_URL = prev;
+        }
+      }
+    }
   });
 });

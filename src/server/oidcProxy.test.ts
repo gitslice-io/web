@@ -66,4 +66,19 @@ describe("handleOidcProxyRequest", () => {
     expect(forwarded.get("x-forwarded-host")).toBe("gitslice.corp");
     expect(forwarded.get("x-forwarded-proto")).toBe("https");
   });
+
+  it("rejects percent-encoded path traversal segments without proxying upstream", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    for (const url of [
+      "https://gitslice.corp/auth/oidc/login%2f..%2f..%2f..%2fmetrics",
+      "https://gitslice.corp/auth/oidc/x%2F..%2F..%2F..%2Fgitslice.core.v1.AuthService%2FGetAuthStatus",
+      "https://gitslice.corp/auth/oidc/login%5c..%5cmetrics"
+    ]) {
+      const res = await handleOidcProxyRequest(new Request(url), "http://gitslice-server:8080");
+      expect(res?.status, url).toBe(400);
+      expect(res?.headers.get("cache-control")).toBe("no-store");
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
 });

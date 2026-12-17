@@ -4,6 +4,8 @@
 // lists, and README pages load images over the same connection without
 // waiting on client JS or hitting the API on repeat views.
 
+import { hasPathTraversalSegment } from "./requestGuard";
+
 const imagePrefixes = ["/og/", "/avatars/", "/repo-images/"];
 const repoImagePrefix = "/repo-images/";
 
@@ -23,6 +25,12 @@ export async function socialImageResponse(
   }
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response("method not allowed", { status: 405 });
+  }
+  if (hasPathTraversalSegment(url.pathname)) {
+    return new Response("bad request", {
+      status: 400,
+      headers: { "Cache-Control": "no-store" }
+    });
   }
   // /repo-images/ paths are already pinned to an immutable commit, so ignore
   // arbitrary query strings to avoid splitting the edge cache.

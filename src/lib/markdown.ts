@@ -39,7 +39,11 @@ export function renderMarkdownToHtml(source: string): string {
     return escapeHtml(source);
   }
   const parsed = marked(source, { async: false, gfm: true, breaks: true });
-  return getPurifier().sanitize(parsed, { USE_PROFILES: { html: true } });
+  return getPurifier().sanitize(parsed, {
+    ALLOW_DATA_ATTR: false,
+    FORBID_TAGS: ["form"],
+    USE_PROFILES: { html: true }
+  });
 }
 
 function escapeHtml(value: string): string {

@@ -99,4 +99,24 @@ describe("socialImageResponse", () => {
     );
     expect(post?.status).toBe(405);
   });
+
+  it("rejects percent-encoded path traversal segments before fetching upstream", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const cache = memoryCache();
+
+    for (const url of [
+      "https://gitslice.io/og/a%2f..%2f..%2fmetrics",
+      "https://gitslice.io/avatars/x%2F..%2F..%2Freadyz",
+      "https://gitslice.io/repo-images/gitslice/gitslice/a%2f..%2f..%2f..%2f..%2fhealthz",
+      "https://gitslice.io/og/a%2fb",
+      "https://gitslice.io/og/a%5cb"
+    ]) {
+      const res = await socialImageResponse(new Request(url), "https://api.gitslice.io", cache);
+      expect(res?.status, url).toBe(400);
+      expect(res?.headers.get("Cache-Control")).toBe("no-store");
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(cache.put).not.toHaveBeenCalled();
+  });
 });

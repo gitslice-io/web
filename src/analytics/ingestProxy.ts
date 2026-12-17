@@ -16,11 +16,58 @@
 
 const INGEST_PREFIX = "/ingest";
 
+// Allowlist of request headers safe to forward to third-party PostHog hosts.
+// Credentials (cookie, authorization, proxy-authorization, x-gitslice-*) are
+// never forwarded.
+const ALLOWED_REQUEST_HEADERS = [
+  "accept",
+  "accept-encoding",
+  "accept-language",
+  "content-encoding",
+  "content-type",
+  "if-modified-since",
+  "if-none-match",
+  "origin",
+  "referer",
+  "user-agent",
+] as const;
+
 const env = import.meta.env as Record<string, string | undefined>;
 
 const UPSTREAM_HOST = env.VITE_POSTHOG_UPSTREAM_HOST || "us.i.posthog.com";
 const UPSTREAM_ASSETS_HOST =
   env.VITE_POSTHOG_UPSTREAM_ASSETS_HOST || "us-assets.i.posthog.com";
+
+function hasUnsafeProxyPath(pathname: string): boolean {
+  if (/[\x00-\x1f\x7f\\]/.test(pathname)) {
+    return true;
+  }
+  for (const segment of pathname.split("/")) {
+    let current = segment;
+    for (let pass = 0; pass < 2; pass += 1) {
+      let decoded: string;
+      try {
+        decoded = decodeURIComponent(current);
+      } catch {
+        return true;
+      }
+      if (
+        decoded === "." ||
+        decoded === ".." ||
+        decoded.includes("/") ||
+        decoded.includes("\\") ||
+        /[\x00-\x1f\x7f]/.test(decoded)
+      ) {
+        return true;
+      }
+      if (decoded === current) {
+        break;
+      }
+      current = decoded;
+    }
+  }
+  return false;
+}
 
 /**
  * Handle a `/ingest/*` request by proxying it to PostHog. Returns a `Response`
@@ -41,17 +88,31 @@ export async function handleIngestProxy(
 
   // Strip the `/ingest` prefix; everything after it is the real PostHog path.
   const upstreamPath = url.pathname.slice(INGEST_PREFIX.length) || "/";
+  if (hasUnsafeProxyPath(upstreamPath)) {
+    return new Response("Bad Request\n", {
+      status: 400,
+      headers: {
+        "Cache-Control": "no-store",
+        "Content-Type": "text/plain; charset=utf-8",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
+
   const isStatic = upstreamPath.startsWith("/static/");
   const upstreamHost = isStatic ? UPSTREAM_ASSETS_HOST : UPSTREAM_HOST;
   const targetUrl = `https://${upstreamHost}${upstreamPath}${url.search}`;
 
-  // Rebuild the request against the target URL explicitly (rather than cloning
-  // via `new Request(url, request)`, whose init-from-Request semantics vary
-  // across runtimes). Don't leak first-party app cookies (Clerk session, etc.)
-  // to PostHog. The outbound Host header is derived from the target URL by the
-  // runtime (`Host` is a forbidden header that cannot be set manually).
-  const headers = new Headers(request.headers);
-  headers.delete("cookie");
+  // Rebuild the request against the target URL explicitly with an allowlist of
+  // safe headers so first-party credentials (cookies, Authorization, API keys)
+  // are never leaked to PostHog.
+  const headers = new Headers();
+  for (const name of ALLOWED_REQUEST_HEADERS) {
+    const value = request.headers.get(name);
+    if (value !== null) {
+      headers.set(name, value);
+    }
+  }
 
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
   const proxyRequest = new Request(targetUrl, {
@@ -65,13 +126,28 @@ export async function handleIngestProxy(
 
   const upstreamResponse = await fetch(proxyRequest);
 
-  if (!isStatic) {
-    return upstreamResponse;
+  // Never allow third-party responses to set cookies on the first-party origin,
+  // and always enforce nosniff / referrer-policy headers.
+  const responseHeaders = new Headers(upstreamResponse.headers);
+  responseHeaders.delete("set-cookie");
+  responseHeaders.set("X-Content-Type-Options", "nosniff");
+  if (!responseHeaders.has("Referrer-Policy")) {
+    responseHeaders.set("Referrer-Policy", "strict-origin-when-cross-origin");
   }
 
-  // Cache the static assets (the posthog-js bundle is content-hashed) so we
-  // aren't proxying the same bytes on every page load.
-  const response = new Response(upstreamResponse.body, upstreamResponse);
-  response.headers.set("Cache-Control", "public, max-age=86400");
-  return response;
+  // Cache successful static GET/HEAD assets (the posthog-js bundle is
+  // content-hashed) without caching upstream errors or non-static responses.
+  if (
+    isStatic &&
+    upstreamResponse.ok &&
+    (request.method === "GET" || request.method === "HEAD")
+  ) {
+    responseHeaders.set("Cache-Control", "public, max-age=86400");
+  }
+
+  return new Response(upstreamResponse.body, {
+    status: upstreamResponse.status,
+    statusText: upstreamResponse.statusText,
+    headers: responseHeaders,
+  });
 }

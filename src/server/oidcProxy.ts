@@ -1,3 +1,5 @@
+import { hasPathTraversalSegment } from "./requestGuard";
+
 // Proxies same-origin /auth/oidc/* requests to gitslice-server so OIDC state
 // and session cookies stay HttpOnly on the web origin while all OIDC client
 // secrets live strictly on gitslice-server.
@@ -8,6 +10,15 @@ export async function handleOidcProxyRequest(
   const url = new URL(request.url);
   if (url.pathname !== "/auth/oidc" && !url.pathname.startsWith("/auth/oidc/")) {
     return null;
+  }
+  if (hasPathTraversalSegment(url.pathname)) {
+    return new Response(JSON.stringify({ error: "Invalid OIDC path" }), {
+      status: 400,
+      headers: {
+        "Cache-Control": "no-store",
+        "Content-Type": "application/json"
+      }
+    });
   }
   const base = apiBaseUrl.replace(/\/+$/, "");
   if (!base) {

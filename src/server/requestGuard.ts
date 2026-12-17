@@ -21,6 +21,32 @@ export function malformedUriResponse(request: Request): Response | null {
   return null;
 }
 
+// hasPathTraversalSegment reports whether any slash-delimited pathname segment
+// decodes to a dot-segment (`.` / `..`) or contains a slash, backslash, or NUL
+// byte (e.g. `/%2e%2e/`, `/%2f`, `/%5c`). Reverse proxies that forward raw
+// `url.pathname` under a prefix must reject such paths so upstream servers or
+// normalizing proxies cannot resolve them outside the intended prefix.
+export function hasPathTraversalSegment(pathname: string): boolean {
+  for (const rawSegment of pathname.split("/")) {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(rawSegment);
+    } catch {
+      return true;
+    }
+    if (
+      decoded === "." ||
+      decoded === ".." ||
+      decoded.includes("/") ||
+      decoded.includes("\\") ||
+      decoded.includes("\0")
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 const SLICE_ROOT_RE = /^\/slices\/[^/]+\/[^/]+\/?$/;
 const SLICE_SUBPATH_RE = /^\/slices\/[^/]+\/[^/]+\/.+/;
 const SLICE_RELEASES_RE = /^\/slices\/[^/]+\/[^/]+\/releases(?:\/.*)?$/;
