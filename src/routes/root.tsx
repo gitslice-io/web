@@ -24,6 +24,7 @@ import { AppShell } from "../components/AppShell";
 import { VisitorBanner } from "../components/VisitorBanner";
 import type { AgentSessionPublic } from "../lib/agentSession";
 import { CLERK_UI_ATTRIBUTE, clerkUiInDocument, clerkUiWanted } from "../lib/clerkUi";
+import { hasSessionCookie } from "../lib/sessionCookie";
 import type { OidcSessionPublic } from "../lib/oidcSession";
 import {
   getPublicRuntimeConfig,
@@ -105,6 +106,22 @@ function apiOriginPreconnect(apiBaseUrl: string) {
   }
 }
 
+const SIGNED_IN_ATTRIBUTE = "data-signed-in";
+
+function signedInInDocument(): boolean | undefined {
+  if (typeof document === "undefined") {
+    return undefined;
+  }
+  const value = document.documentElement.getAttribute(SIGNED_IN_ATTRIBUTE);
+  if (value === "1") {
+    return true;
+  }
+  if (value === "0") {
+    return false;
+  }
+  return undefined;
+}
+
 export const rootRoute = createRootRouteWithContext<RouterContext>()({
   // Root document metadata (runtime config, clerkUi, SSR session snapshot) is
   // fixed for the lifetime of the loaded document; never re-run on client-side
@@ -118,21 +135,28 @@ export const rootRoute = createRootRouteWithContext<RouterContext>()({
     const runtimeConfig = getPublicRuntimeConfig();
     if (import.meta.env.SSR) {
       const { getRequestHeader } = await import("@tanstack/react-start/server");
-      const { getServerAgentSession, getServerOidcSession } = await import("../api/serverApi");
+      const { getServerAgentSession, getServerOidcSession, isServerSignedIn } = await import("../api/serverApi");
       const cookieHeader = getRequestHeader("cookie") ?? "";
+      const [serverSignedIn, oidcSession, agentSession] = await Promise.all([
+        isServerSignedIn(),
+        getServerOidcSession(),
+        getServerAgentSession()
+      ]);
       return {
         runtimeConfig,
         clerkUi:
           runtimeConfig.authProvider === "clerk"
             ? clerkUiWanted(location.pathname, cookieHeader)
             : false,
-        oidcSession: await getServerOidcSession(),
-        agentSession: await getServerAgentSession()
+        initialSignedIn: serverSignedIn || hasSessionCookie(cookieHeader),
+        oidcSession,
+        agentSession
       };
     }
     return {
       runtimeConfig,
       clerkUi: runtimeConfig.authProvider === "clerk" ? clerkUiInDocument() : false,
+      initialSignedIn: signedInInDocument(),
       oidcSession: undefined as OidcSessionPublic | null | undefined,
       agentSession: undefined as AgentSessionPublic | null | undefined
     };
@@ -262,6 +286,7 @@ function RootDocument({ children }: { children: ReactNode }) {
     | {
         runtimeConfig?: PublicRuntimeConfig;
         clerkUi?: boolean;
+        initialSignedIn?: boolean;
         oidcSession?: OidcSessionPublic | null;
         agentSession?: AgentSessionPublic | null;
       }
@@ -270,9 +295,19 @@ function RootDocument({ children }: { children: ReactNode }) {
   // Unknown (an error before the loader ran) means load it when Clerk is active.
   const clerkUi =
     runtimeConfig.authProvider === "clerk" ? (rootData?.clerkUi ?? clerkUiInDocument()) : false;
+  const initialSignedIn = rootData?.initialSignedIn ?? signedInInDocument();
 
   return (
-    <html lang="en" suppressHydrationWarning {...{ [CLERK_UI_ATTRIBUTE]: clerkUi ? "1" : "0" }}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      {...{
+        [CLERK_UI_ATTRIBUTE]: clerkUi ? "1" : "0",
+        ...(initialSignedIn !== undefined
+          ? { [SIGNED_IN_ATTRIBUTE]: initialSignedIn ? "1" : "0" }
+          : {})
+      }}
+    >
       <head>
         <HeadContent />
         <script
@@ -287,6 +322,7 @@ function RootDocument({ children }: { children: ReactNode }) {
             <AppAuthProvider
               initialAgentSession={rootData?.agentSession ?? null}
               initialOidcSession={rootData?.oidcSession}
+              initialSignedIn={initialSignedIn}
             >
               <HydrationBoundary state={getDehydratedQueryState()}>
                 {children}

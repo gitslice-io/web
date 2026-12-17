@@ -31,7 +31,7 @@ export { notificationKindMeta, notificationPanelPlace, type NotificationPanelPla
 export function NotificationCenter() {
   const api = useApi();
   const queryClient = useQueryClient();
-  const { isLoaded, isSignedIn } = useAppAuth();
+  const { initialSignedIn, isLoaded, isSignedIn } = useAppAuth();
   const { memberships, setActiveAccount } = useSelection();
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<NotificationPanelPlace | null>(null);
@@ -40,6 +40,7 @@ export function NotificationCenter() {
   const panelRef = useRef<HTMLDivElement>(null);
 
   const enabled = Boolean(isLoaded && isSignedIn);
+  const showTrigger = isLoaded ? Boolean(isSignedIn) : Boolean(initialSignedIn);
   const inboxQuery = useQuery({
     ...notificationsQuery(api, { includeActionItems: true, limit: 25 }),
     enabled
@@ -157,7 +158,7 @@ export function NotificationCenter() {
     }
   });
 
-  if (!enabled) {
+  if (!showTrigger) {
     return null;
   }
 
@@ -183,16 +184,18 @@ export function NotificationCenter() {
       : "Notifications";
 
   return (
-    <div className="relative" ref={containerRef}>
+    <div className="relative shrink-0" ref={containerRef}>
       <button
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={triggerLabel}
         className={cn(
-          "relative inline-flex min-h-8 min-w-8 items-center justify-center rounded-md px-1.5 py-1.5 text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 sm:min-h-9 sm:min-w-9 sm:px-2",
+          "relative inline-flex size-8 shrink-0 items-center justify-center rounded-md text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 disabled:pointer-events-none dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 sm:size-9",
           open && "bg-slate-100 text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50"
         )}
+        disabled={!enabled}
         onClick={() => {
+          if (!enabled) return;
           const next = !open;
           setOpen(next);
           if (next) {

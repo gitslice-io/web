@@ -60,10 +60,19 @@ export const publicAppRoute = createRoute({
   shouldReload: false,
   // Whether to offer a visitor with no session an introduction: from the
   // cookies, which the server render and the browser both see.
-  loader: async () => {
+  loader: async ({ context }) => {
     if (import.meta.env.SSR) {
       const { getRequestHeader } = await import("@tanstack/react-start/server");
-      return { visitorBanner: visitorBannerWanted(getRequestHeader("cookie") ?? "") };
+      const visitorBanner = visitorBannerWanted(getRequestHeader("cookie") ?? "");
+      try {
+        const { createServerApiClient, isServerSignedIn } = await import("../api/serverApi");
+        if (await isServerSignedIn()) {
+          await context.queryClient.ensureQueryData(authStatusQuery(await createServerApiClient()));
+        }
+      } catch {
+        // The component keeps the existing client-side load/error behavior.
+      }
+      return { visitorBanner };
     }
     return { visitorBanner: visitorBannerWanted(document.cookie) };
   },

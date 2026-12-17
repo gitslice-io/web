@@ -35,6 +35,7 @@ export interface AppAuthState {
   authKind: AuthKind;
   authProvider?: WebAuthProvider;
   getToken: () => Promise<string | null>;
+  initialSignedIn?: boolean;
   isLoaded: boolean;
   isSignedIn: boolean;
   oidcEmail?: string | null;
@@ -50,6 +51,7 @@ interface AppAuthProviderProps {
   children: ReactNode;
   initialAgentSession?: AgentSessionPublic | null;
   initialOidcSession?: OidcSessionPublic | null;
+  initialSignedIn?: boolean;
 }
 
 interface HumanAdapter {
@@ -84,7 +86,11 @@ export function AppAuthProvider(props: AppAuthProviderProps) {
   return <ClerkAppAuthProvider {...props} />;
 }
 
-function ClerkAppAuthProvider({ children, initialAgentSession = null }: AppAuthProviderProps) {
+function ClerkAppAuthProvider({
+  children,
+  initialAgentSession = null,
+  initialSignedIn
+}: AppAuthProviderProps) {
   const clerk = useClerkAuth();
   const signedIn = Boolean(clerk.isLoaded && clerk.isSignedIn);
   const human = useMemo<HumanAdapter>(
@@ -107,7 +113,11 @@ function ClerkAppAuthProvider({ children, initialAgentSession = null }: AppAuthP
   );
 
   return (
-    <UnifiedAuthProvider human={human} initialAgentSession={initialAgentSession}>
+    <UnifiedAuthProvider
+      human={human}
+      initialAgentSession={initialAgentSession}
+      initialSignedIn={initialSignedIn}
+    >
       {children}
     </UnifiedAuthProvider>
   );
@@ -116,7 +126,8 @@ function ClerkAppAuthProvider({ children, initialAgentSession = null }: AppAuthP
 function OidcAppAuthProvider({
   children,
   initialAgentSession = null,
-  initialOidcSession
+  initialOidcSession,
+  initialSignedIn
 }: AppAuthProviderProps) {
   const [oidcSession, setOidcSession] = useState<OidcSessionPublic | null>(() =>
     initialOidcSession && !isOidcSessionExpired(initialOidcSession.expiresAt)
@@ -234,7 +245,11 @@ function OidcAppAuthProvider({
   );
 
   return (
-    <UnifiedAuthProvider human={human} initialAgentSession={initialAgentSession}>
+    <UnifiedAuthProvider
+      human={human}
+      initialAgentSession={initialAgentSession}
+      initialSignedIn={initialSignedIn}
+    >
       {children}
     </UnifiedAuthProvider>
   );
@@ -243,11 +258,13 @@ function OidcAppAuthProvider({
 function UnifiedAuthProvider({
   children,
   human,
-  initialAgentSession
+  initialAgentSession,
+  initialSignedIn
 }: {
   children: ReactNode;
   human: HumanAdapter;
   initialAgentSession: AgentSessionPublic | null;
+  initialSignedIn?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [agentSession, setAgentSession] = useState<AgentSessionPublic | null>(() =>
@@ -464,6 +481,7 @@ function UnifiedAuthProvider({
   const value = useMemo<AppAuthState>(() => {
     if (humanSignedIn) {
       return {
+        initialSignedIn,
         isLoaded: true,
         isSignedIn: true,
         authKind: human.authKind,
@@ -481,6 +499,7 @@ function UnifiedAuthProvider({
     }
     if (agentActive && agentSession) {
       return {
+        initialSignedIn,
         isLoaded: true,
         isSignedIn: true,
         authKind: "agent",
@@ -497,6 +516,7 @@ function UnifiedAuthProvider({
       };
     }
     return {
+      initialSignedIn,
       isLoaded: human.isLoaded,
       isSignedIn: false,
       authKind: null,
@@ -511,7 +531,7 @@ function UnifiedAuthProvider({
       signInWithAgentKey,
       signOut
     };
-  }, [agentActive, agentSession, getToken, human, humanSignedIn, signInWithAgentKey, signOut]);
+  }, [agentActive, agentSession, getToken, human, humanSignedIn, initialSignedIn, signInWithAgentKey, signOut]);
 
   return <AppAuthContext.Provider value={value}>{children}</AppAuthContext.Provider>;
 }

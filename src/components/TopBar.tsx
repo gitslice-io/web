@@ -68,8 +68,13 @@ function NavIcon({ section }: { section: NavSection }) {
 export function TopBar() {
   const { account } = useSelection();
   const home = useHomeTarget();
-  const { authKind, authProvider, isLoaded, isSignedIn } = useAppAuth();
+  const { authKind, authProvider, initialSignedIn, isLoaded, isSignedIn } = useAppAuth();
   const { selfHosted } = getPublicRuntimeConfig();
+  // Use the server's session decision before client auth finishes loading so
+  // visitor links, NotificationCenter, AccountSwitcher, and Sign in/up do not
+  // pop in or vanish on hydration.
+  const showSignedInChrome = isLoaded ? isSignedIn : Boolean(initialSignedIn);
+  const showSignedOutChrome = isLoaded ? !isSignedIn : initialSignedIn === false;
   // A document served to a visitor with no Clerk session has no Clerk UI
   // (lib/clerkUi). If a Clerk session then appears in it (signed in from
   // another tab), the account button cannot draw: load the page again, signed
@@ -99,9 +104,12 @@ export function TopBar() {
     (section === "blog" && isBlogActive);
 
   return (
-    <header className="relative z-[35] border-b border-slate-200 bg-white/95 px-2 backdrop-blur transition-colors duration-200 dark:border-zinc-800 dark:bg-zinc-950/90 sm:px-4 md:px-6">
+    <header className="relative z-[35] border-b border-slate-200 bg-white/95 px-2 backdrop-blur transition-colors duration-200 dark:border-zinc-800 dark:bg-zinc-950/90 sm:px-4 lg:px-6">
       <div className="mx-auto flex min-h-14 w-full max-w-[100rem] flex-nowrap items-center justify-between gap-1.5 py-1.5 sm:min-h-16 sm:gap-3 sm:py-0">
-        <div className="flex min-w-0 shrink-0 items-center gap-3 sm:gap-5">
+        {/* Left-anchor brand + primary navigation so right-side controls
+            (search, bell, account switcher, user button) can never shift
+            navigation links horizontally during load or account switches. */}
+        <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-4">
           <Link
             className="-my-2 flex shrink-0 items-center gap-1.5 rounded-md py-2 text-sm font-semibold tracking-normal text-zinc-950 outline-none transition hover:text-zinc-700 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-50 dark:hover:text-zinc-200 sm:gap-2"
             params={home.params as never}
@@ -110,40 +118,36 @@ export function TopBar() {
             <BrandMark className="size-6 shrink-0" />
             <span className="sr-only min-[460px]:not-sr-only">Gitslice</span>
           </Link>
-        </div>
-        <div className="flex min-w-0 items-center gap-1 sm:gap-2.5">
-          <TopBarSearch pathname={pathname} />
-          <nav aria-label="Primary" className="flex items-center gap-0.5 sm:gap-1">
+          <nav aria-label="Primary" className="flex shrink-0 items-center gap-0.5 sm:gap-1">
             {navItems
               // The blog is for visitors on gitslice.io; signed-in people and
               // private self-hosted deployments work in the app.
-              .filter((item) => !((isSignedIn || selfHosted) && item.section === "blog"))
+              .filter((item) => !((showSignedInChrome || selfHosted) && item.section === "blog"))
               .map((item) => (
-              <Link
-                aria-current={isActive(item.section) ? "page" : undefined}
-                className={cn(
-                  "inline-flex min-h-8 min-w-8 items-center justify-center gap-1 rounded-md px-1.5 py-1.5 text-sm font-medium text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 sm:min-h-9 sm:min-w-9 sm:gap-2 sm:px-3 sm:py-2",
-                  isActive(item.section) &&
-                    "bg-zinc-950 text-white hover:bg-zinc-950 hover:text-white dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:hover:text-zinc-950"
-                )}
-                key={item.label}
-                params={(item.to === "/" ? home.params : undefined) as never}
-                to={(item.to === "/" ? home.to : item.to) as never}
-              >
-                <NavIcon section={item.section} />
-                {/* Icons alone on a phone, but the page you are on says its
-                    name: the others are labeled for screen readers. */}
-                <span className={isActive(item.section) ? undefined : "sr-only sm:not-sr-only"}>
-                  {item.label}
-                </span>
-              </Link>
-            ))}
-            {!isSignedIn && !selfHosted ? (
+                <Link
+                  aria-current={isActive(item.section) ? "page" : undefined}
+                  className={cn(
+                    "inline-flex size-8 shrink-0 items-center justify-center gap-1 rounded-md text-sm font-medium text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 sm:h-9 sm:w-auto sm:gap-2 sm:px-3",
+                    isActive(item.section) &&
+                      "bg-zinc-950 text-white hover:bg-zinc-950 hover:text-white dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:hover:text-zinc-950"
+                  )}
+                  key={item.label}
+                  params={(item.to === "/" ? home.params : undefined) as never}
+                  title={item.label}
+                  to={(item.to === "/" ? home.to : item.to) as never}
+                >
+                  <NavIcon section={item.section} />
+                  {/* Fixed icon-only width on phones so switching active pages
+                      or resolving active org Home never shifts sibling nav items. */}
+                  <span className="sr-only sm:not-sr-only">{item.label}</span>
+                </Link>
+              ))}
+            {!showSignedInChrome && !selfHosted ? (
               <>
                 <Link
                   aria-current={isPricingActive ? "page" : undefined}
                   className={cn(
-                    "hidden min-h-9 items-center justify-center rounded-md px-3 py-2 text-sm font-medium text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 lg:inline-flex",
+                    "hidden h-9 shrink-0 items-center justify-center rounded-md px-2.5 text-sm font-medium text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 lg:inline-flex xl:px-3",
                     isPricingActive &&
                       "bg-zinc-950 text-white hover:bg-zinc-950 hover:text-white dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:hover:text-zinc-950"
                   )}
@@ -154,7 +158,7 @@ export function TopBar() {
                 <Link
                   aria-current={isSecurityActive ? "page" : undefined}
                   className={cn(
-                    "hidden min-h-9 items-center justify-center rounded-md px-3 py-2 text-sm font-medium text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 lg:inline-flex",
+                    "hidden h-9 shrink-0 items-center justify-center rounded-md px-2.5 text-sm font-medium text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 lg:inline-flex xl:px-3",
                     isSecurityActive &&
                       "bg-zinc-950 text-white hover:bg-zinc-950 hover:text-white dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:hover:text-zinc-950"
                   )}
@@ -165,36 +169,21 @@ export function TopBar() {
               </>
             ) : null}
           </nav>
+        </div>
+        <div className="flex min-w-0 shrink-0 items-center gap-1 sm:gap-2">
+          <TopBarSearch pathname={pathname} />
           <NotificationCenter />
           <ThemeToggle className="size-8 sm:size-9" />
-          {account ? <AccountSwitcher /> : null}
-          {!isLoaded || needsClerkUi ? (
+          {account ? (
+            <AccountSwitcher />
+          ) : showSignedInChrome ? (
             <div
               aria-hidden
-              className="size-8 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-zinc-700"
+              className="h-[34px] w-[50px] shrink-0 animate-pulse rounded-md border border-slate-200/80 bg-slate-100/80 dark:border-zinc-800 dark:bg-zinc-900 sm:h-[42px] sm:w-36 md:w-40"
+              data-testid="account-switcher-placeholder"
             />
-          ) : authKind === "agent" ? (
-            <AgentAccountMenu />
-          ) : authKind === "oidc" ? (
-            <OidcAccountMenu />
-          ) : isSignedIn ? (
-            // Pin the avatar to the same 2rem box as the loading placeholder so
-            // swapping from placeholder → UserButton (and Clerk's own internal
-            // mount) causes no layout shift. Clerk's default trigger size is
-            // larger than our placeholder, which is the residual jump.
-            <div className="flex size-8 shrink-0 items-center justify-center">
-              <UserButton
-                appearance={{
-                  elements: {
-                    rootBox: "size-8",
-                    userButtonBox: "size-8",
-                    userButtonTrigger: "size-8 rounded-full p-0",
-                    userButtonAvatarBox: "size-8"
-                  }
-                }}
-              />
-            </div>
-          ) : (
+          ) : null}
+          {showSignedOutChrome ? (
             <div className="flex shrink-0 items-center gap-1.5">
               <Link
                 className="shrink-0 whitespace-nowrap rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 outline-none transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-500 active:scale-[0.98] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 sm:px-3 sm:py-2 sm:text-sm"
@@ -210,6 +199,32 @@ export function TopBar() {
               >
                 Sign up
               </Link>
+            </div>
+          ) : !isLoaded || needsClerkUi ? (
+            <div
+              aria-hidden
+              className="size-8 shrink-0 animate-pulse rounded-full bg-slate-200 dark:bg-zinc-700"
+            />
+          ) : authKind === "agent" ? (
+            <AgentAccountMenu />
+          ) : authKind === "oidc" ? (
+            <OidcAccountMenu />
+          ) : (
+            // Pin the avatar to the same 2rem box as the loading placeholder so
+            // swapping from placeholder → UserButton (and Clerk's own internal
+            // mount) causes no layout shift. Clerk's default trigger size is
+            // larger than our placeholder, which is the residual jump.
+            <div className="flex size-8 shrink-0 items-center justify-center">
+              <UserButton
+                appearance={{
+                  elements: {
+                    rootBox: "size-8",
+                    userButtonBox: "size-8",
+                    userButtonTrigger: "size-8 rounded-full p-0",
+                    userButtonAvatarBox: "size-8"
+                  }
+                }}
+              />
             </div>
           )}
         </div>

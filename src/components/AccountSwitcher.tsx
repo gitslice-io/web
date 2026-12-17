@@ -125,13 +125,13 @@ export function AccountSwitcher() {
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={`Switch account (current: ${activeAccount})`}
-        className="flex max-w-48 items-center gap-1 rounded-md border border-slate-200 px-1.5 py-1 text-left outline-none transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-zinc-800 dark:hover:bg-zinc-900 sm:gap-2 sm:px-2 sm:py-1.5"
+        className="relative flex h-[34px] w-[50px] shrink-0 items-center justify-between gap-1 rounded-md border border-slate-200 px-1.5 py-1 text-left outline-none transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-zinc-800 dark:hover:bg-zinc-900 sm:h-[42px] sm:w-36 sm:gap-2 sm:px-2 sm:py-1.5 md:w-40"
         onClick={() => setOpen((current) => !current)}
         ref={trigger}
         type="button"
       >
         <AccountAvatar account={activeAccount} kind={activeMembership?.kind ?? ""} />
-        <span className="hidden min-w-0 sm:block">
+        <span className="hidden min-w-0 flex-1 sm:block">
           <span className="block truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">{activeAccount}</span>
           <span className="block text-[11px] leading-3 text-slate-500 dark:text-zinc-500">
             {activeKindLabel}
@@ -140,12 +140,12 @@ export function AccountSwitcher() {
         {invitations.length > 0 ? (
           <span
             aria-label={`${invitations.length} pending invitation${invitations.length === 1 ? "" : "s"}`}
-            className="rounded-full bg-sky-600 px-1.5 text-[10px] font-semibold leading-4 text-white"
+            className="absolute -right-1.5 -top-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-sky-600 px-1 text-[10px] font-semibold leading-4 text-white shadow-xs dark:bg-sky-500"
           >
             {invitations.length}
           </span>
         ) : null}
-        <span aria-hidden className="text-xs text-slate-400">
+        <span aria-hidden className="shrink-0 text-xs text-slate-400">
           ▾
         </span>
       </button>

@@ -30,8 +30,9 @@ export const SelectionContext = createContext<SelectionState | null>(null);
 
 export function SelectionProvider({ children }: { children: ReactNode }) {
   const api = useApi();
-  const { isLoaded, isSignedIn, userId } = useAppAuth();
+  const { initialSignedIn, isLoaded, isSignedIn, userId } = useAppAuth();
   const isAuthReady = isLoaded && Boolean(isSignedIn);
+  const canUseAuthData = isAuthReady || (!isLoaded && Boolean(initialSignedIn));
   const shouldLoadAuthStatus = isAuthReady;
   const { data, error, isError, isLoading } = useQuery({
     ...authStatusQuery(api),
@@ -39,13 +40,13 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
   });
 
   const accounts = useMemo(
-    () => (isAuthReady ? (data?.accounts ?? []) : []),
-    [data?.accounts, isAuthReady]
+    () => (canUseAuthData ? (data?.accounts ?? []) : []),
+    [data?.accounts, canUseAuthData]
   );
-  const account = isAuthReady ? (accounts[0] ?? "") : "";
+  const account = canUseAuthData ? (accounts[0] ?? "") : "";
   const memberships = useMemo(
-    () => (isAuthReady ? normalizeMemberships(data?.accounts ?? [], data?.memberships) : []),
-    [data, isAuthReady]
+    () => (canUseAuthData ? normalizeMemberships(data?.accounts ?? [], data?.memberships) : []),
+    [data, canUseAuthData]
   );
   const [chosen, setChosen] = useState("");
 
@@ -72,12 +73,12 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // A remembered account the viewer has since left falls back to their own.
-  const activeMembership = isAuthReady
+  const activeMembership = canUseAuthData
     ? (membershipFor(memberships, chosen) ?? memberships[0])
     : undefined;
-  const activeAccount = isAuthReady ? (activeMembership?.account ?? account) : "";
+  const activeAccount = canUseAuthData ? (activeMembership?.account ?? account) : "";
   const needsUsername = isAuthReady && Boolean(data?.needsUsername);
-  const subjectId = isAuthReady ? (data?.subjectId ?? "") : "";
+  const subjectId = canUseAuthData ? (data?.subjectId ?? "") : "";
 
   const value = useMemo<SelectionState>(
     () => ({

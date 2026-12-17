@@ -6,7 +6,16 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const auth = vi.hoisted(() => ({
-  current: { authKind: "clerk", isLoaded: true, isSignedIn: true }
+  current: {
+    authKind: "clerk",
+    isLoaded: true,
+    isSignedIn: true
+  } as {
+    authKind: "clerk" | null;
+    initialSignedIn?: boolean;
+    isLoaded: boolean;
+    isSignedIn: boolean;
+  }
 }));
 const selection = vi.hoisted(() => ({
   current: {
@@ -72,14 +81,22 @@ afterEach(() => {
 
 describe("NotificationCenter", () => {
   it("renders nothing when signed out", () => {
-    auth.current = { authKind: "clerk", isLoaded: true, isSignedIn: false };
+    auth.current = { authKind: "clerk", initialSignedIn: false, isLoaded: true, isSignedIn: false };
     renderCenter();
     expect(screen.queryByRole("button", { name: /Notifications/i })).not.toBeInTheDocument();
     expect(api.listNotifications).not.toHaveBeenCalled();
   });
 
+  it("reserves the bell button slot during SSR/hydration for signed-in sessions without fetching early", () => {
+    auth.current = { authKind: null, initialSignedIn: true, isLoaded: false, isSignedIn: false };
+    renderCenter();
+    const button = screen.getByRole("button", { name: "Notifications" });
+    expect(button).toBeDisabled();
+    expect(api.listNotifications).not.toHaveBeenCalled();
+  });
+
   it("unifies unread notifications, pending agent claims, and pending invitations in one popover", async () => {
-    auth.current = { authKind: "clerk", isLoaded: true, isSignedIn: true };
+    auth.current = { authKind: "clerk", initialSignedIn: true, isLoaded: true, isSignedIn: true };
     api.listNotifications.mockResolvedValue({
       actionableCount: 3,
       unreadCount: 1,

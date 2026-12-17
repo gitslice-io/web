@@ -163,7 +163,7 @@ export function TopBarSearch({ pathname }: { pathname: string }) {
         aria-current={isSearchActive ? "page" : undefined}
         aria-label="Search code"
         className={cn(
-          "inline-flex min-h-8 min-w-8 items-center justify-center rounded-md px-1.5 py-1.5 text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 sm:min-h-9 sm:min-w-9 md:hidden",
+          "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 sm:size-9 md:hidden",
           isSearchActive &&
             "bg-zinc-950 text-white hover:bg-zinc-950 hover:text-white dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:hover:text-zinc-950"
         )}
@@ -172,7 +172,7 @@ export function TopBarSearch({ pathname }: { pathname: string }) {
       >
         <SearchIcon />
       </Link>
-      <div className="hidden min-w-0 md:block md:w-56 lg:w-72 xl:w-80" role="search">
+      <div className="hidden min-w-0 md:block md:w-44 lg:w-56 xl:w-72" role="search">
         <form
           action="/search"
           className="group relative flex items-center"
