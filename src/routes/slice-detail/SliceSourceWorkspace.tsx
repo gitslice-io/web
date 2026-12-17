@@ -1,3 +1,5 @@
+import { lazy, Suspense, useEffect } from "react";
+
 import { cn } from "../../lib/cn";
 import { SlicePanel } from "../../components/slices/SlicePageParts";
 import { SliceNotice } from "../../components/slices/SlicePageParts";
@@ -6,12 +8,16 @@ import type { PendingEdit } from "../../components/source/SliceEditing";
 import { DirectoryHeader } from "./DirectoryHeader";
 import { FolderWithReadme } from "./FolderWithReadme";
 import { SliceDirectoryTable } from "./SliceDirectoryTable";
-import { EditableFileView } from "./EditableFileView";
 import { SourceSkeleton } from "./skeletons";
 import type { BlameControl } from "../../components/source/SourceCodeViewer";
 import type { SliceRef, TreeEntry } from "../../api/types";
 import { readerHref } from "../../lib/readerRoutes";
 import { toSliceRouteParams } from "../../lib/sliceRoutes";
+
+const loadEditableFileView = () =>
+  import("./EditableFileView").then((module) => ({ default: module.EditableFileView }));
+
+const LazyEditableFileView = lazy(loadEditableFileView);
 
 interface SliceSourceWorkspaceProps {
   at?: string;
@@ -24,6 +30,7 @@ interface SliceSourceWorkspaceProps {
   fileContent: string;
   fileData: string;
   fileError: Error | null;
+  hideSkeletonOnPhone?: boolean;
   includedPaths: string[];
   isDirectoryLoading: boolean;
   isFileLoading: boolean;
@@ -42,7 +49,7 @@ interface SliceSourceWorkspaceProps {
   readme?: TreeEntry;
   readmeLoading?: boolean;
   // The slice's root, which a phone shows as the README above the tree and
-  // not as a folder listing or a skeleton of one.
+  // not as a duplicate folder listing beside an already-open tree.
   rootOnPhone?: boolean;
   selectedPath: string;
   createDirectory: string;
@@ -61,6 +68,7 @@ export function SliceSourceWorkspace({
   fileContent,
   fileData,
   fileError,
+  hideSkeletonOnPhone = false,
   includedPaths,
   isDirectoryLoading,
   isFileLoading,
@@ -80,11 +88,20 @@ export function SliceSourceWorkspace({
   selectedPath,
   sliceRef
 }: SliceSourceWorkspaceProps) {
+  // Overlap downloading EditableFileView + SourceCodeViewer with ResolvePath
+  // and ReadFile when a file path is opened, while keeping slice root / folder
+  // views free of the file viewer bundle.
+  useEffect(() => {
+    if (selectedPath && entry?.kind !== "ENTRY_KIND_DIRECTORY") {
+      void loadEditableFileView();
+    }
+  }, [entry?.kind, selectedPath]);
+
   const sliceParams = toSliceRouteParams(sliceRef);
   const directoryReaderUrl = sliceParams
     ? readerHref(sliceParams, selectedPath, at)
     : undefined;
-  const skeleton = rootOnPhone ? (
+  const skeleton = hideSkeletonOnPhone ? (
     <div className="max-lg:hidden">
       <SourceSkeleton />
     </div>
@@ -202,23 +219,25 @@ export function SliceSourceWorkspace({
 
     const filePath = entry.path ?? selectedPath;
     return (
-      <EditableFileView
-        at={at}
-        blame={blame}
-        commitId={commitId}
-        fileContent={fileContent}
-        fileData={fileData}
-        includedPaths={includedPaths}
-        onOpenHistory={onOpenHistory}
-        onOpenPolicy={onOpenPolicy}
-        onOpenReader={onOpenReader ? () => onOpenReader(filePath) : undefined}
-        onSelectLocation={onSelectLocation}
-        onSelectPath={onSelectPath}
-        onStageEdit={onStageEdit}
-        pendingEdits={pendingEdits}
-        selectedPath={filePath}
-        sliceRef={sliceRef}
-      />
+      <Suspense fallback={<SourceSkeleton />}>
+        <LazyEditableFileView
+          at={at}
+          blame={blame}
+          commitId={commitId}
+          fileContent={fileContent}
+          fileData={fileData}
+          includedPaths={includedPaths}
+          onOpenHistory={onOpenHistory}
+          onOpenPolicy={onOpenPolicy}
+          onOpenReader={onOpenReader ? () => onOpenReader(filePath) : undefined}
+          onSelectLocation={onSelectLocation}
+          onSelectPath={onSelectPath}
+          onStageEdit={onStageEdit}
+          pendingEdits={pendingEdits}
+          selectedPath={filePath}
+          sliceRef={sliceRef}
+        />
+      </Suspense>
     );
   }
 

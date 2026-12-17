@@ -1,7 +1,10 @@
+import { useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import { useSharedSlices } from "../../lib/permissions";
 import { toSliceRouteParams } from "../../lib/sliceRoutes";
+import { seedSliceCache } from "../../queries/slices";
 import { VisibilityBadge, formatPathPreview } from "./SlicePageParts";
 
 /**
@@ -10,8 +13,18 @@ import { VisibilityBadge, formatPathPreview } from "./SlicePageParts";
  * none are shared or the server does not support it.
  */
 export function SharedSlices() {
+  const queryClient = useQueryClient();
   const sharedQuery = useSharedSlices();
   const shared = (sharedQuery.data ?? []).filter((item) => item.slice?.ref);
+  useEffect(() => {
+    if (sharedQuery.data?.length) {
+      seedSliceCache(
+        queryClient,
+        sharedQuery.data.map((item) => item.slice),
+        sharedQuery.dataUpdatedAt
+      );
+    }
+  }, [queryClient, sharedQuery.data, sharedQuery.dataUpdatedAt]);
   if (shared.length === 0) {
     return null;
   }

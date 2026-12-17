@@ -238,6 +238,17 @@ describe("slice detail route page", () => {
       // The folder listing is for wider screens only.
       expect(table.closest(".max-lg\\:hidden")).not.toBeNull();
     });
+
+    it("shows a visible loading skeleton on a phone while the root listing is pending instead of a blank page", async () => {
+      const api = makeSlicePagesApi();
+      routerMock.search = {};
+      api.listDirectory = vi.fn(() => new Promise(() => {})) as typeof api.listDirectory;
+      apiMock.current = api;
+      renderSliceRoute(<SliceDetailPage />);
+      const skeleton = await screen.findByRole("status", { name: "Loading source" });
+      expect(document.getElementById("slice-file-tree-panel")?.className).toMatch(/(^|\s)hidden(\s|$)/);
+      expect(skeleton.closest(".max-lg\\:hidden")).toBeNull();
+    });
   });
 
   describe("blame on a file page", () => {
@@ -267,7 +278,8 @@ describe("slice detail route page", () => {
     it("is turned on from the file's menu, and written to the address without a new history entry", async () => {
       fileApi();
       renderSliceRoute(<SliceDetailPage />);
-      fireEvent.click(await screen.findByRole("button", { name: "File actions" }));
+      // First file view dynamically imports EditableFileView + SourceCodeViewer.
+      fireEvent.click(await screen.findByRole("button", { name: "File actions" }, { timeout: 5000 }));
       fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "Blame" }));
       expect(routerMock.navigate).toHaveBeenCalledWith(
         expect.objectContaining({ replace: true, resetScroll: false, search: { blame: true, path: filePath } })

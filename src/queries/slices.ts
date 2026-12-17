@@ -1,7 +1,7 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, type QueryClient } from "@tanstack/react-query";
 
 import { isNotFoundError, isPathNotFoundError } from "../api/rpcError";
-import type { ListDirectoryResponse, SliceGitMirror, SliceRef, TreeEntry } from "../api/types";
+import type { ListDirectoryResponse, Slice, SliceGitMirror, SliceRef, TreeEntry } from "../api/types";
 import type { ApiClient } from "../api/useApi";
 import { GLOBAL_REF_NAME } from "../lib/globalRef";
 
@@ -19,6 +19,30 @@ export const sliceRefKeyPrefix = ["sliceRef"] as const;
 export const sliceRefKey = (account: string, slice: string) => [...sliceRefKeyPrefix, account, slice] as const;
 export const globalRefKey = ["globalRef", GLOBAL_REF_NAME] as const;
 export const sliceGitMirrorKey = (ref: SliceRef) => ["sliceGitMirror", ...refParts(ref)] as const;
+
+// Warm individual sliceRef cache entries from a list response (AccountPage,
+// SlicesList, SharedSlices) so opening a slice skips the blocking ResolveSlice
+// loading state while still revalidating in the background after staleTime.
+export function seedSliceCache(
+  queryClient: QueryClient,
+  slices: readonly (Slice | undefined)[],
+  updatedAt?: number
+): void {
+  const stamp = updatedAt && updatedAt > 0 ? updatedAt : Date.now();
+  for (const slice of slices) {
+    const account = slice?.ref?.account?.trim();
+    const name = slice?.ref?.slice?.trim();
+    if (!slice || !account || !name) {
+      continue;
+    }
+    const key = sliceRefKey(account, name);
+    const existing = queryClient.getQueryState(key);
+    if (existing && existing.dataUpdatedAt >= stamp && !existing.isInvalidated) {
+      continue;
+    }
+    queryClient.setQueryData(key, slice, { updatedAt: stamp });
+  }
+}
 
 export function slicePathQueryKey(ref: SliceRef | undefined, commitId: string, path: string) {
   return ["slicePath", ...refParts(ref), commitId, path] as const;

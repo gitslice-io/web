@@ -9,6 +9,7 @@ import { sliceDisplayName } from "../../components/slices/SlicePageParts";
 import {
   decodeBase64File,
   isSliceProjectionDirectoryPath,
+  normalizeRepositoryPath,
   syntheticDirectoryEntry
 } from "../../components/source/sourceUtils";
 import { toSliceRouteParams } from "../../lib/sliceRoutes";
@@ -18,7 +19,8 @@ import {
   sliceDirectoryQuery,
   sliceFileQuery,
   slicePathQuery,
-  sliceRefQuery
+  sliceRefQuery,
+  sliceRenderedFileQuery
 } from "../../queries/slices";
 import type { LandedPathOperation } from "./CopyMove";
 import { useFolderReadme } from "./nestedReadme";
@@ -194,6 +196,25 @@ export function useSlicePathExplorer({
   const folderKnown =
     entry !== undefined &&
     (!isDirectory || (!directoryQuery.isPending && !readmeLoading));
+  const guessedRootReadmePath =
+    !selectedPath && includedPaths.length === 1
+      ? `${normalizeRepositoryPath(includedPaths[0]).replace(/\/$/, "")}/README.md`
+      : "";
+  useEffect(() => {
+    if (
+      !guessedRootReadmePath ||
+      folderKnown ||
+      !commitId ||
+      !sliceRef?.account ||
+      !sliceRef?.slice
+    ) {
+      return;
+    }
+    void queryClient.prefetchQuery({
+      ...sliceRenderedFileQuery(api, sliceRef, commitId, guessedRootReadmePath),
+      staleTime: Number.POSITIVE_INFINITY
+    });
+  }, [api, commitId, folderKnown, guessedRootReadmePath, queryClient, sliceRef]);
   const readmeShown = isDirectory && Boolean(folderReadme);
   const lastReadmeShown = useRef<boolean | null>(null);
   if (folderKnown) {

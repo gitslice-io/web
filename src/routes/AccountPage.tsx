@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 
@@ -29,6 +29,7 @@ import { safeDetailsUrl } from "../lib/checkStatus";
 import { isHomeSlice, isSliceSort, loadSliceSort, saveSliceSort, sliceSorts, sortSlices, type SliceSort } from "../lib/sliceOrder";
 import { toSliceRouteParams } from "../lib/sliceRoutes";
 import { accountProfileQuery, accountSlicesQuery } from "../queries/accounts";
+import { seedSliceCache } from "../queries/slices";
 import { useSelection } from "../state/selection";
 import { AccountProfileHeader } from "./account/AccountProfileHeader";
 import { GitHubIdentityPanel } from "./account/GitHubIdentityPanel";
@@ -42,6 +43,7 @@ import { Select } from "../components/ui/Select";
 // organization people. Anyone sees the public slices; members see every slice.
 export function AccountPage() {
   const api = useApi();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { authKind, isLoaded } = useAppAuth();
   const { memberships, activeAccount, setActiveAccount } = useSelection();
@@ -87,6 +89,15 @@ export function AccountPage() {
     }
   }, [profile?.account, profile?.avatarVersion]);
   const pages = slicesQuery.data?.pages ?? [];
+  useEffect(() => {
+    if (slicesQuery.data?.pages.length) {
+      seedSliceCache(
+        queryClient,
+        slicesQuery.data.pages.flatMap((page: ListSlicesResponse) => page.slices ?? []),
+        slicesQuery.dataUpdatedAt
+      );
+    }
+  }, [queryClient, slicesQuery.data, slicesQuery.dataUpdatedAt]);
   const slices = sortSlices(
     pages.flatMap((page: ListSlicesResponse) => page.slices ?? []),
     sort

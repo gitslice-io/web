@@ -12,10 +12,11 @@ import {
   QueryClientProvider,
   type DehydratedState
 } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import appCss from "../index.css?url";
 import { PostHogProvider } from "../analytics/PostHogProvider";
+import { useApi, type ApiClient } from "../api/useApi";
 import { AppAuthProvider, useAppAuth } from "../auth/AppAuthProvider";
 import { ClerkAuthProvider } from "../auth/ClerkAuthProvider";
 import { clerkScriptPreload } from "../auth/clerkScript";
@@ -37,8 +38,10 @@ import { THEME_BOOTSTRAP_SCRIPT } from "../theme";
 import { UsernameGate } from "./UsernameGate";
 
 export interface RouterContext {
+  getClientApi?: () => ApiClient | undefined;
   getDehydratedQueryState: () => DehydratedState | undefined;
   queryClient: QueryClient;
+  setClientApi?: (api: ApiClient | undefined) => void;
 }
 
 export function createQueryClient() {
@@ -269,6 +272,17 @@ function PersistentShell({
   gated: boolean;
   showVisitorBanner: boolean;
 }) {
+  const api = useApi();
+  const { isLoaded } = useAppAuth();
+  const router = useRouter();
+  useEffect(() => {
+    const ctx = router.options.context as RouterContext;
+    ctx.setClientApi?.(isLoaded ? api : undefined);
+    return () => {
+      ctx.setClientApi?.(undefined);
+    };
+  }, [api, isLoaded, router]);
+
   const { error, isLoading, needsUsername } = useSelection();
   if (gated && (isLoading || error || needsUsername)) {
     return (

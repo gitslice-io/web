@@ -31,19 +31,46 @@ export function isChunkLoadError(error: unknown): boolean {
   return CHUNK_ERROR_PATTERNS.some((pattern) => lower.includes(pattern));
 }
 
+let pendingNavigationHref: string | null = null;
+
+/**
+ * Records the in-flight client-side navigation target so stale-chunk recovery
+ * can navigate directly to the destination instead of reloading the previous route.
+ */
+export function setPendingNavigationHref(href: string | null): void {
+  pendingNavigationHref = href && isSafeSameOriginHref(href) ? href : null;
+}
+
+export function getPendingNavigationHref(): string | null {
+  return pendingNavigationHref;
+}
+
+function isSafeSameOriginHref(href: string | null | undefined): href is string {
+  return Boolean(
+    href &&
+      href.startsWith("/") &&
+      !href.startsWith("//") &&
+      !/[\r\n]/.test(href)
+  );
+}
+
 export interface StaleChunkReloadOptions {
+  assign?: (href: string) => void;
+  currentHref?: string;
   now?: () => number;
   reload?: () => void;
   storage?: Pick<Storage, "getItem" | "setItem"> | null;
+  targetHref?: string | null;
 }
 
 /**
- * Triggers a hard page reload to fetch the latest deployment manifest, guarded
- * by a short time-windowed sessionStorage timestamp so open tabs recover across
- * multiple deploys over hours/days without ever entering a reload loop.
+ * Triggers a hard navigation to the pending target (or reloads the current
+ * page when no cross-route navigation is pending) to fetch the latest
+ * deployment manifest, guarded by a short time-windowed sessionStorage
+ * timestamp so open tabs recover across deploys without entering a reload loop.
  */
 export function tryReloadStaleChunk(options: StaleChunkReloadOptions = {}): boolean {
-  if (typeof window === "undefined" && !options.reload) {
+  if (typeof window === "undefined" && !options.reload && !options.assign) {
     return false;
   }
   const now = (options.now ?? Date.now)();
@@ -69,6 +96,19 @@ export function tryReloadStaleChunk(options: StaleChunkReloadOptions = {}): bool
     storage?.setItem(CHUNK_RELOAD_STORAGE_KEY, String(now));
   } catch {
     // Ignore storage errors (e.g. private browsing restrictions) and still reload once.
+  }
+
+  const nextHref =
+    options.targetHref !== undefined ? options.targetHref : pendingNavigationHref;
+  const currentHref =
+    options.currentHref ??
+    (typeof window !== "undefined"
+      ? `${window.location.pathname}${window.location.search}${window.location.hash}`
+      : "");
+
+  if (isSafeSameOriginHref(nextHref) && nextHref !== currentHref) {
+    (options.assign ?? ((href: string) => window.location.assign(href)))(nextHref);
+    return true;
   }
 
   (options.reload ?? (() => window.location.reload()))();

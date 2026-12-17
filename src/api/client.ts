@@ -43,9 +43,19 @@ export const API_SERVICES: readonly DescService[] = [
   AutomationService
 ];
 
-// RPCs that legitimately run longer than the transport's default: a blame of
-// a long history, and a submit, copy or move that lands a large changeset.
+// RPCs with explicit timeouts: interactive browse/read RPCs fail fast instead of
+// hanging indefinitely on stalled connections (triggering react-query's retry),
+// while long-running operations keep generous deadlines.
 const METHOD_TIMEOUTS_MS: Record<string, number> = {
+  resolveSlice: 15_000,
+  getSlice: 15_000,
+  getRef: 15_000,
+  resolvePath: 15_000,
+  renderFile: 20_000,
+  listDirectory: 30_000,
+  readFile: 30_000,
+  listSlices: 20_000,
+  getAccountProfile: 15_000,
   blameFile: 120_000,
   copyPath: 300_000,
   movePath: 300_000,
@@ -160,6 +170,8 @@ function httpStatusForCode(code: Code) {
       return 501;
     case Code.Unavailable:
       return 503;
+    case Code.DeadlineExceeded:
+      return 504;
     default:
       return 500;
   }

@@ -147,6 +147,26 @@ describe("createApiClient built from the service descriptors", () => {
     expect(abortedAfter).toBe(true);
   });
 
+  it("attaches a timeout signal to interactive browse RPCs and maps DeadlineExceeded to 504", async () => {
+    let seenSignal: AbortSignal | null | undefined;
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async (_input, init) => {
+      seenSignal = init?.signal;
+      return new Response(
+        JSON.stringify({ code: "deadline_exceeded", message: "request timed out" }),
+        {
+          headers: { "Content-Type": "application/json" },
+          status: 408
+        }
+      );
+    });
+    const api = createApiClient(options(fetchMock));
+
+    await expect(
+      api.resolveSlice({ ref: { account: "gitslice", slice: "workers" } })
+    ).rejects.toMatchObject({ status: 504 });
+    expect(seenSignal).toBeDefined();
+  });
+
   it("derives exported API types from generated protobuf messages", () => {
     expectTypeOf<Awaited<ReturnType<ApiClient["getChangeset"]>>>().toEqualTypeOf<Changeset>();
     expectTypeOf<Awaited<ReturnType<ApiClient["getSlice"]>>>().toEqualTypeOf<Slice>();

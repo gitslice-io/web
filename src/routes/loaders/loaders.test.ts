@@ -5,11 +5,20 @@ import { describe, expect, it, vi } from "vitest";
 import type { Changeset, Slice } from "../../api/types";
 import type { ApiClient } from "../../api/useApi";
 import { checkRunsQuery } from "../../queries/checks";
-import { sliceFileQueryKey, sliceRenderedFileQueryKey } from "../../queries/slices";
+import {
+  seedSliceCache,
+  sliceDirectoryQueryKey,
+  sliceFileQueryKey,
+  sliceRenderedFileQueryKey
+} from "../../queries/slices";
 import { stripUndefined } from "../root";
 import { changesetSocial, prefetchChangesetDetailSSR } from "./changesetDetailLoader";
 import { prefetchReaderSSR } from "./readerLoader";
-import { prefetchSliceDetailSSR, sliceSocial } from "./sliceDetailLoader";
+import {
+  prefetchSliceDetailClient,
+  prefetchSliceDetailSSR,
+  sliceSocial
+} from "./sliceDetailLoader";
 
 describe("stripUndefined", () => {
   it("preserves primitives and null", () => {
@@ -233,6 +242,76 @@ describe("prefetchSliceDetailSSR", () => {
     expect(queryClient.getQueryData(sliceFileQueryKey(ref, "tagged", "src/app.ts"))).toEqual({
       content: new Uint8Array([66])
     });
+  });
+
+  it("caps initial ResolveSlice/GetRef wait by initialBudgetMs instead of hanging SSR", async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const mockApi = {
+      resolveSlice: vi.fn(() => new Promise(() => {})),
+      getRef: vi.fn(() => new Promise(() => {}))
+    } as unknown as ApiClient;
+
+    const startedAt = Date.now();
+    const social = await prefetchSliceDetailSSR({
+      queryClient,
+      api: mockApi,
+      signedIn: false,
+      account: "gitslice",
+      slice: "workers",
+      selectedPath: "",
+      origin: "https://gitslice.io",
+      lookup: async (fn) => fn(),
+      initialBudgetMs: 30,
+      budgetMs: 30
+    });
+
+    expect(social).toBeUndefined();
+    expect(Date.now() - startedAt).toBeLessThan(500);
+  });
+});
+
+describe("prefetchSliceDetailClient", () => {
+  it("uses seeded slice cache without re-fetching ResolveSlice and prefetches tree + root README in parallel", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 15_000 } }
+    });
+    const ref = { account: "gitslice", slice: "workers" };
+    const seeded: Slice = {
+      id: "slice_workers",
+      ref,
+      description: "Cloudflare Workers",
+      definition: { includedPaths: ["/gitslice/workers"], visibility: "public" }
+    };
+    seedSliceCache(queryClient, [seeded]);
+
+    const mockApi = {
+      resolveSlice: vi.fn(),
+      getRef: vi.fn().mockResolvedValue({ commitId: "commit_1" }),
+      listDirectory: vi.fn().mockResolvedValue({ entries: [] }),
+      renderFile: vi.fn().mockResolvedValue({ html: "<h1>Workers</h1>" })
+    } as unknown as ApiClient;
+
+    await prefetchSliceDetailClient({
+      queryClient,
+      api: mockApi,
+      account: "gitslice",
+      slice: "workers",
+      selectedPath: ""
+    });
+
+    // Wait for background prefetchQuery calls triggered inside prefetchSliceDetailClient.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(mockApi.resolveSlice).not.toHaveBeenCalled();
+    expect(mockApi.getRef).toHaveBeenCalledTimes(1);
+    expect(queryClient.getQueryData(sliceDirectoryQueryKey(ref, "commit_1", ""))).toEqual([]);
+    expect(queryClient.getQueryData(sliceDirectoryQueryKey(ref, "commit_1", "/gitslice"))).toEqual([]);
+    expect(
+      queryClient.getQueryData(sliceDirectoryQueryKey(ref, "commit_1", "/gitslice/workers"))
+    ).toEqual([]);
+    expect(
+      queryClient.getQueryData(sliceRenderedFileQueryKey(ref, "commit_1", "/gitslice/workers/README.md"))
+    ).toEqual({ html: "<h1>Workers</h1>" });
   });
 });
 

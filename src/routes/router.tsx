@@ -6,6 +6,8 @@ import {
 } from "@tanstack/react-router";
 import { dehydrate, type DehydratedState } from "@tanstack/react-query";
 
+import type { ApiClient } from "../api/useApi";
+import { setPendingNavigationHref } from "../lib/chunkRecovery";
 import {
   accountHead,
   blogListHead,
@@ -284,12 +286,29 @@ const accountRoute = createRoute({
   component: lazyPages.AccountPage
 });
 
+function SliceRoutePending() {
+  return (
+    <section aria-label="Loading slice" className="mx-auto w-full max-w-[100rem]">
+      <div className="space-y-4">
+        <div className="h-8 w-56 animate-pulse rounded-md bg-slate-200 dark:bg-zinc-700" />
+        <div className="rounded-lg border border-slate-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="h-4 w-3/4 animate-pulse rounded bg-slate-200 dark:bg-zinc-700" />
+          <div className="mt-4 h-4 w-1/2 animate-pulse rounded bg-slate-200 dark:bg-zinc-700" />
+          <div className="mt-4 h-4 w-2/3 animate-pulse rounded bg-slate-200 dark:bg-zinc-700" />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 const sliceDetailRoute = createRoute({
   getParentRoute: () => publicAppRoute,
   path: "slices/$account/$slice",
   validateSearch: validateSliceDetailSearch,
   loaderDeps: ({ search }) => ({ path: search.path ?? "", at: search.at ?? "" }),
   loader: loadSliceDetail,
+  pendingMs: 150,
+  pendingComponent: SliceRoutePending,
   notFoundComponent: SliceNotFound,
   head: ({ loaderData, params }) =>
     loaderData?.social ? sliceHead(loaderData.social) : { meta: [{ title: `${params.account}/${params.slice} · Gitslice` }] },
@@ -426,9 +445,17 @@ const routeTree = rootRoute.addChildren([
 export function getRouter() {
   const queryClient = createQueryClient();
   let dehydratedQueryState: DehydratedState | undefined;
-  return createRouter({
+  let clientApi: ApiClient | undefined;
+  const router = createRouter({
     routeTree,
-    context: { getDehydratedQueryState: () => dehydratedQueryState, queryClient },
+    context: {
+      getClientApi: () => clientApi,
+      getDehydratedQueryState: () => dehydratedQueryState,
+      queryClient,
+      setClientApi: (next) => {
+        clientApi = next;
+      }
+    },
     defaultErrorComponent: RouteErrorPage,
     defaultNotFoundComponent: PageNotFound,
     defaultPreload: "intent",
@@ -443,6 +470,15 @@ export function getRouter() {
       dehydratedQueryState = dehydrated?.queryClient as DehydratedState | undefined;
     }
   });
+  if (typeof window !== "undefined") {
+    router.subscribe("onBeforeNavigate", ({ toLocation }) => {
+      setPendingNavigationHref(toLocation.href);
+    });
+    router.subscribe("onResolved", () => {
+      setPendingNavigationHref(null);
+    });
+  }
+  return router;
 }
 
 declare module "@tanstack/react-router" {

@@ -29,10 +29,30 @@ import {
 } from "../../queries/slices";
 import { lookupOrNotFound } from "../layouts";
 
+// Upper bound on how long SSR waits for initial slice + global ref lookups so a
+// stalled backend RPC never hangs the HTML response indefinitely.
+export const SLICE_INITIAL_PREFETCH_BUDGET_MS = 2500;
+
 // Upper bound on how long SSR waits for path-specific prefetches. Anything that
 // finishes in time is hydrated; the rest loads client-side as before, so a slow
 // API can delay the first byte by at most this much.
 export const SLICE_PATH_PREFETCH_BUDGET_MS = 1200;
+
+async function raceWithBudget<T>(work: Promise<T>, budgetMs: number): Promise<T | undefined> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<undefined>((resolve) => {
+        timer = setTimeout(() => resolve(undefined), budgetMs);
+      })
+    ]);
+  } finally {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  }
+}
 
 export function sliceSocial(
   slice: Slice,
@@ -61,6 +81,7 @@ export interface PrefetchSliceDetailOptions {
   origin: string;
   lookup?: <T>(fn: () => Promise<T>) => Promise<T>;
   budgetMs?: number;
+  initialBudgetMs?: number;
 }
 
 export async function prefetchSliceDetailSSR({
@@ -73,7 +94,8 @@ export async function prefetchSliceDetailSSR({
   at = "",
   origin,
   lookup = lookupOrNotFound,
-  budgetMs = SLICE_PATH_PREFETCH_BUDGET_MS
+  budgetMs = SLICE_PATH_PREFETCH_BUDGET_MS,
+  initialBudgetMs = SLICE_INITIAL_PREFETCH_BUDGET_MS
 }: PrefetchSliceDetailOptions): Promise<SliceSocial | undefined> {
   const ref = { account, slice: sliceName };
   // A signed-in viewer's memberships decide what the page offers them
@@ -86,12 +108,20 @@ export async function prefetchSliceDetailSSR({
 
   // The default view resolves the slice and the latest global ref (which
   // yields the commit the file tree renders from); both fire on first
-  // paint and have no derived inputs, so prefetch them together.
-  const [slice, latest] = await Promise.all([
+  // paint and have no derived inputs, so prefetch them together within a
+  // bounded budget so a slow upstream never hangs the SSR document.
+  const initialWork = Promise.all([
     lookup(() => queryClient.ensureQueryData(sliceRefQuery(api, account, sliceName))),
-    at ? Promise.resolve(undefined) : queryClient.ensureQueryData(globalRefQuery(api))
+    at ? Promise.resolve(undefined) : queryClient.ensureQueryData(globalRefQuery(api)),
+    memberships.catch(() => undefined)
   ]);
-  await memberships.catch(() => undefined);
+  const initial = await raceWithBudget(initialWork, initialBudgetMs);
+  if (!initial) {
+    // Prevent unhandled rejections if the in-flight calls settle after timeout.
+    void initialWork.catch(() => undefined);
+    return undefined;
+  }
+  const [slice, latest] = initial;
 
   const social = sliceSocial(slice, { account, slice: sliceName }, selectedPath, origin);
   const commitId = at || (latest?.commitId ?? "");
@@ -193,10 +223,7 @@ export async function prefetchSliceDetailSSR({
     work.push(readmeFor(selectedPath));
   }
 
-  await Promise.race([
-    Promise.allSettled(work),
-    new Promise((resolve) => setTimeout(resolve, budgetMs))
-  ]);
+  await raceWithBudget(Promise.allSettled(work), budgetMs);
 
   if (pathNotFound) {
     throw pathNotFound;
@@ -205,12 +232,75 @@ export async function prefetchSliceDetailSSR({
   return social;
 }
 
+export interface PrefetchSliceDetailClientOptions {
+  queryClient: QueryClient;
+  api: ApiClient;
+  account: string;
+  slice: string;
+  selectedPath: string;
+  at?: string;
+}
+
+// Kick off client-side slice queries during route loading/preloading so API
+// calls overlap with downloading the lazy SliceDetailPage chunk instead of
+// waiting sequentially for the page to mount.
+export async function prefetchSliceDetailClient({
+  queryClient,
+  api,
+  account,
+  slice: sliceName,
+  selectedPath,
+  at = ""
+}: PrefetchSliceDetailClientOptions): Promise<void> {
+  try {
+    const [slice, latest] = await Promise.all([
+      queryClient.ensureQueryData(sliceRefQuery(api, account, sliceName)),
+      at ? Promise.resolve(undefined) : queryClient.ensureQueryData(globalRefQuery(api))
+    ]);
+    const commitId = at || (latest?.commitId ?? "");
+    const sliceRef = slice.ref ?? { account, slice: sliceName };
+    const includedPaths = slice.definition?.includedPaths ?? [];
+    if (!commitId) {
+      return;
+    }
+
+    const navigatorPaths = new Set(initialTreeExpansion(selectedPath, includedPaths, false));
+    for (const path of navigatorPaths) {
+      void queryClient.prefetchQuery(
+        sliceDirectoryQuery(api, sliceRef, commitId, path, {
+          allowMissingDirectory: isSliceProjectionDirectoryPath(path, includedPaths)
+        })
+      );
+    }
+
+    if (!selectedPath && includedPaths.length === 1) {
+      const guessedReadmePath = `${normalizeRepositoryPath(includedPaths[0]).replace(/\/$/, "")}/README.md`;
+      void queryClient.prefetchQuery({
+        ...sliceRenderedFileQuery(api, sliceRef, commitId, guessedReadmePath),
+        staleTime: Number.POSITIVE_INFINITY
+      });
+    } else if (selectedPath && !isSliceProjectionDirectoryPath(selectedPath, includedPaths)) {
+      void queryClient.prefetchQuery(slicePathQuery(api, sliceRef, commitId, selectedPath));
+      if (/[^/]\.[^/]+$/.test(selectedPath)) {
+        void queryClient.prefetchQuery(sliceFileQuery(api, sliceRef, commitId, selectedPath));
+      } else {
+        void queryClient.prefetchQuery(sliceDirectoryQuery(api, sliceRef, commitId, selectedPath));
+      }
+    }
+  } catch {
+    // Best-effort client prefetch; SliceDetailPage handles its own errors/retries.
+  }
+}
+
 export async function loadSliceDetail({
   context,
   deps,
   params
 }: {
-  context: { queryClient: QueryClient };
+  context: {
+    getClientApi?: () => ApiClient | undefined;
+    queryClient: QueryClient;
+  };
   deps: { path: string; at?: string };
   params: { account: string; slice: string };
 }): Promise<{ social: SliceSocial | undefined }> {
@@ -219,6 +309,17 @@ export async function loadSliceDetail({
     const known = context.queryClient.getQueryData(sliceRefKey(params.account, params.slice));
     if (known) {
       social = sliceSocial(known, params, deps.path, window.location.origin);
+    }
+    const clientApi = context.getClientApi?.();
+    if (clientApi) {
+      void prefetchSliceDetailClient({
+        queryClient: context.queryClient,
+        api: clientApi,
+        account: params.account,
+        slice: params.slice,
+        selectedPath: deps.path,
+        at: deps.at
+      });
     }
   }
   if (import.meta.env.SSR && params.account && params.slice) {

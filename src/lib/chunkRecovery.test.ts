@@ -1,8 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   CHUNK_RELOAD_COOLDOWN_MS,
+  getPendingNavigationHref,
   isChunkLoadError,
+  setPendingNavigationHref,
   tryReloadStaleChunk
 } from "./chunkRecovery";
 
@@ -17,6 +19,10 @@ function memoryStorage() {
 }
 
 describe("chunkRecovery", () => {
+  afterEach(() => {
+    setPendingNavigationHref(null);
+  });
+
   it("detects browser dynamic import and CSS preload errors", () => {
     expect(isChunkLoadError(new TypeError("Failed to fetch dynamically imported module: https://gitslice.io/assets/GitUsersDoc-old.js"))).toBe(true);
     expect(isChunkLoadError(new TypeError("Importing a module script failed."))).toBe(true);
@@ -48,5 +54,47 @@ describe("chunkRecovery", () => {
     now += CHUNK_RELOAD_COOLDOWN_MS + 1;
     expect(tryReloadStaleChunk({ now: () => now, reload, storage })).toBe(true);
     expect(reload).toHaveBeenCalledTimes(2);
+  });
+
+  it("navigates directly to the pending SPA target instead of reloading the previous route", () => {
+    const storage = memoryStorage();
+    const assign = vi.fn();
+    const reload = vi.fn();
+    setPendingNavigationHref("/slices/gitslice/workers");
+
+    expect(
+      tryReloadStaleChunk({
+        assign,
+        currentHref: "/accounts/gitslice",
+        now: () => 2_000_000,
+        reload,
+        storage
+      })
+    ).toBe(true);
+    expect(assign).toHaveBeenCalledWith("/slices/gitslice/workers");
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("ignores unsafe external or protocol-relative pending hrefs", () => {
+    setPendingNavigationHref("//evil.example/phish");
+    expect(getPendingNavigationHref()).toBeNull();
+    setPendingNavigationHref("https://evil.example/phish");
+    expect(getPendingNavigationHref()).toBeNull();
+
+    const storage = memoryStorage();
+    const assign = vi.fn();
+    const reload = vi.fn();
+    expect(
+      tryReloadStaleChunk({
+        assign,
+        currentHref: "/accounts/gitslice",
+        now: () => 3_000_000,
+        reload,
+        storage,
+        targetHref: "//evil.example/phish"
+      })
+    ).toBe(true);
+    expect(assign).not.toHaveBeenCalled();
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });

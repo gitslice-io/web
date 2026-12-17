@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   useNavigate,
@@ -28,12 +28,10 @@ import { shortChangesetId } from "../lib/objectId";
 import { useSlicePermissions } from "../lib/permissions";
 import { readerSplatFromPath } from "../lib/readerRoutes";
 import { sliceBreadcrumbItems } from "../lib/sliceRoutes";
+import { sliceTagsQuery } from "../queries/tags";
 import { useSelection } from "../state/selection";
 import { CopyMoveProvider } from "./slice-detail/CopyMove";
 import { canModifyPath } from "./slice-detail/DirectoryHeader";
-import { FileFinder } from "./slice-detail/FileFinder";
-import { HistoryDrawer } from "./slice-detail/HistoryDrawer";
-import { TagsDrawer, sliceTagsQuery } from "./slice-detail/TagsDrawer";
 import {
   ChangesetErrorToast,
   CreatingChangesetOverlay,
@@ -45,9 +43,23 @@ import {
 import { SliceFolderNavigator } from "./slice-detail/SliceFolderNavigator";
 import { SliceSourceWorkspace } from "./slice-detail/SliceSourceWorkspace";
 import { buildGitCloneHint } from "../lib/sourceTree";
-import { FolderPolicyDrawer } from "./slice-detail/FolderPolicyDrawer";
 import { useGitCloneOrigin } from "./slice-detail/useGitCloneOrigin";
 import { useSlicePathExplorer } from "./slice-detail/useSlicePathExplorer";
+
+const LazyFileFinder = lazy(() =>
+  import("./slice-detail/FileFinder").then((module) => ({ default: module.FileFinder }))
+);
+const LazyFolderPolicyDrawer = lazy(() =>
+  import("./slice-detail/FolderPolicyDrawer").then((module) => ({
+    default: module.FolderPolicyDrawer
+  }))
+);
+const LazyHistoryDrawer = lazy(() =>
+  import("./slice-detail/HistoryDrawer").then((module) => ({ default: module.HistoryDrawer }))
+);
+const LazyTagsDrawer = lazy(() =>
+  import("./slice-detail/TagsDrawer").then((module) => ({ default: module.TagsDrawer }))
+);
 
 export function SliceDetailPage() {
   const api = useApi();
@@ -249,6 +261,7 @@ export function SliceDetailPage() {
       fileContent={fileContent}
       fileData={fileData}
       fileError={fileQuery.error}
+      hideSkeletonOnPhone={!selectedPath && showTree}
       includedPaths={includedPaths}
       isDirectoryLoading={directoryQuery.isPending}
       isFileLoading={fileQuery.isPending}
@@ -444,47 +457,61 @@ export function SliceDetailPage() {
             </div>
           </div>
           {finderOpen && commitId && sliceRef ? (
-            <FileFinder
-              api={api}
-              commitId={commitId}
-              includedPaths={includedPaths}
-              onClose={() => setFinderOpen(false)}
-              onSelectPath={selectPath}
-              slice={sliceRef}
-            />
+            <Suspense fallback={null}>
+              <LazyFileFinder
+                api={api}
+                commitId={commitId}
+                includedPaths={includedPaths}
+                onClose={() => setFinderOpen(false)}
+                onSelectPath={selectPath}
+                slice={sliceRef}
+              />
+            </Suspense>
           ) : null}
-          <FolderPolicyDrawer
-            api={api}
-            folder={triggersFolder(selectedPath, isFile, includedPaths)}
-            onClose={closePolicy}
-            open={policyOpen}
-            sliceCIDaemonNames={
-              slice.ciDaemonNames && slice.ciDaemonNames.length > 0
-                ? slice.ciDaemonNames
-                : slice.ciDaemonId
-                  ? [slice.ciDaemonName || slice.ciDaemonId]
-                  : undefined
-            }
-            sliceRouteParams={sliceRouteParams}
-          />
-          <HistoryDrawer
-            api={api}
-            commitId={commitId}
-            onClose={closeHistory}
-            open={historyOpen}
-            selectedPath={selectedPath}
-            sliceId={sliceId || sliceRouteKey}
-            sliceLabel={sliceLabel}
-            sliceRef={sliceRef}
-          />
-          <TagsDrawer
-            api={api}
-            onClose={closeTags}
-            open={tagsOpen}
-            sliceId={sliceId || sliceRouteKey}
-            sliceLabel={sliceLabel}
-            sliceRef={sliceRef}
-          />
+          {policyOpen ? (
+            <Suspense fallback={null}>
+              <LazyFolderPolicyDrawer
+                api={api}
+                folder={triggersFolder(selectedPath, isFile, includedPaths)}
+                onClose={closePolicy}
+                open={policyOpen}
+                sliceCIDaemonNames={
+                  slice.ciDaemonNames && slice.ciDaemonNames.length > 0
+                    ? slice.ciDaemonNames
+                    : slice.ciDaemonId
+                      ? [slice.ciDaemonName || slice.ciDaemonId]
+                      : undefined
+                }
+                sliceRouteParams={sliceRouteParams}
+              />
+            </Suspense>
+          ) : null}
+          {historyOpen ? (
+            <Suspense fallback={null}>
+              <LazyHistoryDrawer
+                api={api}
+                commitId={commitId}
+                onClose={closeHistory}
+                open={historyOpen}
+                selectedPath={selectedPath}
+                sliceId={sliceId || sliceRouteKey}
+                sliceLabel={sliceLabel}
+                sliceRef={sliceRef}
+              />
+            </Suspense>
+          ) : null}
+          {tagsOpen ? (
+            <Suspense fallback={null}>
+              <LazyTagsDrawer
+                api={api}
+                onClose={closeTags}
+                open={tagsOpen}
+                sliceId={sliceId || sliceRouteKey}
+                sliceLabel={sliceLabel}
+                sliceRef={sliceRef}
+              />
+            </Suspense>
+          ) : null}
         </>
         {isCreatingChangeset ? <CreatingChangesetOverlay /> : null}
         {changesetError ? (

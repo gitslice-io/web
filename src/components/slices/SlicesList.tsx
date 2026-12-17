@@ -1,4 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearch } from "@tanstack/react-router";
 
 import type { Slice } from "../../api/types";
@@ -6,7 +7,7 @@ import { useApi } from "../../api/useApi";
 import { isHomeSlice } from "../../lib/sliceOrder";
 import { toSliceRouteParams } from "../../lib/sliceRoutes";
 import { canAdmin, membershipFor } from "../../lib/accounts";
-import { slicesListKey } from "../../queries/slices";
+import { seedSliceCache, slicesListKey } from "../../queries/slices";
 import { useSelection } from "../../state/selection";
 import { InfoPopover } from "../ui/InfoPopover";
 import { MonorepoCard } from "./MonorepoCard";
@@ -27,6 +28,7 @@ const PAGE_SIZE = 100;
 
 export function SlicesList() {
   const api = useApi();
+  const queryClient = useQueryClient();
   const selection = useSelection();
   const search = useSearch({ strict: false }) as SlicesSearch;
   const explicitAccount = (search.account || "").trim();
@@ -42,6 +44,11 @@ export function SlicesList() {
     queryFn: () => listAllSlices(api, effectiveAccount)
   });
   const slices = slicesQuery.data ?? [];
+  useEffect(() => {
+    if (slicesQuery.data?.length) {
+      seedSliceCache(queryClient, slicesQuery.data, slicesQuery.dataUpdatedAt);
+    }
+  }, [queryClient, slicesQuery.data, slicesQuery.dataUpdatedAt]);
   const homeSlice = slices.find((slice) => isHomeSlice(slice));
   const viewSlices = homeSlice ? slices.filter((slice) => slice !== homeSlice) : slices;
   const showEmptyStarterLink =
