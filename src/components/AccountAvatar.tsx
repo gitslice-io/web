@@ -4,10 +4,11 @@ import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { cn } from "../lib/cn";
 
 // Account pictures come from /avatars/{account}.png: the uploaded picture, or
-// a pixel picture generated from the name. The API draws them and the site's
-// Worker caches them at the edge. Adding ?v= (the profile's avatarVersion, or
-// "none" for the generated one) makes the address change with the picture,
-// so it can be cached for good; without it a change shows within minutes.
+// a generated Slice Strata picture from the name. The API draws them and the
+// site's Worker caches them at the edge. Adding ?v= (the profile's
+// avatarVersion, or "v2" for the current generated avatar) makes the address
+// change with the picture, so it can be cached for good; without it a change
+// shows within minutes.
 
 const knownVersions = new Map<string, string>();
 const listeners = new Set<() => void>();
@@ -40,9 +41,13 @@ function useKnownVersion(account: string) {
   );
 }
 
+export const GENERATED_AVATAR_VERSION = "v2";
+
 export function avatarUrl(account: string, version?: string) {
   const path = `/avatars/${encodeURIComponent(account)}.png`;
-  return version === undefined ? path : `${path}?v=${encodeURIComponent(version || "none")}`;
+  return version === undefined
+    ? path
+    : `${path}?v=${encodeURIComponent(version || GENERATED_AVATAR_VERSION)}`;
 }
 
 export function AccountAvatar({

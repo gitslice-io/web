@@ -19,14 +19,14 @@ afterEach(cleanup);
 describe("AccountAvatar", () => {
   it("addresses a picture by account and version", () => {
     expect(avatarUrl("anna")).toBe("/avatars/anna.png");
-    expect(avatarUrl("anna", "")).toBe("/avatars/anna.png?v=none");
+    expect(avatarUrl("anna", "")).toBe("/avatars/anna.png?v=v2");
     expect(avatarUrl("anna", "0123abcd")).toBe("/avatars/anna.png?v=0123abcd");
   });
 
   it("shows the account's picture, square for organizations", () => {
     const { container } = render(<AccountAvatar account="labs" kind="organization" version="" />);
     const img = container.querySelector("img");
-    expect(img).toHaveAttribute("src", "/avatars/labs.png?v=none");
+    expect(img).toHaveAttribute("src", "/avatars/labs.png?v=v2");
     expect(img).toHaveClass("rounded-md");
   });
 

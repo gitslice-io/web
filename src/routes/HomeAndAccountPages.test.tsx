@@ -213,9 +213,9 @@ describe("home, account, and organization route pages", () => {
     const { container } = renderSliceRoute(<AccountPage />);
 
     // Before an upload, the generated picture.
-    await waitFor(() => expect(container.querySelector('img[src="/avatars/nic.png?v=none"]')).not.toBeNull());
+    await waitFor(() => expect(container.querySelector('img[src="/avatars/nic.png?v=v2"]')).not.toBeNull());
     // The profile header shows it large (80px from sm up, 64px on phones).
-    expect(container.querySelector('img[src="/avatars/nic.png?v=none"]')).toHaveClass("size-16", "sm:size-20");
+    expect(container.querySelector('img[src="/avatars/nic.png?v=v2"]')).toHaveClass("size-16", "sm:size-20");
     fireEvent.click(await screen.findByRole("button", { name: "Edit profile" }));
     const form = screen.getByRole("form", { name: "Edit profile" });
     expect(within(form).queryByRole("button", { name: "Remove picture" })).toBeNull();
@@ -232,11 +232,11 @@ describe("home, account, and organization route pages", () => {
     );
     // Every avatar of the account switches to the uploaded picture.
     await waitFor(() => expect(container.querySelectorAll('img[src="/avatars/nic.png?v=0123abcd0123abcd"]').length).toBeGreaterThanOrEqual(2));
-    expect(container.querySelector('img[src="/avatars/nic.png?v=none"]')).toBeNull();
+    expect(container.querySelector('img[src="/avatars/nic.png?v=v2"]')).toBeNull();
 
     fireEvent.click(within(form).getByRole("button", { name: "Remove picture" }));
     await waitFor(() => expect(api.setAccountAvatar).toHaveBeenLastCalledWith({ account: "nic", image: undefined }));
-    await waitFor(() => expect(container.querySelector('img[src="/avatars/nic.png?v=none"]')).not.toBeNull());
+    await waitFor(() => expect(container.querySelector('img[src="/avatars/nic.png?v=v2"]')).not.toBeNull());
   });
 
   it("lists your organizations on Overview and your agents and CI runners in their tabs on your own page", async () => {
