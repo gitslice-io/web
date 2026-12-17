@@ -69,7 +69,8 @@ export function sliceBlameQueryKey(ref: SliceRef | undefined, commitId: string, 
 export function sliceRefQuery(api: Pick<ApiClient, "resolveSlice">, account: string, slice: string) {
   return queryOptions({
     queryKey: sliceRefKey(account, slice),
-    queryFn: () => api.resolveSlice({ ref: { account, slice } })
+    queryFn: () => api.resolveSlice({ ref: { account, slice } }),
+    staleTime: 60_000
   });
 }
 

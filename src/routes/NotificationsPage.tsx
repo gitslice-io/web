@@ -12,7 +12,11 @@ import { getErrorMessage } from "../components/slices/SlicePageParts";
 import { Button } from "../components/ui/Button";
 import { cn } from "../lib/cn";
 import { formatFullTime, formatRelativeTime } from "../lib/time";
-import { notificationsKeyPrefix, notificationsQuery } from "../queries/notifications";
+import {
+  notificationsKey,
+  notificationsKeyPrefix,
+  notificationsQuery
+} from "../queries/notifications";
 
 function safeHref(href?: string): string {
   if (href && href.startsWith("/") && !href.startsWith("//")) {
@@ -29,7 +33,9 @@ export function NotificationsPage() {
 
   const query = useQuery({
     ...notificationsQuery(api, { unreadOnly, includeActionItems: false, limit: 100 }),
-    enabled: Boolean(isLoaded && isSignedIn)
+    enabled: Boolean(isLoaded && isSignedIn),
+    placeholderData: () =>
+      !unreadOnly ? queryClient.getQueryData(notificationsKey(false, true, 25)) : undefined
   });
 
   const markReadMutation = useMutation({

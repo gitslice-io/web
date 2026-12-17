@@ -45,7 +45,8 @@ export function accountCIDaemonsQuery(api: Pick<ApiClient, "getAccountCIDaemons"
 export function accountProfileQuery(api: Pick<ApiClient, "getAccountProfile">, account: string) {
   return queryOptions({
     queryKey: accountProfileKey(account),
-    queryFn: () => api.getAccountProfile({ account })
+    queryFn: () => api.getAccountProfile({ account }),
+    staleTime: 60_000
   });
 }
 

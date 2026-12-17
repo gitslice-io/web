@@ -2,12 +2,15 @@ import {
   createRoute,
   createRouter,
   isNotFound,
-  lazyRouteComponent
+  lazyRouteComponent,
+  redirect
 } from "@tanstack/react-router";
 import { dehydrate, type DehydratedState } from "@tanstack/react-query";
 
 import type { ApiClient } from "../api/useApi";
 import { setPendingNavigationHref } from "../lib/chunkRecovery";
+import { getPublicRuntimeConfig } from "../lib/runtimeConfig";
+import { parseSliceRef } from "../lib/sliceRoutes";
 import {
   accountHead,
   blogListHead,
@@ -22,7 +25,11 @@ import { preloadDocSection } from "./doc/sectionLoaders";
 import { accountProfileQuery, accountSlicesQuery } from "../queries/accounts";
 import { authStatusQuery } from "../queries/auth";
 import { changesetsListQuery } from "../queries/changesets";
-import { globalRefQuery, sliceRefQuery } from "../queries/slices";
+import { issueCommentsQuery, issueDetailQuery, issuesListQuery } from "../queries/issues";
+import { releasesListQuery } from "../queries/releases";
+import { runnerStatsQuery, type RunnerStatsWindow } from "../queries/runners";
+import { codeSearchQuery } from "../queries/search";
+import { sliceGitMirrorQuery, sliceRefQuery } from "../queries/slices";
 import { parseStatusTab } from "../lib/changesetFilters";
 import { appRoute, lookupOrNotFound, publicAppRoute } from "./layouts";
 import { loadChangesetDetail } from "./loaders/changesetDetailLoader";
@@ -129,13 +136,32 @@ const indexRoute = createRoute({
   path: "/",
   head: () => homeHead(),
   loader: async ({ context }) => {
-    if (!import.meta.env.SSR) return;
+    const { selfHosted } = getPublicRuntimeConfig();
+    if (!import.meta.env.SSR) {
+      const signedIn =
+        typeof document !== "undefined" &&
+        document.documentElement.getAttribute("data-signed-in") === "1";
+      if (signedIn) {
+        void import("./HomePage");
+      } else if (!selfHosted) {
+        void import("./LandingPage");
+      }
+      return;
+    }
     try {
       const { createServerApiClient, isServerSignedIn } = await import("../api/serverApi");
-      if (!(await isServerSignedIn())) return;
-      const work = context.queryClient
-        .ensureQueryData(authStatusQuery(await createServerApiClient()))
-        .catch(() => undefined);
+      if (!(await isServerSignedIn())) {
+        if (!selfHosted) {
+          await import("./LandingPage");
+        }
+        return;
+      }
+      const work = Promise.all([
+        import("./HomePage"),
+        context.queryClient
+          .ensureQueryData(authStatusQuery(await createServerApiClient()))
+          .catch(() => undefined)
+      ]).catch(() => undefined);
       await raceWithBudget(work, SSR_AUTH_BUDGET_MS);
     } catch {
       // The component keeps the existing client-side load/error behavior.
@@ -290,11 +316,35 @@ const blogPostRoute = createRoute({
 const slicesRoute = createRoute({ getParentRoute: () => appRoute, path: "slices", head: () => noIndexHead("Slices"), component: lazyPages.HomePage });
 const organizationCreateRoute = createRoute({ getParentRoute: () => appRoute, path: "organizations/new", head: () => noIndexHead("New organization"), component: lazyPages.NewOrganizationPage });
 const sliceCreateRoute = createRoute({ getParentRoute: () => appRoute, path: "slices/new", validateSearch: validateSliceCreateSearch, head: () => noIndexHead("New slice"), component: lazyPages.SliceCreatePage });
-const accountSecretsRoute = createRoute({ getParentRoute: () => appRoute, path: "accounts/$account/secrets", head: () => noIndexHead("Secrets"), component: lazyPages.AccountSecretsPage });
+const accountSecretsRoute = createRoute({
+  getParentRoute: () => appRoute,
+  path: "accounts/$account/secrets",
+  beforeLoad: ({ params }) => {
+    if (params.account) {
+      throw redirect({
+        to: "/accounts/$account",
+        params: { account: params.account },
+        search: { tab: "secrets" },
+        replace: true
+      });
+    }
+  },
+  head: () => noIndexHead("Secrets"),
+  component: lazyPages.AccountSecretsPage
+});
 const runnerStatsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "runners/$daemonId",
   validateSearch: validateRunnerStatsSearch,
+  loaderDeps: ({ search }) => ({ window: search.window }),
+  loader: ({ context, deps, params }) => {
+    if (import.meta.env.SSR || !params.daemonId) return;
+    const clientApi = context.getClientApi?.();
+    if (!clientApi) return;
+    const window: RunnerStatsWindow =
+      deps.window === "7d" || deps.window === "30d" ? deps.window : "24h";
+    void context.queryClient.prefetchQuery(runnerStatsQuery(clientApi, params.daemonId, window));
+  },
   head: () => noIndexHead("Runner stats"),
   component: lazyPages.RunnerStatsPage
 });
@@ -370,6 +420,31 @@ const sliceIssuesRoute = createRoute({
   getParentRoute: () => publicAppRoute,
   path: "slices/$account/$slice/issues",
   validateSearch: validateSliceIssuesSearch,
+  loaderDeps: ({ search }) => ({ status: search.status, label: search.label, q: search.q }),
+  loader: async ({ context, deps, params }) => {
+    if (!params.account || !params.slice) return;
+    const sliceRef = { account: params.account, slice: params.slice };
+    const filters = { status: deps.status, label: deps.label, query: deps.q };
+    if (!import.meta.env.SSR) {
+      const clientApi = context.getClientApi?.();
+      if (clientApi) {
+        void context.queryClient.prefetchQuery(sliceRefQuery(clientApi, params.account, params.slice));
+        void context.queryClient.prefetchQuery(issuesListQuery(clientApi, sliceRef, filters));
+      }
+      return;
+    }
+    try {
+      const { createServerApiClient } = await import("../api/serverApi");
+      const api = await createServerApiClient();
+      const work = Promise.all([
+        context.queryClient.prefetchQuery(sliceRefQuery(api, params.account, params.slice)),
+        context.queryClient.prefetchQuery(issuesListQuery(api, sliceRef, filters))
+      ]).catch(() => undefined);
+      await raceWithBudget(work, SSR_INITIAL_BUDGET_MS);
+    } catch {
+      // The component keeps the existing client-side load/error behavior.
+    }
+  },
   head: ({ params }) =>
     staticPageHead(
       `Issues · ${params.account}/${params.slice}`,
@@ -382,6 +457,46 @@ const sliceIssuesRoute = createRoute({
 const sliceIssueDetailRoute = createRoute({
   getParentRoute: () => publicAppRoute,
   path: "slices/$account/$slice/issues/$number",
+  loader: async ({ context, params }) => {
+    if (!params.account || !params.slice) return;
+    const issueNumber = /^\d+$/.test(params.number) ? Number(params.number) : Number.NaN;
+    const validIssueNumber = Number.isSafeInteger(issueNumber) && issueNumber > 0;
+    if (!import.meta.env.SSR) {
+      const clientApi = context.getClientApi?.();
+      if (clientApi) {
+        void context.queryClient.prefetchQuery(sliceRefQuery(clientApi, params.account, params.slice));
+        if (validIssueNumber) {
+          void context.queryClient.prefetchQuery(
+            issueDetailQuery(clientApi, params.account, params.slice, issueNumber)
+          );
+          void context.queryClient.prefetchQuery(
+            issueCommentsQuery(clientApi, params.account, params.slice, issueNumber)
+          );
+        }
+      }
+      return;
+    }
+    try {
+      const { createServerApiClient } = await import("../api/serverApi");
+      const api = await createServerApiClient();
+      const tasks: Promise<unknown>[] = [
+        context.queryClient.prefetchQuery(sliceRefQuery(api, params.account, params.slice))
+      ];
+      if (validIssueNumber) {
+        tasks.push(
+          context.queryClient.prefetchQuery(
+            issueDetailQuery(api, params.account, params.slice, issueNumber)
+          ),
+          context.queryClient.prefetchQuery(
+            issueCommentsQuery(api, params.account, params.slice, issueNumber)
+          )
+        );
+      }
+      await raceWithBudget(Promise.all(tasks).catch(() => undefined), SSR_INITIAL_BUDGET_MS);
+    } catch {
+      // The component keeps the existing client-side load/error behavior.
+    }
+  },
   head: ({ params }) =>
     staticPageHead(
       `Issue #${params.number} · ${params.account}/${params.slice}`,
@@ -395,6 +510,39 @@ const sliceReleasesRoute = createRoute({
   getParentRoute: () => publicAppRoute,
   path: "slices/$account/$slice/releases",
   validateSearch: validateSliceReleasesSearch,
+  loaderDeps: ({ search }) => ({ view: search.view }),
+  loader: async ({ context, deps, params }) => {
+    if (!params.account || !params.slice) return;
+    const sliceRef = { account: params.account, slice: params.slice };
+    if (!import.meta.env.SSR) {
+      const clientApi = context.getClientApi?.();
+      if (clientApi) {
+        void context.queryClient.prefetchQuery(sliceRefQuery(clientApi, params.account, params.slice));
+        const signedIn =
+          typeof document !== "undefined" &&
+          document.documentElement.getAttribute("data-signed-in") === "1";
+        if (!signedIn && deps.view !== "tags") {
+          void context.queryClient.prefetchQuery(releasesListQuery(clientApi, sliceRef, false));
+        }
+      }
+      return;
+    }
+    try {
+      const { createServerApiClient, isServerSignedIn } = await import("../api/serverApi");
+      const [api, signedIn] = await Promise.all([createServerApiClient(), isServerSignedIn()]);
+      const tasks: Promise<unknown>[] = [
+        context.queryClient.prefetchQuery(sliceRefQuery(api, params.account, params.slice))
+      ];
+      // Signed-in writers fetch with includeDrafts: true once slice permissions
+      // resolve; anonymous visitors always fetch published releases only.
+      if (!signedIn && deps.view !== "tags") {
+        tasks.push(context.queryClient.prefetchQuery(releasesListQuery(api, sliceRef, false)));
+      }
+      await raceWithBudget(Promise.all(tasks).catch(() => undefined), SSR_INITIAL_BUDGET_MS);
+    } catch {
+      // The component keeps the existing client-side load/error behavior.
+    }
+  },
   head: ({ params }) =>
     staticPageHead(
       `Releases · ${params.account}/${params.slice}`,
@@ -409,14 +557,23 @@ const sliceSettingsRoute = createRoute({
   path: "slices/$account/$slice/settings",
   head: () => noIndexHead("Slice settings"),
   loader: async ({ context, params }) => {
-    if (!import.meta.env.SSR || !params.account || !params.slice) return;
+    if (!params.account || !params.slice) return;
+    const sliceRef = { account: params.account, slice: params.slice };
+    if (!import.meta.env.SSR) {
+      const clientApi = context.getClientApi?.();
+      if (clientApi) {
+        void context.queryClient.prefetchQuery(sliceRefQuery(clientApi, params.account, params.slice));
+        void context.queryClient.prefetchQuery(sliceGitMirrorQuery(clientApi, sliceRef));
+      }
+      return;
+    }
     try {
       const { createServerApiClient, isServerSignedIn } = await import("../api/serverApi");
       if (!(await isServerSignedIn())) return;
       const api = await createServerApiClient();
       const work = Promise.all([
         context.queryClient.ensureQueryData(sliceRefQuery(api, params.account, params.slice)),
-        context.queryClient.ensureQueryData(globalRefQuery(api))
+        context.queryClient.prefetchQuery(sliceGitMirrorQuery(api, sliceRef))
       ]).catch(() => undefined);
       await raceWithBudget(work, SSR_INITIAL_BUDGET_MS);
     } catch {
@@ -440,14 +597,24 @@ const changesetsRoute = createRoute({
     ),
   loaderDeps: ({ search }) => ({ slice: search.slice, status: search.status, q: search.q }),
   loader: async ({ context, deps }) => {
-    if (!import.meta.env.SSR) return;
     const sliceRef = parseSliceSearch(deps.slice);
     if (!sliceRef) return;
+    const statusTab = parseStatusTab(deps.status);
+    const typed = deps.q ?? "";
+    if (!import.meta.env.SSR) {
+      const clientApi = context.getClientApi?.();
+      if (clientApi) {
+        void context.queryClient.prefetchInfiniteQuery(
+          changesetsListQuery(clientApi, sliceRef, statusTab, typed)
+        );
+      }
+      return;
+    }
     try {
       const { createServerApiClient } = await import("../api/serverApi");
       const work = context.queryClient
         .prefetchInfiniteQuery(
-          changesetsListQuery(await createServerApiClient(), sliceRef, parseStatusTab(deps.status), deps.q ?? "")
+          changesetsListQuery(await createServerApiClient(), sliceRef, statusTab, typed)
         )
         .catch(() => undefined);
       await raceWithBudget(work, SSR_INITIAL_BUDGET_MS);
@@ -478,6 +645,51 @@ const searchRoute = createRoute({
   getParentRoute: () => publicAppRoute,
   path: "search",
   validateSearch: validateSearchPageSearch,
+  loaderDeps: ({ search }) => ({
+    q: search.q,
+    slice: search.slice,
+    account: search.account,
+    path: search.path,
+    glob: search.glob,
+    regex: search.regex,
+    case: search.case,
+    ignored: search.ignored
+  }),
+  loader: async ({ context, deps }) => {
+    if (!import.meta.env.SSR) return;
+    const activeQuery = (deps.q ?? "").trim();
+    if (!activeQuery) return;
+    const parsedSlice = parseSliceRef(deps.slice);
+    const activeAccount = parsedSlice ? "" : (deps.account ?? "").trim();
+    try {
+      const { createServerApiClient, isServerSignedIn } = await import("../api/serverApi");
+      const signedIn = await isServerSignedIn();
+      if (!parsedSlice && !activeAccount && !signedIn) return;
+      const activePath = (deps.path ?? "").trim();
+      const wirePathPrefix = activePath.startsWith("//") ? activePath.slice(1) : activePath;
+      const activeGlob = (deps.glob ?? "").trim();
+      const api = await createServerApiClient();
+      const work = context.queryClient
+        .prefetchQuery(
+          codeSearchQuery(api, {
+            query: activeQuery,
+            ...(parsedSlice ? { slice: parsedSlice } : {}),
+            ...(!parsedSlice && activeAccount ? { account: activeAccount } : {}),
+            ...(wirePathPrefix ? { pathPrefix: wirePathPrefix } : {}),
+            ...(activeGlob ? { glob: activeGlob } : {}),
+            regex: Boolean(deps.regex),
+            caseSensitive: Boolean(deps.case),
+            includeIgnored: Boolean(deps.ignored),
+            signedIn,
+            maxResults: 100
+          })
+        )
+        .catch(() => undefined);
+      await raceWithBudget(work, SSR_INITIAL_BUDGET_MS);
+    } catch {
+      // The component keeps the existing client-side load/error behavior.
+    }
+  },
   head: () =>
     staticPageHead(
       "Search",

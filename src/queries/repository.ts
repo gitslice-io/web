@@ -54,6 +54,7 @@ export function sliceCommitsInfiniteQuery(
         },
         signal
       ),
-    getNextPageParam: (last: ListCommitsResponse) => last.nextPageToken || undefined
+    getNextPageParam: (last: ListCommitsResponse) => last.nextPageToken || undefined,
+    staleTime: 60_000
   });
 }

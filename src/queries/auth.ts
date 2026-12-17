@@ -19,7 +19,8 @@ export const usernameAvailableKey = (username: string) => ["usernameAvailable", 
 export function authStatusQuery(api: Pick<ApiClient, "getAuthStatus">) {
   return queryOptions({
     queryKey: authStatusKey,
-    queryFn: () => api.getAuthStatus({})
+    queryFn: () => api.getAuthStatus({}),
+    staleTime: 60_000
   });
 }
 
@@ -33,7 +34,8 @@ export function sharedSlicesQuery(api: Partial<Pick<ApiClient, "listSharedSlices
         return [];
       }
       return (await api.listSharedSlices({})).slices ?? [];
-    }
+    },
+    staleTime: 60_000
   });
 }
 

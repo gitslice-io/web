@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 
 import { getPublicRuntimeConfig } from "../lib/runtimeConfig";
+import { cliReleasesQuery, type NativeReleasePayload } from "../queries/changelog";
 import cliReleasesData from "./cliReleases.json";
 import {
   RELEASES_URL,
@@ -15,21 +17,6 @@ interface CliReleaseEntry {
   commit?: string;
   summary: string;
   items: string[];
-}
-
-interface NativeReleasePayload {
-  tagName?: string;
-  tag_name?: string;
-  commitId?: string;
-  commit_id?: string;
-  title?: string;
-  body?: string;
-  draft?: boolean;
-  prerelease?: boolean;
-  publishedAt?: string;
-  published_at?: string;
-  createdAt?: string;
-  created_at?: string;
 }
 
 const historicalCliReleases: CliReleaseEntry[] = Array.isArray(cliReleasesData.releases)
@@ -315,48 +302,22 @@ const entries: ChangelogEntry[] = [
 ];
 
 export function ChangelogPage() {
-  const [cliReleases, setCliReleases] = useState<CliReleaseEntry[]>(historicalCliReleases);
+  const { apiBaseUrl } = getPublicRuntimeConfig();
+  const liveReleasesQuery = useQuery({
+    ...cliReleasesQuery(apiBaseUrl),
+    enabled: typeof fetch === "function"
+  });
 
-  useEffect(() => {
-    if (typeof fetch !== "function") {
-      return;
+  const cliReleases = useMemo(() => {
+    const raw = liveReleasesQuery.data;
+    if (!raw || raw.length === 0) {
+      return historicalCliReleases;
     }
-    const { apiBaseUrl } = getPublicRuntimeConfig();
-    const controller = new AbortController();
-    let cancelled = false;
-    void fetch(`${apiBaseUrl}/gitslice.core.v1.ReleaseService/ListReleases`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        slice: { account: "gitslice", slice: "cli" },
-        includeDrafts: false,
-        limit: 50
-      }),
-      signal: controller.signal
-    })
-      .then(async (res) => {
-        if (!res.ok) return null;
-        return (await res.json()) as { releases?: unknown };
-      })
-      .then((data) => {
-        if (cancelled || !data || !Array.isArray(data.releases)) {
-          return;
-        }
-        const live = (data.releases as NativeReleasePayload[])
-          .map(parseNativeRelease)
-          .filter((entry): entry is CliReleaseEntry => entry !== null);
-        if (live.length > 0) {
-          setCliReleases(mergeCliReleases(live, historicalCliReleases));
-        }
-      })
-      .catch(() => {
-        // Keep frozen historical CLI releases if the API is unreachable.
-      });
-    return () => {
-      cancelled = true;
-      controller.abort();
-    };
-  }, []);
+    const live = raw
+      .map(parseNativeRelease)
+      .filter((entry): entry is CliReleaseEntry => entry !== null);
+    return live.length > 0 ? mergeCliReleases(live, historicalCliReleases) : historicalCliReleases;
+  }, [liveReleasesQuery.data]);
 
   return (
     <article className="mx-auto w-full max-w-4xl pb-16">

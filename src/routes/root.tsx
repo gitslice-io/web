@@ -19,7 +19,6 @@ import { PostHogProvider } from "../analytics/PostHogProvider";
 import { useApi, type ApiClient } from "../api/useApi";
 import { AppAuthProvider, useAppAuth } from "../auth/AppAuthProvider";
 import { ClerkAuthProvider } from "../auth/ClerkAuthProvider";
-import { clerkScriptPreload } from "../auth/clerkScript";
 import { RpcError } from "../api/rpcError";
 import { AppShell } from "../components/AppShell";
 import { VisitorBanner } from "../components/VisitorBanner";
@@ -152,14 +151,29 @@ export const rootRoute = createRootRouteWithContext<RouterContext>()({
         getServerOidcSession(),
         getServerAgentSession()
       ]);
+      const clerkUi =
+        runtimeConfig.authProvider === "clerk"
+          ? clerkUiWanted(location.pathname, cookieHeader)
+          : false;
+      const initialSignedIn = serverSignedIn || hasSessionCookie(cookieHeader);
+      let clerkPreloadLink:
+        | {
+            readonly rel: "preload";
+            readonly as: "script";
+            readonly href: string;
+            readonly crossOrigin: "anonymous";
+          }
+        | undefined;
+      if (runtimeConfig.authProvider === "clerk" && (clerkUi || initialSignedIn)) {
+        const { clerkScriptPreload } = await import("../auth/clerkScript");
+        clerkPreloadLink = clerkScriptPreload(runtimeConfig.clerkPublishableKey);
+      }
       return {
         runtimeConfig,
-        clerkUi:
-          runtimeConfig.authProvider === "clerk"
-            ? clerkUiWanted(location.pathname, cookieHeader)
-            : false,
+        clerkUi,
+        clerkPreloadLink,
         initialClerkAvatarUrl,
-        initialSignedIn: serverSignedIn || hasSessionCookie(cookieHeader),
+        initialSignedIn,
         oidcSession,
         agentSession
       };
@@ -167,6 +181,14 @@ export const rootRoute = createRootRouteWithContext<RouterContext>()({
     return {
       runtimeConfig,
       clerkUi: runtimeConfig.authProvider === "clerk" ? clerkUiInDocument() : false,
+      clerkPreloadLink: undefined as
+        | {
+            readonly rel: "preload";
+            readonly as: "script";
+            readonly href: string;
+            readonly crossOrigin: "anonymous";
+          }
+        | undefined,
       initialClerkAvatarUrl: undefined as string | null | undefined,
       initialSignedIn: signedInInDocument(),
       oidcSession: undefined as OidcSessionPublic | null | undefined,
@@ -175,12 +197,7 @@ export const rootRoute = createRootRouteWithContext<RouterContext>()({
   },
   head: ({ loaderData, matches }) => {
     const runtime = loaderData?.runtimeConfig ?? getPublicRuntimeConfig();
-    const needsClerk =
-      runtime.authProvider === "clerk" &&
-      Boolean(loaderData?.clerkUi || loaderData?.initialSignedIn);
-    const clerkPreload = needsClerk
-      ? [clerkScriptPreload(runtime.clerkPublishableKey)].filter((link) => link !== undefined)
-      : [];
+    const clerkPreload = loaderData?.clerkPreloadLink ? [loaderData.clerkPreloadLink] : [];
     const leafPathname = matches[matches.length - 1]?.pathname ?? "";
     const needsApiPreconnect =
       Boolean(loaderData?.initialSignedIn) || !leafPathname || !isStaticPublicPath(leafPathname);

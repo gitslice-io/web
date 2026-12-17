@@ -49,6 +49,27 @@ export function NotificationCenter() {
     enabled
   });
 
+  // The unified inbox already returns pendingInvitations; seed the shared
+  // myInvitationsKey cache so AccountSwitcher and PendingInvitations reuse it
+  // without issuing a duplicate ListMyInvitations RPC.
+  useEffect(() => {
+    if (
+      !inboxQuery.isSuccess ||
+      typeof api.listNotifications !== "function" ||
+      !inboxQuery.data ||
+      inboxQuery.dataUpdatedAt <= 0
+    ) {
+      return;
+    }
+    const existing = queryClient.getQueryState(myInvitationsKey);
+    if (existing && existing.dataUpdatedAt >= inboxQuery.dataUpdatedAt && !existing.isInvalidated) {
+      return;
+    }
+    queryClient.setQueryData(myInvitationsKey, inboxQuery.data.pendingInvitations ?? [], {
+      updatedAt: inboxQuery.dataUpdatedAt
+    });
+  }, [api.listNotifications, inboxQuery.data, inboxQuery.dataUpdatedAt, inboxQuery.isSuccess, queryClient]);
+
   // Render in a body portal with viewport-clamped coordinates so the TopBar's
   // backdrop-blur stacking context cannot trap it and narrow mobile screens
   // never clip the left side of the popover.

@@ -22,7 +22,7 @@ import { normalizeDepotPathInput } from "../lib/repoPaths";
 import { toSliceRouteParams } from "../lib/sliceRoutes";
 import { accountSlicesKeyPrefix } from "../queries/accounts";
 import { pathExistsKeyPrefix, pathSuggestKeyPrefix } from "../queries/repository";
-import { globalRefKey, slicesKeyPrefix } from "../queries/slices";
+import { globalRefKey, seedSliceCache, slicesKeyPrefix } from "../queries/slices";
 import { useSelection } from "../state/selection";
 import { Select } from "../components/ui/Select";
 
@@ -88,6 +88,7 @@ export function SliceCreatePage() {
         return;
       }
 
+      seedSliceCache(queryClient, [created]);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: slicesKeyPrefix }),
         queryClient.invalidateQueries({ queryKey: accountSlicesKeyPrefix }),

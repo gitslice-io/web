@@ -7,9 +7,15 @@
 # file name. (The build adds the rule for the hashed files under /assets/.)
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
+/vendor/*
+  Cache-Control: public, max-age=604800
 /brand/*
   Cache-Control: public, max-age=604800
 /blog/og/*
+  Cache-Control: public, max-age=604800
+/blog/self-hosting/*
+  Cache-Control: public, max-age=604800
+/og-default.png
   Cache-Control: public, max-age=604800
 /favicon.ico
   Cache-Control: public, max-age=604800

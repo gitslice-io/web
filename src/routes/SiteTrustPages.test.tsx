@@ -88,7 +88,12 @@ describe("Institutional trust & legal pages", () => {
       })
     });
     vi.stubGlobal("fetch", fetchMock);
-    render(<ChangelogPage />);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ChangelogPage />
+      </QueryClientProvider>
+    );
     expect(screen.getByRole("heading", { level: 1, name: "What we've shipped" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "CLI Releases" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "gs v0.4.41" })).toHaveAttribute("href", "/releases/tag/v0.4.41");
