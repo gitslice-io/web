@@ -226,10 +226,10 @@ rows:
 
 ## 6. Try it in two minutes
 
-1. Add a `.gitslice/cache.yaml` file to your slice and validate it locally:
+1. Add a `cache:` section to `.gitslice/config.yaml` in your slice and validate it locally:
 
 ```bash
-gs validate .gitslice/cache.yaml
+gs validate --local
 ```
 
 2. Build once, then push your first warm snapshot:
@@ -246,4 +246,10 @@ gs cache stats
 gs cache prune --max-size 10GB --dry-run
 ```
 
-Full documentation is live in the [Warm Build-Cache Concepts](/doc/concepts#warm-build-caches), [`.gitslice/cache.yaml` Reference](/doc/config#cache), [Runners Guide](/doc/runners#warm-build-caches), and [CLI Reference](/doc/cli#cache).
+Full documentation is live in the [Warm Build-Cache Concepts](/doc/concepts#warm-build-caches), [`.gitslice/config.yaml` (`cache:`) Reference](/doc/config#cache), [Runners Guide](/doc/runners#warm-build-caches), and [CLI Reference](/doc/cli#cache).
+
+**Further reading:**
+- [Faster Cold Checkouts, Zero-Egress Edge Reads, and a Durable Land Queue](/blogs/fast-reads-and-durable-land-queue) — how warm build caches and cold workspaces stream through zero-egress edge reads with automatic gRPC fallback.
+- [Deleting 8 Config Files & `gs intent`: How We Simplified Gitslice for Humans and Agents](/blogs/simplifying-gitslice-for-humans-and-agents) — unified `.gitslice/config.yaml`, flat `./` workspaces, and `gs push` + `gs land`.
+- [Copy-on-Write Workspaces Without FUSE](/blogs/cow-shared-storage-workspaces) — APFS `clonefile` and Linux `FICLONE` cutting 10+ parallel agent disk usage by 98.1%.
+- [Gitslice vs. Git Worktrees](/doc/vs-worktrees) — concrete trade-offs, benchmarks, and when plain Git is simpler.
