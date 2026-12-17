@@ -444,7 +444,7 @@ describe("DocPage", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Start alongside GitHub" })).toBeInTheDocument();
     expect(screen.getByText(/238\.93 GiB/)).toBeInTheDocument();
     expect(screen.getByText(/kext-less local NFSv3 on macOS/)).toBeInTheDocument();
-    expect(screen.getByText(/Tree-identical CI reuse on submit/)).toBeInTheDocument();
+    expect(screen.getByText(/Tree-identical CI reuse on land/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "MCP server" })).toHaveAttribute(
       "href",
       "/doc/agents#mcp"
@@ -453,7 +453,7 @@ describe("DocPage", () => {
       screen.getByRole("link", { name: "follow an existing GitHub repository" })
     ).toHaveAttribute("href", "/doc/mirrors#follower-mode");
     const stackCode = Array.from(document.querySelectorAll("code")).find((el) =>
-      el.textContent?.includes("gs submit --stack")
+      el.textContent?.includes("gs land --wait")
     );
     expect(stackCode).toBeDefined();
     const tryCode = Array.from(document.querySelectorAll("code")).find((el) =>

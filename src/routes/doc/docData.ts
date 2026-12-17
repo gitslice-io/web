@@ -104,6 +104,11 @@ export const docNavGroups: DocNavGroup[] = [
         ],
         faq: [
           {
+            question: "What is the difference between a git branch, a git worktree, and a Gitslice workspace?",
+            answer:
+              "A git branch is a movable pointer to a commit inside a single working directory — switching branches mutates the files in place, so two agents cannot work on two branches in the same checkout simultaneously. A git worktree checks out a second branch into a separate directory, duplicating the full working tree and index on disk and requiring a unique branch name per directory. A Gitslice workspace is branchless, projects single-path slices flat at ./ by default, shares one local copy-on-write object cache (or mounts on demand with --lazy), and pushes/lands changesets onto a single trunk with gs push and gs land."
+          },
+          {
             question: "What is the difference between a git worktree and a Gitslice workspace?",
             answer:
               "A git worktree duplicates the entire checked-out working tree and index on disk and requires its own unique branch. A Gitslice workspace is branchless, shares one local object cache via OS copy-on-write (APFS clonefile on macOS, FICLONE on Linux XFS/Btrfs) or mounts on demand with --lazy, and stacks changesets on the server without manual rebasing."

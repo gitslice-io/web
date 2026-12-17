@@ -21,12 +21,12 @@ const comparisonRows: Array<[string, string, string]> = [
   [
     "Stacked changes & mid-stack edits",
     "One branch per layer; fixing Layer 1 means switching worktrees, amending, force-pushing, then running git rebase --onto and force-pushing every child branch.",
-    "Stack in one workspace (or across workspaces with --base); gs down -> edit -> gs modify --all uploads a new patchset and auto-restacks descendants on the server with zero force-pushes."
+    "Stack in one workspace (or across workspaces with --base); gs down -> edit -> gs push --all uploads a new revision (v2) and auto-restacks descendants on the server with zero force-pushes."
   ],
   [
     "CI turnaround & check reuse",
     "Wait serially between PRs or re-run full CI after every merge because rebasing onto main changes each child PR's commit SHA.",
-    "CI runs concurrently across every layer as you keep coding; gs submit --stack reuses passing checks when landing produces an identical tree, and gs ci caches verified local container runs across stacked creates."
+    "CI runs concurrently across every layer as you keep coding; gs land reuses passing checks when landing produces an identical tree, and gs ci caches verified local container runs across stacked gs push revisions."
   ],
   [
     "Concurrent edits & lockfiles",
@@ -64,7 +64,7 @@ const stackedWorkflowRows: Array<[string, string, string]> = [
   [
     "Workspaces & branches",
     "3 worktrees + 3 unique branches (or 1 giant unreviewable PR)",
-    "1 branchless workspace (gs create auto-stacks on the active draft)"
+    "1 branchless workspace (gs push --new stacks on the active draft)"
   ],
   [
     "While CI runs (~5 min suite)",
@@ -74,12 +74,12 @@ const stackedWorkflowRows: Array<[string, string, string]> = [
   [
     "Fixing a bug in Layer 1",
     "Switch to wt-1, amend, force-push, then rebase --onto and force-push wt-2 and wt-3",
-    "gs down 2 -> edit -> gs modify --all (server restacks Layers 2 & 3) -> gs top"
+    "gs down 2 -> edit -> gs push --all (server restacks Layers 2 & 3) -> gs top"
   ],
   [
     "Landing all 3 layers",
     "Merge PR 1 -> rebase PR 2 -> wait 5 min CI -> merge -> rebase PR 3 -> wait 5 min CI (~15+ min)",
-    "gs submit --stack lands base-to-top in seconds, reusing tree-identical green checks"
+    "gs land --wait lands the green stack base-to-top in seconds, reusing tree-identical passing checks"
   ],
   [
     "End-of-task cleanup",
@@ -244,24 +244,24 @@ git worktree remove ../wt-1 ../wt-2 ../wt-3 && git branch -D feat/1-schema feat/
         <CommandBlock
           label="Gitslice single-workspace stack workflow"
           lang="bash"
-          title="Gitslice (1 workspace, 0 branches, overlapping CI, instant tree-identical submit)"
-        >{`# 1. Open one disposable workspace (hydrates from shared local cache in seconds)
+          title="Gitslice (1 workspace, 0 branches, overlapping CI, queue-first landing)"
+        >{`# 1. Open one disposable workspace (flat at ./ for single-path slices, hydrates in seconds)
 gs init acme/app ./work-feature && cd ./work-feature
 
 # 2. Stack layers continuously — never idle while CI runs on earlier layers
-gs create --all -m "part 1: schema & storage"     # starts CI on layer 1 immediately
+gs push --all -m "part 1: schema & storage"          # opens v1 & starts CI immediately
 # ...keep editing layer 2 in the same directory...
-gs create --all -m "part 2: service & CLI"        # auto-stacks & runs layer 2 CI concurrently
+gs push --new --all -m "part 2: service & CLI"       # stacks layer 2 & runs CI concurrently
 # ...keep editing layer 3 in the same directory...
-gs create --all -m "part 3: UI & docs"            # by now layer 1 & 2 CI are already green
+gs push --new --all -m "part 3: UI & docs"           # by now layer 1 & 2 CI are already green
 
-# 3. Need to fix layer 1? Step down, amend, and let the server auto-restack upper layers
+# 3. Need to fix layer 1? Step down, push v2, and let the server auto-restack upper layers
 gs down 2
 # ...fix layer 1...
-gs modify --all && gs top
+gs push --all && gs top
 
-# 4. Land the whole green stack in seconds (reuses tree-identical passing CI) and clean up
-gs submit --stack && cd .. && gs workspace delete ./work-feature`}</CommandBlock>
+# 4. Enqueue the green stack to land (reuses tree-identical passing CI) and clean up
+gs land --wait && cd .. && gs workspace delete ./work-feature`}</CommandBlock>
         <DocTable
           ariaLabel="Everyday 3-layer stacked feature comparison"
           head={["Step (3-layer feature, 5-min CI)", "Git / git worktree", "Gitslice"]}
@@ -269,20 +269,19 @@ gs submit --stack && cd .. && gs workspace delete ./work-feature`}</CommandBlock
         />
         <ul className="space-y-2.5">
           <BulletPoint label="Zero serial CI idling:">
-            Running <InlineCode>gs create</InlineCode> without <InlineCode>--submit</InlineCode>{" "}
-            kicks off CI immediately while you keep coding the next dependent layer in the exact
-            same directory.
+            Running <InlineCode>gs push</InlineCode> (and <InlineCode>gs push --new</InlineCode> for
+            dependent layers) kicks off CI immediately while you keep coding the next layer in the
+            exact same directory.
           </BulletPoint>
-          <BulletPoint label="Tree-identical CI reuse on submit:">
+          <BulletPoint label="Tree-identical CI reuse on land:">
             When Layer 1 lands, Layer 2 advances onto the landed commit and carries forward its
             passing checks whenever the resulting tree is identical — eliminating GitHub&apos;s
             rebase-and-retest penalty.
           </BulletPoint>
           <BulletPoint label="Local container CI cache across stacks:">
             Running <InlineCode>gs ci</InlineCode> caches verified containerized results keyed to
-            your cumulative workspace tree, so stacked <InlineCode>gs create</InlineCode> and{" "}
-            <InlineCode>gs modify</InlineCode> attach passing local container runs at zero extra
-            cost.
+            your cumulative workspace tree, so stacked <InlineCode>gs push</InlineCode> revisions
+            attach passing local container runs at zero extra cost.
           </BulletPoint>
         </ul>
       </DocSectionCard>
@@ -318,14 +317,14 @@ gs init acme/app ./work-a
 gs init acme/app ./work-b
 
 # 2. Stack or reparent changesets across workspaces on the server
-gs -C ./work-b create --base <cs-a> -m "Add billing retries"
-gs move <cs-c> --onto <cs-b>
+gs -C ./work-b push --new --all -m "Add billing retries"
+gs move <cs-b> --onto <cs-a>
 
-# 3. Optional: bound an autonomous subagent to one path glob and short TTL
-gs auth keys create --slice acme/app --write-path "app/auth/**" --max-changesets 1 --expires 30m
+# 3. Optional: enroll an account-owned agent bounded to one path glob and short TTL
+gs agent enroll --account acme --name auth-bot --slice acme:app --write-path "app/auth/**" --max-changesets 1 --expires 30m
 
-# 4. Land in one shot (server AST merge + required CI) and delete the disposable workspace
-gs -C ./work-a create --all -m "Harden token validation" --submit && gs workspace delete ./work-a`}</CommandBlock>
+# 4. Push & enqueue landing (server AST merge + required CI) and delete the disposable workspace
+gs -C ./work-a push --all -m "Harden token validation" --land && gs workspace delete ./work-a`}</CommandBlock>
         <ul className="space-y-2.5">
           <BulletPoint label="No branch choreography:">
             Multiple workspaces check out the same slice without inventing branch names, and any
