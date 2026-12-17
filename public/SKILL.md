@@ -82,7 +82,7 @@ cd ./work-<task>
 > cache (so `gs init` hydrates thousands of files in seconds without re-downloading
 > history). Use `gs init --lazy <slice> <dir> [--redirect <build-dir>...]` for very
 > large slices (all lazy workspaces share one background mount daemon), `gs init --warm-cache`
-> to hydrate `.gitslice/cache.yaml` build caches immediately, `gs mount --ensure <dir>`
+> to hydrate `.gitslice/config.yaml` `cache:` build caches immediately, `gs mount --ensure <dir>`
 > to idempotently re-attach after a reboot, and `gs workspace info [dir] --json` for
 > zero-network local metadata inspection.
 >
@@ -93,13 +93,12 @@ cd ./work-<task>
 > with `gs workspace delete <dir>` once landed (it safely refuses if uncommitted edits
 > remain).
 
-> **Path layout & agent guides:** Files live under their projected repository path (for example,
-> `gs init gitslice/gitslice` puts files under `./gitslice/src/`, and `gs init acme/app`
-> puts files under `./acme/app/`). Check the `files are under ...` line printed by
-> `gs init` and `gs status`, as well as `found agent guide: ...`,
-> `inherited ancestor agent guide: ...`, and `found workspace hooks: ...`, and always
-> read both in-slice `AGENTS.md`/`CLAUDE.md` files and any read-only ancestor guides
-> materialized under `.gs/ancestor-guides/` before editing.
+> **Path layout & agent guides:** Single-path slices check out **flat at `./`** by default
+> (pass `--preserve-root` for legacy nested paths; multi-path slices keep their projected
+> repository paths). Always check the `files are under ...` line printed by `gs init` and
+> `gs status`, as well as `found agent guide: ...`, `inherited ancestor agent guide: ...`,
+> and `found workspace hooks: ...`, and read both in-slice `AGENTS.md`/`CLAUDE.md` files
+> and any read-only ancestor guides materialized under `.gs/ancestor-guides/` before editing.
 
 Single-changeset loop:
 
@@ -107,9 +106,9 @@ Single-changeset loop:
 gs status                                       # inspect modified/added/deleted paths
 gs diff                                         # review local changes
 gs ci [--stream] [--cpus <n>] [--memory <size>] # run the slice's configured checks locally (prints failure tails; inspect full logs with gs ci logs)
-gs create --all --message "Short title" \
-  --description "Markdown details"              # create a draft changeset (starts CI)
-gs submit                                       # wait for checks & land to refs/global/main
+gs push -m "Short title" \
+  --description "Markdown details"              # upload draft changeset (alias of gs create --all; starts CI)
+gs land --wait                                  # wait for checks & land to refs/accounts/<account>/main (or gs submit)
 gs workspace delete ./work-<task>               # clean up once landed
 ```
 
@@ -118,17 +117,17 @@ Useful flags & commands:
 - **Unified readiness & blockers (`gs cs status` / `gs cs explain` / `gs cs show`):** All three render a unified readiness checklist showing every required check (`passed`, `failed`, `running`, or `not started` with detectable reasons such as pending `gs auto approve-ci`/`gs auto allow` or offline runners), missing approvals, conflicts, base/stack blockers, and copy-paste `fix:` commands. Pass `gs cs show [changeset] --no-edits` to omit bulky `patchsets[].file_edits` and `coverage` in `--json` (or verbose path lists in text), or `--brief` to also omit `path_bases`, `read_set`, and `write_set` while keeping `patchsets[].changed_paths`.
 - **Flaky-check recovery & failure-focused logs (`gs auto logs` / `gs auto rerun`):** Run `gs auto logs <run-id>` (or `--changeset <id> [automation]`) with `--failures` to extract failing test/compiler/panic/error stanzas without `INFO`/`PASS` noise, composable with `--tail <N>`, `--grep <pat>`, `--context <N>`, and `--json`. Rerun checks or automations by name (no `run_...` ID or local workspace required) with `gs auto rerun --changeset <id> <check-or-automation>` or `--failed`, and add `--reland [--wait | --no-watch] [--watch-timeout 15m]` to re-enqueue landing immediately.
 - **Apply a changeset onto a workspace (`gs cs apply`):** Run `gs cs apply <changeset> [--patchset n|id] [--exclude <glob>]... [--3way]` to fetch a changeset's patchset and apply its edits onto the current workspace (mapping depot paths to the slice root and rejecting path traversal or out-of-slice paths). Fails atomically on diverged local files by default; pass `--3way` for a 3-way merge with conflict markers, or repeatable `--exclude <glob>` to skip matching paths.
-- **Local container CI (`gs ci`):** Runs applicable `.gitslice/automations.yaml` checks locally against an isolated `.gitignore`-filtered snapshot and caches verified container results for `gs create` / `gs modify` (including stacked changesets). Failed checks automatically print their log tail; run `gs ci logs [check] [--all] [--tail n]` for full output, pass `--stream` for real-time logs, or configure container resources via `--cpus` / `--memory` (or `gs config set local_ci_cpus <n>` / `local_ci_memory <size>`).
+- **Local container CI (`gs ci`):** Runs applicable `.gitslice/config.yaml` checks locally against an isolated `.gitignore`-filtered snapshot and caches verified container results for `gs push` / `gs create` / `gs modify` (including stacked changesets). Failed checks automatically print their log tail; run `gs ci logs [check] [--all] [--tail n]` for full output, pass `--stream` for real-time logs, or configure container resources via `--cpus` / `--memory` (or `gs config set local_ci_cpus <n>` / `local_ci_memory <size>`).
 - **Push notifications instead of polling (`gs auto watch`):** Never poll CI/deploy status with timers. Run `gs auto watch [changeset] [--event push] [--fail-fast]` (or `--run <arun_...|run_...>`, or `--inbox --once --json` to wait for human approval) — it streams live server push events (reusing a running local `gs runner start` connection when available), exits `0` when all watched runs pass, and exits non-zero with failing log tails on failure.
 - `gs create --if-changed ...` (or `gs push --if-changed ...`) exits 0 as a no-op when nothing changed (for cron/CI).
-- **Local workspace hooks (`.gitslice/config.yaml` `hooks:` / `.gitslice/hooks.yaml`):** Workspaces may define local `pre-create`, `pre-modify`, and `commit-msg` hooks (including `autofix: true` formatters). Hooks are read strictly from the **landed base snapshot** (never unreviewed local edits) and never run until explicitly opted in via `gs hooks trust`, `gs hooks trust --slice <account/slice>` (trusts unchanged landed hook config hashes across all fresh workspaces of that slice on this machine, works inside or outside a workspace, and still re-prompts if any config's SHA-256 hash changes; revoke with `gs hooks untrust [--slice <account/slice>]`), or `gs init --trust-hooks` (inspect with `gs hooks status`, run on demand with `gs hooks run`, or bypass for one command with `--no-verify` on `gs push` / `gs create` / `gs modify`).
+- **Local workspace hooks (`.gitslice/config.yaml` `hooks:`):** Workspaces may define local `pre-create`, `pre-modify`, and `commit-msg` hooks (including `autofix: true` formatters). Hooks are read strictly from the **landed base snapshot** (never unreviewed local edits) and never run until explicitly opted in via `gs hooks trust`, `gs hooks trust --slice <account/slice>` (trusts unchanged landed hook config hashes across all fresh workspaces of that slice on this machine, works inside or outside a workspace, and still re-prompts if any config's SHA-256 hash changes; revoke with `gs hooks untrust [--slice <account/slice>]`), or `gs init --trust-hooks` (inspect with `gs hooks status`, run on demand with `gs hooks run`, or bypass for one command with `--no-verify` on `gs push` / `gs create` / `gs modify`).
 - **Compact peer overlap warnings:** `gs status`, `gs sync`, `gs diff`, and `gs push` / `gs create` deduplicate overlapping open peer changesets into one summary line by default; pass `--verbose` for the full per-changeset list.
-- **Slice agent harness config (`.gitslice/agent.yaml`):** Slices can declare extra `guides`, `ignore` globs, fast `verify` commands, `skills`, `mcp` hints, and target `harnesses` (`claude`, `codex`, `agy`, `opencode`, `pi`). Validate with `gs validate --kind agent` and project local harness settings and skill symlinks with `gs workspace agent-setup [--harness claude|codex|agy|opencode|pi|all] [--conversation-hooks] [--dry-run]`.
-- **Scoped patchset conversation attachment:** Attach strictly the portion of a coding-agent session (`claude`, `codex`, `cursor`, `opencode`, `agy`) that produced a patchset—never prior features from the same session—complete with harness version and per-reply model metadata. Pass `--attach-conversation` on `gs create` / `gs modify`, run `gs cs attach-conversation [--patchset N] [--mode messages|full] [--dry-run]` (or `--from-stdin` to pipe JSON/JSONL/Markdown in headless environments, or set `GS_TRANSCRIPT_PATH` / `GS_CONVERSATION_HARNESS`), remove an attached conversation with `gs cs detach-conversation [--patchset N]`, or opt in globally with `gs config set attach_conversation true`. Install cursor-tracking hooks via `gs workspace agent-setup --conversation-hooks` (bundled automatically in the Claude Code plugin).
+- **Slice agent harness config (`.gitslice/config.yaml` `agent:`):** Slices can declare extra `guides`, `ignore` globs, fast `verify` commands, `skills`, `mcp` hints, and target `harnesses` (`claude`, `codex`, `agy`, `opencode`, `pi`). Validate with `gs validate --local` and project local harness settings and skill symlinks with `gs workspace agent-setup [--harness claude|codex|agy|opencode|pi|all] [--conversation-hooks] [--dry-run]`.
+- **Scoped patchset conversation attachment:** Attach strictly the portion of a coding-agent session (`claude`, `codex`, `cursor`, `opencode`, `agy`) that produced a patchset—never prior features from the same session—complete with harness version and per-reply model metadata. Pass `--attach-conversation` on `gs push` / `gs create` / `gs modify`, run `gs cs attach-conversation [--patchset N] [--mode messages|full] [--dry-run]` (or `--from-stdin` to pipe JSON/JSONL/Markdown in headless environments, or set `GS_TRANSCRIPT_PATH` / `GS_CONVERSATION_HARNESS`), remove an attached conversation with `gs cs detach-conversation [--patchset N]`, or opt in globally with `gs config set attach_conversation true`. Install cursor-tracking hooks via `gs workspace agent-setup --conversation-hooks` (bundled automatically in the Claude Code plugin).
 - **Account-admin check overrides:** When an external CI provider is down, account owners/admins can override specific named required checks with `gs submit --override-check <name> --override-reason "..."` (repeatable) or `gs cs check <cs> <name> --override --reason "..."` while keeping all other checks, approvals, and path-owner rules enforced.
-- **Per-folder merge policies (`.gitslice/merge.yaml`):** Folders can configure top-level `merge_on_submit: true | false` (strictest `false` wins across multi-directory changesets) and path-based merge rules (nearest file wins, read from landed `main`): `ast` (default 3-way line + AST/structural auto-merge with optional `recheck`), `line` (strict 3-way text merge only, disables AST auto-merge), `fail` (never auto-merge when both sides modified a path), plus hot-file strategies (`union`, `newest`, `ours`, `recheck`, `regenerate[:<check>]`). Validate with `gs validate --kind merge`.
+- **Per-folder merge policies (`.gitslice/config.yaml` `merge:`):** Folders can configure `merge_on_submit: true | false` (strictest `false` wins across multi-directory changesets) and path-based merge rules (nearest config wins, read from landed `main`): `ast` (default 3-way line + 48-language AST/structural auto-merge with optional `recheck`), `line` (strict 3-way text merge only, disables AST auto-merge), `fail` (never auto-merge when both sides modified a path), plus hot-file strategies (`union`, `newest`, `ours`, `recheck`, `regenerate[:<check>]`). Validate with `gs validate --local`.
 - **Account-root slice manifests (`//<account>/.gitslice/slices/<slice>.yaml`):** Declarative slice settings (`description`, `paths`, and `mirror` referencing secret names only) live in `<account>/home` and project into the server on land (`gs validate --kind slice`). Custom slices must target subdirectories under `//<account>/<dir>` and cannot include `//<account>` or `//<account>/.gitslice/**` (reserved for `home`). Widening `paths` on a `public`/shared slice or changing `mirror.url`, `mode`, `token_secret`, or `webhook_secret` requires human account owner/admin approval. Visibility, members/RBAC, secret values, and lifecycle stay in Slice Settings / CLI.
-- **Follower slices / Land through GitHub (`--mode follow --open-prs`):** On a slice following GitHub `main`, direct `gs submit` is blocked and returns the linked GitHub PR URL. Keep creating and updating patchsets with `gs create` / `gs modify` — Gitslice updates the GitHub PR automatically and marks the changeset `submitted` once GitHub merges it. Claimed agent PRs open via the slice mirror bot and automatically request your human controller as a GitHub reviewer (humans link their own GitHub identity once with `gs auth github --from-gh`).
+- **Follower slices / Land through GitHub (`--mode follow --open-prs`):** On a slice following GitHub `main`, direct `gs submit` / `gs land` is blocked and returns the linked GitHub PR URL. Keep creating and updating patchsets with `gs push` (or `gs create` / `gs modify`) — Gitslice updates the GitHub PR automatically and marks the changeset `submitted` once GitHub merges it. Claimed agent PRs open via the slice mirror bot and automatically request your human controller as a GitHub reviewer (humans link their own GitHub identity once with `gs auth github --from-gh`).
 - `gs sync` updates your workspace to the latest commit before submitting or
   after a landing, automatically advancing open children in a stack when bottom layers land.
 - `gs cs edit <id> -m "..." --description "..."` updates a draft's title/body.
@@ -214,7 +213,7 @@ Available MCP tools: `read_file`, `list_directory`, `codebase_map`, `search_code
 
 - **Semantic code intelligence (3-tier: exact SCIP, ancestor diff-mapped SCIP for drafts, zero-config import-aware fallback):**
   - **MCP tools:** `go_to_definition` (`path`, `line`, `col`; optional `slice`, `commit`, `symbol_hint`, `changeset_id`, `patchset_id` -> `precision`, `indexed_commit_id`, `symbol`, `display_name`, `kind`, `hover_markdown`, `definitions[]`, `implementations[]`), `symbol_hover` (returns type signature, docstring, `definitions[]`, and `total_references`), and `find_references` (supports both `(path, line, col)` semantic lookup with optional `changeset_id`/`patchset_id`/`symbol_hint` and legacy name-based `symbol` lookup).
-  - **Zero-token reusable SCIP automations (no `secrets:` or `GS_CODEINTEL_TOKEN`):** add `uses: //gitslice/automations/codeintel-scip@v2.1.0` (Go default; supports `indexer: go|typescript|python|rust|custom`, `network: [proxy.golang.org, sum.golang.org]`) or `uses: //gitslice/automations/codeintel-scip-ts@v2.1.0` (Node.js 22 runtime; `network: [registry.npmjs.org]`, optional `install_command`, `workdir`, `path_prefix`, `slice`) in `.gitslice/automations.yaml`. Uploads authenticate automatically with a per-run scoped credential bound to the run's folder/slice and commit.
+  - **Zero-token reusable SCIP automations (no `secrets:` or `GS_CODEINTEL_TOKEN`):** add `uses: //gitslice/automations/codeintel-scip@v2.1.0` (Go default; supports `indexer: go|typescript|python|rust|custom`, `network: [proxy.golang.org, sum.golang.org]`) or `uses: //gitslice/automations/codeintel-scip-ts@v2.1.0` (Node.js 22 runtime; `network: [registry.npmjs.org]`, optional `install_command`, `workdir`, `path_prefix`, `slice`) in `.gitslice/config.yaml`. Uploads authenticate automatically with a per-run scoped credential bound to the run's folder/slice and commit.
   - **CLI (`gs codeintel`) — external CI (`GS_TOKEN`) & local queries:**
 
 ```sh
@@ -234,8 +233,8 @@ gs codeintel resolve <path>:<line>:<col> [--slice <account/slice>] [--commit <id
   commit or parent patchset), with optional `expected_patchset` and `submit: true`.
 - **Dry-run & readiness validation (`validate_changeset`):** Validates an existing open
   `changeset`, a dry-run `edits` array, or both without mutating server state — checking
-  `.gitslice/*.yaml` configs, slice path bounds, overlaps against open changesets/path
-  intents, and submit readiness (approvals, checks, conflicts, `submit_blocked_reason`).
+  `.gitslice/*.yaml` configs, slice path bounds, overlaps against open changesets, and
+  submit readiness (approvals, checks, conflicts, `submit_blocked_reason`).
 
 ## 5. Collaboration & Feedback
 
@@ -247,12 +246,12 @@ gs codeintel resolve <path>:<line>:<col> [--slice <account/slice>] [--commit <id
 ## 6. Session Reflection & Guardrails
 
 When the user corrects an architectural or tooling approach during a session, or
-when `gs submit` / `submit_changeset` prints a reflection hint after multiple
+when `gs submit` / `gs land` / `submit_changeset` prints a reflection hint after multiple
 patchsets or CI retries:
 
 - Briefly reflect on whether the takeaway is a generalizable engineering rule
   (for example, preferring compiled proto types over ad-hoc text parsers, or
   enforcing an invariant in CI/hooks) rather than a one-off typo.
-- Offer to open a **separate draft changeset** (`gs create --all`, never
-  auto-submitted) updating `AGENTS.md` / `CLAUDE.md` or `.gitslice/hooks.yaml`
+- Offer to open a **separate draft changeset** (`gs push`, never
+  auto-submitted) updating `AGENTS.md` / `CLAUDE.md` or `.gitslice/config.yaml`
   so human owners can review and approve the new guardrail.

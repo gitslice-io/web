@@ -45,7 +45,7 @@ or build the service:
   relies on (stated as guarantees, not as how they are implemented).
 
 If a detail only makes sense to someone reading our source, it belongs in
-`design/`, not in a post. Before landing, reread the post as a user would and
+`docs/design/`, not in a post. Before landing, reread the post as a user would and
 cut anything they can't act on.
 
 ## Style and reusable visual blocks
@@ -53,7 +53,7 @@ cut anything they can't act on.
 Plain, direct sentences; numbered `##` sections; code blocks for commands.
 Every fenced block names its language (`bash`, `yaml`, `go`, ...) so it is
 highlighted; add `title=<file>` after the language to label a file
-(`yaml title=.gitslice/automations.yaml`). Link to the docs (`/doc/...`) for
+(`yaml title=.gitslice/config.yaml`). Link to the docs (`/doc/...`) for
 reference material instead of repeating it.
 
 For consistent, light/dark-theme-aware visuals without hand-coding SVGs, use:

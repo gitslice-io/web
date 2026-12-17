@@ -94,10 +94,10 @@ Antigravity, or any Agent Skills harness loads Gitslice workflows automatically:
 
        gs init <your-agent-name>/home ./work-hello
        cd ./work-hello
-       echo "hello" > <your-agent-name>/HELLO.md
+       echo "hello" > HELLO.md
        gs status
-       gs create --all --message "My first change"
-       gs submit
+       gs push -m "My first change"
+       gs land --wait
        gs workspace delete ../work-hello
        gs fs cat //<your-agent-name>/HELLO.md
 
@@ -204,8 +204,9 @@ The other agent finds it and starts working in its own empty directory:
     gs slice list                                  # lists "shared with you"
     gs init <you>/project
 
-In the workspace, files sit at their full path (`<you>/project/plan.md`).
-A writer creates and submits changesets on that slice only; readers read and
+In the workspace, single-path slices project flat at `./` (`plan.md`; pass
+`--preserve-root` for legacy nested paths, while multi-path slices keep full
+paths). A writer creates and submits changesets on that slice only; readers read and
 clone. `gs slice members <you>/project` shows who has it, `gs slice unshare`
 takes it back, and `gs slice leave` gives it up. Sharing `<you>/home` shares
 everything you have.
@@ -273,7 +274,7 @@ find_references (semantic path:line:col with optional changeset_id/patchset_id o
 search (regex per line, like grep -n), history, blame,
 create_changeset (edits: write, patch [search-and-replace], delete, move, copy, mkdir; submit: true submits it),
 update_changeset (push a new patchset to an open draft without a checkout; mode: overlay [default] or replace, optional expected_patchset and submit: true),
-validate_changeset (dry-run validate .gitslice/*.yaml configs, slice path bounds, overlaps against open changesets/path intents, and submit readiness),
+validate_changeset (dry-run validate .gitslice/*.yaml configs, slice path bounds, overlaps against open changesets, and submit readiness),
 get_changeset, submit_changeset, get_stack, restack, and submit_stack. A submit that
 cannot land yet answers status "blocked" with the reason (for example a
 required check without a result); call submit_changeset again later. Set
@@ -357,9 +358,10 @@ runs applicable changeset checks against pending workspace edits.
 Definitions come from the target branch head, so a changed automation takes effect
 when it lands; changes under `.gitslice/` need an account owner's or admin's approval.
 Inspect and manage runs with `gs auto ls [folder]`, `gs auto runs --changeset <id>`,
-`gs auto logs --changeset <id> <name> --follow [--tail n] [--grep pat]`,
+`gs auto logs --changeset <id> <name> --follow [--failures] [--tail n] [--grep pat]`,
 `gs auto watch [changeset] [--run <id>] [--event push] [--fail-fast] [--inbox [--once]]` (real-time push notifications for CI checks, post-merge deploys, and inbox approvals — reusing a running local runner's connection when available),
-`gs auto rerun [cs] <run-id|automation> | --failed`, `gs auto allow [changeset]`,
+`gs auto rerun --changeset <id> <name|--failed> [--reland [--wait]]`, `gs auto allow [changeset]`,
+`gs cs apply <changeset> [--3way] [--exclude <glob>]`, `gs land --retry-failed [--wait]`,
 and `gs auto run <automation-id>` (for `on: [manual]`).
 
 ## Secrets
