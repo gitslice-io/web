@@ -18,36 +18,16 @@ import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { SelectMenu } from "../components/ui/SelectMenu";
 import { cn } from "../lib/cn";
+import { labelToneClass } from "../lib/issueLabels";
 import { useSlicePermissions } from "../lib/permissions";
 import { sliceBreadcrumbItems } from "../lib/sliceRoutes";
 import { formatFullTime, formatRelativeTime } from "../lib/time";
-import { issuesListQuery, issuesSliceKeyPrefix } from "../queries/issues";
+import { issueKey, issuesListQuery, issuesSliceKeyPrefix } from "../queries/issues";
 import { sliceRefQuery } from "../queries/slices";
 import { useSelection } from "../state/selection";
 import type { IssueStatusFilter } from "./searchSchemas";
 
-const LABEL_TONES = [
-  "border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-900/60 dark:bg-sky-950/45 dark:text-sky-300",
-  "border-violet-200 bg-violet-50 text-violet-800 dark:border-violet-900/60 dark:bg-violet-950/45 dark:text-violet-300",
-  "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/45 dark:text-amber-200",
-  "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/45 dark:text-emerald-300",
-  "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/45 dark:text-rose-300"
-];
-
-export function labelToneClass(label: string): string {
-  const lower = label.toLowerCase();
-  if (lower.includes("bug") || lower.includes("p0") || lower.includes("security")) {
-    return LABEL_TONES[4];
-  }
-  if (lower.includes("feat") || lower.includes("enhancement")) {
-    return LABEL_TONES[3];
-  }
-  let hash = 0;
-  for (let i = 0; i < lower.length; i++) {
-    hash = (hash * 31 + lower.charCodeAt(i)) | 0;
-  }
-  return LABEL_TONES[Math.abs(hash) % LABEL_TONES.length];
-}
+export { labelToneClass };
 
 export function SliceIssuesPage() {
   const api = useApi();
@@ -139,6 +119,21 @@ export function SliceIssuesPage() {
         ? previousData
         : undefined
   });
+
+  useEffect(() => {
+    const items = issuesQ.data?.issues;
+    if (!items?.length || !account || !slice) {
+      return;
+    }
+    for (const item of items) {
+      const num = Number(item.number ?? 0);
+      if (Number.isSafeInteger(num) && num > 0) {
+        queryClient.setQueryData(issueKey(account, slice, num), item, {
+          updatedAt: issuesQ.dataUpdatedAt
+        });
+      }
+    }
+  }, [account, issuesQ.data, issuesQ.dataUpdatedAt, queryClient, slice]);
 
   const createMutation = useMutation({
     mutationFn: async () => {

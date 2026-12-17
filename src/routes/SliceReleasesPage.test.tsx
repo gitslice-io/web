@@ -167,7 +167,7 @@ describe("SliceReleasesPage", () => {
     fireEvent.click(tagsTab);
 
     expect(tagsTab).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByText(/Tags are lightweight version pointers/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Tags are lightweight version pointers/i)).toBeInTheDocument();
 
     const tagLink = await screen.findByRole("link", { name: "v1.0.0" });
     expect(tagLink).toHaveAttribute("href", `/slices/gitslice/gitslice?at=${commitId}`);
@@ -175,7 +175,7 @@ describe("SliceReleasesPage", () => {
 
     // Writer sees "New tag" CTA and can create a lightweight tag.
     fireEvent.click(screen.getByRole("button", { name: "New tag" }));
-    fireEvent.change(screen.getByLabelText("Tag name"), { target: { value: "v1.1.0" } });
+    fireEvent.change(await screen.findByLabelText("Tag name"), { target: { value: "v1.1.0" } });
     fireEvent.change(screen.getByLabelText("Tag message"), { target: { value: "Patch release" } });
     fireEvent.click(screen.getByRole("button", { name: "Create tag" }));
 

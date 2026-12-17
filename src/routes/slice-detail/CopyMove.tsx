@@ -1,5 +1,7 @@
 import {
+  Suspense,
   createContext,
+  lazy,
   useCallback,
   useContext,
   useEffect,
@@ -25,7 +27,10 @@ import {
   type CopyMoveSource,
 } from "../../components/source/slice-editing/copyMove";
 import { normalizeRepositoryPath } from "../../components/source/sourceUtils";
-import { PathCombobox } from "./PathCombobox";
+
+const LazyPathCombobox = lazy(() =>
+  import("./PathCombobox").then((mod) => ({ default: mod.PathCombobox }))
+);
 
 interface CopyMoveContextValue {
   request(mode: CopyMoveMode, source: CopyMoveSource): void;
@@ -308,13 +313,15 @@ export function CopyMoveDialog({
       title={`${verb} ${kind}`}
     >
       <form className="space-y-3" onSubmit={submit}>
-        <PathCombobox
-          label={`${verb} to`}
-          listFolder={listFolder}
-          onChange={setInput}
-          source={source}
-          value={input}
-        />
+        <Suspense fallback={null}>
+          <LazyPathCombobox
+            label={`${verb} to`}
+            listFolder={listFolder}
+            onChange={setInput}
+            source={source}
+            value={input}
+          />
+        </Suspense>
         <p className="text-xs text-slate-500 dark:text-zinc-400">
           Type the new path. End it with / (or name an existing folder) to put
           the {kind} inside that folder.

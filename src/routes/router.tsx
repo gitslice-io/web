@@ -19,7 +19,7 @@ import {
   staticPageHead
 } from "../lib/socialMeta";
 import { preloadDocSection } from "./doc/sectionLoaders";
-import { accountProfileQuery } from "../queries/accounts";
+import { accountProfileQuery, accountSlicesQuery } from "../queries/accounts";
 import { authStatusQuery } from "../queries/auth";
 import { changesetsListQuery } from "../queries/changesets";
 import { globalRefQuery, sliceRefQuery } from "../queries/slices";
@@ -304,16 +304,31 @@ const accountRoute = createRoute({
   path: "accounts/$account",
   validateSearch: validateAccountSearch,
   loader: async ({ context, params }) => {
-    if (!import.meta.env.SSR) return;
+    if (!import.meta.env.SSR) {
+      const clientApi = context.getClientApi?.();
+      if (clientApi && params.account) {
+        void context.queryClient.prefetchQuery(accountProfileQuery(clientApi, params.account));
+        void context.queryClient.prefetchInfiniteQuery(
+          accountSlicesQuery(clientApi, params.account, "", "name")
+        );
+      }
+      return;
+    }
     try {
       const { createServerApiClient } = await import("../api/serverApi");
       const api = await createServerApiClient();
-      const work = lookupOrNotFound(() =>
+      const profileWork = lookupOrNotFound(() =>
         context.queryClient.ensureQueryData(accountProfileQuery(api, params.account))
       );
-      const resolved = await raceWithBudget(work, SSR_INITIAL_BUDGET_MS);
+      const slicesWork = context.queryClient
+        .prefetchInfiniteQuery(accountSlicesQuery(api, params.account, "", "name"))
+        .catch(() => undefined);
+      const resolved = await raceWithBudget(
+        Promise.all([profileWork, slicesWork]),
+        SSR_INITIAL_BUDGET_MS
+      );
       if (resolved === undefined) {
-        void work.catch(() => undefined);
+        void profileWork.catch(() => undefined);
       }
     } catch (error) {
       if (isNotFound(error)) throw error;

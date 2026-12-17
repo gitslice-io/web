@@ -4,6 +4,13 @@ import type { CheckRun } from "../api/types";
 // panels share this single source of truth without cross-importing routes.
 
 const terminalCheckStatuses = new Set(["passed", "failed", "errored", "skipped", "canceled"]);
+const finalAutomationStatuses = new Set([
+  "succeeded",
+  "failed",
+  "errored",
+  "canceled",
+  "timed_out"
+]);
 
 export function normalizeCheckStatus(status?: string) {
   return (status || "queued").toLowerCase();
@@ -11,6 +18,10 @@ export function normalizeCheckStatus(status?: string) {
 
 export function isTerminalCheckStatus(status?: string) {
   return terminalCheckStatuses.has(normalizeCheckStatus(status));
+}
+
+export function isFinalAutomationStatus(status?: string) {
+  return finalAutomationStatuses.has((status ?? "").toLowerCase());
 }
 
 export function sortCheckRuns(runs: CheckRun[]) {

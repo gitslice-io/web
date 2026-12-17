@@ -186,7 +186,7 @@ describe("home, account, and organization route pages", () => {
     expect(screen.getByRole("link", { name: "gitslice.io" })).toHaveAttribute("rel", "noopener noreferrer nofollow ugc");
 
     fireEvent.click(screen.getByRole("button", { name: "Edit profile" }));
-    const form = screen.getByRole("form", { name: "Edit profile" });
+    const form = await screen.findByRole("form", { name: "Edit profile" });
     fireEvent.change(within(form).getByLabelText("Display name"), { target: { value: "Gitslice HQ" } });
     fireEvent.click(within(form).getByRole("button", { name: "Save profile" }));
     await waitFor(() =>
@@ -217,7 +217,7 @@ describe("home, account, and organization route pages", () => {
     // The profile header shows it large (80px from sm up, 64px on phones).
     expect(container.querySelector('img[src="/avatars/nic.png?v=v2"]')).toHaveClass("size-16", "sm:size-20");
     fireEvent.click(await screen.findByRole("button", { name: "Edit profile" }));
-    const form = screen.getByRole("form", { name: "Edit profile" });
+    const form = await screen.findByRole("form", { name: "Edit profile" });
     expect(within(form).queryByRole("button", { name: "Remove picture" })).toBeNull();
 
     // Not a picture: refused before uploading.

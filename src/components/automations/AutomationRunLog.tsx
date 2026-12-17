@@ -3,24 +3,16 @@ import { useState } from "react";
 
 import type { AutomationRun } from "../../api/types";
 import { useApi } from "../../api/useApi";
+import { isFinalAutomationStatus } from "../../lib/checkStatus";
 import { cn } from "../../lib/cn";
 import { getErrorMessage } from "../../lib/errors";
 import { formatDuration } from "../../lib/time";
 import { automationRunStepsQuery } from "../../queries/automations";
 import { automationRunLogsQuery } from "../../queries/checks";
 
-const POLL_MS = 3500;
-const finalStatuses = new Set([
-  "succeeded",
-  "failed",
-  "errored",
-  "canceled",
-  "timed_out",
-]);
+export { isFinalAutomationStatus };
 
-export function isFinalAutomationStatus(status?: string) {
-  return finalStatuses.has((status ?? "").toLowerCase());
-}
+const POLL_MS = 3500;
 
 // AutomationRunLog shows a run's log (and child pipeline steps for action === "steps"),
 // polling while the run is open.

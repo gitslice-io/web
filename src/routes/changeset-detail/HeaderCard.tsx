@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 
 import type { Changeset } from "../../api/types";
@@ -10,15 +10,18 @@ import { displaySubmitBlockedReason } from "../stackPageUtils";
 import { ChangesetMetaLine } from "../../components/changesets/ChangesetMetaLine";
 import { StatusBadge } from "../../components/changesets/StatusBadge";
 import { isMergeableStatus, isPublishing } from "./status";
-import { ApprovalStatusBadge } from "./ApprovalsCard";
+import { ApprovalStatusBadge } from "./ApprovalStatusBadge";
 import type { ApprovalSummary } from "./approvalSummary";
 import { CopyLinkButton } from "./CopyLinkButton";
 import { ErrorBox } from "./ErrorBox";
 import { MarkdownViewer } from "../../components/source/MarkdownViewer";
 import { Button } from "../../components/ui/Button";
-import { InfoEditor } from "./InfoEditor";
 import { ReviewActions, type ReviewVerdict } from "./ReviewActions";
 import { changesetLabel } from "./status";
+
+const LazyInfoEditor = lazy(() =>
+  import("./InfoEditor").then((mod) => ({ default: mod.InfoEditor }))
+);
 
 export function HeaderCard({
   abandonPending,
@@ -128,16 +131,18 @@ export function HeaderCard({
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-start lg:justify-between lg:gap-3">
           <div className="min-w-0">
             {editing && canEditInfo && onSaveInfo ? (
-              <InfoEditor
-                description={changeset.description || ""}
-                key={changeset.id || ""}
-                onCancel={() => setEditing(false)}
-                onSave={async (title, description) => {
-                  await onSaveInfo(title, description);
-                  setEditing(false);
-                }}
-                title={changeset.title || ""}
-              />
+              <Suspense fallback={null}>
+                <LazyInfoEditor
+                  description={changeset.description || ""}
+                  key={changeset.id || ""}
+                  onCancel={() => setEditing(false)}
+                  onSave={async (title, description) => {
+                    await onSaveInfo(title, description);
+                    setEditing(false);
+                  }}
+                  title={changeset.title || ""}
+                />
+              </Suspense>
             ) : null}
             <div className={cn("grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 md:gap-3 lg:items-center", editing && "hidden")}>
               <h1

@@ -300,3 +300,24 @@ export function sortEntries(entries: TreeEntry[]) {
     return entryDisplayName(left).localeCompare(entryDisplayName(right));
   });
 }
+
+const IMAGE_MIME_TYPES: Record<string, string> = {
+  avif: "image/avif",
+  bmp: "image/bmp",
+  gif: "image/gif",
+  ico: "image/x-icon",
+  jpeg: "image/jpeg",
+  jpg: "image/jpeg",
+  png: "image/png",
+  svg: "image/svg+xml",
+  webp: "image/webp"
+};
+
+export function imageMimeTypeFromPath(path: string) {
+  const basename = path.replace(/\\/g, "/").split("/").pop() ?? "";
+  const extension = basename.includes(".")
+    ? basename.slice(basename.lastIndexOf(".") + 1).toLowerCase()
+    : "";
+
+  return IMAGE_MIME_TYPES[extension];
+}

@@ -1,10 +1,16 @@
 import { Link } from "@tanstack/react-router";
+import { Suspense, lazy } from "react";
 
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { BrandMark } from "../components/BrandMark";
 import { getPublicRuntimeConfig } from "../lib/runtimeConfig";
-import { HomePage } from "./HomePage";
-import { LandingPage } from "./LandingPage";
+
+const loadHomePage = () => import("./HomePage").then((mod) => ({ default: mod.HomePage }));
+const loadLandingPage = () =>
+  import("./LandingPage").then((mod) => ({ default: mod.LandingPage }));
+
+const LazyHomePage = lazy(loadHomePage);
+const LazyLandingPage = lazy(loadLandingPage);
 
 // The front page: Home for someone signed in (wrapped in the persistent
 // SelectionProvider + AppShell by RootLayout), a clean sign-in portal on
@@ -14,7 +20,11 @@ export function IndexPage() {
   const { selfHosted } = getPublicRuntimeConfig();
 
   if (isLoaded && isSignedIn) {
-    return <HomePage />;
+    return (
+      <Suspense fallback={null}>
+        <LazyHomePage />
+      </Suspense>
+    );
   }
 
   if (selfHosted) {
@@ -68,5 +78,9 @@ export function IndexPage() {
     );
   }
 
-  return <LandingPage />;
+  return (
+    <Suspense fallback={null}>
+      <LazyLandingPage />
+    </Suspense>
+  );
 }

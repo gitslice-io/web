@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
@@ -19,11 +19,24 @@ import { releasesListQuery, releasesSliceKeyPrefix } from "../queries/releases";
 import { sliceRefQuery } from "../queries/slices";
 import { sliceTagsKey, sliceTagsQuery } from "../queries/tags";
 import { useSelection } from "../state/selection";
-import { TagsListContent } from "./slice-detail/tags/TagsListContent";
 import { ReleaseCard } from "./slice-releases/ReleaseCard";
-import { ReleaseComposerForm } from "./slice-releases/ReleaseComposerForm";
 import { ReleasesViewSwitch, type ReleasesView } from "./slice-releases/ReleasesViewSwitch";
-import { TagComposerForm } from "./slice-releases/TagComposerForm";
+
+const LazyTagsListContent = lazy(() =>
+  import("./slice-detail/tags/TagsListContent").then((mod) => ({
+    default: mod.TagsListContent
+  }))
+);
+const LazyReleaseComposerForm = lazy(() =>
+  import("./slice-releases/ReleaseComposerForm").then((mod) => ({
+    default: mod.ReleaseComposerForm
+  }))
+);
+const LazyTagComposerForm = lazy(() =>
+  import("./slice-releases/TagComposerForm").then((mod) => ({
+    default: mod.TagComposerForm
+  }))
+);
 
 export function SliceReleasesPage() {
   const api = useApi();
@@ -57,7 +70,9 @@ export function SliceReleasesPage() {
 
   const releasesQ = useQuery({
     ...releasesListQuery(api, sliceRef, canRelease),
-    enabled: Boolean(isLoaded && account && slice),
+    // Wait for slice permissions when signed in so writers issue one
+    // listReleases(includeDrafts: true) request instead of firing twice.
+    enabled: Boolean(isLoaded && account && slice && (!isSignedIn || !sliceQ.isPending)),
     placeholderData: (previousData, previousQuery) =>
       previousQuery?.queryKey[1] === account && previousQuery?.queryKey[2] === slice
         ? previousData
@@ -157,15 +172,17 @@ export function SliceReleasesPage() {
       {view === "releases" ? (
         <>
           {composerOpen ? (
-            <ReleaseComposerForm
-              key={sliceRouteKey}
-              onCancel={() => setComposerOpen(false)}
-              onCreated={async () => {
-                setComposerOpen(false);
-                await invalidateReleases();
-              }}
-              sliceRef={sliceRef}
-            />
+            <Suspense fallback={<SliceLoadingBlock />}>
+              <LazyReleaseComposerForm
+                key={sliceRouteKey}
+                onCancel={() => setComposerOpen(false)}
+                onCreated={async () => {
+                  setComposerOpen(false);
+                  await invalidateReleases();
+                }}
+                sliceRef={sliceRef}
+              />
+            </Suspense>
           ) : null}
 
           {!isLoaded || releasesQ.isPending ? (
@@ -196,9 +213,9 @@ export function SliceReleasesPage() {
           )}
         </>
       ) : (
-        <>
+        <Suspense fallback={<SliceLoadingBlock />}>
           {tagComposerOpen && canRelease ? (
-            <TagComposerForm
+            <LazyTagComposerForm
               key={sliceRouteKey}
               onCancel={() => setTagComposerOpen(false)}
               onCreated={async () => {
@@ -209,7 +226,7 @@ export function SliceReleasesPage() {
             />
           ) : null}
 
-          <TagsListContent
+          <LazyTagsListContent
             canCreate={canRelease}
             errorMessage={tagsQ.isError ? getErrorMessage(tagsQ.error) : undefined}
             isError={tagsQ.isError}
@@ -220,7 +237,7 @@ export function SliceReleasesPage() {
             tags={tags}
             variant="page"
           />
-        </>
+        </Suspense>
       )}
     </section>
   );

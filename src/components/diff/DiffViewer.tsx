@@ -1,5 +1,5 @@
 import { QueryClientContext, useQuery } from "@tanstack/react-query";
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import type { CodeIntelLocation, DiffChangesetResponse } from "../../api/types";
 import { useApi } from "../../api/useApi";
@@ -8,8 +8,11 @@ import { cn } from "../../lib/cn";
 import { getErrorMessage } from "../../lib/errors";
 import { normalizeRepositoryPath } from "../../lib/repoPaths";
 import { resolveSymbolQuery } from "../../queries/codeintel";
-import { SymbolPopover } from "../source/SymbolPopover";
 import { ChangedFilesTree } from "./ChangedFilesTree";
+
+const LazySymbolPopover = lazy(() =>
+  import("../source/SymbolPopover").then((mod) => ({ default: mod.SymbolPopover }))
+);
 import {
   type DiffCodeIntelConfig,
   type DiffSymbolSelection
@@ -448,25 +451,27 @@ function DiffCodeIntelController({
     };
   }, [api, buildRequest, codeIntel.onOpenLocation, directJumpRef, handleJump, isLoaded, onOpenPopover, queryClient]);
 
+  if (!activeSymbol) {
+    return null;
+  }
+
   return (
-    <SymbolPopover
-      anchor={
-        activeSymbol
-          ? {
-              col: activeSymbol.col,
-              line: activeSymbol.line,
-              rect: activeSymbol.rect,
-              symbolHint: activeSymbol.symbolHint
-            }
-          : null
-      }
-      data={symbolQuery.data}
-      error={symbolQuery.error}
-      isLoading={symbolQuery.isPending}
-      onClose={onClose}
-      onJumpToLocation={handleJump}
-      pathPrefix={pathPrefix}
-    />
+    <Suspense fallback={null}>
+      <LazySymbolPopover
+        anchor={{
+          col: activeSymbol.col,
+          line: activeSymbol.line,
+          rect: activeSymbol.rect,
+          symbolHint: activeSymbol.symbolHint
+        }}
+        data={symbolQuery.data}
+        error={symbolQuery.error}
+        isLoading={symbolQuery.isPending}
+        onClose={onClose}
+        onJumpToLocation={handleJump}
+        pathPrefix={pathPrefix}
+      />
+    </Suspense>
   );
 }
 

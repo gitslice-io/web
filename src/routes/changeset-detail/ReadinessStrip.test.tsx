@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -188,7 +188,7 @@ describe("summarizeChecksAndAutomations & ReadinessStrip", () => {
       }
     });
 
-    renderWithQuery(
+    const { container } = renderWithQuery(
       <ReadinessStrip
         approvalSummary={approvalSummary}
         changesetId="cs_1"
@@ -199,7 +199,8 @@ describe("summarizeChecksAndAutomations & ReadinessStrip", () => {
 
     expect(screen.getByText("Needs approval (0/1)")).toBeInTheDocument();
     expect(await screen.findByText("1/1 check passed")).toBeInTheDocument();
-    expect(screen.getByText("design/10_execution_log.md (+23 more)")).toBeInTheDocument();
+    fireEvent.click(container.querySelector("summary")!);
+    expect(await screen.findByText("design/10_execution_log.md (+23 more)")).toBeInTheDocument();
     // No duplicate Approve button or Waiting for approvals banner inside embedded view.
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
     expect(screen.queryByText("Waiting for approvals")).not.toBeInTheDocument();
@@ -233,7 +234,7 @@ describe("summarizeChecksAndAutomations & ReadinessStrip", () => {
     );
 
     expect(await screen.findByText("CI awaiting approval")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Approve & run CI" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Approve & run CI" })).toBeInTheDocument();
     expect(container.querySelector("details")).toHaveAttribute("open");
   });
 

@@ -67,7 +67,7 @@ describe("HeaderCard title and description", () => {
     const onSaveInfo = vi.fn().mockResolvedValue(undefined);
     renderCard({ onSaveInfo });
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-    fireEvent.change(screen.getByLabelText(/^Title/), {
+    fireEvent.change(await screen.findByLabelText(/^Title/), {
       target: { value: "  Tighten auth  " }
     });
     fireEvent.change(screen.getByLabelText("Description"), {
@@ -82,7 +82,7 @@ describe("HeaderCard title and description", () => {
     const onSaveInfo = vi.fn().mockRejectedValue(new Error("only while it is open"));
     renderCard({ onSaveInfo });
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-    fireEvent.change(screen.getByLabelText(/^Title/), { target: { value: "x" } });
+    fireEvent.change(await screen.findByLabelText(/^Title/), { target: { value: "x" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText(/only while it is open/)).toBeInTheDocument();
     expect(screen.getByLabelText("Description")).toBeInTheDocument();

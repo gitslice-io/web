@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 
 import { isDefiniteClientError, isNotFoundError } from "../api/rpcError";
@@ -7,13 +7,7 @@ import type { ListSlicesResponse } from "../api/types";
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { rememberAvatarVersion } from "../components/AccountAvatar";
-import { AccountSecretsPanel } from "../components/secrets/AccountSecretsPanel";
-import { AccountRunnerPanel } from "../components/slices/AccountRunnerPanel";
-import { AccountGroups } from "../components/slices/AccountGroups";
-import { AccountPeople } from "../components/slices/AccountPeople";
-import { RunnersList } from "../components/slices/RunnersList";
 import { MonorepoCard } from "../components/slices/MonorepoCard";
-import { OwnedAgents } from "../components/slices/OwnedAgents";
 import {
   SliceLoadingBlock,
   SliceNotice,
@@ -33,10 +27,45 @@ import { seedSliceCache } from "../queries/slices";
 import { useSelection } from "../state/selection";
 import { AccountProfileHeader } from "./account/AccountProfileHeader";
 import { GitHubIdentityPanel } from "./account/GitHubIdentityPanel";
-import { ProfileEditor } from "./account/ProfileEditor";
 import { YourAccounts } from "./account/YourAccounts";
 import type { AccountSearch, AccountTab } from "./searchSchemas";
 import { Select } from "../components/ui/Select";
+
+const LazyAccountSecretsPanel = lazy(() =>
+  import("../components/secrets/AccountSecretsPanel").then((mod) => ({
+    default: mod.AccountSecretsPanel
+  }))
+);
+const LazyAccountRunnerPanel = lazy(() =>
+  import("../components/slices/AccountRunnerPanel").then((mod) => ({
+    default: mod.AccountRunnerPanel
+  }))
+);
+const LazyAccountGroups = lazy(() =>
+  import("../components/slices/AccountGroups").then((mod) => ({
+    default: mod.AccountGroups
+  }))
+);
+const LazyAccountPeople = lazy(() =>
+  import("../components/slices/AccountPeople").then((mod) => ({
+    default: mod.AccountPeople
+  }))
+);
+const LazyRunnersList = lazy(() =>
+  import("../components/slices/RunnersList").then((mod) => ({
+    default: mod.RunnersList
+  }))
+);
+const LazyOwnedAgents = lazy(() =>
+  import("../components/slices/OwnedAgents").then((mod) => ({
+    default: mod.OwnedAgents
+  }))
+);
+const LazyProfileEditor = lazy(() =>
+  import("./account/ProfileEditor").then((mod) => ({
+    default: mod.ProfileEditor
+  }))
+);
 
 // An account's page, personal or organization: its slices that the visitor can
 // open, and for account members, tabbed sections for agents, CI runners, and
@@ -53,20 +82,20 @@ export function AccountPage() {
   // The viewer's place in this account, if they belong to it.
   const membership = membershipFor(memberships, account);
   const [sort, setSort] = useState<SliceSort>("name");
-  const [sortReady, setSortReady] = useState(false);
-  // Read after mount, so the server render and the first client render agree,
-  // and wait before firing listSlices so a saved non-default sort doesn't
-  // waste an initial name-sorted request.
+  // Read saved sort after mount so SSR and initial client hydration match while
+  // immediately using any SSR/client-prefetched default ("name") slice list.
   useEffect(() => {
-    setSort(loadSliceSort());
-    setSortReady(true);
+    const saved = loadSliceSort();
+    if (saved !== "name") {
+      setSort(saved);
+    }
   }, []);
 
   const slicesQuery = useInfiniteQuery({
     ...accountSlicesQuery(api, account, membership?.role ?? "", sort),
-    // Wait for Clerk, so a member's token is attached and their private slices
+    // Wait for auth, so a member's token is attached and their private slices
     // are included on the first request.
-    enabled: Boolean(isLoaded && sortReady && account),
+    enabled: Boolean(isLoaded && account),
     // Keep the current list mounted when changing sort order or resolving
     // membership role for the same account so the page does not flash.
     placeholderData: (previousData, previousQuery) =>
@@ -367,12 +396,14 @@ export function AccountPage() {
           />
 
           {editing && canEditProfile && profile ? (
-            <ProfileEditor
-              account={account}
-              key={account}
-              onDone={() => setEditing(false)}
-              profile={profile}
-            />
+            <Suspense fallback={<SliceLoadingBlock />}>
+              <LazyProfileEditor
+                account={account}
+                key={account}
+                onDone={() => setEditing(false)}
+                profile={profile}
+              />
+            </Suspense>
           ) : profile && (profile.description || safeDetailsUrl(profile.website)) ? (
             <div className="mt-3 max-w-3xl space-y-1 text-sm leading-6 text-slate-700 dark:text-zinc-300">
               {profile.description ? <p className="whitespace-pre-line">{profile.description}</p> : null}
@@ -431,28 +462,32 @@ export function AccountPage() {
                 role="tabpanel"
               >
                 {resolvedTab === "overview" ? overviewContent : null}
-                {resolvedTab === "agents" && membership?.kind === "personal" ? <OwnedAgents /> : null}
-                {resolvedTab === "runners" && membership ? (
-                  <div className="grid gap-8">
-                    <AccountRunnerPanel
-                      account={account}
-                      canEdit={canAdmin(membership)}
-                      className=""
-                      key={account}
-                    />
-                    {membership.kind === "personal" || canAdmin(membership) ? (
-                      <RunnersList scopeNote="Showing all runners across accounts you administer" />
+                {resolvedTab !== "overview" ? (
+                  <Suspense fallback={<SliceLoadingBlock />}>
+                    {resolvedTab === "agents" && membership?.kind === "personal" ? <LazyOwnedAgents /> : null}
+                    {resolvedTab === "runners" && membership ? (
+                      <div className="grid gap-8">
+                        <LazyAccountRunnerPanel
+                          account={account}
+                          canEdit={canAdmin(membership)}
+                          className=""
+                          key={account}
+                        />
+                        {membership.kind === "personal" || canAdmin(membership) ? (
+                          <LazyRunnersList scopeNote="Showing all runners across accounts you administer" />
+                        ) : null}
+                      </div>
                     ) : null}
-                  </div>
-                ) : null}
-                {resolvedTab === "groups" && membership ? (
-                  <AccountGroups account={account} className="" key={account} membership={membership} />
-                ) : null}
-                {resolvedTab === "people" && membership && kind === "organization" ? (
-                  <AccountPeople account={account} className="" key={account} membership={membership} />
-                ) : null}
-                {resolvedTab === "secrets" && canAdmin(membership) ? (
-                  <AccountSecretsPanel account={account} key={account} />
+                    {resolvedTab === "groups" && membership ? (
+                      <LazyAccountGroups account={account} className="" key={account} membership={membership} />
+                    ) : null}
+                    {resolvedTab === "people" && membership && kind === "organization" ? (
+                      <LazyAccountPeople account={account} className="" key={account} membership={membership} />
+                    ) : null}
+                    {resolvedTab === "secrets" && canAdmin(membership) ? (
+                      <LazyAccountSecretsPanel account={account} key={account} />
+                    ) : null}
+                  </Suspense>
                 ) : null}
               </div>
             </>

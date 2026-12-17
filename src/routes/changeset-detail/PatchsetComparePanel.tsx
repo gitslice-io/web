@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import type { Patchset } from "../../api/types";
 import { cn } from "../../lib/cn";
 import {
@@ -7,10 +7,11 @@ import {
   patchsetOptionLabel,
   resolveEffectiveFromStepId
 } from "../../lib/patchsets";
-import {
-  PatchsetTimeline,
-  type PatchsetCompareChange
-} from "./PatchsetTimeline";
+import type { PatchsetCompareChange } from "./PatchsetTimeline";
+
+const LazyPatchsetTimeline = lazy(() =>
+  import("./PatchsetTimeline").then((mod) => ({ default: mod.PatchsetTimeline }))
+);
 
 export function PatchsetComparePanel({
   currentPatchsetId,
@@ -175,13 +176,17 @@ export function PatchsetComparePanel({
         id="patchset-timeline"
         ref={panelRef}
       >
-        <PatchsetTimeline
-          currentPatchsetId={currentPatchsetId}
-          fromPatchset={fromPatchset}
-          onCompareChange={handleCompareChange}
-          patchsets={patchsets}
-          toPatchset={toPatchset}
-        />
+        {open ? (
+          <Suspense fallback={null}>
+            <LazyPatchsetTimeline
+              currentPatchsetId={currentPatchsetId}
+              fromPatchset={fromPatchset}
+              onCompareChange={handleCompareChange}
+              patchsets={patchsets}
+              toPatchset={toPatchset}
+            />
+          </Suspense>
+        ) : null}
       </div>
     </div>
   );

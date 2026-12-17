@@ -57,13 +57,14 @@ function renderFile(options: { canWriteAccount?: (account: string) => boolean } 
   return onLanded;
 }
 
-function openDialog(item: string) {
+async function openDialog(item: string) {
   fireEvent.click(screen.getByRole("button", { name: "File actions" }));
   fireEvent.click(screen.getByRole("menuitem", { name: item }));
+  await screen.findByRole("combobox");
 }
 
-function submit(value: string, button: string) {
-  fireEvent.change(screen.getByRole("combobox"), { target: { value } });
+async function submit(value: string, button: string) {
+  fireEvent.change(await screen.findByRole("combobox"), { target: { value } });
   fireEvent.click(screen.getByRole("button", { name: button }));
 }
 
@@ -121,8 +122,8 @@ describe("copy and move menus", () => {
 describe("copy and move in this slice", () => {
   it("moves at once and opens the destination", async () => {
     const onLanded = renderFile();
-    openDialog("Move to…");
-    submit("b.go", "Move");
+    await openDialog("Move to…");
+    await submit("b.go", "Move");
 
     await waitFor(() =>
       expect(onLanded).toHaveBeenCalledWith({
@@ -149,7 +150,7 @@ describe("copy and move in this slice", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Directory actions" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Copy to…" }));
-    submit("pkg2", "Copy");
+    await submit("pkg2", "Copy");
 
     await waitFor(() => expect(onLanded).toHaveBeenCalled());
     expect(api.copyPath).toHaveBeenCalledTimes(1);
@@ -168,8 +169,8 @@ describe("copy and move in this slice", () => {
       throw notFound();
     });
     renderFile();
-    openDialog("Move to…");
-    submit("pkg", "Move");
+    await openDialog("Move to…");
+    await submit("pkg", "Move");
     await waitFor(() =>
       expect(api.movePath).toHaveBeenCalledWith(
         expect.objectContaining({ destinationPath: "/src/pkg/a.go" })
@@ -182,8 +183,8 @@ describe("copy and move in this slice", () => {
       entry: { path, kind: "ENTRY_KIND_FILE" }
     }));
     const onLanded = renderFile();
-    openDialog("Copy to…");
-    submit("b.go", "Copy");
+    await openDialog("Copy to…");
+    await submit("b.go", "Copy");
     expect(await screen.findByRole("alert")).toHaveTextContent(/already exists/);
     expect(api.copyPath).not.toHaveBeenCalled();
     expect(onLanded).not.toHaveBeenCalled();
@@ -192,8 +193,8 @@ describe("copy and move in this slice", () => {
   it("shows the server's error and stays open", async () => {
     api.movePath.mockRejectedValue(new Error("/src/b.go already exists"));
     const onLanded = renderFile();
-    openDialog("Move to…");
-    submit("b.go", "Move");
+    await openDialog("Move to…");
+    await submit("b.go", "Move");
     expect(await screen.findByRole("alert")).toHaveTextContent("/src/b.go already exists");
     expect(onLanded).not.toHaveBeenCalled();
     expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -212,8 +213,8 @@ describe("copy to another slice or account", () => {
 
   it("lands in the slice that covers the destination, reading through this one", async () => {
     const onLanded = renderFile();
-    openDialog("Copy to…");
-    submit("/acme/docs/a.go", "Copy");
+    await openDialog("Copy to…");
+    await submit("/acme/docs/a.go", "Copy");
 
     await waitFor(() =>
       expect(onLanded).toHaveBeenCalledWith({
@@ -234,8 +235,8 @@ describe("copy to another slice or account", () => {
 
   it("refuses a move out of this slice, without any request", async () => {
     const onLanded = renderFile();
-    openDialog("Move to…");
-    submit("/acme/docs/a.go", "Move");
+    await openDialog("Move to…");
+    await submit("/acme/docs/a.go", "Move");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/move can't leave this slice/i);
     expect(api.listSlices).not.toHaveBeenCalled();
@@ -245,8 +246,8 @@ describe("copy to another slice or account", () => {
 
   it("refuses an account the viewer can't write to", async () => {
     renderFile({ canWriteAccount: () => false });
-    openDialog("Copy to…");
-    submit("/acme/docs/a.go", "Copy");
+    await openDialog("Copy to…");
+    await submit("/acme/docs/a.go", "Copy");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/can't change files in acme/);
     expect(api.copyPath).not.toHaveBeenCalled();
@@ -254,8 +255,8 @@ describe("copy to another slice or account", () => {
 
   it("refuses a path no slice includes below its top-level folder", async () => {
     renderFile();
-    openDialog("Copy to…");
-    submit("/acme", "Copy");
+    await openDialog("Copy to…");
+    await submit("/acme", "Copy");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/No slice you can edit/);
     expect(api.copyPath).not.toHaveBeenCalled();
@@ -288,7 +289,7 @@ describe("path suggestions", () => {
 
   it("suggests the folders at the level being typed, not files", async () => {
     renderFile();
-    openDialog("Copy to…");
+    await openDialog("Copy to…");
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
     type("p");
 
@@ -301,7 +302,7 @@ describe("path suggestions", () => {
 
   it("completes the chosen folder from the keyboard and goes on to its folders", async () => {
     renderFile();
-    openDialog("Move to…");
+    await openDialog("Move to…");
     type("p");
     await screen.findByRole("listbox");
 
@@ -318,7 +319,7 @@ describe("path suggestions", () => {
 
   it("completes the first folder on Tab, and Enter still submits", async () => {
     const onLanded = renderFile();
-    openDialog("Move to…");
+    await openDialog("Move to…");
     type("p");
     await screen.findByRole("listbox");
 
@@ -337,7 +338,7 @@ describe("path suggestions", () => {
 
   it("focuses the path with the name selected when it opens", async () => {
     renderFile();
-    openDialog("Copy to…");
+    await openDialog("Copy to…");
     const input = screen.getByRole("combobox") as HTMLInputElement;
     await waitFor(() => expect(input).toHaveFocus());
     expect([input.selectionStart, input.selectionEnd]).toEqual([5, 9]);
@@ -345,7 +346,7 @@ describe("path suggestions", () => {
 
   it("completes a folder picked with the mouse", async () => {
     renderFile();
-    openDialog("Copy to…");
+    await openDialog("Copy to…");
     type("/src/");
     fireEvent.mouseDown(await screen.findByRole("option", { name: "pkg/" }));
     expect(screen.getByRole("combobox")).toHaveValue("/src/pkg/");
@@ -353,7 +354,7 @@ describe("path suggestions", () => {
 
   it("closes the list on Escape and keeps the dialog open", async () => {
     renderFile();
-    openDialog("Copy to…");
+    await openDialog("Copy to…");
     type("p");
     await screen.findByRole("listbox");
 
@@ -364,7 +365,7 @@ describe("path suggestions", () => {
 
   it("lists other accounts by repository path, outside this slice", async () => {
     renderFile();
-    openDialog("Copy to…");
+    await openDialog("Copy to…");
     type("/");
 
     await waitFor(() => expect(optionNames()).toEqual(["acme/", "nic/"]));

@@ -42,7 +42,7 @@ describe("PatchsetComparePanel and rebase checkpoints", () => {
     vi.clearAllMocks();
   });
 
-  it("inserts a distinct rebase checkpoint when base changes and allows diffing arbitrary start/end points", () => {
+  it("inserts a distinct rebase checkpoint when base changes and allows diffing arbitrary start/end points", async () => {
     const onCompareChange = vi.fn();
     const patchsets = rebasedPatchsets();
 
@@ -71,7 +71,7 @@ describe("PatchsetComparePanel and rebase checkpoints", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "true");
 
     // Distinct rebase-base checkpoint node is inserted between P1 and P2.
-    const rebaseCheckpointBtn = screen.getByRole("button", {
+    const rebaseCheckpointBtn = await screen.findByRole("button", {
       name: "Select rebase checkpoint Rebase base (0684177)"
     });
     expect(rebaseCheckpointBtn).toHaveAttribute("data-step-kind", "rebase-base");
@@ -98,7 +98,7 @@ describe("PatchsetComparePanel and rebase checkpoints", () => {
     expect(onCompareChange).toHaveBeenLastCalledWith({ from: "ps_1" });
   });
 
-  it("supports clicking patchsets in default End mode and resetting custom ranges", () => {
+  it("supports clicking patchsets in default End mode and resetting custom ranges", async () => {
     const onCompareChange = vi.fn();
     const patchsets = rebasedPatchsets();
 
@@ -115,7 +115,7 @@ describe("PatchsetComparePanel and rebase checkpoints", () => {
     fireEvent.click(screen.getByRole("button", { name: /Rebase base \(0684177\)\s*→/i }));
 
     // Clicking P1 in default End mode switches cleanly to P1 against its own base.
-    fireEvent.click(screen.getByRole("button", { name: "Compare Patchset 1" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Compare Patchset 1" }));
     expect(onCompareChange).toHaveBeenLastCalledWith({ from: "", to: "ps_1" });
 
     // Shift+clicking P2 sets From directly even in default End mode.

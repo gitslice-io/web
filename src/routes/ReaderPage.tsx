@@ -1,23 +1,33 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo } from "react";
 
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { SliceAccessNotice } from "../components/slices/SliceAccessNotice";
 import { SliceNotice } from "../components/slices/SlicePageParts";
-import { BinaryViewer } from "../components/source/BinaryViewer";
-import { ImageViewer, imageMimeTypeFromPath } from "../components/source/ImageViewer";
 import { MarkdownViewer } from "../components/source/MarkdownViewer";
-import { SourceCodeViewer } from "../components/source/SourceCodeViewer";
 import {
   binaryKindFromPath,
   decodeBase64File,
   entryDisplayName,
+  imageMimeTypeFromPath,
   isSliceProjectionDirectoryPath,
   normalizeRepositoryPath,
   syntheticDirectoryEntry
 } from "../components/source/sourceUtils";
+
+const LazyBinaryViewer = lazy(() =>
+  import("../components/source/BinaryViewer").then((mod) => ({ default: mod.BinaryViewer }))
+);
+const LazyImageViewer = lazy(() =>
+  import("../components/source/ImageViewer").then((mod) => ({ default: mod.ImageViewer }))
+);
+const LazySourceCodeViewer = lazy(() =>
+  import("../components/source/SourceCodeViewer").then((mod) => ({
+    default: mod.SourceCodeViewer
+  }))
+);
 import { useRepoImageLoader } from "../components/source/useRepoImageLoader";
 import { README_MAX_BYTES } from "../lib/readme";
 import {
@@ -444,25 +454,27 @@ export function ReaderPage() {
           <h1 className="mb-5 text-2xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
             {filename}
           </h1>
-          {isImage ? (
-            <ImageViewer data={fileData} path={filePath} />
-          ) : binaryKind ? (
-            <BinaryViewer data={fileData} kind={binaryKind} path={filePath} />
-          ) : (
-            <SourceCodeViewer
-              className="-mx-5 rounded-none border-x-0 sm:mx-0 sm:rounded-lg sm:border-x"
-              code={fileContent}
-              fill
-              hidePath
-              path={filePath}
-              repo={{
-                commitId,
-                includedPaths,
-                onOpenPath: openReaderPath,
-                slice: sliceRef
-              }}
-            />
-          )}
+          <Suspense fallback={<ReaderSkeleton />}>
+            {isImage ? (
+              <LazyImageViewer data={fileData} path={filePath} />
+            ) : binaryKind ? (
+              <LazyBinaryViewer data={fileData} kind={binaryKind} path={filePath} />
+            ) : (
+              <LazySourceCodeViewer
+                className="-mx-5 rounded-none border-x-0 sm:mx-0 sm:rounded-lg sm:border-x"
+                code={fileContent}
+                fill
+                hidePath
+                path={filePath}
+                repo={{
+                  commitId,
+                  includedPaths,
+                  onOpenPath: openReaderPath,
+                  slice: sliceRef
+                }}
+              />
+            )}
+          </Suspense>
         </div>
       );
     }

@@ -28,9 +28,9 @@ import {
   issueKey,
   issuesSliceKeyPrefix
 } from "../queries/issues";
+import { labelToneClass } from "../lib/issueLabels";
 import { sliceRefQuery } from "../queries/slices";
 import { useSelection } from "../state/selection";
-import { labelToneClass } from "./SliceIssuesPage";
 
 export function SliceIssueDetailPage() {
   const api = useApi();

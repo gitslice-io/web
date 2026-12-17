@@ -3,7 +3,6 @@ import { Link } from "@tanstack/react-router";
 
 import type { SliceRef } from "../../api/types";
 import type { ApiClient } from "../../api/useApi";
-import type { FileChangeKind } from "../../components/diff/parseDiff";
 import { BinaryViewer } from "../../components/source/BinaryViewer";
 import { ImageViewer, imageMimeTypeFromPath } from "../../components/source/ImageViewer";
 import { SourceCodeViewer } from "../../components/source/SourceCodeViewer";
@@ -13,16 +12,13 @@ import { Drawer } from "../../components/ui/Drawer";
 import { cn } from "../../lib/cn";
 import { getErrorMessage } from "../../lib/errors";
 import { changesetFileVersionKey } from "../../queries/repository";
+import {
+  fileVersionSides,
+  type FileVersionSide,
+  type FileVersionTarget
+} from "./fileVersionTypes";
 
-export type FileVersionSide = "original" | "changed";
-
-export interface FileVersionTarget {
-  /** The file's path in the diff, with or without a leading slash. */
-  path: string;
-  /** The path before a rename. */
-  oldPath?: string;
-  changeKind?: FileChangeKind;
-}
+export { fileVersionSides, type FileVersionSide, type FileVersionTarget };
 
 interface FileVersionDrawerProps {
   api: ApiClient;
@@ -46,14 +42,6 @@ interface FileVersionDrawerProps {
 
 function repositoryPath(path: string) {
   return `/${path.replace(/^\/+/, "")}`;
-}
-
-/** Which sides a file has: an added file has no original, a deleted one no changed version. */
-export function fileVersionSides(changeKind: FileChangeKind | undefined) {
-  return {
-    original: changeKind !== "added",
-    changed: changeKind !== "deleted"
-  };
 }
 
 /**

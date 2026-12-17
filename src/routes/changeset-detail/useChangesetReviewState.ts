@@ -17,6 +17,7 @@ import type { ReviewVerdict } from "./ReviewActions";
 export interface UseChangesetReviewStateOptions {
   api: ApiClient;
   canonicalChangesetId: string;
+  resolvedChangesetId?: string;
   changesetId: string;
   currentPatchsetId?: string;
   selectedToPatchsetId?: string;
@@ -27,6 +28,7 @@ export interface UseChangesetReviewStateOptions {
 export function useChangesetReviewState({
   api,
   canonicalChangesetId,
+  resolvedChangesetId,
   changesetId,
   currentPatchsetId,
   selectedToPatchsetId,
@@ -34,21 +36,22 @@ export function useChangesetReviewState({
   isSignedIn
 }: UseChangesetReviewStateOptions) {
   const queryClient = useQueryClient();
+  const reviewQueryChangesetId = resolvedChangesetId ?? canonicalChangesetId;
 
   const reviewThreadsQ = useQuery({
-    ...reviewThreadsQuery(api, canonicalChangesetId),
-    enabled: Boolean(isLoaded && canonicalChangesetId)
+    ...reviewThreadsQuery(api, reviewQueryChangesetId),
+    enabled: Boolean(isLoaded && reviewQueryChangesetId)
   });
 
   const changesetReviewsQ = useQuery({
-    ...changesetReviewsQuery(api, canonicalChangesetId),
-    enabled: Boolean(isLoaded && canonicalChangesetId)
+    ...changesetReviewsQuery(api, reviewQueryChangesetId),
+    enabled: Boolean(isLoaded && reviewQueryChangesetId)
   });
 
   const activeCheckPatchsetId = currentPatchsetId || selectedToPatchsetId || "";
   const inlineCheckRunsQ = useQuery({
-    ...checkRunsQuery(api, canonicalChangesetId, activeCheckPatchsetId),
-    enabled: Boolean(isLoaded && isSignedIn && canonicalChangesetId && activeCheckPatchsetId)
+    ...checkRunsQuery(api, reviewQueryChangesetId, activeCheckPatchsetId),
+    enabled: Boolean(isLoaded && isSignedIn && reviewQueryChangesetId && activeCheckPatchsetId)
   });
 
   const invalidateReviewState = useCallback(async () => {

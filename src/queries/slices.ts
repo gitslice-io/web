@@ -95,7 +95,9 @@ export function slicePathQuery(
 ) {
   return queryOptions({
     queryKey: slicePathQueryKey(ref, commitId, path),
-    queryFn: () => api.resolvePath({ commitId, path, slice: ref })
+    queryFn: () => api.resolvePath({ commitId, path, slice: ref }),
+    // Path resolution is immutable for a given (slice, commitId, path).
+    staleTime: Number.POSITIVE_INFINITY
   });
 }
 
@@ -149,7 +151,9 @@ export function sliceDirectoryQuery(
         commitId,
         path,
         slice: ref
-      })
+      }),
+    // Directory listings are immutable for a given (slice, commitId, path).
+    staleTime: Number.POSITIVE_INFINITY
   });
 }
 
@@ -161,7 +165,9 @@ export function sliceFileQuery(
 ) {
   return queryOptions({
     queryKey: sliceFileQueryKey(ref, commitId, path),
-    queryFn: () => api.readFile({ commitId, path, slice: ref })
+    queryFn: () => api.readFile({ commitId, path, slice: ref }),
+    // File bytes are immutable for a given (slice, commitId, path).
+    staleTime: Number.POSITIVE_INFINITY
   });
 }
 
@@ -174,7 +180,9 @@ export function sliceRenderedFileQuery(
 ) {
   return queryOptions({
     queryKey: sliceRenderedFileQueryKey(ref, commitId, path),
-    queryFn: () => api.renderFile({ commitId, path, slice: ref })
+    queryFn: () => api.renderFile({ commitId, path, slice: ref }),
+    // Rendered Markdown is immutable for a given (slice, commitId, path).
+    staleTime: Number.POSITIVE_INFINITY
   });
 }
 

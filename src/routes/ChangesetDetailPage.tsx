@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 
 import type { CodeIntelLocation } from "../api/types";
 import { useApi } from "../api/useApi";
@@ -12,7 +12,7 @@ import { MobileDetailsProvider } from "../components/MobileDetails";
 import { PageHeader } from "../components/PageHeader";
 import { cn } from "../lib/cn";
 import { shortChangesetId } from "../lib/objectId";
-import { sortedPatchsets } from "../lib/patchsets";
+import { numericPatchsetNumber, sortedPatchsets } from "../lib/patchsets";
 import { useChangesetPermissions } from "../lib/permissions";
 import { changesetPageTitle } from "../lib/socialMeta";
 import {
@@ -23,26 +23,32 @@ import {
 } from "../queries/changesets";
 import { sliceRefQuery } from "../queries/slices";
 import { useSelection } from "../state/selection";
-import {
-  ChangesetSkeleton,
-  ConversationDrawer,
-  ConversationTriggerBadge,
-  HeaderCard,
-  PageMessage,
-  PatchsetComparePanel,
-  ReadinessStrip,
-  StackStrip,
-  numericPatchsetNumber
-} from "./changeset-detail";
 import { ChangesetLoadError } from "./changeset-detail/ChangesetLoadError";
-import { deriveChangesetViewModel } from "./changeset-detail/changesetViewModel";
-import { FileVersionDrawer } from "./changeset-detail/FileVersionDrawer";
+import { ChangesetSkeleton } from "./changeset-detail/ChangesetSkeleton";
+import { ConversationTriggerBadge } from "./changeset-detail/ConversationBadge";
+import { HeaderCard } from "./changeset-detail/HeaderCard";
+import { PageMessage } from "./changeset-detail/PageMessage";
+import { PatchsetComparePanel } from "./changeset-detail/PatchsetComparePanel";
+import { ReadinessStrip } from "./changeset-detail/ReadinessStrip";
 import { ReviewDiscussionPanel } from "./changeset-detail/ReviewDiscussionPanel";
+import { StackStrip } from "./changeset-detail/StackStrip";
+import { deriveChangesetViewModel } from "./changeset-detail/changesetViewModel";
 import { changesetBreadcrumbItems, changesetSliceSearch } from "./changeset-detail/status";
 import { useChangesetActions } from "./changeset-detail/useChangesetActions";
 import { useChangesetReviewState } from "./changeset-detail/useChangesetReviewState";
 import { useChangesetUrlState } from "./changeset-detail/useChangesetUrlState";
 import { usePatchsetDiffComparison } from "./changeset-detail/usePatchsetDiffComparison";
+
+const LazyFileVersionDrawer = lazy(() =>
+  import("./changeset-detail/FileVersionDrawer").then((mod) => ({
+    default: mod.FileVersionDrawer
+  }))
+);
+const LazyConversationDrawer = lazy(() =>
+  import("./changeset-detail/ConversationDrawer").then((mod) => ({
+    default: mod.ConversationDrawer
+  }))
+);
 
 const NO_DEPENDENTS: DependentChangeset[] = [];
 
@@ -154,6 +160,7 @@ export function ChangesetDetailPage() {
   const reviewState = useChangesetReviewState({
     api,
     canonicalChangesetId,
+    resolvedChangesetId: changeset?.id ?? "",
     changesetId,
     currentPatchsetId: changeset?.currentPatchsetId,
     selectedToPatchsetId: selectedToPatchsetMetadata?.id,
@@ -400,33 +407,41 @@ export function ChangesetDetailPage() {
           viewedScope={canonicalChangesetId}
           viewMode={urlState.diffViewMode}
         />
-        <FileVersionDrawer
-          api={api}
-          changedLabel={viewModel.changedLabel}
-          changedTreeId={viewModel.changedTreeId}
-          changesetId={canonicalChangesetId}
-          commitId={viewModel.codeIntelCommitId}
-          onClose={urlState.closeFileView}
-          onOpenLocation={urlState.openSymbolLocation}
-          onSideChange={urlState.setFileViewSide}
-          originalLabel={viewModel.originalLabel}
-          originalTreeId={viewModel.originalTreeId}
-          patchsetId={viewModel.codeIntelPatchsetId}
-          side={urlState.fileViewSide}
-          slice={authoringSlice}
-          target={urlState.fileViewTarget}
-        />
-        <ConversationDrawer
-          api={api}
-          changedPaths={changedPaths}
-          changesetId={canonicalChangesetId}
-          onClose={urlState.closeConversation}
-          onFocusFile={urlState.focusDiffFile}
-          onSelectPatchset={urlState.selectConversationPatchset}
-          open={urlState.conversationOpen}
-          patchsets={patchsets}
-          selectedPatchsetId={viewModel.selectedConversationPatchsetId}
-        />
+        {urlState.fileViewTarget ? (
+          <Suspense fallback={null}>
+            <LazyFileVersionDrawer
+              api={api}
+              changedLabel={viewModel.changedLabel}
+              changedTreeId={viewModel.changedTreeId}
+              changesetId={canonicalChangesetId}
+              commitId={viewModel.codeIntelCommitId}
+              onClose={urlState.closeFileView}
+              onOpenLocation={urlState.openSymbolLocation}
+              onSideChange={urlState.setFileViewSide}
+              originalLabel={viewModel.originalLabel}
+              originalTreeId={viewModel.originalTreeId}
+              patchsetId={viewModel.codeIntelPatchsetId}
+              side={urlState.fileViewSide}
+              slice={authoringSlice}
+              target={urlState.fileViewTarget}
+            />
+          </Suspense>
+        ) : null}
+        {urlState.conversationOpen ? (
+          <Suspense fallback={null}>
+            <LazyConversationDrawer
+              api={api}
+              changedPaths={changedPaths}
+              changesetId={canonicalChangesetId}
+              onClose={urlState.closeConversation}
+              onFocusFile={urlState.focusDiffFile}
+              onSelectPatchset={urlState.selectConversationPatchset}
+              open={urlState.conversationOpen}
+              patchsets={patchsets}
+              selectedPatchsetId={viewModel.selectedConversationPatchsetId}
+            />
+          </Suspense>
+        ) : null}
       </section>
     </MobileDetailsProvider>
   );

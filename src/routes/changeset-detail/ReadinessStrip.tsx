@@ -1,17 +1,23 @@
-import { useMemo } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { RpcError, isDefiniteClientError, isUnauthenticatedError } from "../../api/rpcError";
 import type { CheckRun, AutomationRun, PatchsetCIApprovalStatus } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { cn } from "../../lib/cn";
+import { isFinalAutomationStatus, isTerminalCheckStatus } from "../../lib/checkStatus";
 import { checkRunsQuery, automationRunsQuery } from "../../queries/checks";
-import { ApprovalsCard } from "./ApprovalsCard";
 import type { ApprovalSummary } from "./approvalSummary";
 import { groupAutomationsAndChecks } from "./automationGrouping";
-import { isTerminalCheckStatus } from "../../lib/checkStatus";
-import { isFinalAutomationStatus } from "../../components/automations/AutomationRunLog";
-import { AutomationsChecksPanel } from "./AutomationsChecksPanel";
+
+const LazyApprovalsCard = lazy(() =>
+  import("./ApprovalsCard").then((mod) => ({ default: mod.ApprovalsCard }))
+);
+const LazyAutomationsChecksPanel = lazy(() =>
+  import("./AutomationsChecksPanel").then((mod) => ({
+    default: mod.AutomationsChecksPanel
+  }))
+);
 
 const POLL_MS = 3500;
 
@@ -191,6 +197,12 @@ export function ReadinessStrip({
       (!ciApprovalStatus.patchsetId || ciApprovalStatus.patchsetId === patchsetId)
   );
   const ciApprovalPending = Boolean(!terminal && ciApprovalApplies && !ciApprovalStatus?.approved);
+  const [expanded, setExpanded] = useState(ciApprovalPending);
+  useEffect(() => {
+    if (ciApprovalPending) {
+      setExpanded(true);
+    }
+  }, [ciApprovalPending]);
 
   const checksSignedOut =
     signedOut || (checksQuery.isError && isUnauthenticatedError(checksQuery.error));
@@ -336,35 +348,51 @@ export function ReadinessStrip({
   return (
     <details
       className="readiness-details border-t border-slate-100 dark:border-zinc-800"
-      open={ciApprovalPending || undefined}
+      open={expanded}
     >
-      <summary className="flex cursor-pointer select-none items-center justify-between gap-2 px-3 py-2 text-xs transition hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 md:px-5">
+      <summary
+        className="flex cursor-pointer select-none items-center justify-between gap-2 px-3 py-2 text-xs transition hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 md:px-5"
+        onClick={(event) => {
+          event.preventDefault();
+          setExpanded((current) => !current);
+        }}
+      >
         {summaryBadges}
       </summary>
 
-      <div className="border-t border-slate-100 bg-slate-50/40 dark:border-zinc-800 dark:bg-zinc-950/30">
-        {showApprovals ? (
-          <ApprovalsCard
-            embedded
-            pathPrefix={pathPrefix}
-            summary={approvalSummary}
-            terminal={terminal}
-          />
-        ) : null}
-        {showChecks ? (
-          <div className={cn(showApprovals && "border-t border-slate-100 dark:border-zinc-800")}>
-            <AutomationsChecksPanel
-              canApproveCI={canApproveCI}
-              changesetId={changesetId}
-              ciApprovalStatus={ciApprovalStatus}
-              embedded
-              patchsetId={patchsetId}
-              signedOut={signedOut}
-              terminal={terminal}
-            />
-          </div>
-        ) : null}
-      </div>
+      {expanded ? (
+        <div className="border-t border-slate-100 bg-slate-50/40 dark:border-zinc-800 dark:bg-zinc-950/30">
+          <Suspense
+            fallback={
+              <div className="px-4 py-3 text-xs text-slate-500 dark:text-zinc-400">
+                Loading checks and approvals…
+              </div>
+            }
+          >
+            {showApprovals ? (
+              <LazyApprovalsCard
+                embedded
+                pathPrefix={pathPrefix}
+                summary={approvalSummary}
+                terminal={terminal}
+              />
+            ) : null}
+            {showChecks ? (
+              <div className={cn(showApprovals && "border-t border-slate-100 dark:border-zinc-800")}>
+                <LazyAutomationsChecksPanel
+                  canApproveCI={canApproveCI}
+                  changesetId={changesetId}
+                  ciApprovalStatus={ciApprovalStatus}
+                  embedded
+                  patchsetId={patchsetId}
+                  signedOut={signedOut}
+                  terminal={terminal}
+                />
+              </div>
+            ) : null}
+          </Suspense>
+        </div>
+      ) : null}
     </details>
   );
 }

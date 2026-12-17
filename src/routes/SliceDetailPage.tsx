@@ -265,7 +265,7 @@ export function SliceDetailPage() {
       includedPaths={includedPaths}
       isDirectoryLoading={directoryQuery.isPending}
       isFileLoading={fileQuery.isPending}
-      isLatestLoading={latestQuery.isPending}
+      isLatestLoading={!at && latestQuery.isPending}
       isPathLoading={pathQuery.isLoading}
       onOpenHistory={openHistory}
       onOpenPolicy={openPolicy}

@@ -10,7 +10,7 @@ import {
   fileVersionSides,
   type FileVersionSide,
   type FileVersionTarget
-} from "./FileVersionDrawer";
+} from "./fileVersionTypes";
 
 export interface UseChangesetUrlStateOptions {
   authoringSlice?: SliceRef;

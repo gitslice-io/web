@@ -109,10 +109,11 @@ describe("changeset detail diff controls and lazy fetching", () => {
     expect(screen.queryByText(/^Dependencies /)).not.toBeInTheDocument();
     expect(screen.queryByText(/^dependencies /)).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Patchsets" })).toBeInTheDocument();
-    expect(screen.getAllByText("Patchset 1").length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole("button", { name: /→\s*Patchset 2/i }));
+    expect((await screen.findAllByText("Patchset 1")).length).toBeGreaterThan(0);
     expect(screen.getAllByText("Patchset 2").length).toBeGreaterThan(0);
 
-    chooseSelectOption(screen.getByLabelText("Diff base"), "ps_child_1");
+    chooseSelectOption(await screen.findByLabelText("Diff base"), "ps_child_1");
 
     await waitFor(() =>
       expect(api.diffChangeset).toHaveBeenLastCalledWith(
@@ -467,7 +468,7 @@ describe("reading a changed file in full", () => {
     fireEvent.click(await screen.findByRole("button", { name: "View parser.go" }));
 
     expect(routerMock.search).toEqual({ side: "original", view: "acme/payment/parser.go" });
-    const drawer = screen.getByRole("dialog", { name: "File" });
+    const drawer = await screen.findByRole("dialog", { name: "File" });
     await waitFor(() => expect(drawer).toHaveTextContent("package payment // before"));
     expect(api.readFile).toHaveBeenCalledWith({
       path: "/acme/payment/parser.go",

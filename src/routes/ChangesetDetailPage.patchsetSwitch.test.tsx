@@ -209,7 +209,7 @@ describe("ChangesetDetailPage patchset switching without page refresh", () => {
 
     // Open patchset panel and switch From to Base (85fd311) (base:ps_1).
     fireEvent.click(screen.getByRole("button", { name: /Rebase base \(0684177\)\s*→/i }));
-    chooseSelectOption(screen.getByLabelText("Diff base"), "base:ps_1");
+    chooseSelectOption(await screen.findByLabelText("Diff base"), "base:ps_1");
 
     // While the new diff is pending, the previous diff stays visible (no skeleton)
     // and DiffViewer stays mounted in place.

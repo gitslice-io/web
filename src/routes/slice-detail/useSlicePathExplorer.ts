@@ -76,7 +76,7 @@ export function useSlicePathExplorer({
 
   const latestQuery = useQuery({
     ...globalRefQuery(api),
-    enabled: Boolean(isLoaded && routeSliceRef && !sliceQuery.isError)
+    enabled: Boolean(isLoaded && routeSliceRef && !at && !sliceQuery.isError)
   });
   // Every navigation within the page keeps the pinned commit, so browsing
   // stays at it until the viewer goes back to the latest.
@@ -226,6 +226,7 @@ export function useSlicePathExplorer({
     : (lastReadmeShown.current ?? false);
   const showTree = treeChoice ?? !foldTree;
 
+  const looksLikeFileWithExt = /[^/]\.[^/]+$/.test(selectedPath);
   const fileQuery = useQuery({
     enabled: Boolean(
       commitId &&
@@ -233,7 +234,8 @@ export function useSlicePathExplorer({
         !isDirectory &&
         !isProjectedDirectoryPath &&
         sliceRef?.account &&
-        sliceRef?.slice
+        sliceRef?.slice &&
+        (isFile || (pathQuery.isPending && looksLikeFileWithExt))
     ),
     ...sliceFileQuery(api, sliceRef, commitId, selectedPath)
   });
