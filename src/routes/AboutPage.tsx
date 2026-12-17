@@ -29,9 +29,11 @@ export function AboutPage() {
         </p>
         <p>
           Gitslice replaces branch serialization with a native content-addressed source graph,
-          focused slice views, server-enforced admission gates, and folder-scoped automations —
-          while staying fully Git-compatible at the edges so your existing tooling and backup
-          guarantees never break.
+          focused slice views, warm build-cache slices, 48-language fail-safe AST merge,
+          server-enforced admission gates, and unified{" "}
+          <code className="font-mono text-xs">.gitslice/config.yaml</code> automations — while
+          staying fully Git-compatible at the edges so your existing tooling and backup guarantees
+          never break.
         </p>
       </SiteSection>
 
@@ -51,8 +53,16 @@ export function AboutPage() {
               to="/slices/$account/$slice"
             >
               gitslice/gitslice
-            </Link>{" "}
-            or on our{" "}
+            </Link>
+            , inspect{" "}
+            <Link
+              className="font-medium text-sky-700 underline underline-offset-4 dark:text-sky-300"
+              search={{ slice: "gitslice/gitslice" }}
+              to="/changesets"
+            >
+              live human &amp; agent changesets
+            </Link>
+            , or follow our{" "}
             <a
               className="font-medium text-sky-700 underline underline-offset-4 dark:text-sky-300"
               href={GITHUB_MIRROR_URL}

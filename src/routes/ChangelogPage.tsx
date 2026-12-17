@@ -103,6 +103,104 @@ interface ChangelogEntry {
 
 const entries: ChangelogEntry[] = [
   {
+    date: "2026-12-16",
+    category: "Workflows & CLI",
+    title: "Unified .gitslice/config.yaml, flat ./ checkouts & gs push / gs land",
+    summary:
+      "Collapsed eight separate config files into one .gitslice/config.yaml, made single-path checkouts flat at ./, replaced create/modify/submit with gs push and queue-first gs land, and shipped agent-first CLI ergonomics.",
+    items: [
+      "Unified owners, checks, automations, merge rules, cache mounts, hooks, and agent settings into a single .gitslice/config.yaml validated by gs validate --local.",
+      "Single-path slices now check out flat at ./ by default, auto-sizing between CoW and --lazy (loopback NFSv3 on macOS with zero kexts, FUSE 3 on Linux).",
+      "Replaced gs intent and local checkpoints with implicit draft overlap warnings, v1/v2 revision history, and canonical account/slice + //account/path naming.",
+      "Added gs cs apply for checking out and iterating on open changesets, unified readiness/blocker payloads, gs auto logs --failures, gs land --wait/--retry-failed, gs hooks trust --slice, and same-controller agent collaboration."
+    ],
+    blogSlug: "simplifying-gitslice-for-humans-and-agents",
+    docSection: "config"
+  },
+  {
+    date: "2026-12-16",
+    category: "Performance & Scale",
+    title: "Zero-egress edge reads, direct disk streaming & durable multi-replica land queue",
+    summary:
+      "Eliminated read-plane bottlenecks for cold checkouts and warm caches while making parallel gs land resilient across server replicas.",
+    items: [
+      "Added a zero-egress edge read data plane with automatic gRPC failover for cold workspaces, lazy mounts, and warm build-cache hydration.",
+      "Streamed >4 MiB uploads directly from disk instead of buffering full blobs in memory.",
+      "Moved parallel landing onto a durable multi-replica land queue with read-replica offloading for browse, diff, and search traffic."
+    ],
+    blogSlug: "fast-reads-and-durable-land-queue",
+    docSection: "lazy"
+  },
+  {
+    date: "2026-12-13",
+    category: "Performance",
+    title: "Warm build-cache slices, hybrid FastCDC chunking & reachable-graph GC",
+    summary:
+      "Share disposable Rust target/, Go GOCACHE, and Node build artifacts across parallel agent sandboxes and CI runners without bloating source history.",
+    items: [
+      "Added cache: declarations in .gitslice/config.yaml, gs init --warm-cache, and gs cache mount.",
+      "Measured 29.1× faster Go builds (185.9 s → 6.39 s) and 24.8× faster Rust astral-sh/ruff builds (617.6 s → 24.95 s) with 98.5–99.7% 1-line incremental delta dedup.",
+      "Added reachable-graph compaction GC reclaiming 100% of dead build-cache bytes while keeping source history immutable."
+    ],
+    blogSlug: "warm-build-cache-slices",
+    docSection: "concepts"
+  },
+  {
+    date: "2026-12-08",
+    category: "Code Intelligence",
+    title: "3-tier SCIP semantic symbol navigation across web diffs, CLI, and MCP",
+    summary:
+      "Compiler-exact go-to-definition, hover types, and find-references in under 5 ms with zero persistent LSP servers and 6-line zero-token SCIP automations.",
+    items: [
+      "Enabled semantic symbol navigation in the web file viewer, Unified and Split review diffs, gs codeintel, and three MCP tools (go_to_definition, find_references, symbol_hover).",
+      "Added ancestor diff-mapping so open draft changesets inherit compiler-exact symbol resolution before CI finishes indexing.",
+      "Shipped 6-line zero-token reusable SCIP upload automations requiring no folder secrets or custom base images."
+    ],
+    blogSlug: "semantic-symbol-navigation",
+    docSection: "automations"
+  },
+  {
+    date: "2026-12-07",
+    category: "Agents & Review",
+    title: "Attached agent conversations, protect_agent_harness & BYOA agent automations",
+    summary:
+      "Review why an agent wrote a diff alongside the diff itself, protect agent instructions with human gates, and run BYOA coding agents in sandboxed automations.",
+    items: [
+      "Added secret-scrubbed attached conversation slices on changeset revisions so reviewers inspect prompts, tool calls, and trade-offs right beside the diff.",
+      "Added protect_agent_harness: true and ancestor AGENTS.md/CLAUDE.md inheritance so agents cannot weaken their own guardrails without human owner/admin approval.",
+      "Added sandboxed BYOA action.agent automations and the lightweight gs runner start --events-only daemon for sub-second push wakeups."
+    ],
+    blogSlug: "attached-conversations-for-changesets",
+    docSection: "agents"
+  },
+  {
+    date: "2026-12-05",
+    category: "Merge Engine",
+    title: "Fail-safe AST merge across 48 languages on server and CLI",
+    summary:
+      "Pure-Go semistructured AST merge eliminates false textual conflicts for parallel coding agents while rejecting semantic hazards.",
+    items: [
+      "Shipped in-process pure-Go AST merge across 48 language and format families (90+ extensions and filenames) with zero CGO and zero external parser binaries.",
+      "Runs identically on the server during merge-on-submit and restack and locally during gs sync, scoring 42/42 clean merges and 0 false negatives across 66 benchmark scenarios.",
+      "Pairs structural source merging with deterministic lockfile regeneration and recheck rules in .gitslice/config.yaml."
+    ],
+    blogSlug: "ast-merge-for-coding-agents",
+    docSection: "concepts"
+  },
+  {
+    date: "2026-12-01",
+    category: "Self-Hosting",
+    title: "Self-hosted OIDC SSO, PostgreSQL/MySQL/TiDB & 2,000-agent scale",
+    summary:
+      "Deploy Gitslice in your own VPC or Kubernetes cluster with standard OIDC SSO, your choice of SQL database and S3 object store, and Git mirroring.",
+    items: [
+      "Added native OIDC SSO with PKCE (Okta, Google Workspace, GitHub, Dex, Authentik, Keycloak) and PostgreSQL, MySQL 8.0+, and TiDB storage backends.",
+      "Verified up to 297.9 commits/s across 1,000–2,000 concurrent agents alongside continuous fast-forward GitHub mirroring."
+    ],
+    blogSlug: "self-hosting-agent-scale",
+    docSection: "runners"
+  },
+  {
     date: "2026-11-30",
     category: "Git Mirrors & CI",
     title: "Draft changeset mirroring & GitHub Actions CI gating",

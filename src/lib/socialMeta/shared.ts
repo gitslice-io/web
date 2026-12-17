@@ -14,7 +14,7 @@ export const SITE_ORIGIN = "https://gitslice.io";
 export const SITE_TITLE = "Gitslice — Version Control for Teams & Coding Agents";
 
 export const SITE_DESCRIPTION =
-  "Git-compatible version control for teams and coding agents. Instant lazy workspaces, path-scoped slices, conflict-free parallel landing, and GitHub mirroring.";
+  "Git-compatible source control for coding agents & teams. 98% smaller CoW workspaces, 203 ms lazy mounts, 48-language AST merge, and automatic GitHub PRs.";
 
 export const DEFAULT_OG_IMAGE_PATH = "/og-default.png";
 export const DEFAULT_OG_IMAGE_ALT =

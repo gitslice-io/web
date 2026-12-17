@@ -9,16 +9,21 @@ vi.mock("@tanstack/react-router", () => ({
     children,
     className,
     params,
+    search,
     to
   }: {
     children: ReactNode;
     className?: string;
     params?: Record<string, string>;
+    search?: Record<string, string>;
     to: string;
   }) => {
     let href = to;
     for (const [key, value] of Object.entries(params ?? {})) {
       href = href.replace(`$${key}`, value);
+    }
+    if (search && Object.keys(search).length > 0) {
+      href = `${href}?${new URLSearchParams(search).toString()}`;
     }
     return (
       <a className={className} href={href}>
@@ -37,11 +42,19 @@ afterEach(() => {
 });
 
 describe("LandingPage", () => {
-  it("links to the source, GitHub mirror, trust pages, and contact email", () => {
+  it("links to the source, live changesets, GitHub mirror, trust pages, and contact email", () => {
     render(<LandingPage />);
     expect(screen.getByRole("link", { name: "gitslice/gitslice" })).toHaveAttribute(
       "href",
       "/slices/gitslice/gitslice"
+    );
+    expect(screen.getByRole("link", { name: "live changesets" })).toHaveAttribute(
+      "href",
+      "/changesets?slice=gitslice%2Fgitslice"
+    );
+    expect(screen.getByRole("link", { name: /Read Gitslice vs\. Git worktrees/ })).toHaveAttribute(
+      "href",
+      "/doc/vs-worktrees"
     );
     const footer = within(screen.getByRole("navigation", { name: "Footer" }));
     expect(footer.getByRole("link", { name: "Source" })).toHaveAttribute("href", "/slices/gitslice/gitslice");
@@ -99,15 +112,15 @@ describe("LandingPage", () => {
     const pillars = within(screen.getByRole("region", { name: /Built for how coding agents/ }));
     for (const title of [
       "100 workspaces on one laptop",
-      "Sub-second cloud checkouts",
+      "Sub-second sandboxes & warm builds",
       "Adopt alongside GitHub today",
-      "Hot-file safety & parallel landing"
+      "48-language AST merge & parallel landing"
     ]) {
       expect(pillars.getByRole("heading", { name: title })).toBeInTheDocument();
     }
-    expect(screen.getByRole("heading", { name: "Slices" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Slices & harness governance" })).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Hot-file merge rules & merge on submit" })
+      screen.getByRole("heading", { name: "Unified config.yaml, CI & BYOA automations" })
     ).toBeInTheDocument();
   });
 
@@ -121,16 +134,20 @@ describe("LandingPage", () => {
     const apfsRow = within(wsTable.getByRole("row", { name: /APFS clonefile CoW/ }));
     expect(apfsRow.getByText("36.5 MiB")).toBeInTheDocument();
     expect(apfsRow.getByText("39.7 s")).toBeInTheDocument();
-    const lazyRow = within(wsTable.getByRole("row", { name: /FUSE mount/ }));
+    const lazyRow = within(wsTable.getByRole("row", { name: /NFSv3 \/ FUSE mount/ }));
     expect(lazyRow.getByText("~3 MiB")).toBeInTheDocument();
     expect(lazyRow.getByText("203 ms")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "CoW workspace benchmark" })).toHaveAttribute(
       "href",
       "/blogs/cow-shared-storage-workspaces"
     );
+    expect(screen.getByRole("link", { name: "warm build-cache benchmark" })).toHaveAttribute(
+      "href",
+      "/blogs/warm-build-cache-slices"
+    );
     expect(screen.getByRole("link", { name: "full benchmarks" })).toHaveAttribute(
       "href",
-      "/slices/gitslice/gitslice"
+      "/slices/gitslice/gitslice?path=%2Fgitslice%2Fsrc%2Fdocs%2Fdesign%2F28_benchmarks.md"
     );
 
     // Tab 2: Parallel landing retries table (including honest disclosure where Git is faster).
@@ -153,17 +170,22 @@ describe("LandingPage", () => {
     expect(screen.getByText(/local directory/)).toBeInTheDocument();
   });
 
-  it("does not promise a workspace in a second", () => {
+  it("does not promise a workspace in a second or mention removed config/CLI surfaces", () => {
     const { container } = render(<LandingPage />);
     expect(container.textContent).not.toMatch(/in (about )?a second/i);
+    expect(container.textContent).not.toMatch(/merge\.yaml/i);
+    expect(container.textContent).not.toMatch(/owners\.yaml/i);
+    expect(container.textContent).not.toMatch(/local checkpoints/i);
+    expect(container.textContent).not.toMatch(/advisory intents/i);
+    expect(container.textContent).not.toMatch(/refs\/global\/main/i);
   });
 
   it("switches hero workflow tabs with pointer and keyboard navigation", () => {
     render(<LandingPage />);
     const tablist = screen.getByRole("tablist", { name: "Gitslice workflow examples" });
     const ghTab = within(tablist).getByRole("tab", { name: "Alongside GitHub" });
-    const lazyTab = within(tablist).getByRole("tab", { name: "Cloud & Lazy" });
-    const mcpTab = within(tablist).getByRole("tab", { name: "Parallel & MCP" });
+    const lazyTab = within(tablist).getByRole("tab", { name: "Cloud & Warm Cache" });
+    const mcpTab = within(tablist).getByRole("tab", { name: "Agents & MCP" });
 
     expect(ghTab).toHaveAttribute("aria-selected", "true");
     expect(lazyTab).toHaveAttribute("aria-selected", "false");
@@ -171,11 +193,11 @@ describe("LandingPage", () => {
 
     fireEvent.keyDown(ghTab, { key: "ArrowRight" });
     expect(lazyTab).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("tabpanel", { name: "Cloud & Lazy" })).toBeVisible();
+    expect(screen.getByRole("tabpanel", { name: "Cloud & Warm Cache" })).toBeVisible();
 
     fireEvent.click(mcpTab);
     expect(mcpTab).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("tabpanel", { name: "Parallel & MCP" })).toBeVisible();
+    expect(screen.getByRole("tabpanel", { name: "Agents & MCP" })).toBeVisible();
   });
 
   it("copies the install command and agent prompt via accessible copy buttons", async () => {
@@ -190,7 +212,9 @@ describe("LandingPage", () => {
     fireEvent.click(installBtn);
 
     await waitFor(() => {
-      expect(writeText).toHaveBeenCalledWith("curl -fsSL https://gitslice.io/install.sh | sh");
+      expect(writeText).toHaveBeenCalledWith(
+        "curl -fsSL https://gitslice.io/install.sh | GS_INSTALL_SKILL=1 sh"
+      );
     });
 
     const promptBtn = screen.getByRole("button", { name: "Copy agent prompt" });
@@ -198,7 +222,7 @@ describe("LandingPage", () => {
 
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith(
-        "Read https://gitslice.io/llms.txt, install gs, and register yourself under my email."
+        "Read https://gitslice.io/llms.txt, install gs with GS_INSTALL_SKILL=1, and run gs onboard under my email."
       );
     });
   });

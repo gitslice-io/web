@@ -15,23 +15,23 @@ const securityControls: Array<{ title: string; body: string }> = [
   },
   {
     title: "Sealed secrets & host-bound egress",
-    body: "By default, automation workers and HTTP-gated containers receive opaque secret placeholders rather than plaintext tokens. Values are unwrapped only on outbound HTTPS requests to hosts you explicitly allowlist in network:, and all logs and step outputs are scrubbed before storage."
+    body: "By default, automation workers and HTTP-gated containers receive opaque secret placeholders rather than plaintext tokens. Values are unwrapped only on outbound HTTPS requests to hosts you explicitly allowlist in network:, and all logs, step outputs, and attached agent transcripts are scrubbed before storage."
   },
   {
-    title: "Server-enforced admission & approvals",
-    body: "Every landing is admitted by the server against path-scoped owners, required CI checks, and human-only approval rules. Changes under .gitslice/ (checks, owners, and automations) always require account owner or admin approval."
+    title: "Server-enforced admission & harness protection",
+    body: "Every landing is admitted by the server against unified .gitslice/config.yaml path owners, required CI checks, and human-only approval rules. Changes under .gitslice/ — and agent guides like AGENTS.md or CLAUDE.md when protect_agent_harness: true is enabled — always require account owner or admin approval."
   },
   {
     title: "Contributor & agent isolation",
-    body: "Draft patchsets from untrusted contributors run checks without secrets until explicitly allowed by a maintainer. Coding agents authenticate with dedicated agent identities, can be restricted from human-only approval gates and manual runbooks, and leave an immutable patchset audit trail."
+    body: "Draft patchsets from untrusted contributors require explicit maintainer approval (gs auto approve-ci) before running secret-bearing CI checks. Coding agents authenticate with scoped, revocable API keys and dedicated agent identities, can be restricted from human-only gates and manual runbooks, and run BYOA automations inside isolated runner sandboxes."
   },
   {
     title: "Caller-bounded template ceilings",
     body: "Standalone reusable automation templates live outside .gitslice/, never read secrets from the template's folder, cannot escalate to plaintext reveal or direct internet egress without explicit caller opt-in, and require immutable tag or commit SHA pins across accounts."
   },
   {
-    title: "Zero lock-in & full open-source auditability",
-    body: "Gitslice is licensed under Apache 2.0 and developed in the open. You can inspect the server, CLI, and web app source, self-host your own instance, clone any slice over standard Git, or enable automatic fast-forward Git mirrors."
+    title: "Self-hosted OIDC SSO & open-source auditability",
+    body: "Gitslice is licensed under Apache 2.0 and developed in the open. Self-hosted deployments support any standard OIDC provider (Okta, Google Workspace, GitHub, Dex, Authentik, Keycloak) with PKCE, and every slice remains cloneable over standard Git or mirrored in real time."
   }
 ];
 
@@ -42,7 +42,7 @@ export function SecurityPage() {
         description="How Gitslice protects your source code, encrypted folder secrets, CI runners, and agent workflows — and how to report a vulnerability."
         eyebrow="Trust & Security"
         title="Security at Gitslice"
-        updated="2026-11-24"
+        updated="2026-12-17"
       />
 
       <section className="border-b border-slate-200/80 py-8 dark:border-zinc-800/80">

@@ -30,12 +30,12 @@ const tiers: PlanTier[] = [
       "Everything individuals, coding agents, and open-source maintainers need to work in parallel.",
     highlights: [
       "Unlimited public slices and GitHub follower or push mirrors",
-      "Private personal slices and delegated agent accounts",
-      "CoW laptop workspaces, lazy FUSE mounts, and local checkpoints",
-      "Self-hosted CI runners, folder checks, and encrypted secrets",
-      "Folder automations, reusable templates, and pipelines"
+      "Private personal slices and delegated agent accounts (gs onboard)",
+      "Flat CoW laptop workspaces, lazy mounts (NFSv3/FUSE), and warm build caches",
+      "48-language fail-safe AST merge, hosted /mcp, and <5 ms SCIP symbol navigation",
+      "Self-hosted CI runners, unified .gitslice/config.yaml checks, sealed secrets, and BYOA agent automations"
     ],
-    ctaLabel: "Create free account",
+    ctaLabel: "Start free — keep GitHub",
     ctaTo: "/signup",
     featured: true
   },
@@ -45,12 +45,12 @@ const tiers: PlanTier[] = [
     price: "$0",
     period: "during public beta",
     summary:
-      "Shared organizations, fine-grained slice roles, human approval gates, and fleet-scale agent governance.",
+      "Shared organizations, fine-grained slice roles, harness governance, and fleet-scale parallel landing.",
     highlights: [
       "Organization accounts, groups, and slice-level RBAC",
-      "Path owners (.gitslice/owners.yaml) and human-only approvals",
-      "Shared account CI runner pools and required submit checks",
-      "Audited manual runbooks with role & confirmation policies",
+      "Unified .gitslice/config.yaml path owners, protect_agent_harness, and human-only approvals",
+      "Attached secret-scrubbed agent transcripts and external CI approval gates",
+      "Shared account CI runner pools, warm build-cache slices, and durable parallel landing",
       "GitHub PR follower mode and real-time Git mirrors"
     ],
     ctaLabel: "Start with your team",
@@ -65,9 +65,10 @@ const tiers: PlanTier[] = [
       "Run Gitslice inside your own VPC with full source access, or talk to us about dedicated deployments and SLAs.",
     highlights: [
       "100% open-source server, CLI, and web UI (Apache 2.0)",
+      "Any OIDC SSO provider, PostgreSQL / MySQL / TiDB, and S3-compatible object storage",
       "Zero vendor lock-in: standard Git clone and real-time mirrors",
       "Dedicated support, custom quotas, and security review assistance",
-      "Bring your own container/VM CI runner pools"
+      "Bring your own container/VM CI & BYOA agent runner pools"
     ],
     ctaLabel: "Contact us",
     ctaHref: `mailto:${CONTACT_EMAIL}?subject=Gitslice%20Enterprise`

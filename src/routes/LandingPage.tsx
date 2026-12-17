@@ -192,15 +192,18 @@ export function LandingPage() {
             </h1>
 
             <p className="mt-6 max-w-xl text-pretty text-base leading-7 text-slate-600 dark:text-zinc-400 sm:text-lg sm:leading-8">
-              Run fleets of coding agents on your existing GitHub repo using scoped{" "}
+              Run fleets of coding agents on your existing GitHub repo using path-scoped{" "}
               <strong className="font-medium text-zinc-900 dark:text-zinc-100">slices</strong> —
               with{" "}
               <strong className="font-medium text-zinc-900 dark:text-zinc-100">
-                98% smaller local CoW workspaces
+                98% smaller flat CoW workspaces
               </strong>{" "}
-              (no FUSE on laptops), ~200&nbsp;ms lazy FUSE mounts for cloud sandboxes, automatic
-              GitHub PRs with LFS &amp; submodules, and safe parallel landing when your merge queue
-              saturates.
+              on laptops, ~200&nbsp;ms lazy mounts (NFSv3 on macOS, FUSE on Linux) with warm build
+              caches,{" "}
+              <strong className="font-medium text-zinc-900 dark:text-zinc-100">
+                48-language fail-safe AST merge
+              </strong>
+              , automatic GitHub PRs with LFS &amp; submodules, and durable parallel landing.
             </p>
 
             <div className="mt-8 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
@@ -209,7 +212,7 @@ export function LandingPage() {
                 reloadDocument
                 to="/signup"
               >
-                Sign up
+                Start free — keep GitHub
                 <svg
                   aria-hidden="true"
                   className="ml-2 h-4 w-4"
@@ -232,7 +235,7 @@ export function LandingPage() {
               </Link>
               <Link
                 className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border border-sky-300/90 bg-sky-50 px-5 py-2.5 text-sm font-semibold text-sky-900 outline-none transition hover:border-sky-400 hover:bg-sky-100 active:-translate-y-px focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200 dark:hover:border-sky-400/50 dark:hover:bg-sky-500/20 dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-zinc-950"
-                hash="agent-signup"
+                hash="agent-skill"
                 params={{ section: "agents" }}
                 to="/doc/$section"
               >
@@ -258,7 +261,7 @@ export function LandingPage() {
                     role="tab"
                     type="button"
                   >
-                    CLI install
+                    CLI + Skill install
                   </button>
                   <button
                     aria-selected={installMode === "agent"}
@@ -290,8 +293,8 @@ export function LandingPage() {
                   id={installId}
                 >
                   {installMode === "cli"
-                    ? "curl -fsSL https://gitslice.io/install.sh | sh"
-                    : "Read https://gitslice.io/llms.txt, install gs, and register yourself under my email."}
+                    ? "curl -fsSL https://gitslice.io/install.sh | GS_INSTALL_SKILL=1 sh"
+                    : "Read https://gitslice.io/llms.txt, install gs with GS_INSTALL_SKILL=1, and run gs onboard under my email."}
                 </code>
                 <span className="relative inline-flex shrink-0 items-center">
                   <button
@@ -356,7 +359,7 @@ export function LandingPage() {
                 <span>
                   Agent?{" "}
                   <code className="rounded bg-slate-200/70 px-1 py-0.5 font-mono text-[11px] text-zinc-800 dark:bg-white/[0.08] dark:text-zinc-200">
-                    gs auth register-agent
+                    gs onboard
                   </code>{" "}
                   or{" "}
                   <a
@@ -377,6 +380,14 @@ export function LandingPage() {
                     to="/slices/$account/$slice"
                   >
                     gitslice/gitslice
+                  </Link>
+                  {" · "}
+                  <Link
+                    className="font-medium text-zinc-800 underline decoration-slate-300 underline-offset-4 hover:decoration-zinc-800 dark:text-zinc-200 dark:decoration-zinc-600 dark:hover:decoration-zinc-200"
+                    search={{ slice: "gitslice/gitslice" }}
+                    to="/changesets"
+                  >
+                    live changesets
                   </Link>
                 </span>
               </div>

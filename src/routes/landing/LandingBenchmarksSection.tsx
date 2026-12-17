@@ -130,10 +130,10 @@ export function LandingBenchmarksSection() {
                   </div>
                   <div className="rounded-xl border border-slate-200/90 bg-white px-4 py-3.5 dark:border-white/10 dark:bg-zinc-900/60">
                     <p className="font-mono text-xl font-semibold tabular-nums text-zinc-950 dark:text-white">
-                      0 FUSE
+                      0 kexts
                     </p>
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-zinc-400">
-                      required on macOS laptops
+                      APFS CoW &amp; macOS NFSv3
                     </p>
                   </div>
                 </div>
@@ -149,12 +149,20 @@ export function LandingBenchmarksSection() {
                     to="/blogs/$slug"
                   >
                     CoW workspace benchmark
-                  </Link>{" "}
-                  and{" "}
+                  </Link>
+                  ,{" "}
+                  <Link
+                    className="font-medium text-zinc-800 underline decoration-slate-300 underline-offset-4 hover:decoration-zinc-800 dark:text-zinc-200 dark:decoration-zinc-600 dark:hover:decoration-zinc-200"
+                    params={{ slug: "warm-build-cache-slices" }}
+                    to="/blogs/$slug"
+                  >
+                    warm build-cache benchmark
+                  </Link>
+                  , and{" "}
                   <Link
                     className="font-medium text-zinc-800 underline decoration-slate-300 underline-offset-4 hover:decoration-zinc-800 dark:text-zinc-200 dark:decoration-zinc-600 dark:hover:decoration-zinc-200"
                     params={LANDING_SOURCE_SLICE}
-                    search={{ path: "/gitslice/gitslice/design/28_benchmarks.md" }}
+                    search={{ path: "/gitslice/src/docs/design/28_benchmarks.md" }}
                     to="/slices/$account/$slice"
                   >
                     full benchmarks

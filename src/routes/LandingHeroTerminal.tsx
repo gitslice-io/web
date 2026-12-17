@@ -7,15 +7,15 @@ const terminalTabs: Array<{
   label: string;
   path: string;
 }> = [
-  { id: "github-prs", label: "Alongside GitHub", path: "~/work/app · APFS CoW" },
-  { id: "cloud-lazy", label: "Cloud & Lazy", path: "/sandbox/monorepo · FUSE" },
-  { id: "parallel-mcp", label: "Parallel & MCP", path: "stdio · gs mcp" }
+  { id: "github-prs", label: "Alongside GitHub", path: "./agent-12 · APFS CoW" },
+  { id: "cloud-lazy", label: "Cloud & Warm Cache", path: "/sandbox/work · --lazy --warm-cache" },
+  { id: "parallel-mcp", label: "Agents & MCP", path: "hosted /mcp · gs mcp" }
 ];
 
 const workspaceLanes = [
-  { agent: "laptop-cow", detail: "APFS clonefile · 36.5 MiB · no FUSE", state: "PR #418 open" },
-  { agent: "sandbox-ci", detail: "Lazy FUSE · 203 ms cold mount", state: "checks passed" },
-  { agent: "lockfile-bot", detail: "merge: regenerate · 0 retries", state: "landed" }
+  { agent: "laptop-cow", detail: "APFS clonefile · 36.5 MiB · flat ./", state: "PR #418 open" },
+  { agent: "sandbox-ci", detail: "203 ms lazy + 25× warmer Rust cache", state: "checks passed" },
+  { agent: "ast-queue", detail: "48-lang AST merge + config.yaml regen", state: "0 retries · landed" }
 ];
 
 export function LandingHeroTerminal() {
@@ -126,17 +126,17 @@ export function LandingHeroTerminal() {
                 <span className="text-zinc-100">gs init acme/app ./agent-12</span>
               </p>
               <p className="text-zinc-400">
-                cloned 97,390 files via APFS clonefile (36.5 MiB disk · 98% shared · no FUSE)
+                cloned 97,390 files flat at ./ via APFS clonefile (36.5 MiB · 98% shared)
               </p>
 
               <p className="mt-4">
                 <span className="text-sky-400">$</span>{" "}
                 <span className="text-zinc-100">
-                  gs create --all -m &quot;Tighten retry backoff&quot;
+                  gs push -m &quot;Tighten retry backoff&quot;
                 </span>
               </p>
               <p className="text-zinc-400">
-                created 8b4ee46085 · pushed gitslice/cs-8b4ee46085 (LFS pointers preserved)
+                pushed 8b4ee46085 v1 · synced gitslice/cs-8b4ee46085 (LFS pointers preserved)
               </p>
               <p className="text-emerald-400">
                 ✓ opened GitHub PR #418 → acme/app (runs your Actions &amp; merge queue)
@@ -155,11 +155,11 @@ export function LandingHeroTerminal() {
               <p>
                 <span className="text-sky-400">$</span>{" "}
                 <span className="text-zinc-100">
-                  gs init --lazy orbit/monorepo /sandbox/work
+                  gs init --lazy --warm-cache orbit/monorepo /sandbox/work
                 </span>
               </p>
               <p className="text-zinc-400">
-                mounted 100 GiB monorepo in 203 ms (3 MiB disk; streams trees &amp; files on demand)
+                mounted 100 GiB repo in 203 ms (NFSv3/FUSE) · hydrated warm target/ via edge read
               </p>
 
               <p className="mt-4">
@@ -168,14 +168,16 @@ export function LandingHeroTerminal() {
                   gs push -m &quot;checkout: retry transient gateway errors&quot;
                 </span>
               </p>
-              <p className="text-zinc-400">pushed cs_7a4e1c v1 (2 files; 3 checks queued)</p>
+              <p className="text-zinc-400">
+                pushed cs_7a4e1c v1 (2 files; 3 checks queued; 0 draft overlaps)
+              </p>
 
               <p className="mt-4">
                 <span className="text-sky-400">$</span>{" "}
                 <span className="text-zinc-100">gs land --wait</span>
               </p>
               <p className="text-emerald-400">
-                ✓ queued #1 → 3/3 checks green → landed on refs/global/main
+                ✓ queued #1 → 3/3 checks green → landed on refs/accounts/orbit/main
               </p>
             </div>
           </div>
@@ -193,17 +195,17 @@ export function LandingHeroTerminal() {
                 <span className="text-zinc-100">gs mcp --slice orbit/checkout</span>
               </p>
               <p className="text-zinc-400">
-                serving MCP on stdio (zero local checkout needed)
+                serving MCP on stdio (or connect hosted https://gitslice.io/mcp)
               </p>
 
               <p className="mt-4 text-zinc-400">
                 <span className="text-sky-400">→</span> tool:{" "}
                 <span className="text-zinc-100">
-                  search(&#123; query: &quot;verifyToken&quot; &#125;)
+                  go_to_definition(&#123; path: &quot;auth.go&quot;, line: 42 &#125;)
                 </span>
               </p>
               <p className="pl-4 text-zinc-400">
-                orbit/checkout/auth.go:42 · 1 match
+                orbit/checkout/tokens.go:18 · SCIP exact (&lt;5 ms)
               </p>
 
               <p className="mt-3 text-zinc-400">
@@ -213,7 +215,7 @@ export function LandingHeroTerminal() {
                 </span>
               </p>
               <p className="pl-4 text-zinc-400">
-                merge.yaml: regenerated package-lock.json · lockfile-check passed
+                48-lang AST merge clean · config.yaml regenerated pnpm-lock.yaml
               </p>
               <p className="pl-4 text-emerald-400">
                 ✓ status: &quot;submitted&quot; (0 push retries) · commit: &quot;sha256:3f8d…&quot;
@@ -251,8 +253,9 @@ export function LandingHeroTerminal() {
 
       <figcaption className="sr-only">
         Interactive Gitslice workflow examples showing follower mode with automatic GitHub PRs and
-        APFS copy-on-write workspaces, sub-second lazy FUSE mounts for cloud sandboxes with local
-        checkpoints, and parallel submission with MCP and lockfile regeneration.
+        flat APFS copy-on-write workspaces, sub-second lazy mounts with warm build caches and
+        durable parallel landing, and hosted or stdio MCP with SCIP symbol navigation and
+        48-language AST merge.
       </figcaption>
     </figure>
   );

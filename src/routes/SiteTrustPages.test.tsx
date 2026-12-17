@@ -46,6 +46,8 @@ describe("Institutional trust & legal pages", () => {
   it("renders SecurityPage with controls, verified install, and disclosure email", () => {
     render(<SecurityPage />);
     expect(screen.getByRole("heading", { level: 1, name: "Security at Gitslice" })).toBeInTheDocument();
+    expect(screen.getByText(/protect_agent_harness: true/)).toBeInTheDocument();
+    expect(screen.getByText(/gs auto approve-ci/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "security@gitslice.io" })).toHaveAttribute(
       "href",
       "mailto:security@gitslice.io"
@@ -57,12 +59,14 @@ describe("Institutional trust & legal pages", () => {
   });
 
   it("renders PricingPage with three tiers and accessible FAQ disclosures", () => {
-    render(<PricingPage />);
+    const { container } = render(<PricingPage />);
     expect(screen.getByRole("heading", { level: 1, name: "Simple, transparent plans" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Personal & Open Source" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Team" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Self-Hosted & Enterprise" })).toBeInTheDocument();
     expect(screen.getByText(/Will free accounts lose access/)).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/owners\.yaml/i);
+    expect(container.textContent).not.toMatch(/local checkpoints/i);
   });
 
   it("renders ChangelogPage with dated milestones, CLI releases, and native Gitslice releases link", async () => {
@@ -88,6 +92,12 @@ describe("Institutional trust & legal pages", () => {
     expect(screen.getByRole("heading", { level: 1, name: "What we've shipped" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "CLI Releases" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "gs v0.4.41" })).toHaveAttribute("href", "/releases/tag/v0.4.41");
+    expect(
+      screen.getByText("Unified .gitslice/config.yaml, flat ./ checkouts & gs push / gs land")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Fail-safe AST merge across 48 languages on server and CLI")
+    ).toBeInTheDocument();
     expect(screen.getByText("Reusable automation templates & multi-step pipelines")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Browse Gitslice CLI releases/i })).toHaveAttribute(
       "href",

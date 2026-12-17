@@ -33,28 +33,29 @@ export function LandingTrustStrip() {
 
         <div className="min-w-0 lg:p-6">
           <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-sky-700 dark:text-sky-400">
-            Zero FUSE on Laptops
+            Zero Kexts on Laptops
           </p>
           <p className="mt-1.5 text-sm font-semibold text-zinc-950 dark:text-white">
-            APFS &amp; XFS CoW built in
+            APFS, XFS &amp; loopback NFSv3
           </p>
           <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-zinc-400">
             Native <code className="font-mono text-[11px]">clonefile</code> and{" "}
-            <code className="font-mono text-[11px]">FICLONE</code> cut disk use 98% with no kernel
-            extension, no reboot, and optional{" "}
-            <code className="font-mono text-[11px]">--lazy</code> FUSE in cloud sandboxes.
+            <code className="font-mono text-[11px]">FICLONE</code> cut disk use 98%, and{" "}
+            <code className="font-mono text-[11px]">--lazy</code> runs over loopback NFSv3 on macOS
+            or FUSE 3 on Linux.
           </p>
         </div>
 
         <div className="min-w-0 lg:p-6">
           <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-indigo-700 dark:text-indigo-400">
-            Security Built In
+            Security &amp; Harness Gates
           </p>
           <p className="mt-1.5 text-sm font-semibold text-zinc-950 dark:text-white">
-            Sealed secrets &amp; server gates
+            Sealed secrets &amp; human approvals
           </p>
           <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-zinc-400">
-            Encrypted folder secrets, host-bound egress, and admin-approved policy files.{" "}
+            Encrypted folder secrets, <code className="font-mono text-[11px]">protect_agent_harness</code>,
+            and admin-approved <code className="font-mono text-[11px]">config.yaml</code> rules.{" "}
             <Link
               className="font-medium text-zinc-900 underline decoration-slate-300 underline-offset-2 hover:decoration-zinc-900 dark:text-zinc-200 dark:decoration-zinc-600"
               to="/security"
@@ -72,22 +73,30 @@ export function LandingTrustStrip() {
             Self-hostable &amp; dogfooded
           </p>
           <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-zinc-400">
-            Inspect the full server and CLI on{" "}
+            Inspect live{" "}
             <Link
               className="font-medium text-zinc-900 underline decoration-slate-300 underline-offset-2 hover:decoration-zinc-900 dark:text-zinc-200 dark:decoration-zinc-600"
               params={LANDING_SOURCE_SLICE}
               to="/slices/$account/$slice"
             >
-              Gitslice
-            </Link>{" "}
-            or{" "}
+              source
+            </Link>
+            ,{" "}
+            <Link
+              className="font-medium text-zinc-900 underline decoration-slate-300 underline-offset-2 hover:decoration-zinc-900 dark:text-zinc-200 dark:decoration-zinc-600"
+              search={{ slice: "gitslice/gitslice" }}
+              to="/changesets"
+            >
+              changesets
+            </Link>
+            , or our{" "}
             <a
               className="font-medium text-zinc-900 underline decoration-slate-300 underline-offset-2 hover:decoration-zinc-900 dark:text-zinc-200 dark:decoration-zinc-600"
               href={GITHUB_MIRROR_URL}
               rel="noopener noreferrer"
               target="_blank"
             >
-              GitHub
+              GitHub mirror
             </a>
             .
           </p>

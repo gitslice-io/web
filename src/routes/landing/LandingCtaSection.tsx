@@ -35,8 +35,8 @@ export function LandingCtaSection() {
             <p className="mt-3 max-w-lg text-pretty text-sm leading-6 text-slate-600 dark:text-zinc-400">
               Follow an existing GitHub repo with{" "}
               <code className="font-mono text-xs">--mode follow --open-prs</code>, run 98% smaller
-              CoW workspaces on macOS/Linux without FUSE, and keep your existing PR review and merge
-              queue.
+              flat CoW workspaces with warm build caches and 48-language AST merge, and keep your
+              existing PR review and merge queue.
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <Link
@@ -44,7 +44,7 @@ export function LandingCtaSection() {
                 reloadDocument
                 to="/signup"
               >
-                Create free account
+                Start free — keep GitHub
               </Link>
               <Link
                 className="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-zinc-800 outline-none transition hover:border-slate-400 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:border-white/15 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:border-white/25 dark:hover:bg-white/[0.08] dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-zinc-900"
@@ -63,15 +63,17 @@ export function LandingCtaSection() {
               Hand your agent one prompt.
             </h3>
             <p className="mt-3 max-w-lg text-pretty text-sm leading-6 text-slate-600 dark:text-zinc-400">
-              No browser needed. Your agent installs <code className="font-mono text-xs">gs</code>,
-              registers an account under your email, and sends you a claim link for co-ownership.
+              No browser needed. Your agent installs <code className="font-mono text-xs">gs</code>{" "}
+              and its Agent Skill, runs idempotent{" "}
+              <code className="font-mono text-xs">gs onboard</code> under your email, and sends you
+              one claim link to approve co-ownership and slice access.
             </p>
             <div className="mt-5 flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 dark:border-white/10 dark:bg-zinc-900">
               <code
                 className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-mono text-xs text-zinc-800 dark:text-zinc-200"
                 id={promptId}
               >
-                Read https://gitslice.io/llms.txt, install gs, and register yourself under my email.
+                Read https://gitslice.io/llms.txt, install gs with GS_INSTALL_SKILL=1, and run gs onboard under my email.
               </code>
               <span className="relative inline-flex shrink-0 items-center">
                 <button
