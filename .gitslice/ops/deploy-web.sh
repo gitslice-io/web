@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Cloudflare runbook for /gitslice/web (.gitslice/automations.yaml: deploy-web, rollback-web).
-# Runs on @gitslice/prod-vm-runners with checkout: folder (cwd is /gitslice/web).
+# Cloudflare runbook for //gitslice/web (.gitslice/automations.yaml: deploy-web, rollback-web).
+# Runs on @gitslice/prod-vm-runners with checkout: folder (cwd is //gitslice/web).
 set -euo pipefail
 
 op="${OP:?OP names the operation}"

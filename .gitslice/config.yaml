@@ -1,4 +1,4 @@
-# Unified configuration (owners, hooks, CI checks, automations, and deploy runbooks) for /gitslice/web.
+# Unified configuration (owners, hooks, CI checks, automations, and deploy runbooks) for //gitslice/web.
 version: 1
 
 owners:
@@ -42,7 +42,7 @@ automations:
           pnpm run build && pnpm test
 
   deploy-web:
-    description: Build the web app from main and deploy it to gitslice.io (on each landing that changes /gitslice/web, or by hand)
+    description: Build the web app from main and deploy it to gitslice.io (on each landing that changes //gitslice/web, or by hand)
     on: [push, manual]
     paths: ["**"]
     manual:
@@ -81,7 +81,7 @@ automations:
         script: ops/deploy-web.sh
 
   codeintel-ts:
-    description: "Generate and upload TypeScript SCIP code intelligence index for gitslice:web"
+    description: "Generate and upload TypeScript SCIP code intelligence index for gitslice/web"
     on: [push, manual]
     paths: ["src/**/*.ts", "src/**/*.tsx", "package.json", "pnpm-lock.yaml", "tsconfig*.json"]
     required: false
@@ -93,9 +93,9 @@ automations:
     timeout: 15m
     retry: 2
     action:
-      uses: /gitslice/automations/codeintel-scip-ts
+      uses: //gitslice/automations/codeintel-scip-ts
       with:
-        slice: gitslice:web
+        slice: gitslice/web
         indexer_version: "0.6.2"
         install_command: "NPM_CONFIG_AUDIT=false NPM_CONFIG_FUND=false NPM_CONFIG_FETCH_RETRIES=5 npx --yes pnpm@11.5.0 install --frozen-lockfile --ignore-scripts --no-optional --trust-lockfile --network-concurrency 8 --config.fetch-retries=5"
         scip_args: "--no-progress-bar"
