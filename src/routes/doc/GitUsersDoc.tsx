@@ -73,17 +73,21 @@ hooks:
   - name: commit-msg-format
     events: [commit-msg]
     run: "echo \\"$GS_MESSAGE\\" | grep -qE '^(feat|fix|chore|docs):'"`}</CommandBlock>
-        <CommandBlock label="local hooks commands" lang="bash">{`gs hooks status          # inspect hooks in the workspace base .gitslice/config.yaml and trust state
-gs hooks trust           # explicitly opt in for this workspace
-gs hooks run pre-create  # run matching trusted hooks on demand
-gs create -m "fix: typo" --no-verify   # bypass local hooks for one command`}</CommandBlock>
+        <CommandBlock label="local hooks commands" lang="bash">{`gs hooks status                           # inspect hooks in the workspace base .gitslice/config.yaml and trust state
+gs hooks trust                            # explicitly opt in for this workspace
+gs hooks trust --slice <account>/<slice>  # trust unchanged landed hooks across workspaces of a slice
+gs hooks run pre-create                   # run matching trusted hooks on demand
+gs push -m "fix: typo" --no-verify        # bypass local hooks for one command`}</CommandBlock>
         <ul className="space-y-2.5">
           <BulletPoint label="Landed base only + explicit trust:">
             Gitslice reads <InlineCode>hooks:</InlineCode> in{" "}
             <InlineCode>.gitslice/config.yaml</InlineCode> strictly from the
             workspace&apos;s landed base snapshot (never unreviewed local edits) and never executes
-            hooks until you opt in with <InlineCode>gs hooks trust</InlineCode>. If the landed file
-            changes after <InlineCode>gs sync</InlineCode>, you are prompted to re-trust it.
+            hooks until you opt in with <InlineCode>gs hooks trust</InlineCode> (or per slice on
+            this machine with <InlineCode>gs hooks trust --slice &lt;account/slice&gt;</InlineCode>,
+            revoked via <InlineCode>gs hooks untrust --slice &lt;account/slice&gt;</InlineCode>). If
+            the landed file changes after <InlineCode>gs sync</InlineCode>, you are prompted to
+            re-trust it.
           </BulletPoint>
           <BulletPoint label="Autofix re-scanning:">
             When a hook sets <InlineCode>autofix: true</InlineCode> and exits 0,{" "}

@@ -228,8 +228,14 @@ describe("DocPage", () => {
     expect(screen.getByText('gs feedback "<message>" --category bug|idea|docs')).toBeInTheDocument();
     expect(screen.getByText("gs completion bash|zsh|fish|powershell")).toBeInTheDocument();
     expect(screen.getByText("gs validate [path...]")).toBeInTheDocument();
-    expect(screen.getByText(/gs push \[-m <title>\]/)).toBeInTheDocument();
-    expect(screen.getByText(/gs land \[changeset\]/)).toBeInTheDocument();
+    expect(screen.getByText(/gs push \[-m <title>\].*--land \[--wait \| --no-watch\]/)).toBeInTheDocument();
+    expect(screen.getByText(/gs land \[changeset\].*--retry-failed.*--wait \| --no-watch/)).toBeInTheDocument();
+    expect(screen.getByText(/gs hooks status \| trust \[--slice <account\/slice>\] \| untrust \[--slice <account\/slice>\]/)).toBeInTheDocument();
+    expect(screen.getByText(/gs cs show \[changeset\] \[--brief \| --no-edits\]/)).toBeInTheDocument();
+    expect(screen.getByText(/gs cs status \[changeset\] \[--watch\] \| gs cs explain \[changeset\]/)).toBeInTheDocument();
+    expect(screen.getByText(/gs cs apply <changeset> \[--patchset n\|id\] \[--exclude <glob>\]\.\.\. \[--3way\]/)).toBeInTheDocument();
+    expect(screen.getByText(/gs auto logs.*--tail <n>.*--failures/)).toBeInTheDocument();
+    expect(screen.getByText(/gs auto rerun \[--changeset <id>\].*--reland \[--wait \| --no-watch\]/)).toBeInTheDocument();
     expect(screen.getByText(/gs agent enroll --account <acct> --name <name>/)).toBeInTheDocument();
     expect(screen.getByText("gs reorder <cs1> <cs2> [cs3...]")).toBeInTheDocument();
     expect(screen.getByText("gs restack [--continue]")).toBeInTheDocument();

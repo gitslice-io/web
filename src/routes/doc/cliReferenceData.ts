@@ -133,13 +133,22 @@ export const commandGroups: CommandGroup[] = [
         "gs init --lazy <account>/<slice> [dir]",
         "Force an on-demand lazy mount (kext-less local NFSv3 on macOS, FUSE 3 on Linux). Loads directory trees and file contents on demand; supports --preserve-root, --backend auto|nfs|fuse, --prefetch <glob>, --redirect <path>, --read-only, --warm-cache, --trust-hooks, and --changeset <id-or-handle>."
       ],
-      ["gs sync", "Sync the workspace to the latest remote base commit, advance open stack entries, and surface automatic peer open-draft overlap warnings (--merge line|manual|ours|theirs, --no-regenerate)."],
-      ["gs status", "Show pending local workspace edits against the base snapshot, projected files_under root, per-file +N -M counts, and automatic peer open-draft overlap warnings."],
       [
-        "gs hooks status | trust | untrust | run [pre-create|pre-modify|commit-msg]",
-        "Inspect, opt in to, revoke, or run local workspace hooks defined under hooks: in landed .gitslice/config.yaml; bypass with --no-verify on gs push / gs create / gs modify."
+        "gs sync",
+        "Sync the workspace to the latest remote base commit, advance open stack entries, and surface compact deduplicated peer open-draft overlap warnings (--verbose for full per-changeset list; --merge line|manual|ours|theirs, --no-regenerate)."
       ],
-      ["gs diff [--against <changeset>]", "Inspect pending workspace edits (with automatic peer open-draft overlap warnings), commit/revision diffs (-U N), or compare overlapping paths against another open changeset (--against)."],
+      [
+        "gs status",
+        "Show pending local workspace edits against the base snapshot, projected files_under root, per-file +N -M counts, and compact deduplicated peer open-draft overlap warnings (--verbose for full per-changeset list)."
+      ],
+      [
+        "gs hooks status | trust [--slice <account/slice>] | untrust [--slice <account/slice>] | run [pre-create|pre-modify|commit-msg]",
+        "Inspect, opt in to, revoke, or run local workspace hooks defined under hooks: in landed .gitslice/config.yaml. Pass --slice <account/slice> to trust or revoke unchanged landed hook config hashes across all workspaces of a slice on this machine (still re-prompting if any config hash changes); bypass for one command with --no-verify on gs push / gs create / gs modify."
+      ],
+      [
+        "gs diff [--against <changeset>]",
+        "Inspect pending workspace edits (with compact deduplicated peer open-draft overlap warnings; pass --verbose for full details), commit/revision diffs (-U N), or compare overlapping paths against another open changeset (--against)."
+      ],
       [
         "gs workspace info [dir]",
         "Inspect local workspace metadata (kind, layout, slice, root, files_under, mount state, active changeset, guides, redirects) with zero network calls."
@@ -201,19 +210,31 @@ export const commandGroups: CommandGroup[] = [
     title: "Changesets & stacks",
     commands: [
       [
-        "gs push [-m <title>] [-d <text>] [--new] [--land] [--all] [--if-changed] [--yes] [--no-verify] [--no-local-ci]",
-        "Primary create-or-update command: creates a new changeset (v1) when none is active on the workspace, or pushes a new revision (v2, v3, ...) onto the active changeset and restacks dependents. Pass --new to stack a new child changeset, --land to enqueue landing immediately, --if-changed for no-op-safe scripts, --no-verify to skip local hooks, or --no-local-ci to omit cached gs ci results."
+        "gs push [-m <title>] [-d <text>] [--new] [--land [--wait | --no-watch] [--watch-timeout 15m]] [--all] [--if-changed] [--yes] [--no-verify] [--no-local-ci]",
+        "Primary create-or-update command: creates a new changeset (v1) when none is active on the workspace, or pushes a new revision (v2, v3, ...) onto the active changeset and restacks dependents. Pass --new to stack a new child changeset, --land to enqueue landing immediately (fast enqueue by default or with --no-watch; add --wait or --watch-timeout <dur> to block with live check progress), --if-changed for no-op-safe scripts, --no-verify to skip local hooks, or --no-local-ci to omit cached gs ci results."
       ],
       [
-        "gs land [changeset] [--wait] [--status] [--list] [--cancel] [--no-push] [--auto-merge] [--override-check <name>] [--override-reason <text>]",
-        "Queue-first landing: pushes dirty local edits first (unless --no-push) and enqueues the changeset in the server land queue to auto-merge onto refs/global/main as soon as required checks and approvals turn green (reusing passing checks on tree-identical restacks). Use --wait to stream queue progress until landed, --status / --list to inspect queued entries, --cancel to dequeue, or account-admin --override-check / --override-reason to override a named required check."
+        "gs land [changeset] [--no-push] [-m <title>] [--retry-failed] [--wait | --no-watch] [--watch-timeout 15m] [--status | --list | --cancel] [--auto-merge] [--override-check <name>] [--override-reason <text>]",
+        "Queue-first landing: pushes dirty local edits first (unless --no-push) and enqueues the changeset in the server land queue to auto-merge onto refs/global/main as soon as required checks and approvals turn green (reusing passing checks on tree-identical restacks). Enqueues and returns immediately by default (or with --no-watch); pass --wait or an explicit --watch-timeout <dur> (implies --wait) to stream live check progress and failing log tails until landed or evicted. Pass --retry-failed to rerun failed checks before enqueueing, --status / --list / --cancel to manage queue entries, or account-admin --override-check / --override-reason to override a named required check."
       ],
       [
-        "gs create | gs modify | gs submit",
-        "Compatibility aliases for gs push and gs land: gs create -m <title> [--all --submit --base <cs>] opens a changeset, gs modify [--sync --submit] pushes a new revision onto the active changeset, and gs submit validates and publishes synchronously."
+        "gs create | gs modify | gs submit [--wait | --no-watch] [--watch-timeout 15m]",
+        "Compatibility aliases for gs push and gs land: gs create -m <title> [--all --submit --base <cs>] opens a changeset, gs modify [--sync --submit] pushes a new revision onto the active changeset, and gs submit validates and publishes synchronously (watching by default; accepts --wait for symmetry with gs land or --no-watch to return after submit is accepted)."
       ],
       ["gs cs edit --title <title> --description <text>", "Update a draft changeset's title or description (alias: -m)."],
-      ["gs cs list | show | status | link", "List slice changesets, inspect details (revisions v1, v2, ...), or print a verified web link."],
+      ["gs cs list | link [changeset]", "List slice changesets or print a verified web link for a changeset."],
+      [
+        "gs cs show [changeset] [--brief | --no-edits]",
+        "Inspect changeset details (revisions v1, v2, ...) and unified submit readiness & blockers. Pass --no-edits to omit per-file edit payloads and coverage in --json (or verbose path lists in text), or --brief to also omit path_bases, read_set, and write_set while preserving patchsets[].changed_paths."
+      ],
+      [
+        "gs cs status [changeset] [--watch] | gs cs explain [changeset]",
+        "Show unified submit readiness and blockers: every required check's state (passed, failed, running, or not started with reasons like pending CI/secret approval or offline runners), missing approvals, conflicts, base/stack blockers, and copy-paste fix commands."
+      ],
+      [
+        "gs cs apply <changeset> [--patchset n|id] [--exclude <glob>]... [--3way]",
+        "Fetch a changeset's patchset and apply its edits onto the current workspace (mapping depot paths to the slice root and rejecting path traversal or out-of-slice paths). Fails atomically on diverged local files by default; pass --3way to perform a 3-way merge with conflict markers, or --exclude <glob> (repeatable) to skip matching paths."
+      ],
       [
         "gs cs check <changeset> <check-name> [--override --reason <text>]",
         "Report a check status on the current revision; account admins can pass --override and --reason to override a stuck or outage-blocked required check."
@@ -365,10 +386,16 @@ export const commandGroups: CommandGroup[] = [
       ["gs auto inspect <uses-ref>", "Inspect a reusable automation template's inputs, secret slots, network hosts, commit, and available tags."],
       ["gs auto runs --changeset <id> [--event push]", "List automation runs for a changeset (or --automation, --account, --event), newest first."],
       ["gs auto show <run-id>", "Inspect status, actor attribution, inputs, template provenance, outputs, and pipeline steps for a run."],
-      ["gs auto logs <run-id> | --changeset <id> [automation] [--follow] [--tail n] [--grep pat]", "Print, filter, or stream an automation or check run's stdout/stderr log output (automatically following collapsed/superseded runs and pipeline child steps, with keepalive heartbeats and reconnect)."],
+      [
+        "gs auto logs <run-id> | --changeset <id> [automation] [--follow] [--tail <n>] [--failures] [--grep <pat>] [--context <n>]",
+        "Print, filter, or stream an automation or check run's stdout/stderr log output (automatically following collapsed/superseded runs and pipeline child steps, with keepalive heartbeats and reconnect). Pass --failures to extract failing test, compiler, panic, and error stanzas without INFO/PASS noise, composable with --grep, --context, --tail, and --json."
+      ],
       ["gs auto watch [changeset] [--run <id>] [--event push] [--fail-fast] [--inbox [--once]] [--timeout 30m]", "Watch CI checks, post-merge automation/deploy runs, a specific run, or live inbox notifications via server push (reusing a local runner's connection when available); exits 0 on pass and non-zero with log tails on failure."],
       ["gs auto run <id> [-i k=v] [--yes] [-f]", "Invoke a manual automation with typed inputs, optional confirmation, and live log streaming."],
-      ["gs auto rerun [cs] <run-id|automation> | --failed", "Rerun one finished automation/check run or all --failed runs on a changeset."],
+      [
+        "gs auto rerun [--changeset <id>] <run-id|check-or-automation> | --failed [--reland [--wait | --no-watch] [--watch-timeout 15m]]",
+        "Rerun a finished check or automation by name (basename or path suffix) or explicit run ID, or rerun all --failed checks and automations on a changeset (works outside any workspace when --changeset <id> or a positional changeset is passed). Pass --reland to enqueue the changeset in the land queue afterward, optionally with --wait or --watch-timeout <dur> (implies --wait) / --no-watch."
+      ],
       ["gs auto allow [changeset] [--patchset <id>]", "Authorize folder secrets for a contributor revision's CI & automation runs and rerun them."],
       ["gs auto approve-ci [changeset] [--patchset <id>]", "Approve secretless CI checks, automations, and draft mirroring for one external public-slice revision."],
       ["gs auto cancel <run-id>", "Cancel an active automation run."]

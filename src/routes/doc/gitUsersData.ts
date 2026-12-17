@@ -81,6 +81,6 @@ export const gitQuestions = [
   {
     question: "How do local pre-commit hooks work without .git/?",
     answer:
-      "Define local pre-create, pre-modify, and commit-msg hooks under hooks: in .gitslice/config.yaml (with doublestar paths filters, timeouts, and autofix: true re-scanning). Hooks are always loaded from the landed base snapshot and require explicit opt-in per workspace via gs hooks trust. Pass --no-verify to gs create or gs modify when you need to bypass them."
+      "Define local pre-create, pre-modify, and commit-msg hooks under hooks: in .gitslice/config.yaml (with doublestar paths filters, timeouts, and autofix: true re-scanning). Hooks are always loaded from the landed base snapshot and require explicit opt-in per workspace via gs hooks trust (or per slice on this machine via gs hooks trust --slice <account/slice>; revoke with gs hooks untrust). Pass --no-verify to gs push, gs create, or gs modify when you need to bypass them."
   }
 ];

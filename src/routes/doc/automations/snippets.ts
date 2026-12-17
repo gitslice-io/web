@@ -348,16 +348,17 @@ gs auto inspect //acme/platform/templates/deploy-cloudrun # inspect a reusable t
 gs auto runs --changeset <id> [--event push]             # runs for a changeset (or --automation, --account)
 gs auto show <run-id>                                    # run status, template, outputs, and pipeline steps
 gs auto logs --changeset <id> [automation] --follow      # stream logs by changeset (follows collapsed runs)
-gs auto logs <run-id> --tail 80 --grep FAIL              # filter or stream by explicit run ID
+gs auto logs <run-id> --failures --tail 80               # extract failing stanzas or tail/grep by run ID
 gs auto watch --changeset <id> [--event push] --fail-fast # watch checks or post-merge deploys via push events
 gs auto watch --inbox --once --json                      # wait for the next approval/landing notification
 gs auto run <id> -i version=v1.4.2 --yes --follow        # invoke a manual automation and follow logs
-gs auto rerun <run-id>                                   # rerun a finished automation or check run
-gs auto rerun --failed                                   # rerun all failed runs on the active changeset
+gs auto rerun --changeset <id> <check-or-automation>     # rerun by name or run ID (works outside a workspace)
+gs auto rerun --changeset <id> --failed --reland --wait  # rerun all failed runs and watch landing
 gs auto allow [changeset]                                # allow folder secrets on a contributor patchset
 gs auto approve-ci [changeset]                           # approve secretless CI & mirroring on an external patchset
 gs auto cancel <run-id>                                  # stop a queued, running, or waiting run
-gs submit --wait-all                                     # wait for all checks (not just required gates) before landing`;
+gs land [changeset] --retry-failed --wait                # rerun failed checks and watch landing until terminal
+gs submit [--wait | --no-watch] --wait-all               # wait for all checks (not just required gates) before landing`;
 
 export const TRY_BEFORE_LANDING_SNIPPET = `# On the server, as defined in an open changeset (one that lists secrets needs an account admin)
 gs auto run <id> --from-changeset <changeset> --follow
