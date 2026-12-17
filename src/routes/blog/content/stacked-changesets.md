@@ -173,3 +173,10 @@ gs submit --stack
 ```
 
 Read the [Concepts guide](/doc/concepts), [Automations & CI docs](/doc/automations), and [CLI Reference](/doc/cli) for every command and flag, or send ideas and friction straight to us with `gs feedback`.
+
+**Further reading:**
+- [Gitslice vs. Git Worktrees](/doc/vs-worktrees) — side-by-side comparison of stacked changesets, parallel CI with tree-identical check reuse, benchmarks, and when plain Git is simpler.
+- [Fail-Safe AST Merge Across 48 Languages in Pure Go](/blogs/ast-merge-for-coding-agents) — how server-side AST merge eliminates false line-level conflicts when parallel stacks land concurrently.
+- [Warm Build-Cache Slices: Turning 10-Minute Rust & 3-Minute Go Builds Into Seconds](/blogs/warm-build-cache-slices) — FastCDC build-cache hydration (`29.1x` faster Go builds, `24.8x` faster Rust `astral-sh/ruff` builds) for fresh stacked workspaces and CI runners.
+- [The Gitslice Runner Daemon](/blogs/the-gitslice-runner-daemon) — instant local push notifications over a `0600` Unix socket so coding agents stop burning tokens polling stacked CI status.
+- [Start Here](/doc/start) — install `gs` and land your first stacked changeset alongside GitHub in under two minutes.
