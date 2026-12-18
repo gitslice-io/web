@@ -10,9 +10,39 @@ export const sliceSorts: { value: SliceSort; label: string }[] = [
 ];
 
 const STORAGE_KEY = "gitslice.sliceSort";
+export const SLICE_SORT_COOKIE = "gs_slice_sort";
 
 export function isSliceSort(value: unknown): value is SliceSort {
   return sliceSorts.some((sort) => sort.value === value);
+}
+
+export function readSliceSortCookie(cookieHeader?: string | null): SliceSort {
+  if (!cookieHeader) {
+    return "name";
+  }
+  for (const part of cookieHeader.split(";")) {
+    const eq = part.indexOf("=");
+    if (eq === -1) {
+      continue;
+    }
+    const name = part.slice(0, eq).trim();
+    if (name !== SLICE_SORT_COOKIE) {
+      continue;
+    }
+    const value = part.slice(eq + 1).trim();
+    return isSliceSort(value) ? value : "name";
+  }
+  return "name";
+}
+
+function writeSliceSortCookie(sort: SliceSort) {
+  try {
+    if (typeof document !== "undefined") {
+      document.cookie = `${SLICE_SORT_COOKIE}=${sort}; Path=/; Max-Age=31536000; SameSite=Lax`;
+    }
+  } catch {
+    // Ignore cookie write failures in restricted contexts.
+  }
 }
 
 // The viewer's last chosen order, remembered in this browser only.
@@ -31,6 +61,7 @@ export function saveSliceSort(sort: SliceSort) {
   } catch {
     // Not remembered: private windows and blocked storage.
   }
+  writeSliceSortCookie(sort);
 }
 
 // isHomeSlice: every personal account's own slice over its whole root

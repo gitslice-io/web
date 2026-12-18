@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { readActiveAccountCookie } from "../lib/accounts";
+import { readSliceSortCookie } from "../lib/sliceOrder";
 import { getRouter } from "./router";
 
 describe("login routing", () => {
@@ -47,5 +49,16 @@ describe("anti-flicker layout and preloading routing", () => {
       "/app",
       "/app/slices/$account/$slice/settings"
     ]);
+  });
+
+  it("parses SSR preference cookies safely for slice sort and active account", () => {
+    expect(readSliceSortCookie("foo=1; gs_slice_sort=active; bar=2")).toBe("active");
+    expect(readSliceSortCookie("gs_slice_sort=newest")).toBe("newest");
+    expect(readSliceSortCookie("gs_slice_sort=bogus")).toBe("name");
+    expect(readSliceSortCookie("")).toBe("name");
+
+    expect(readActiveAccountCookie("foo=1; gs_active_account=gitslice")).toBe("gitslice");
+    expect(readActiveAccountCookie("gs_active_account=bad/path")).toBe("");
+    expect(readActiveAccountCookie("")).toBe("");
   });
 });

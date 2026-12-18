@@ -2,14 +2,24 @@ import {
   createRoute,
   createRouter,
   isNotFound,
+  isRedirect,
   lazyRouteComponent,
   redirect
 } from "@tanstack/react-router";
 import { dehydrate, type DehydratedState } from "@tanstack/react-query";
 
+import type { GetAuthStatusResponse } from "../api/types";
 import type { ApiClient } from "../api/useApi";
+import {
+  ACTIVE_ACCOUNT_KEY,
+  accountHomeIsProfile,
+  membershipFor,
+  normalizeMemberships,
+  readActiveAccountCookie
+} from "../lib/accounts";
 import { setPendingNavigationHref } from "../lib/chunkRecovery";
 import { getPublicRuntimeConfig } from "../lib/runtimeConfig";
+import { loadSliceSort, readSliceSortCookie, type SliceSort } from "../lib/sliceOrder";
 import { parseSliceRef } from "../lib/sliceRoutes";
 import {
   accountHead,
@@ -22,8 +32,13 @@ import {
   staticPageHead
 } from "../lib/socialMeta";
 import { preloadDocSection } from "./doc/sectionLoaders";
-import { accountProfileQuery, accountSlicesQuery } from "../queries/accounts";
-import { authStatusQuery } from "../queries/auth";
+import {
+  ACCOUNT_SLICES_PAGE_SIZE,
+  accountProfileQuery,
+  accountSlicesKey,
+  accountSlicesQuery
+} from "../queries/accounts";
+import { authStatusKey, authStatusQuery } from "../queries/auth";
 import { changesetsListQuery } from "../queries/changesets";
 import { issueCommentsQuery, issueDetailQuery, issuesListQuery } from "../queries/issues";
 import { releasesListQuery } from "../queries/releases";
@@ -142,6 +157,28 @@ const indexRoute = createRoute({
         typeof document !== "undefined" &&
         document.documentElement.getAttribute("data-signed-in") === "1";
       if (signedIn) {
+        let activePref = "";
+        try {
+          activePref = window.localStorage.getItem(ACTIVE_ACCOUNT_KEY) ?? "";
+        } catch {
+          // Ignore storage errors.
+        }
+        if (!activePref && typeof document !== "undefined") {
+          activePref = readActiveAccountCookie(document.cookie);
+        }
+        const authData = context.queryClient.getQueryData<GetAuthStatusResponse>(authStatusKey);
+        if (authData) {
+          const memberships = normalizeMemberships(authData.accounts ?? [], authData.memberships);
+          const active = membershipFor(memberships, activePref) ?? memberships[0];
+          if (active && accountHomeIsProfile(active.kind)) {
+            void import("./AccountPage");
+            throw redirect({
+              to: "/accounts/$account",
+              params: { account: active.account },
+              replace: true
+            });
+          }
+        }
         void import("./HomePage");
       } else if (!selfHosted) {
         void import("./LandingPage");
@@ -156,14 +193,30 @@ const indexRoute = createRoute({
         }
         return;
       }
-      const work = Promise.all([
-        import("./HomePage"),
-        context.queryClient
-          .ensureQueryData(authStatusQuery(await createServerApiClient()))
-          .catch(() => undefined)
-      ]).catch(() => undefined);
-      await raceWithBudget(work, SSR_AUTH_BUDGET_MS);
-    } catch {
+      const { getRequestHeader } = await import("@tanstack/react-start/server");
+      const activeCookie = readActiveAccountCookie(getRequestHeader("cookie") ?? "");
+      const api = await createServerApiClient();
+      const authWork = context.queryClient
+        .ensureQueryData(authStatusQuery(api))
+        .catch(() => undefined);
+      const [authStatus] =
+        (await raceWithBudget(
+          Promise.all([authWork, activeCookie ? import("./AccountPage") : import("./HomePage")]),
+          SSR_AUTH_BUDGET_MS
+        )) ?? [];
+      if (authStatus) {
+        const memberships = normalizeMemberships(authStatus.accounts ?? [], authStatus.memberships);
+        const active = membershipFor(memberships, activeCookie) ?? memberships[0];
+        if (active && accountHomeIsProfile(active.kind)) {
+          throw redirect({
+            to: "/accounts/$account",
+            params: { account: active.account },
+            replace: true
+          });
+        }
+      }
+    } catch (error) {
+      if (isRedirect(error)) throw error;
       // The component keeps the existing client-side load/error behavior.
     }
   },
@@ -355,34 +408,64 @@ const accountRoute = createRoute({
   validateSearch: validateAccountSearch,
   loader: async ({ context, params }) => {
     if (!import.meta.env.SSR) {
+      const initialSort: SliceSort = loadSliceSort();
       const clientApi = context.getClientApi?.();
       if (clientApi && params.account) {
+        const authData = context.queryClient.getQueryData<GetAuthStatusResponse>(authStatusKey);
+        const cachedMemberships = authData
+          ? normalizeMemberships(authData.accounts ?? [], authData.memberships)
+          : [];
+        const cachedRole = membershipFor(cachedMemberships, params.account)?.role ?? "";
         void context.queryClient.prefetchQuery(accountProfileQuery(clientApi, params.account));
         void context.queryClient.prefetchInfiniteQuery(
-          accountSlicesQuery(clientApi, params.account, "", "name")
+          accountSlicesQuery(clientApi, params.account, cachedRole, initialSort)
         );
       }
-      return;
+      return { initialSort };
     }
+    let initialSort: SliceSort = "name";
     try {
-      const { createServerApiClient } = await import("../api/serverApi");
-      const api = await createServerApiClient();
+      const { getRequestHeader } = await import("@tanstack/react-start/server");
+      initialSort = readSliceSortCookie(getRequestHeader("cookie") ?? "");
+      const { createServerApiClient, isServerSignedIn } = await import("../api/serverApi");
+      const [api, signedIn] = await Promise.all([createServerApiClient(), isServerSignedIn()]);
       const profileWork = lookupOrNotFound(() =>
         context.queryClient.ensureQueryData(accountProfileQuery(api, params.account))
       );
-      const slicesWork = context.queryClient
-        .prefetchInfiniteQuery(accountSlicesQuery(api, params.account, "", "name"))
+      const authWork = signedIn
+        ? context.queryClient.ensureQueryData(authStatusQuery(api)).catch(() => undefined)
+        : Promise.resolve(undefined);
+      const slicesWork = api
+        .listSlices({
+          account: params.account,
+          cursor: "",
+          pageSize: ACCOUNT_SLICES_PAGE_SIZE,
+          sort: initialSort
+        })
         .catch(() => undefined);
       const resolved = await raceWithBudget(
-        Promise.all([profileWork, slicesWork]),
+        Promise.all([profileWork, authWork, slicesWork]),
         SSR_INITIAL_BUDGET_MS
       );
       if (resolved === undefined) {
         void profileWork.catch(() => undefined);
+      } else {
+        const [, authStatus, firstPage] = resolved;
+        if (firstPage) {
+          const memberships = authStatus
+            ? normalizeMemberships(authStatus.accounts ?? [], authStatus.memberships)
+            : [];
+          const resolvedRole = membershipFor(memberships, params.account)?.role ?? "";
+          context.queryClient.setQueryData(
+            accountSlicesKey(params.account, resolvedRole, initialSort),
+            { pages: [firstPage], pageParams: [""] }
+          );
+        }
       }
     } catch (error) {
       if (isNotFound(error)) throw error;
     }
+    return { initialSort };
   },
   notFoundComponent: AccountNotFound,
   head: ({ params }) => accountHead(params.account),

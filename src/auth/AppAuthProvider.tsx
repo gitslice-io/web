@@ -11,7 +11,7 @@ import {
   type ReactNode
 } from "react";
 
-import { ACTIVE_ACCOUNT_KEY } from "../lib/accounts";
+import { ACTIVE_ACCOUNT_KEY, clearActiveAccountCookie } from "../lib/accounts";
 import { clearClerkAvatarCookie } from "../lib/clerkAvatar";
 import {
   AGENT_AUTH_HEADER,
@@ -417,6 +417,7 @@ function UnifiedAuthProvider({
       } catch {
         // Ignore storage errors.
       }
+      clearActiveAccountCookie();
     }
     try {
       await fetch("/auth/agent/logout", {
@@ -503,6 +504,7 @@ function UnifiedAuthProvider({
         } catch {
           // Ignore storage errors in sandboxed/private contexts.
         }
+        clearActiveAccountCookie();
       }
       return;
     }

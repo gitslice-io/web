@@ -4,7 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { authStatusQuery } from "../queries/auth";
-import { ACTIVE_ACCOUNT_KEY, membershipFor, normalizeMemberships, type Membership } from "../lib/accounts";
+import {
+  ACTIVE_ACCOUNT_KEY,
+  membershipFor,
+  normalizeMemberships,
+  writeActiveAccountCookie,
+  type Membership
+} from "../lib/accounts";
 
 // The "account" is the signed-in user's own account, resolved from the session
 // (GetAuthStatus) rather than typed in by the user. The first account is their
@@ -57,7 +63,11 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
       return;
     }
     try {
-      setChosen(window.localStorage.getItem(ACTIVE_ACCOUNT_KEY) ?? "");
+      const stored = window.localStorage.getItem(ACTIVE_ACCOUNT_KEY) ?? "";
+      setChosen(stored);
+      if (stored) {
+        writeActiveAccountCookie(stored);
+      }
     } catch {
       setChosen("");
     }
@@ -70,6 +80,7 @@ export function SelectionProvider({ children }: { children: ReactNode }) {
     } catch {
       // Only this tab remembers it then.
     }
+    writeActiveAccountCookie(next);
   }, []);
 
   // A remembered account the viewer has since left falls back to their own.

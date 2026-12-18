@@ -136,6 +136,53 @@ export function kindLabel(kind: string) {
 }
 
 export const ACTIVE_ACCOUNT_KEY = "gitslice.activeAccount";
+export const ACTIVE_ACCOUNT_COOKIE = "gs_active_account";
+
+const SAFE_ACCOUNT_COOKIE_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/;
+
+export function readActiveAccountCookie(cookieHeader?: string | null): string {
+  if (!cookieHeader) {
+    return "";
+  }
+  for (const part of cookieHeader.split(";")) {
+    const eq = part.indexOf("=");
+    if (eq === -1) {
+      continue;
+    }
+    if (part.slice(0, eq).trim() !== ACTIVE_ACCOUNT_COOKIE) {
+      continue;
+    }
+    const raw = part.slice(eq + 1).trim();
+    return SAFE_ACCOUNT_COOKIE_RE.test(raw) ? raw : "";
+  }
+  return "";
+}
+
+export function writeActiveAccountCookie(account: string) {
+  try {
+    if (typeof document === "undefined") {
+      return;
+    }
+    const trimmed = account.trim();
+    if (!SAFE_ACCOUNT_COOKIE_RE.test(trimmed)) {
+      clearActiveAccountCookie();
+      return;
+    }
+    document.cookie = `${ACTIVE_ACCOUNT_COOKIE}=${trimmed}; Path=/; Max-Age=31536000; SameSite=Lax`;
+  } catch {
+    // Ignore cookie write errors in restricted contexts.
+  }
+}
+
+export function clearActiveAccountCookie() {
+  try {
+    if (typeof document !== "undefined") {
+      document.cookie = `${ACTIVE_ACCOUNT_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
+    }
+  } catch {
+    // Ignore cookie write errors in restricted contexts.
+  }
+}
 
 // accountHomeIsProfile says whether an account's Home is its profile page:
 // non-personal accounts (organizations and agents) route directly to their

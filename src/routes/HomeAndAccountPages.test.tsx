@@ -35,6 +35,7 @@ vi.mock("@tanstack/react-router", async () => {
   const { makeRouterLink, routerMock } = await import("./slicePagesTestHelpers");
   return {
     Link: makeRouterLink,
+    useLoaderData: () => undefined,
     useNavigate: () => routerMock.navigate,
     useParams: () => routerMock.params,
     useRouter: () => ({ history: { back: routerMock.back, push: routerMock.push } }),

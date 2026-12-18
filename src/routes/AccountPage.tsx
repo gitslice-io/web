@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Suspense, lazy, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { Link, useLoaderData, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 
 import { isDefiniteClientError, isNotFoundError } from "../api/rpcError";
 import type { ListSlicesResponse } from "../api/types";
@@ -77,19 +77,27 @@ export function AccountPage() {
   const { authKind, isLoaded } = useAppAuth();
   const { memberships, activeAccount, setActiveAccount } = useSelection();
   const params = useParams({ from: "/publicApp/accounts/$account" });
+  const loaderData = useLoaderData({ strict: false }) as
+    | { initialSort?: SliceSort }
+    | undefined;
   const search = useSearch({ strict: false }) as AccountSearch;
   const account = params.account ?? "";
   // The viewer's place in this account, if they belong to it.
   const membership = membershipFor(memberships, account);
-  const [sort, setSort] = useState<SliceSort>("name");
+  const initialSort =
+    loaderData?.initialSort && isSliceSort(loaderData.initialSort) ? loaderData.initialSort : "name";
+  const [sort, setSort] = useState<SliceSort>(initialSort);
   // Read saved sort after mount so SSR and initial client hydration match while
-  // immediately using any SSR/client-prefetched default ("name") slice list.
+  // syncing existing localStorage preferences into the SSR cookie for future visits.
   useEffect(() => {
     const saved = loadSliceSort();
-    if (saved !== "name") {
+    if (saved !== initialSort) {
       setSort(saved);
     }
-  }, []);
+    if (saved !== "name") {
+      saveSliceSort(saved);
+    }
+  }, [initialSort]);
 
   const slicesQuery = useInfiniteQuery({
     ...accountSlicesQuery(api, account, membership?.role ?? "", sort),

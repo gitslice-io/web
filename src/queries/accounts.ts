@@ -64,6 +64,7 @@ export function accountSlicesQuery(
     initialPageParam: "",
     queryFn: ({ pageParam }): Promise<ListSlicesResponse> =>
       api.listSlices({ account, cursor: pageParam, pageSize: ACCOUNT_SLICES_PAGE_SIZE, sort }),
-    getNextPageParam: (last: ListSlicesResponse) => last.nextCursor || undefined
+    getNextPageParam: (last: ListSlicesResponse) => last.nextCursor || undefined,
+    staleTime: 30_000
   });
 }
