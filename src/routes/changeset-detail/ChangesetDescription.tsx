@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { MarkdownViewer } from "../../components/source/MarkdownViewer";
 import { cn } from "../../lib/cn";
@@ -22,8 +22,22 @@ const DESCRIPTION_PROSE_CLASS = cn(
 export function ChangesetDescription({ source }: { source: string }) {
   const contentId = useId();
   const boxRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  // The toggle's viewport offset just before "Show less", so collapsing can
+  // keep it under the reader's finger instead of leaving them deep in the diff.
+  const collapseAnchor = useRef<number | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
+
+  useLayoutEffect(() => {
+    const before = collapseAnchor.current;
+    collapseAnchor.current = null;
+    const toggle = toggleRef.current;
+    if (expanded || before === null || !toggle) return;
+    const delta = toggle.getBoundingClientRect().top - before;
+    if (delta !== 0) scrollContainerOf(toggle).scrollBy({ top: delta, behavior: "instant" });
+    toggle.focus({ preventScroll: true });
+  }, [expanded]);
 
   useEffect(() => {
     setExpanded(false);
@@ -64,7 +78,13 @@ export function ChangesetDescription({ source }: { source: string }) {
           aria-controls={contentId}
           aria-expanded={expanded}
           className="mt-1 inline-flex items-center gap-1 rounded text-xs font-medium text-slate-600 underline-offset-2 transition hover:text-zinc-950 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:text-zinc-50"
-          onClick={() => setExpanded((value) => !value)}
+          onClick={() => {
+            if (expanded && toggleRef.current) {
+              collapseAnchor.current = toggleRef.current.getBoundingClientRect().top;
+            }
+            setExpanded((value) => !value);
+          }}
+          ref={toggleRef}
           type="button"
         >
           {expanded ? "Show less" : "Show more"}
@@ -78,4 +98,15 @@ export function ChangesetDescription({ source }: { source: string }) {
       ) : null}
     </div>
   );
+}
+
+// The nearest ancestor that scrolls vertically, or the window.
+function scrollContainerOf(element: HTMLElement): Pick<Window, "scrollBy"> {
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const { overflowY } = getComputedStyle(node);
+    if ((overflowY === "auto" || overflowY === "scroll") && node.scrollHeight > node.clientHeight) {
+      return node;
+    }
+  }
+  return window;
 }
