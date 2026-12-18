@@ -5,7 +5,7 @@ export const gitTranslations: Array<[string, string]> = [
   ["Pull request", "Changeset (the review and landing unit for one slice)"],
   ["Local commit / push to PR branch", "Revision (v1, v2, ...) pushed with gs push"],
   ["Merged commit on main", "Immutable native commit created automatically by gs land"],
-  ["main branch", "Latest accepted tree at refs/global/main"],
+  ["main branch", "Latest accepted tree at refs/accounts/<account>/main"],
   ["git pull / git rebase", "gs sync (or set merge.merge_on_submit: true in .gitslice/config.yaml for non-overlapping auto-merges)"],
   [
     "Stacked branches / git rebase -i",
@@ -51,7 +51,7 @@ export const gitQuestions = [
   {
     question: "Where is main?",
     answer:
-      "The accepted tree lives at the native ref refs/global/main. In the web UI you will see it labeled latest or main tree."
+      "The accepted tree lives at the account's native ref refs/accounts/<account>/main. In the web UI you will see it labeled latest or main tree."
   },
   {
     question: "Can one change touch multiple repositories?",

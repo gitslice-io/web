@@ -26,7 +26,7 @@ export const startSteps: StartStep[] = [
     title: "Initialize your home slice",
     label: "workspace initialization commands",
     description:
-      "Every account has a private home slice rooted at /<you>. Pass a new or empty directory to gs init (both <you>/home and <you>:home are accepted). Inside the workspace, files sit at their full account-rooted path under <you>/.",
+      "Every account has a private home slice rooted at //<you>. Pass a new or empty directory to gs init. Single-path slices check out flat at the workspace root by default (pass --preserve-root for the legacy <you>/ layout).",
     command: "gs init <you>/home ~/work/home\ncd ~/work/home\n# example: gs init nic/home ~/work/home",
     note: "Working on a large slice? Pass --lazy to mount it on demand (works out of the box on macOS via local NFSv3, and on Linux with FUSE 3)."
   },
@@ -34,16 +34,16 @@ export const startSteps: StartStep[] = [
     title: "Edit files and inspect changes",
     label: "edit and inspect commands",
     description:
-      "Create or edit files under your account directory with any editor, then check what the workspace will include.",
-    command: 'echo "hello gitslice" > <you>/HELLO.md\ngs status\ngs diff'
+      "Create or edit files in your workspace with any editor, then check what the workspace will include.",
+    command: 'echo "hello gitslice" > HELLO.md\ngs status\ngs diff'
   },
   {
-    title: "Create and submit a changeset",
-    label: "changeset create and submit commands",
+    title: "Push and land a changeset",
+    label: "changeset push and land commands",
     description:
-      "Changesets are the review and submit unit. Submitting validates required checks and approvals, then lands your edits as an immutable native commit on refs/global/main.",
+      "Changesets are the review and landing unit. Pushing creates v1 (or uploads v2, v3, ... on subsequent edits), and landing validates required checks and approvals before publishing an immutable native commit on refs/accounts/<you>/main.",
     command:
-      'gs create --all --message "add greeting"\ngs submit\ngs status\n\n# shorthand: create, wait for required checks, and submit in one step\ngs create --all --message "add greeting" --submit',
-    note: "Run gs sync to pull newer changes from main, gs search <query> for commit-exact code search, gs browse --print <you>/HELLO.md for a verified web URL, or gs doctor if anything looks off."
+      'gs push -m "add greeting"\ngs land --wait\ngs status\n\n# shorthand: push and enqueue landing in one step\ngs push -m "add greeting" --land --wait',
+    note: "Run gs sync to pull newer changes from main, gs search <query> for commit-exact code search, gs browse --print HELLO.md for a verified web URL, or gs doctor if anything looks off."
   }
 ];

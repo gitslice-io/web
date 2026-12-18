@@ -215,7 +215,7 @@ export const commandGroups: CommandGroup[] = [
       ],
       [
         "gs land [changeset] [--no-push] [-m <title>] [--retry-failed] [--wait | --no-watch] [--watch-timeout 15m] [--status | --list | --cancel] [--auto-merge] [--override-check <name>] [--override-reason <text>]",
-        "Queue-first landing: pushes dirty local edits first (unless --no-push) and enqueues the changeset in the server land queue to auto-merge onto refs/global/main as soon as required checks and approvals turn green (reusing passing checks on tree-identical restacks). Enqueues and returns immediately by default (or with --no-watch); pass --wait or an explicit --watch-timeout <dur> (implies --wait) to stream live check progress and failing log tails until landed or evicted. Pass --retry-failed to rerun failed checks before enqueueing, --status / --list / --cancel to manage queue entries, or account-admin --override-check / --override-reason to override a named required check."
+        "Queue-first landing: pushes dirty local edits first (unless --no-push) and enqueues the changeset in the server land queue to auto-merge onto refs/accounts/<account>/main as soon as required checks and approvals turn green (reusing passing checks on tree-identical restacks). Enqueues and returns immediately by default (or with --no-watch); pass --wait or an explicit --watch-timeout <dur> (implies --wait) to stream live check progress and failing log tails until landed or evicted. Pass --retry-failed to rerun failed checks before enqueueing, --status / --list / --cancel to manage queue entries, or account-admin --override-check / --override-reason to override a named required check."
       ],
       [
         "gs create | gs modify | gs submit [--wait | --no-watch] [--watch-timeout 15m]",
@@ -470,7 +470,7 @@ export const commandGroups: CommandGroup[] = [
     commands: [
       [
         "gitslice-admin gc (--dry-run | --apply) [--grace 24h] [--batch-size 500] [--max-objects 0] [--json]",
-        "Run reachable-graph mark-and-sweep garbage collection over server object storage, preserving refs/global/main, slice tags, releases, open/recent changesets, pending_publish, active warm build-cache root trees, and objects within --grace (requires GITSLICE_DATABASE_URL and GITSLICE_OBJECT_STORE_ROOT)."
+        "Run reachable-graph mark-and-sweep garbage collection over server object storage, preserving refs/accounts/*/main (and legacy refs/global/main), slice tags, releases, open/recent changesets, pending_publish, active warm build-cache root trees, and objects within --grace (requires GITSLICE_DATABASE_URL and GITSLICE_OBJECT_STORE_ROOT)."
       ]
     ]
   }

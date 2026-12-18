@@ -110,7 +110,7 @@ describe("DocPage", () => {
     expect(screen.queryByText(/gs intent/)).not.toBeInTheDocument();
   });
 
-  it("documents Agents: gs agent enroll, self-signup, web sign-in, capability leases, and all 19 MCP tools", async () => {
+  it("documents Agents: gs agent enroll, self-signup, web sign-in, capability leases, and all 20 MCP tools", async () => {
     params.current = { section: "agents" };
     render(<DocPage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Agents" })).toBeInTheDocument();
@@ -119,10 +119,11 @@ describe("DocPage", () => {
     expect(screen.getByText(/gs auth keys revoke <key-id> --agent triage-bot/)).toBeInTheDocument();
     expect(screen.getByText(/gs auth web-login --expires 2h --slice acme\/payments --role reader --open/)).toBeInTheDocument();
     expect(screen.getByText(/gs mcp --slice acme\/payments/)).toBeInTheDocument();
-    expect(screen.getByText(/19 commit-exact tools/)).toBeInTheDocument();
+    expect(screen.getByText(/20 commit-exact tools/)).toBeInTheDocument();
     expect(screen.getAllByText(/go_to_definition/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/symbol_hover/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/find_references/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/land_changeset/)).toBeInTheDocument();
     expect(screen.getByText(/get_stack, restack, and submit_stack/)).toBeInTheDocument();
     expect(screen.getByText(/gs auto allow <changeset>/)).toBeInTheDocument();
   });

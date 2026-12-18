@@ -15,8 +15,8 @@ import { startSteps } from "./startHereData";
 const LINUX_STARTER_COMMANDS = `curl -fsSL https://gitslice.io/install.sh | sh && gs auth login
 gs init --lazy sandbox/linux ~/linux-demo
 cd ~/linux-demo
-echo "// hello from gitslice" >> sandbox/linux/init/main.c
-gs create --all -m "try lazy workspace on linux"`;
+echo "// hello from gitslice" >> init/main.c
+gs push -m "try lazy workspace on linux"`;
 
 const AGENT_INSTALL_PROMPT =
   "Read https://gitslice.io/llms.txt, install gs, and register yourself under my email.";

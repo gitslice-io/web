@@ -42,7 +42,8 @@ export function HowAutomationsWorkSection() {
         <BulletPoint label="Trusted landed definitions:">
           Gitslice always loads <InlineCode>.gitslice/config.yaml</InlineCode> (and split or
           referenced scripts under <InlineCode>.gitslice/</InlineCode>) from the head of the
-          target ref (<InlineCode>refs/global/main</InlineCode>), never from an unsubmitted
+          target ref (<InlineCode>refs/accounts/&lt;account&gt;/main</InlineCode>), never from an
+          unsubmitted
           changeset. Any edit under <InlineCode>.gitslice/</InlineCode> requires approval from an
           account owner or admin.
         </BulletPoint>

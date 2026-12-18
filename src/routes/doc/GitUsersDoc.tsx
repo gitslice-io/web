@@ -26,22 +26,22 @@ export function GitUsersDoc() {
         />
       </DocSectionCard>
 
-      <DocSectionCard id="daily-workflow" title="Familiar workflow, native submit">
+      <DocSectionCard id="daily-workflow" title="Familiar workflow, native land">
         <CommandBlock label="daily workflow commands" lang="bash">{`gs auth login
 gs init <account>/<slice> ~/work/project
 cd ~/work/project
-# edit files under <account>/...
+# edit files (flat at ./ for single-path slices, or <account>/... for multi-path slices)
 gs status
 gs diff
-gs create --all --message "change title"
-gs submit`}</CommandBlock>
+gs push -m "change title"
+gs land --wait`}</CommandBlock>
         <p>
           The key shift: you do not create local commits or manage feature branches before review.
-          Your changeset is the review unit (updated with <InlineCode>gs modify</InlineCode>), and{" "}
-          <InlineCode>gs submit</InlineCode> creates the accepted native commit on{" "}
-          <InlineCode>refs/global/main</InlineCode>. Need to bring an existing Git repo over first?
-          Run{" "}
-          <InlineCode>gs import &lt;repo-url&gt; --mount /&lt;account&gt;/&lt;project&gt;</InlineCode>{" "}
+          Your changeset is the review unit (updated with <InlineCode>gs push</InlineCode>), and{" "}
+          <InlineCode>gs land</InlineCode> creates the accepted native commit on{" "}
+          <InlineCode>refs/accounts/&lt;account&gt;/main</InlineCode>. Need to bring an existing Git
+          repo over first? Run{" "}
+          <InlineCode>gs import &lt;repo-url&gt; --mount //&lt;account&gt;/&lt;project&gt;</InlineCode>{" "}
           or <InlineCode>gs migrate github &lt;owner/repo&gt;</InlineCode>, or attach a{" "}
           <DocLink hash="follower-mode" section="mirrors">
             Git mirror

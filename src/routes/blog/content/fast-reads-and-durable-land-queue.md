@@ -83,7 +83,7 @@ Uncached workspace files larger than `4 MiB` now stream directly from disk durin
 
 ## 3. A durable, multi-replica `gs land` queue
 
-With queue-first `gs land`, developers and coding agents can enqueue a changeset (or an entire stack) and move on while Gitslice runs checks, performs AST merge when needed, and lands onto `refs/global/main`.
+With queue-first `gs land`, developers and coding agents can enqueue a changeset (or an entire stack) and move on while Gitslice runs checks, performs AST merge when needed, and lands onto `refs/accounts/<account>/main`.
 
 For single-instance deployments, an in-memory queue works until a server restart or rolling deploy drops in-flight queue state. The land queue is now **durable and multi-replica safe** across both PostgreSQL and MySQL/TiDB backends:
 

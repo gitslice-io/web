@@ -78,7 +78,7 @@ Multi-path slice acme/payments:
 Workspace:            ~/work/payments/
                         acme/services/payments/charge.go
                         acme/libs/money/currency.go
-Changeset:            edits inside acme/payments -> v1, v2, ... -> gs land -> native commit on refs/global/main`}</CommandBlock>
+Changeset:            edits inside acme/payments -> v1, v2, ... -> gs land -> native commit on refs/accounts/acme/main`}</CommandBlock>
       </DocSectionCard>
 
       <DocSectionCard id="slice-config" title="File-backed slice configuration">

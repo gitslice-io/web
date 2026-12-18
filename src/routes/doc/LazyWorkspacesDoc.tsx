@@ -245,7 +245,8 @@ gs push -m "payments: retry declined charges" --land`}</CommandBlock>
           <BulletPoint label="Online & admin object-store GC (gitslice-admin gc):">
             Self-hosted deployments reclaim unreachable blobs from expired build-cache snapshots,
             superseded patchsets, and abandoned drafts via reachable-graph mark-and-sweep GC. Every
-            pass protects commits reachable from <InlineCode>refs/global/main</InlineCode>, slice
+            pass protects commits reachable from <InlineCode>refs/accounts/*/main</InlineCode> (and
+            legacy <InlineCode>refs/global/main</InlineCode>), slice
             tags, releases, open/recent changesets, <InlineCode>pending_publish</InlineCode>, and
             active warm build-cache root trees, plus a default <InlineCode>24h</InlineCode> grace
             window (<InlineCode>--grace</InlineCode>) so in-flight uploads are never swept. Run

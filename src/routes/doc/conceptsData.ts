@@ -27,14 +27,14 @@ export const conceptCards = [
   {
     title: "Folder-scoped submit gates",
     description:
-      "Before a changeset lands, the server enforces folder-level required checks, path-owner and require_human rules, file schemas, and merge policies from .gitslice/config.yaml, plus any slice-level settings. Once accepted, Gitslice publishes an immutable native commit on refs/global/main."
+      "Before a changeset lands, the server enforces folder-level required checks, path-owner and require_human rules, file schemas, and merge policies from .gitslice/config.yaml, plus any slice-level settings. Once accepted, Gitslice publishes an immutable native commit on refs/accounts/<account>/main."
   }
 ];
 
 export const lifecycleSteps: Array<[string, string]> = [
   ["Draft", "Iterate locally and upload revisions (v1, v2, ...) with gs push."],
   ["Queued to land", "Enqueued via gs land; auto-merges once checks and approvals turn green."],
-  ["Submitted", "Included in the accepted tree as a native commit on refs/global/main."],
+  ["Submitted", "Included in the accepted tree as a native commit on refs/accounts/<account>/main."],
   ["Abandoned", "Closed without landing via gs cs abandon; history stays inspectable."]
 ];
 

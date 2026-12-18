@@ -17,8 +17,8 @@ const mcpToolRows: Array<[string, string]> = [
     "read_file, list_directory, codebase_map (directory summary with language counts and spotted AGENTS.md/CLAUDE.md/README.md/.gitslice/ guides), search_code (commit-exact literal/regex search with line, column, and scan stats), find_symbols (Go AST + multi-language definitions), go_to_definition (3-tier SCIP / diff-mapped / import-aware definitions & implementations at path:line:col), symbol_hover (type signature, docstring, and reference count at path:line:col), find_references (semantic path:line:col or name-based cross-file references), search (line regex, like grep -n), history, and blame."
   ],
   [
-    "Create, edit & validate (5)",
-    "create_changeset (write, patch search-and-replace, delete, move, copy, mkdir; supports parent_changeset and submit: true), update_changeset (push a new patchset in overlay or replace mode with optional expected_patchset), validate_changeset (dry-run .gitslice/*.yaml checks, slice path bounds, overlaps, and submit readiness), get_changeset, and submit_changeset."
+    "Create, edit, validate & land (6)",
+    "create_changeset (write, patch search-and-replace, delete, move, copy, mkdir; supports parent_changeset and submit: true), update_changeset (push a new patchset in overlay or replace mode with optional expected_patchset), validate_changeset (dry-run .gitslice/*.yaml checks, slice path bounds, overlaps, and submit readiness), get_changeset, land_changeset (queue-first auto-merge with status/cancel queries), and submit_changeset."
   ],
   [
     "Stacked changesets (3)",
@@ -264,7 +264,7 @@ gs mcp --slice acme/payments
 
 # Optional: log every server and tool call as JSON lines
 GS_TRACE=/tmp/gs-mcp-trace.jsonl gs mcp --slice acme/payments`}</CommandBlock>
-        <p>The MCP server exposes 19 commit-exact tools across three groups:</p>
+        <p>The MCP server exposes 20 commit-exact tools across three groups:</p>
         <DocTable
           ariaLabel="MCP tools exposed by Gitslice"
           head={["Category", "Tools"]}

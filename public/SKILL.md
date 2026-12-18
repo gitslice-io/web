@@ -209,7 +209,7 @@ checking out a workspace:
 Available MCP tools: `read_file`, `list_directory`, `codebase_map`, `search_code`,
 `find_symbols`, `go_to_definition`, `symbol_hover`, `find_references`, `search`,
 `history`, `blame`, `create_changeset`, `update_changeset`, `validate_changeset`,
-`get_changeset`, `submit_changeset`, `get_stack`, `restack`, `submit_stack`.
+`get_changeset`, `land_changeset`, `submit_changeset`, `get_stack`, `restack`, `submit_stack`.
 
 - **Semantic code intelligence (3-tier: exact SCIP, ancestor diff-mapped SCIP for drafts, zero-config import-aware fallback):**
   - **MCP tools:** `go_to_definition` (`path`, `line`, `col`; optional `slice`, `commit`, `symbol_hint`, `changeset_id`, `patchset_id` -> `precision`, `indexed_commit_id`, `symbol`, `display_name`, `kind`, `hover_markdown`, `definitions[]`, `implementations[]`), `symbol_hover` (returns type signature, docstring, `definitions[]`, and `total_references`), and `find_references` (supports both `(path, line, col)` semantic lookup with optional `changeset_id`/`patchset_id`/`symbol_hint` and legacy name-based `symbol` lookup).

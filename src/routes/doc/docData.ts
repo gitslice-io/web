@@ -78,7 +78,7 @@ export const docNavGroups: DocNavGroup[] = [
         description: "Map Git habits to Gitslice, import repos, and use slices as Go modules.",
         toc: [
           { id: "git-to-gitslice", title: "Git to Gitslice" },
-          { id: "daily-workflow", title: "Familiar workflow, native submit" },
+          { id: "daily-workflow", title: "Familiar workflow, native land" },
           { id: "local-hooks", title: "Local hooks (.gitslice/config.yaml)" },
           { id: "faq", title: "Common questions" }
         ]
