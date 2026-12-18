@@ -9,7 +9,7 @@ import type {
   FolderPolicyProblem
 } from "../../../api/types";
 import type { ApiClient } from "../../../api/useApi";
-import { AutomationRunLog, isFinalAutomationStatus } from "../../../components/automations/AutomationRunLog";
+import { AutomationRunLog, extractCreatedChangesetIds, isFinalAutomationStatus } from "../../../components/automations/AutomationRunLog";
 import { SliceNotice } from "../../../components/slices/SlicePageParts";
 import { Timestamp } from "../../../components/Timestamp";
 import { formatDuration } from "../../../lib/time";
@@ -252,6 +252,10 @@ function AutomationRunRow({
   run: AutomationRun;
 }) {
   const handle = shortChangesetId(run.changesetId ?? "");
+  const createdChangesets = extractCreatedChangesetIds(run.outputs).filter((csId) => {
+    const csHandle = shortChangesetId(csId);
+    return Boolean(csHandle) && csHandle !== handle;
+  });
   const status = (run.status ?? "").toLowerCase();
   const active = !isFinalAutomationStatus(status);
   const duration = formatDuration(
@@ -298,6 +302,21 @@ function AutomationRunRow({
             {handle}
           </Link>
         ) : null}
+        {createdChangesets.map((csId) => {
+          const csHandle = shortChangesetId(csId);
+          return (
+            <Link
+              key={csId}
+              className="inline-flex items-center gap-1 rounded border border-sky-200 bg-sky-50 px-1.5 py-px font-mono text-[11px] font-medium text-sky-800 hover:bg-sky-100 hover:underline dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-200 dark:hover:bg-sky-950/70"
+              params={{ id: csHandle }}
+              title={`Open changeset ${csId}`}
+              to="/cs/$id"
+            >
+              <span>cs</span>
+              <span>{csHandle}</span>
+            </Link>
+          );
+        })}
         <span className="text-slate-500 dark:text-zinc-400">
           <Timestamp relative value={run.createdAt} />
         </span>

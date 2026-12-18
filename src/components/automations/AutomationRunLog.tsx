@@ -1,16 +1,100 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { Fragment, useState } from "react";
 
 import type { AutomationRun } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { isFinalAutomationStatus } from "../../lib/checkStatus";
 import { cn } from "../../lib/cn";
 import { getErrorMessage } from "../../lib/errors";
+import { shortChangesetId } from "../../lib/objectId";
 import { formatDuration } from "../../lib/time";
 import { automationRunStepsQuery } from "../../queries/automations";
 import { automationRunLogsQuery } from "../../queries/checks";
 
 export { isFinalAutomationStatus };
+
+/** Extracts deduplicated created changeset IDs from automation run outputs. */
+export function extractCreatedChangesetIds(outputs?: Record<string, string>): string[] {
+  if (!outputs) return [];
+  const seen = new Set<string>();
+  const ids: string[] = [];
+  const add = (raw?: string) => {
+    const trimmed = (raw ?? "").trim();
+    if (!trimmed) return;
+    const key = shortChangesetId(trimmed) || trimmed;
+    if (seen.has(key)) return;
+    seen.add(key);
+    ids.push(trimmed);
+  };
+  add(outputs.changeset_id);
+  for (const part of (outputs.changeset_ids ?? "").split(",")) {
+    add(part);
+  }
+  return ids;
+}
+
+function OutputChip({ k, v, compact = false }: { k: string; v: string; compact?: boolean }) {
+  const baseClass = compact
+    ? "rounded border border-zinc-700 bg-zinc-950 px-1.5 py-px font-mono text-[11px] text-slate-300"
+    : "rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 font-mono text-[11px] text-slate-200";
+  if (k === "changeset_id") {
+    const handle = shortChangesetId(v);
+    if (handle) {
+      return (
+        <span className={baseClass}>
+          {k}=
+          <Link
+            className="text-sky-300 underline-offset-2 hover:text-sky-200 hover:underline"
+            params={{ id: handle }}
+            title={`Open changeset ${v.trim()}`}
+            to="/cs/$id"
+          >
+            {handle}
+          </Link>
+        </span>
+      );
+    }
+  }
+  if (k === "changeset_ids") {
+    const parts = v
+      .split(",")
+      .map((part) => part.trim())
+      .filter(Boolean);
+    if (parts.length > 0) {
+      return (
+        <span className={baseClass}>
+          {k}=
+          {parts.map((part, idx) => {
+            const handle = shortChangesetId(part);
+            return (
+              <Fragment key={`${part}-${idx}`}>
+                {idx > 0 ? ", " : null}
+                {handle ? (
+                  <Link
+                    className="text-sky-300 underline-offset-2 hover:text-sky-200 hover:underline"
+                    params={{ id: handle }}
+                    title={`Open changeset ${part}`}
+                    to="/cs/$id"
+                  >
+                    {handle}
+                  </Link>
+                ) : (
+                  part
+                )}
+              </Fragment>
+            );
+          })}
+        </span>
+      );
+    }
+  }
+  return (
+    <span className={baseClass}>
+      {k}={v}
+    </span>
+  );
+}
 
 const POLL_MS = 3500;
 
@@ -45,12 +129,7 @@ export function AutomationRunLog({ run }: { run: AutomationRun }) {
             Outputs
           </span>
           {outputs.map(([k, v]) => (
-            <span
-              key={k}
-              className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 font-mono text-[11px] text-slate-200"
-            >
-              {k}={v}
-            </span>
+            <OutputChip key={k} k={k} v={v} />
           ))}
         </div>
       ) : null}
@@ -119,12 +198,7 @@ export function AutomationRunLog({ run }: { run: AutomationRun }) {
                     {stepOutputs.length > 0 ? (
                       <div className="flex flex-wrap gap-1.5 px-3 pb-2">
                         {stepOutputs.map(([k, v]) => (
-                          <span
-                            key={k}
-                            className="rounded border border-zinc-700 bg-zinc-950 px-1.5 py-px font-mono text-[11px] text-slate-300"
-                          >
-                            {k}={v}
-                          </span>
+                          <OutputChip compact key={k} k={k} v={v} />
                         ))}
                       </div>
                     ) : null}

@@ -17,7 +17,25 @@ vi.mock("../../api/useApi", () => ({
 
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  Link: ({ children }: { children: ReactNode }) => <a href="#">{children}</a>
+  Link: ({
+    children,
+    params,
+    to,
+    ...rest
+  }: {
+    children: ReactNode;
+    params?: Record<string, string>;
+    to?: string;
+    className?: string;
+    title?: string;
+  }) => {
+    const href = to === "/cs/$id" && params?.id ? `/cs/${params.id}` : "#";
+    return (
+      <a href={href} {...rest}>
+        {children}
+      </a>
+    );
+  }
 }));
 
 function renderWithQuery(element: ReactElement) {
@@ -259,5 +277,70 @@ describe("FolderPolicyDrawer", () => {
     expect(screen.getByText("2 steps")).toBeInTheDocument();
     // Only the two manual automations get Run buttons (not the push automation).
     expect(screen.getAllByRole("button", { name: "Run" })).toHaveLength(2);
+  });
+
+  it("renders clickable changeset links on automation runs and inside run outputs", async () => {
+    const getFolderPolicy = vi.fn().mockResolvedValue({
+      folder: "/acme/app",
+      account: "acme",
+      commitId: "commit_4",
+      ownerRules: [],
+      checks: [],
+      automations: [
+        {
+          id: "app/daily-security",
+          name: "daily-security",
+          folder: "/acme/app",
+          on: ["schedule", "manual"],
+          action: "agent"
+        }
+      ],
+      secrets: [],
+      canManageSecrets: false,
+      ciDaemonIds: [],
+      ciDaemonNames: [],
+      problems: []
+    });
+    const api = {
+      getFolderPolicy,
+      listAutomationRuns: vi.fn().mockResolvedValue({
+        runs: [
+          {
+            id: "arun_agent_1",
+            account: "acme",
+            automationId: "app/daily-security",
+            action: "agent",
+            eventKind: "schedule",
+            status: "succeeded",
+            createdAt: "2026-12-17T08:00:00Z",
+            outputs: {
+              harness: "agy",
+              changeset_id: "cs_abcdef1234",
+              changeset_ids: "cs_abcdef1234,cs_9988776655"
+            }
+          }
+        ]
+      }),
+      listAutomationRunLogs: vi.fn().mockResolvedValue({
+        logs: [{ id: "log_1", stream: "stdout", chunk: "pushed changesets\n" }]
+      }),
+      runAutomation: vi.fn()
+    } as unknown as ApiClient;
+    apiMock.current = api;
+
+    renderWithQuery(<FolderPolicyDrawer api={api} folder="/acme/app" onClose={() => {}} open />);
+
+    expect(await screen.findByText("app/daily-security")).toBeInTheDocument();
+    const cs1Link = await screen.findByRole("link", { name: /abcdef1234/ });
+    const cs2Link = screen.getByRole("link", { name: /9988776655/ });
+    expect(cs1Link).toHaveAttribute("href", "/cs/abcdef1234");
+    expect(cs2Link).toHaveAttribute("href", "/cs/9988776655");
+
+    // Expanding the run log also renders clickable links in the Outputs bar.
+    fireEvent.click(screen.getByRole("button", { name: /succeeded/i }));
+    await waitFor(() => {
+      expect(screen.getAllByRole("link", { name: /abcdef1234/ }).length).toBeGreaterThanOrEqual(2);
+      expect(screen.getAllByRole("link", { name: /9988776655/ }).length).toBeGreaterThanOrEqual(2);
+    });
   });
 });
