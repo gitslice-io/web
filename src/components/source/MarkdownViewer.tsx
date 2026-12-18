@@ -40,6 +40,9 @@ interface MarkdownViewerProps {
   // "compact" fits inside code-browser panels; "reader" uses larger editorial
   // typography for standalone /read/... pages.
   variant?: "compact" | "reader";
+  // Overrides the outer box's classes (by default compact documents get p-4
+  // padding to sit inside code-browser panels).
+  wrapperClassName?: string;
 }
 
 function addHeadingIds(html: string): string {
@@ -78,10 +81,11 @@ export function MarkdownViewer({
   source = "",
   html: serverHtml,
   links,
-  variant = "compact"
+  variant = "compact",
+  wrapperClassName
 }: MarkdownViewerProps): JSX.Element {
   const proseClass = variant === "reader" ? READER_PROSE_CLASS : PROSE_CLASS;
-  const wrapperClass = variant === "reader" ? "" : "p-4";
+  const wrapperClass = wrapperClassName ?? (variant === "reader" ? "" : "p-4");
   const [rendered, setRendered] = useState<MarkdownRenderState>({
     error: false,
     html: null

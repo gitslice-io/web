@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect } from "react";
 
 import type { CodeIntelLocation } from "../api/types";
 import { useApi } from "../api/useApi";
@@ -8,7 +8,6 @@ import { useAppAuth } from "../auth/AppAuthProvider";
 import { Breadcrumb } from "../components/Breadcrumb";
 import { DiffViewer } from "../components/diff/DiffViewer";
 import { type DiffReviewProps } from "../components/diff/InlineReviewWidgets";
-import { MobileDetailsProvider } from "../components/MobileDetails";
 import { PageHeader } from "../components/PageHeader";
 import { cn } from "../lib/cn";
 import { shortChangesetId } from "../lib/objectId";
@@ -65,7 +64,6 @@ export function ChangesetDetailPage() {
   const changesetId = params.id ?? "";
   const navigate = useNavigate();
   const search = useSearch({ from: "/publicApp/cs/$id" });
-  const [detailsOpen, setDetailsOpen] = useState(false);
 
   const changesetQuery = useQuery({
     ...changesetQuery_(api, changesetId),
@@ -241,13 +239,11 @@ export function ChangesetDetailPage() {
     !usesLazyFileDiffs && diffQuery.isFetching && diffQuery.isPlaceholderData;
 
   return (
-    <MobileDetailsProvider
-      onToggle={() => setDetailsOpen((open) => !open)}
-      open={detailsOpen}
-    >
+    <>
       <section className="mx-auto w-full max-w-[100rem]">
         <PageHeader
-          className={cn(!detailsOpen && "max-lg:hidden")}
+          // On phones the one-line back link below replaces the full trail.
+          className={cn(sliceSearch && "max-lg:hidden")}
           breadcrumb={
             <Breadcrumb
               items={changesetBreadcrumbItems({
@@ -258,7 +254,7 @@ export function ChangesetDetailPage() {
             />
           }
         />
-        {!detailsOpen && sliceSearch ? (
+        {sliceSearch ? (
           <div className="mb-2 flex items-center lg:hidden">
             <Link
               className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
@@ -443,7 +439,7 @@ export function ChangesetDetailPage() {
           </Suspense>
         ) : null}
       </section>
-    </MobileDetailsProvider>
+    </>
   );
 }
 

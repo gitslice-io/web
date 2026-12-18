@@ -12,7 +12,6 @@ export {
   formatTokenCount,
   harnessVisual
 } from "./ConversationDrawer";
-export { CopyLinkButton } from "./CopyLinkButton";
 export { ErrorBox } from "./ErrorBox";
 export { PageMessage } from "./PageMessage";
 export { HeaderCard } from "./HeaderCard";

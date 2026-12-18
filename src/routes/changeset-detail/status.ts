@@ -35,21 +35,23 @@ export function changesetBreadcrumbItems({
   sliceSearch: string;
   viewerAccounts?: readonly string[];
 }): Crumb[] {
-  const items: Crumb[] = [{ label: "Home", to: "/" }];
-
-  if (sliceSearch) {
-    const sliceCrumbs = sliceBreadcrumbItems(changeset.authoringSlice, viewerAccounts);
-    items.push(...(sliceCrumbs.length > 0 ? sliceCrumbs : [{ label: sliceSearch }]));
-    items.push({
-      label: `${sliceSearch} changesets`,
-      search: { slice: sliceSearch },
-      to: "/changesets"
-    });
+  if (!sliceSearch) {
+    return [{ label: "Home", to: "/" }, { label: changesetLabel(changeset) }];
   }
 
-  items.push({ label: changesetLabel(changeset) });
-
-  return items;
+  // "@account › slice › Changesets › id": the slice crumbs already locate the
+  // changeset, so neither "Home" nor the slice name is repeated.
+  const sliceCrumbs = sliceBreadcrumbItems(changeset.authoringSlice, viewerAccounts);
+  return [
+    ...(sliceCrumbs.length > 0 ? sliceCrumbs : [{ label: sliceSearch }]),
+    {
+      label: "Changesets",
+      search: { slice: sliceSearch },
+      title: `${sliceSearch} changesets`,
+      to: "/changesets"
+    },
+    { label: changesetLabel(changeset) }
+  ];
 }
 
 export function errorMessage(error: unknown) {

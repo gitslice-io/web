@@ -42,6 +42,10 @@ function renderCard(props: Partial<Parameters<typeof HeaderCard>[0]> = {}) {
   );
 }
 
+function openOptions() {
+  fireEvent.click(screen.getByRole("button", { name: "Changeset options" }));
+}
+
 describe("HeaderCard title and description", () => {
   afterEach(cleanup);
 
@@ -54,19 +58,39 @@ describe("HeaderCard title and description", () => {
 
   it("offers no edit without permission or once the changeset is no longer a draft", () => {
     renderCard();
-    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    openOptions();
+    expect(screen.queryByRole("menuitem", { name: /^Edit/ })).toBeNull();
     cleanup();
     renderCard({
       changeset: { id: "cs_1", status: "published", title: "t" },
       onSaveInfo: vi.fn()
     });
-    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    openOptions();
+    expect(screen.queryByRole("menuitem", { name: /^Edit/ })).toBeNull();
+  });
+
+  it("keeps copy actions in the options menu and the id inline", () => {
+    renderCard({
+      changeset: {
+        baseCommitId: "sha256:c9828db24968abcdef1234",
+        id: "cs_1",
+        status: "draft",
+        title: "t"
+      }
+    });
+    expect(screen.getByRole("button", { name: /^Copy changeset ID/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Details|Hide/ })).toBeNull();
+    openOptions();
+    expect(screen.getByRole("menuitem", { name: "Copy link" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /^Copy ID/ })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /^Copy base commit c9828db24968/ })).toBeInTheDocument();
   });
 
   it("saves an edited title and description", async () => {
     const onSaveInfo = vi.fn().mockResolvedValue(undefined);
     renderCard({ onSaveInfo });
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    openOptions();
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Edit/ }));
     fireEvent.change(await screen.findByLabelText(/^Title/), {
       target: { value: "  Tighten auth  " }
     });
@@ -81,7 +105,8 @@ describe("HeaderCard title and description", () => {
   it("keeps the editor open and shows the error when saving fails", async () => {
     const onSaveInfo = vi.fn().mockRejectedValue(new Error("only while it is open"));
     renderCard({ onSaveInfo });
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    openOptions();
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Edit/ }));
     fireEvent.change(await screen.findByLabelText(/^Title/), { target: { value: "x" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText(/only while it is open/)).toBeInTheDocument();
@@ -101,6 +126,7 @@ describe("HeaderCard title and description", () => {
       terminal: true
     });
     expect(screen.queryByRole("button", { name: "Submit" })).not.toBeInTheDocument();
-    expect(screen.getByText("base c9828db24968")).toBeInTheDocument();
+    openOptions();
+    expect(screen.getByRole("menuitem", { name: /^Copy base commit c9828db24968/ })).toBeInTheDocument();
   });
 });

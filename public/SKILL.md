@@ -131,6 +131,7 @@ Useful flags & commands:
 - `gs sync` updates your workspace to the latest commit before submitting or
   after a landing, automatically advancing open children in a stack when bottom layers land.
 - `gs cs edit <id> -m "..." --description "..."` updates a draft's title/body.
+- **Write scannable changeset descriptions:** reviewers see the first ~5 lines of `--description` above the diff, so open with a 1–2 sentence summary of *what changed and why*, then at most ~5 short bullets (user-visible effects, risks, how it was verified). Keep file paths, identifiers, and implementation walkthroughs for the diff or code comments instead of long bold bullets full of inline code; the title stays a short conventional-commit style line (`perf(web): …`).
 - Most commands support `--json` for structured output (and structured errors
   include `code`, `message`, `hint`, `remediation_command`, and `remediation_url`).
 - Use `gs schema [command]` to inspect exact flags and output fields for any

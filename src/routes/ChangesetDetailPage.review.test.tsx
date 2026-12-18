@@ -189,7 +189,8 @@ describe("changeset detail dependencies, errors, and review gating", () => {
     expect(await screen.findByText("alice work")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Submit" })).toBeNull();
     expect(screen.queryByRole("button", { name: "More changeset actions" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Changeset options" }));
+    expect(screen.queryByRole("menuitem", { name: /^Edit/ })).toBeNull();
     cleanup();
 
     // 2. Collaborator with shared contributor role can edit & abandon, but not submit.
@@ -210,8 +211,9 @@ describe("changeset detail dependencies, errors, and review gating", () => {
     apiMock.current = contribApi;
 
     renderChangesetRoute(<ChangesetDetailPage />);
-    expect(await screen.findByRole("button", { name: "Edit" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "More changeset actions" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "More changeset actions" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Changeset options" }));
+    expect(screen.getByRole("menuitem", { name: /^Edit/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Submit" })).toBeNull();
     cleanup();
 
@@ -232,7 +234,8 @@ describe("changeset detail dependencies, errors, and review gating", () => {
     renderChangesetRoute(<ChangesetDetailPage />);
     expect(await screen.findByRole("button", { name: "Submit" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "More changeset actions" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Changeset options" }));
+    expect(screen.getByRole("menuitem", { name: /^Edit/ })).toBeInTheDocument();
   });
 
   it("renders a single ReviewDiscussionPanel without duplicate sibling React keys across re-renders", async () => {
@@ -251,9 +254,9 @@ describe("changeset detail dependencies, errors, and review gating", () => {
       // Trigger multiple re-renders that toggle siblings inside <section>
       // (which previously caused React's keyed reconciliation to orphan
       // duplicate ReviewDiscussionPanel nodes when it shared DiffViewer's key).
-      fireEvent.click(screen.getByRole("button", { name: "Show details" }));
-      fireEvent.click(screen.getByRole("button", { name: "Hide details" }));
-      fireEvent.click(screen.getByRole("button", { name: "Show details" }));
+      fireEvent.click(screen.getByRole("button", { name: "Changeset options" }));
+      fireEvent.click(screen.getByRole("button", { name: "Changeset options" }));
+      fireEvent.click(screen.getByRole("button", { name: "Changeset options" }));
 
       expect(screen.getAllByRole("button", { name: "Add comment" })).toHaveLength(1);
       const duplicateKeyCalls = errorSpy.mock.calls.filter((args) =>
