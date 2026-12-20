@@ -377,6 +377,11 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
             "type": "boolean",
             "defaultValue": "false",
             "description": "When true, matching changeset automations in this file gate submit by default."
+          },
+          {
+            "key": "exclude",
+            "type": "string[]",
+            "description": "Default repository paths excluded from checkout: folder or account checkouts (folder-relative or \"/\"-absolute)."
           }
         ]
       },
@@ -1084,6 +1089,11 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
             "type": "boolean",
             "defaultValue": "false",
             "description": "Allow outbound internet access inside a self-hosted containerized bash run."
+          },
+          {
+            "key": "exclude",
+            "type": "string[]",
+            "description": "Repository paths excluded from checkout: folder or account checkouts (folder-relative or \"/\"-absolute)."
           }
         ]
       },
