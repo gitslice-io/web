@@ -614,4 +614,86 @@ describe("AutomationsChecksPanel", () => {
       )
     ).toBeInTheDocument();
   });
+
+  it("renders per-run duration, queue wait, cache badges, and patchset cache hit rate summary", async () => {
+    apiMock.current = {
+      listAutomationRuns: vi.fn().mockResolvedValue({
+        runs: [
+          {
+            id: "arun_turbo",
+            automationId: "okou/turbo/turbo-test-dev-stack",
+            status: "succeeded",
+            eventKind: "changeset.updated",
+            action: "bash",
+            patchsetId: "ps_1",
+            createdAt: "2026-12-20T09:00:00Z",
+            startedAt: "2026-12-20T09:00:12Z",
+            finishedAt: "2026-12-20T09:00:41Z",
+            metrics: {
+              setupMs: "500",
+              runMs: "28500",
+              imageCached: true,
+              cacheHits: 1,
+              cacheMisses: 0,
+              runtime: "container"
+            }
+          }
+        ]
+      }),
+      listCheckRuns: vi.fn().mockResolvedValue({
+        runs: [
+          {
+            id: "chk_turbo",
+            checkName: "okou/turbo/turbo-test-dev-stack",
+            status: "passed",
+            provenance: "automation",
+            automationRunId: "arun_turbo",
+            createdAt: "2026-12-20T09:00:00Z",
+            startedAt: "2026-12-20T09:00:12Z",
+            finishedAt: "2026-12-20T09:00:41Z",
+            durationMs: "29000",
+            metrics: {
+              setupMs: "500",
+              runMs: "28500",
+              imageCached: true,
+              cacheHits: 1,
+              cacheMisses: 0,
+              runtime: "container"
+            }
+          },
+          {
+            id: "chk_crates",
+            checkName: "okou/crates/crates-mitm",
+            status: "passed",
+            provenance: "ci",
+            createdAt: "2026-12-20T09:00:00Z",
+            startedAt: "2026-12-20T09:00:01Z",
+            finishedAt: "2026-12-20T09:00:39Z",
+            durationMs: "38000",
+            metrics: {
+              cacheHits: 1,
+              cacheMisses: 1,
+              runtime: "container"
+            }
+          }
+        ]
+      }),
+      listAutomationRunLogs: vi.fn().mockResolvedValue({ logs: [] }),
+      rerunCheck: vi.fn(),
+      cancelAutomationRun: vi.fn(),
+      rerunAutomationRun: vi.fn()
+    };
+
+    renderWithQuery(<AutomationsChecksPanel changesetId="cs_1" patchsetId="ps_1" />);
+
+    expect(await screen.findByText("okou/turbo/turbo-test-dev-stack")).toBeInTheDocument();
+    expect(screen.getByText("29s")).toBeInTheDocument();
+    expect(screen.getByText("queued 12s")).toBeInTheDocument();
+    expect(screen.getByText("cached")).toBeInTheDocument();
+    expect(screen.getByText("38s")).toBeInTheDocument();
+    expect(screen.getByText("1/2 cached")).toBeInTheDocument();
+    const summary = screen.getByTestId("patchset-run-stats");
+    expect(within(summary).getByText("41s")).toBeInTheDocument();
+    expect(within(summary).getByText("cache 2/3 (67%)")).toBeInTheDocument();
+  });
 });

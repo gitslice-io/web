@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file proto/core/v1/common.proto.
  */
 export const file_proto_core_v1_common: GenFile = /*@__PURE__*/
-  fileDesc("Chpwcm90by9jb3JlL3YxL2NvbW1vbi5wcm90bxIQZ2l0c2xpY2UuY29yZS52MSIHCgVFbXB0eSIqCghTbGljZVJlZhIPCgdhY2NvdW50GAEgASgJEg0KBXNsaWNlGAIgASgJIr4BCglUcmVlRW50cnkSDAoEcGF0aBgBIAEoCRIMCgRuYW1lGAIgASgJEikKBGtpbmQYAyABKA4yGy5naXRzbGljZS5jb3JlLnYxLkVudHJ5S2luZBIMCgRtb2RlGAQgASgNEg8KB3RyZWVfaWQYBSABKAkSDwoHYmxvYl9pZBgGIAEoCRIWCg5zeW1saW5rX3RhcmdldBgHIAEoCRIMCgRzaXplGAggASgDEhQKDGNvbnRlbnRfaGFzaBgJIAEoCSLTAQoQQWN0b3JBdHRyaWJ1dGlvbhIZChFhY3Rpbmdfc3ViamVjdF9pZBgBIAEoCRIXCg9hY3RpbmdfdXNlcm5hbWUYAiABKAkSHQoVY29udHJvbGxlcl9zdWJqZWN0X2lkGAMgASgJEhsKE2NvbnRyb2xsZXJfdXNlcm5hbWUYBCABKAkSDgoGa2V5X2lkGAUgASgJEhEKCWRhZW1vbl9pZBgGIAEoCRITCgtkYWVtb25fbmFtZRgHIAEoCRIXCg9jb252ZXJzYXRpb25faWQYCCABKAkqbgoJRW50cnlLaW5kEhoKFkVOVFJZX0tJTkRfVU5TUEVDSUZJRUQQABITCg9FTlRSWV9LSU5EX0ZJTEUQARIYChRFTlRSWV9LSU5EX0RJUkVDVE9SWRACEhYKEkVOVFJZX0tJTkRfU1lNTElOSxADQitaKWdpdHNsaWNlLmlvL2dpdHNsaWNlL3Byb3RvL2NvcmUvdjE7Y29yZXYxYgZwcm90bzM");
+  fileDesc("Chpwcm90by9jb3JlL3YxL2NvbW1vbi5wcm90bxIQZ2l0c2xpY2UuY29yZS52MSIHCgVFbXB0eSIqCghTbGljZVJlZhIPCgdhY2NvdW50GAEgASgJEg0KBXNsaWNlGAIgASgJIr4BCglUcmVlRW50cnkSDAoEcGF0aBgBIAEoCRIMCgRuYW1lGAIgASgJEikKBGtpbmQYAyABKA4yGy5naXRzbGljZS5jb3JlLnYxLkVudHJ5S2luZBIMCgRtb2RlGAQgASgNEg8KB3RyZWVfaWQYBSABKAkSDwoHYmxvYl9pZBgGIAEoCRIWCg5zeW1saW5rX3RhcmdldBgHIAEoCRIMCgRzaXplGAggASgDEhQKDGNvbnRlbnRfaGFzaBgJIAEoCSLTAQoQQWN0b3JBdHRyaWJ1dGlvbhIZChFhY3Rpbmdfc3ViamVjdF9pZBgBIAEoCRIXCg9hY3RpbmdfdXNlcm5hbWUYAiABKAkSHQoVY29udHJvbGxlcl9zdWJqZWN0X2lkGAMgASgJEhsKE2NvbnRyb2xsZXJfdXNlcm5hbWUYBCABKAkSDgoGa2V5X2lkGAUgASgJEhEKCWRhZW1vbl9pZBgGIAEoCRITCgtkYWVtb25fbmFtZRgHIAEoCRIXCg9jb252ZXJzYXRpb25faWQYCCABKAkifwoKUnVuTWV0cmljcxIQCghzZXR1cF9tcxgBIAEoAxIOCgZydW5fbXMYAiABKAMSFAoMaW1hZ2VfY2FjaGVkGAMgASgIEhIKCmNhY2hlX2hpdHMYBCABKAUSFAoMY2FjaGVfbWlzc2VzGAUgASgFEg8KB3J1bnRpbWUYBiABKAkqbgoJRW50cnlLaW5kEhoKFkVOVFJZX0tJTkRfVU5TUEVDSUZJRUQQABITCg9FTlRSWV9LSU5EX0ZJTEUQARIYChRFTlRSWV9LSU5EX0RJUkVDVE9SWRACEhYKEkVOVFJZX0tJTkRfU1lNTElOSxADQitaKWdpdHNsaWNlLmlvL2dpdHNsaWNlL3Byb3RvL2NvcmUvdjE7Y29yZXYxYgZwcm90bzM");
 
 /**
  * @generated from message gitslice.core.v1.Empty
@@ -155,6 +155,63 @@ export type ActorAttribution = Message<"gitslice.core.v1.ActorAttribution"> & {
  */
 export const ActorAttributionSchema: GenMessage<ActorAttribution> = /*@__PURE__*/
   messageDesc(file_proto_core_v1_common, 3);
+
+/**
+ * Execution timing and cache telemetry reported by a runner for a check or
+ * automation run.
+ *
+ * @generated from message gitslice.core.v1.RunMetrics
+ */
+export type RunMetrics = Message<"gitslice.core.v1.RunMetrics"> & {
+  /**
+   * Container image build / setup duration in milliseconds.
+   *
+   * @generated from field: int64 setup_ms = 1;
+   */
+  setupMs: bigint;
+
+  /**
+   * Command execution duration inside the container or host shell in milliseconds.
+   *
+   * @generated from field: int64 run_ms = 2;
+   */
+  runMs: bigint;
+
+  /**
+   * Whether a built/setup container image was reused from local cache.
+   *
+   * @generated from field: bool image_cached = 3;
+   */
+  imageCached: boolean;
+
+  /**
+   * Number of declared cache directories that started warm (non-empty).
+   *
+   * @generated from field: int32 cache_hits = 4;
+   */
+  cacheHits: number;
+
+  /**
+   * Number of declared cache directories that started cold (empty).
+   *
+   * @generated from field: int32 cache_misses = 5;
+   */
+  cacheMisses: number;
+
+  /**
+   * Execution runtime ("container" or "host").
+   *
+   * @generated from field: string runtime = 6;
+   */
+  runtime: string;
+};
+
+/**
+ * Describes the message gitslice.core.v1.RunMetrics.
+ * Use `create(RunMetricsSchema)` to create a new message.
+ */
+export const RunMetricsSchema: GenMessage<RunMetrics> = /*@__PURE__*/
+  messageDesc(file_proto_core_v1_common, 4);
 
 /**
  * @generated from enum gitslice.core.v1.EntryKind

@@ -20,6 +20,8 @@ import { isTerminalCheckStatus, isUserUploadedProvenance } from "../../lib/check
 import { errorMessage } from "./status";
 import { isFinalAutomationStatus } from "../../components/automations/AutomationRunLog";
 import { AutomationGroupRow } from "./AutomationGroupRow";
+import { summarizePatchsetStats } from "./runStats";
+import { PatchsetStatsPills } from "./RunStatsBadges";
 
 const POLL_MS = 3500;
 
@@ -298,6 +300,7 @@ export function AutomationsChecksPanel({
   if (totalChecks > 0) {
     summaryParts.push(`${totalChecks} check${totalChecks === 1 ? "" : "s"}`);
   }
+  const patchsetStats = summarizePatchsetStats(grouped.primaryAutomations, grouped.standaloneChecks);
 
   const toggleCheck = (runId: string) =>
     setOpenCheckId((current) => (current === runId ? "" : runId));
@@ -388,6 +391,12 @@ export function AutomationsChecksPanel({
       </div>
     ) : null;
 
+  const hasEmbeddedStats = Boolean(
+    patchsetStats.wallLabel ||
+      (patchsetStats.cacheRatePct !== null && patchsetStats.cacheTotal > 0) ||
+      patchsetStats.imageCachedCount > 0
+  );
+
   const panelBody = (
     <>
       {!embedded ? (
@@ -400,12 +409,13 @@ export function AutomationsChecksPanel({
               Patchset {patchsetId}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {summaryParts.length > 0 ? (
               <span className="text-xs text-slate-500 dark:text-zinc-400">
                 {summaryParts.join(" · ")}
               </span>
             ) : null}
+            <PatchsetStatsPills stats={patchsetStats} />
             {hasLive ? (
               <span className="inline-flex items-center gap-1.5 rounded-md border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-2 py-1 text-xs font-semibold text-amber-900 dark:text-amber-200">
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />
@@ -413,6 +423,13 @@ export function AutomationsChecksPanel({
               </span>
             ) : null}
           </div>
+        </div>
+      ) : hasEmbeddedStats ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/50 px-3 py-1.5 text-xs dark:border-zinc-800 dark:bg-zinc-950/40 md:px-5">
+          <span className="text-slate-500 dark:text-zinc-400">
+            {summaryParts.length > 0 ? summaryParts.join(" · ") : "Run stats"}
+          </span>
+          <PatchsetStatsPills stats={patchsetStats} />
         </div>
       ) : null}
 

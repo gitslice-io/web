@@ -15,6 +15,8 @@ import {
 import { cn } from "../../lib/cn";
 import { CheckRunItem, CheckStatusBadge, ProvenanceTag, queuedOfflineDaemonMessage } from "./CheckRunItem";
 import { AutomationCheckDetails, CheckRunLogTail } from "./CheckRunLogTail";
+import { getMergedRunTimingStats, getRunTimingStats } from "./runStats";
+import { RunStatsBadges } from "./RunStatsBadges";
 
 export interface AutomationGroupRowProps {
   api: ReturnType<typeof useApi>;
@@ -64,11 +66,13 @@ function PreviousAttemptsSection({
           {previousRuns.map((prev, idx) => {
             const prevId = prev.id ?? "";
             const logOpen = Boolean(prevId && openAutomationLogId === prevId);
+            const prevStats = getRunTimingStats(prev);
             return (
               <li className="py-2 first:pt-0.5 last:pb-0.5" key={prevId || `prev-${idx}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0 flex flex-wrap items-center gap-2 text-xs">
                     <AutomationStatusBadge status={prev.status} />
+                    <RunStatsBadges compact stats={prevStats} />
                     {prev.createdAt ? (
                       <span className="text-slate-500 dark:text-zinc-400">
                         <Timestamp relative value={prev.createdAt} />
@@ -193,6 +197,7 @@ function MergedAutomationCheckRow({
     automation.error && automation.error.trim() !== (check.summary ?? "").trim()
   );
   const showDistinctAutoStatus = automationHasDistinctFailure(automation, check);
+  const mergedStats = getMergedRunTimingStats(automation, check);
 
   const rerunning = canRerunCheck ? rerunCheckPendingId === checkId : rerunAutomationPending;
 
@@ -211,6 +216,7 @@ function MergedAutomationCheckRow({
               {automation.automationId || check.checkName}
             </span>
             <CheckStatusBadge status={check.status} />
+            <RunStatsBadges stats={mergedStats} />
             {showDistinctAutoStatus ? <AutomationStatusBadge status={automation.status} /> : null}
             {isUserUploaded ? <ProvenanceTag provenance={check.provenance} /> : null}
             {shouldShowExitCode(check) ? (
@@ -396,6 +402,7 @@ function NestedAutomationGroupRow({
   const id = automation.id ?? "";
   const logOpen = openAutomationLogId === id;
   const final = isFinalAutomationStatus(automation.status);
+  const autoStats = getRunTimingStats(automation);
 
   return (
     <li className={cn(logOpen && "bg-slate-50/70 dark:bg-zinc-950/60")}>
@@ -411,6 +418,7 @@ function NestedAutomationGroupRow({
               {automation.automationId}
             </span>
             <AutomationStatusBadge status={automation.status} />
+            <RunStatsBadges stats={autoStats} />
             <span className="text-xs text-slate-500 dark:text-zinc-400">
               {automation.eventKind} · {automation.action} · <Timestamp relative value={automation.createdAt} />
             </span>

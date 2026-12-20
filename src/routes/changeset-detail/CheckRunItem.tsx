@@ -3,6 +3,8 @@ import type { ApiClient } from "../../api/useApi";
 import { cn } from "../../lib/cn";
 import { formatRelativeTime } from "../../lib/time";
 import { CheckRunLogTail, AutomationCheckDetails } from "./CheckRunLogTail";
+import { getRunTimingStats } from "./runStats";
+import { RunStatsBadges } from "./RunStatsBadges";
 import {
   checkStatusClass,
   checkStatusDotClass,
@@ -43,6 +45,7 @@ export function CheckRunItem({
   const offlineDaemonMessage = queuedOfflineDaemonMessage(run);
   const detailsHref = safeDetailsUrl(run.detailsUrl);
   const showProvenance = !insideAutomation || isUserUploaded;
+  const stats = getRunTimingStats(run);
 
   return (
     <div
@@ -72,6 +75,7 @@ export function CheckRunItem({
                 {run.checkName || "Unnamed check"}
               </span>
               <CheckStatusBadge status={run.status} />
+              <RunStatsBadges compact={nested} stats={stats} />
               {showProvenance ? <ProvenanceTag provenance={run.provenance} /> : null}
               {run.daemonName ? (
                 <span
