@@ -158,6 +158,36 @@ describe("slice creation and settings route pages", () => {
     );
   });
 
+  it("shows a Git mirror empty state with setup command when no mirror is configured", async () => {
+    authMock.current = { isLoaded: true, isSignedIn: true };
+    const api = makeSlicePagesApi();
+    api.resolveSlice = vi.fn().mockResolvedValue({
+      id: "slice_nic_billing",
+      ref: { account: "nic", slice: "billing" },
+      definition: {
+        sliceId: "slice_nic_billing",
+        version: "1",
+        includedPaths: ["/nic/billing"],
+        visibility: "public",
+        requiredApprovals: 0
+      },
+      definitionHash: "sha256:abc"
+    });
+    api.getSliceGitMirror = vi
+      .fn()
+      .mockRejectedValue(new RpcError(404, { code: "not_found", message: "none" }));
+    apiMock.current = api;
+
+    renderSliceRoute(<SliceSettingsPage />);
+
+    expect(await screen.findByText("Not configured")).toBeInTheDocument();
+    expect(screen.getByText(/No Git mirror is configured for this slice yet/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/gs slice mirror set nic\/billing --url/)
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Mirror setup docs" })).toBeInTheDocument();
+  });
+
   it("renders the new slice page", async () => {
     renderSliceRoute(<SliceCreatePage />);
     await flushAsync();

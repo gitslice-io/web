@@ -9,6 +9,7 @@ import { formatDepotPath, normalizeDepotPathInput } from "../../lib/repoPaths";
 import { sliceGitMirrorKey, sliceGitMirrorQuery } from "../../queries/slices";
 import { Timestamp } from "../Timestamp";
 import { Button } from "../ui/Button";
+import { CopyButton } from "../ui/CopyButton";
 import { SliceNotice, SlicePanel, getErrorMessage } from "./SlicePageParts";
 
 /**
@@ -175,80 +176,130 @@ export function SliceConfigFilesPanel({
           ))}
         </div>
 
-        {mirror ? (
-          <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-900/50">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
-                    Git mirror ({mirror.mode || "push"})
-                  </h3>
-                  {mirror.pending ? (
-                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">
-                      Syncing
-                    </span>
-                  ) : mirror.lastError ? (
-                    <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-medium text-red-800 dark:bg-red-950 dark:text-red-200">
-                      Error
-                    </span>
-                  ) : (
-                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
-                      Synced
-                    </span>
-                  )}
-                </div>
-                <p className="break-all font-mono text-xs text-zinc-900 dark:text-zinc-100">
-                  {mirror.url}
-                  {mirror.branch ? ` (${mirror.branch})` : ""}
-                </p>
-                <p className="text-xs text-slate-600 dark:text-zinc-400">
-                  {mirror.lastPushedCommit ? (
-                    <>
-                      Last synced commit{" "}
-                      <code className="font-mono">{shortHash(mirror.lastPushedCommit)}</code>
-                      {mirror.lastPushedAt ? (
-                        <>
-                          {" "}
-                          <Timestamp value={mirror.lastPushedAt} />
-                        </>
-                      ) : null}
-                      .{" "}
-                    </>
-                  ) : null}
-                  Edit mirror configuration in{" "}
-                  <code className="font-mono">{formatDepotPath(manifestPath)}</code>.
-                </p>
-              </div>
-              <Button
-                disabled={pushMutation.isPending}
-                onClick={() => pushMutation.mutate()}
-                size="sm"
-                variant="secondary"
-              >
-                {pushMutation.isPending
-                  ? "Syncing..."
-                  : mirror.mode === "follow"
-                    ? "Sync now"
-                    : "Push now"}
-              </Button>
+        {canManageAccountSettings ? (
+          mirrorQuery.isLoading ? (
+            <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 text-xs text-slate-600 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
+              Checking Git mirror status...
             </div>
-            {mirror.lastError ? (
-              <div className="mt-3">
-                <SliceNotice title="Last mirror sync error" tone="error">
-                  {mirror.lastError}
-                </SliceNotice>
+          ) : mirrorQuery.isError ? (
+            <SliceNotice title="Could not load Git mirror" tone="error">
+              {getErrorMessage(mirrorQuery.error)}
+            </SliceNotice>
+          ) : mirror ? (
+            <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-900/50">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
+                      Git mirror ({mirror.mode || "push"})
+                    </h3>
+                    {mirror.pending ? (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                        Syncing
+                      </span>
+                    ) : mirror.lastError ? (
+                      <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-medium text-red-800 dark:bg-red-950 dark:text-red-200">
+                        Error
+                      </span>
+                    ) : (
+                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+                        Synced
+                      </span>
+                    )}
+                  </div>
+                  <p className="break-all font-mono text-xs text-zinc-900 dark:text-zinc-100">
+                    {mirror.url}
+                    {mirror.branch ? ` (${mirror.branch})` : ""}
+                  </p>
+                  <p className="text-xs text-slate-600 dark:text-zinc-400">
+                    {mirror.lastPushedCommit ? (
+                      <>
+                        Last synced commit{" "}
+                        <code className="font-mono">{shortHash(mirror.lastPushedCommit)}</code>
+                        {mirror.lastPushedAt ? (
+                          <>
+                            {" "}
+                            <Timestamp value={mirror.lastPushedAt} />
+                          </>
+                        ) : null}
+                        .{" "}
+                      </>
+                    ) : null}
+                    Edit mirror configuration in{" "}
+                    <code className="font-mono">{formatDepotPath(manifestPath)}</code>.
+                  </p>
+                </div>
+                <Button
+                  disabled={pushMutation.isPending}
+                  onClick={() => pushMutation.mutate()}
+                  size="sm"
+                  variant="secondary"
+                >
+                  {pushMutation.isPending
+                    ? "Syncing..."
+                    : mirror.mode === "follow"
+                      ? "Sync now"
+                      : "Push now"}
+                </Button>
               </div>
-            ) : null}
-            {pushError ? (
-              <div className="mt-3">
-                <SliceNotice title="Could not trigger mirror sync" tone="error">
-                  {pushError}
-                </SliceNotice>
+              {mirror.lastError ? (
+                <div className="mt-3">
+                  <SliceNotice title="Last mirror sync error" tone="error">
+                    {mirror.lastError}
+                  </SliceNotice>
+                </div>
+              ) : null}
+              {pushError ? (
+                <div className="mt-3">
+                  <SliceNotice title="Could not trigger mirror sync" tone="error">
+                    {pushError}
+                  </SliceNotice>
+                </div>
+              ) : pushMessage ? (
+                <p className="mt-2 text-xs text-emerald-700 dark:text-emerald-300">{pushMessage}</p>
+              ) : null}
+            </div>
+          ) : (
+            <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50/50 p-4 dark:border-zinc-700 dark:bg-zinc-900/30">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
+                      Git mirror
+                    </h3>
+                    <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
+                      Not configured
+                    </span>
+                  </div>
+                  <p className="text-xs leading-5 text-slate-600 dark:text-zinc-400">
+                    No Git mirror is configured for this slice yet. Push landed commits out to a
+                    remote repository (<code className="font-mono">push</code>) or follow an
+                    upstream Git branch into Gitslice (<code className="font-mono">follow</code>).
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <code className="break-all rounded border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs text-zinc-900 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100">
+                      {`gs slice mirror set ${account}/${sliceName} --url https://github.com/<owner>/<repo>.git --mode follow`}
+                    </code>
+                    <CopyButton
+                      ariaLabel="Copy git mirror setup command"
+                      value={`gs slice mirror set ${account}/${sliceName} --url https://github.com/<owner>/<repo>.git --mode follow`}
+                    />
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-zinc-400">
+                    Or declare <code className="font-mono">mirror:</code> in{" "}
+                    <code className="font-mono">{formatDepotPath(manifestPath)}</code>.{" "}
+                    <Link
+                      className="font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-400"
+                      params={{ section: "mirrors" }}
+                      to="/doc/$section"
+                    >
+                      Mirror setup docs
+                    </Link>
+                  </p>
+                </div>
               </div>
-            ) : pushMessage ? (
-              <p className="mt-2 text-xs text-emerald-700 dark:text-emerald-300">{pushMessage}</p>
-            ) : null}
-          </div>
+            </div>
+          )
         ) : null}
       </div>
     </SlicePanel>
