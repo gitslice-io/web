@@ -46,6 +46,31 @@ fail() {
   exit 1
 }
 
+validate_version() {
+  v="$1"
+  case "$v" in
+    latest) return 0 ;;
+    "" | *"
+"* | *..* | */* | *\\*) return 1 ;;
+  esac
+  printf '%s\n' "$v" | awk '
+    NR == 1 && /^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/ { ok = 1 }
+    END { exit !(ok && NR == 1) }
+  '
+}
+validate_version "$version" || fail "invalid GS_VERSION '$version' (expected 'latest' or a semantic version such as v0.4.3)"
+
+is_valid_sha256() {
+  case "$1" in
+    "" | *"
+"*) return 1 ;;
+  esac
+  printf '%s\n' "$1" | awk '
+    NR == 1 && length($0) == 64 && /^[0-9a-fA-F]+$/ { ok = 1 }
+    END { exit !(ok && NR == 1) }
+  '
+}
+
 normalize_attach_conversation() {
   case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
     "") printf '' ;;
@@ -227,7 +252,11 @@ case "$(uname -m)" in
 esac
 
 if [ -n "${GS_DOWNLOAD_BASE:-}" ]; then
-  base="$GS_DOWNLOAD_BASE"
+  base="${GS_DOWNLOAD_BASE%/}"
+  case "$base" in
+    https://* | http://*) ;;
+    *) fail "invalid GS_DOWNLOAD_BASE '$GS_DOWNLOAD_BASE' (expected https:// or http:// URL)" ;;
+  esac
 elif [ "$version" = latest ]; then
   base="$releases/latest/download"
 else
@@ -236,9 +265,45 @@ fi
 asset="gs_${os}_${arch}.${ext}"
 
 if command -v curl >/dev/null 2>&1; then
-  fetch() { curl -fsSL "$1" -o "$2"; }
+  fetch() {
+    case "$1" in
+      https://*) curl --proto '=https' --tlsv1.2 -fsSL -o "$2" -- "$1" ;;
+      http://*) curl --proto '=http,https' -fsSL -o "$2" -- "$1" ;;
+      *) fail "unsupported download URL scheme: $1" ;;
+    esac
+  }
 elif command -v wget >/dev/null 2>&1; then
-  fetch() { wget -q "$1" -O "$2"; }
+  wget_help="$(wget --help 2>&1 || true)"
+  wget_https_only=""
+  wget_tls12=""
+  case "$wget_help" in
+    *--https-only*) wget_https_only="--https-only" ;;
+  esac
+  case "$wget_help" in
+    *--secure-protocol*) wget_tls12="--secure-protocol=TLSv1_2" ;;
+  esac
+  fetch() {
+    url="$1"
+    out="$2"
+    case "$url" in
+      https://*)
+        set -- -q -O "$out"
+        if [ -n "$wget_tls12" ]; then
+          set -- "$wget_tls12" "$@"
+        fi
+        if [ -n "$wget_https_only" ]; then
+          set -- "$wget_https_only" "$@"
+        fi
+        wget "$@" -- "$url"
+        ;;
+      http://*)
+        wget -q -O "$out" -- "$url"
+        ;;
+      *)
+        fail "unsupported download URL scheme: $url"
+        ;;
+    esac
+  }
 else
   fail "curl or wget is required"
 fi
@@ -250,13 +315,24 @@ echo "Downloading $asset ($version)..."
 fetch "$base/$asset" "$tmp/$asset" || from_source "download failed: $base/$asset"
 fetch "$base/checksums.txt" "$tmp/checksums.txt" || fail "download failed: $base/checksums.txt"
 
-expected="$(grep " $asset\$" "$tmp/checksums.txt" | cut -d' ' -f1)"
+expected="$(awk -v f="$asset" '
+  {
+    sub(/\r$/, "")
+    if (NF == 2 && ($2 == f || $2 == "*" f)) {
+      print $1
+    }
+  }
+' "$tmp/checksums.txt")"
 [ -n "$expected" ] || fail "no checksum for $asset"
+is_valid_sha256 "$expected" || fail "invalid checksum for $asset"
+expected="$(printf '%s' "$expected" | tr '[:upper:]' '[:lower:]')"
 if command -v sha256sum >/dev/null 2>&1; then
-  actual="$(sha256sum "$tmp/$asset" | cut -d' ' -f1)"
+  actual="$(sha256sum "$tmp/$asset" | awk '{ print $1 }')"
 else
-  actual="$(shasum -a 256 "$tmp/$asset" | cut -d' ' -f1)"
+  actual="$(shasum -a 256 "$tmp/$asset" | awk '{ print $1 }')"
 fi
+is_valid_sha256 "$actual" || fail "could not compute SHA-256 for $asset"
+actual="$(printf '%s' "$actual" | tr '[:upper:]' '[:lower:]')"
 [ "$expected" = "$actual" ] || fail "checksum mismatch for $asset"
 
 if [ "$ext" = zip ]; then

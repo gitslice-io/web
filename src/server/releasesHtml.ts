@@ -50,11 +50,12 @@ export function renderReleaseTagPageHtml(
   notes: ReleaseNotes | null
 ): string {
   const escapedTag = escapeHtml(tag);
+  const encodedTag = escapeHtml(encodeURIComponent(tag));
   const canonicalUrl = `https://gitslice.io/releases/tag/${encodeURIComponent(tag)}`;
   const rows = assets
     .map(
       (a) =>
-        `<tr><th scope="row"><a class="asset" href="/releases/download/${escapedTag}/${escapeHtml(a.name)}">${escapeHtml(a.name)}</a></th><td><code class="sha">${escapeHtml(a.sha)}</code></td></tr>`
+        `<tr><th scope="row"><a class="asset" href="/releases/download/${encodedTag}/${escapeHtml(encodeURIComponent(a.name))}">${escapeHtml(a.name)}</a></th><td><code class="sha">${escapeHtml(a.sha)}</code></td></tr>`
     )
     .join("");
   const notesSection = renderNotesSection(tag, notes);
@@ -70,7 +71,7 @@ export function renderReleaseTagPageHtml(
 <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png">
 <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
-<title>gs ${tag} · Gitslice Releases</title>
+<title>gs ${escapedTag} · Gitslice Releases</title>
 <script>${THEME_BOOTSTRAP_SCRIPT}</script>
 <style>
   :root {
@@ -293,7 +294,7 @@ export function renderReleaseTagPageHtml(
     <div class="page-head">
       <p class="eyebrow">CLI Release</p>
       <div class="title-row">
-        <h1>gs ${tag}</h1>
+        <h1>gs ${escapedTag}</h1>
         <a class="tag-link" href="/slices/gitslice/cli/releases">Browse all releases →</a>
       </div>
       <p class="sub">Prebuilt release archives and SHA-256 checksums served directly from Gitslice.</p>
@@ -306,18 +307,18 @@ export function renderReleaseTagPageHtml(
         <button class="copy-btn" id="copy-install" type="button">Copy</button>
       </div>
       <p class="alt">
-        Already installed? Run <code>gs upgrade</code>, inspect <a href="/install.sh">install.sh</a>, or build from source with <code>go install gitslice.io/gitslice/cmd/gs@${tag}</code>.
+        Already installed? Run <code>gs upgrade</code>, inspect <a href="/install.sh">install.sh</a>, or build from source with <code>go install gitslice.io/gitslice/cmd/gs@${escapedTag}</code>.
       </p>
     </section>
 ${notesSection}
     <section class="card">
       <div class="card-head">
         <h2>Release archives &amp; checksums</h2>
-        <a class="tag-link" href="/releases/download/${tag}/checksums.txt">checksums.txt</a>
+        <a class="tag-link" href="/releases/download/${encodedTag}/checksums.txt">checksums.txt</a>
       </div>
       <div class="table-wrap">
         <table>
-          <caption>Release archives and SHA-256 checksums for gs ${tag}</caption>
+          <caption>Release archives and SHA-256 checksums for gs ${escapedTag}</caption>
           <thead>
             <tr>
               <th scope="col">File</th>
@@ -327,8 +328,8 @@ ${notesSection}
           <tbody>
             ${rows}
             <tr>
-              <th scope="row"><a class="asset" href="/releases/download/${tag}/checksums.txt">checksums.txt</a></th>
-              <td><code class="sha">SHA-256 manifest for ${tag}</code></td>
+              <th scope="row"><a class="asset" href="/releases/download/${encodedTag}/checksums.txt">checksums.txt</a></th>
+              <td><code class="sha">SHA-256 manifest for ${escapedTag}</code></td>
             </tr>
           </tbody>
         </table>

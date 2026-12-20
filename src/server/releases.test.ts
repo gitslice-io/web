@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { releasePath, releaseResponse } from "./releases";
+import { renderReleaseTagPageHtml } from "./releasesHtml";
 
 function path(p: string, method = "GET"): string[] | null {
   return releasePath(new Request(`https://gitslice.io${p}`, { method }));
@@ -359,5 +360,29 @@ describe("releaseResponse", () => {
     const html = await res!.text();
     expect(html).not.toContain("<img/src=x/onerror=alert(1)>");
     expect(html).toContain("&lt;img/src=x/onerror=alert(1)&gt;");
+  });
+
+  it("escapes and URL-encodes crafted tags across every HTML and href site in renderReleaseTagPageHtml", () => {
+    const craftedTag = `v1.0.0"><script>alert(1)</script>'&`;
+    const escapedTag = "v1.0.0&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;&#39;&amp;";
+    const encodedTag = "v1.0.0%22%3E%3Cscript%3Ealert(1)%3C%2Fscript%3E&#39;%26";
+
+    const html = renderReleaseTagPageHtml(
+      craftedTag,
+      [{ name: `gs_linux_amd64.tar.gz"`, sha: "a".repeat(64) }],
+      { date: "2026-12-20", commit: "abcdef123456", summary: "Release summary", items: [] }
+    );
+
+    expect(html).not.toContain("<script>alert(1)</script>");
+    expect(html).not.toContain('v1.0.0">');
+    expect(html).toContain(`<title>gs ${escapedTag} · Gitslice Releases</title>`);
+    expect(html).toContain(`<h1>gs ${escapedTag}</h1>`);
+    expect(html).toContain(`<code>go install gitslice.io/gitslice/cmd/gs@${escapedTag}</code>`);
+    expect(html).toContain(`<caption>Release archives and SHA-256 checksums for gs ${escapedTag}</caption>`);
+    expect(html).toContain(`<code class="sha">SHA-256 manifest for ${escapedTag}</code>`);
+    expect(html).toContain(`Release notes · ${escapedTag}`);
+    expect(html).toContain(`href="https://gitslice.io/releases/tag/${encodedTag}"`);
+    expect(html).toContain(`href="/releases/download/${encodedTag}/checksums.txt"`);
+    expect(html).toContain(`href="/releases/download/${encodedTag}/gs_linux_amd64.tar.gz%22"`);
   });
 });
