@@ -350,6 +350,106 @@ describe("RunnersList", () => {
     expect(screen.queryByLabelText("Runner throughput chart")).not.toBeInTheDocument();
   });
 
+  it("renders cache telemetry inside Manage without cluttering the compact runner row", async () => {
+    const GiB = 1024 ** 3;
+    apiMock.current = {
+      listRunners: vi.fn().mockResolvedValue({
+        daemons: [
+          {
+            ...ownCi,
+            manageable: true,
+            metadata: {
+              os: "linux",
+              arch: "amd64",
+              diskFreeBytes: String(120 * GiB),
+              checkCacheUsedBytes: String(18 * GiB),
+              checkCacheMaxBytes: String(200 * GiB),
+              builderCacheUsedBytes: String(12 * GiB),
+              builderCacheMaxBytes: String(50 * GiB)
+            }
+          }
+        ]
+      })
+    };
+    renderDaemons();
+
+    expect(await screen.findByText("laptop-ci")).toBeInTheDocument();
+    // Compact row stays clean: cache details only appear when Manage is expanded.
+    expect(screen.queryByText("Check cache")).not.toBeInTheDocument();
+    expect(screen.queryByText("Builder cache")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Manage laptop-ci" }));
+    expect(screen.getByText("Check cache")).toBeInTheDocument();
+    expect(screen.getByText("18 GiB / 200 GiB")).toBeInTheDocument();
+    expect(screen.getByText("Builder cache")).toBeInTheDocument();
+    expect(screen.getByText("12 GiB / 50 GiB")).toBeInTheDocument();
+  });
+
+  it("handles unlimited, max-only, high-pressure, and unset cache fields cleanly in Manage", async () => {
+    const GiB = 1024 ** 3;
+    apiMock.current = {
+      listRunners: vi.fn().mockResolvedValue({
+        daemons: [
+          {
+            ...ownCi,
+            id: "agent_unlimited",
+            name: "unlimited-runner",
+            manageable: true,
+            metadata: {
+              os: "linux",
+              arch: "amd64",
+              checkCacheUsedBytes: String(18 * GiB),
+              checkCacheMaxBytes: "0",
+              builderCacheMaxBytes: String(50 * GiB)
+            }
+          },
+          {
+            ...ownCi,
+            id: "agent_hot",
+            name: "hot-cache-runner",
+            manageable: true,
+            metadata: {
+              os: "linux",
+              arch: "amd64",
+              checkCacheUsedBytes: String(180 * GiB),
+              checkCacheMaxBytes: String(200 * GiB)
+            }
+          },
+          {
+            ...ownCi,
+            id: "agent_legacy",
+            name: "legacy-runner",
+            manageable: true,
+            metadata: {
+              os: "linux",
+              arch: "amd64",
+              diskFreeBytes: String(80 * GiB)
+            }
+          }
+        ]
+      })
+    };
+    renderDaemons();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Manage unlimited-runner" }));
+    expect(screen.getByText("18 GiB / unlimited")).toBeInTheDocument();
+    expect(screen.getByText("50 GiB max")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Manage hot-cache-runner" }));
+    const hotValue = screen.getByText("180 GiB / 200 GiB");
+    expect(hotValue).toHaveAttribute("title", "180 GiB / 200 GiB (90% of limit)");
+    expect(hotValue.className).toContain("text-amber-700");
+
+    // Close the first two and verify legacy runner omits cache rows completely.
+    fireEvent.click(screen.getByRole("button", { name: "Manage unlimited-runner" }));
+    fireEvent.click(screen.getByRole("button", { name: "Manage hot-cache-runner" }));
+    fireEvent.click(screen.getByRole("button", { name: "Manage legacy-runner" }));
+    expect(screen.getByText("80 GiB")).toBeInTheDocument();
+    expect(screen.queryByText("Check cache")).not.toBeInTheDocument();
+    expect(screen.queryByText("Builder cache")).not.toBeInTheDocument();
+    expect(screen.queryByText(/0 B \/ 0 B|NaN/)).not.toBeInTheDocument();
+  });
+
   it("renders nothing when the runners cannot be listed", async () => {
     apiMock.current = { listRunners: vi.fn().mockRejectedValue(new Error("unavailable")) };
     const { container } = renderDaemons();

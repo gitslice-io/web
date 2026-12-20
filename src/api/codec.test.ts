@@ -6,6 +6,7 @@ import { UploadBlobChunkSchema } from "../gen/proto/core/v1/blob_pb";
 import { ListChangesetsRequestSchema } from "../gen/proto/core/v1/changeset_pb";
 import { EntryKind } from "../gen/proto/core/v1/common_pb";
 import { ListDirectoryResponseSchema, ListCommitsRequestSchema, ReadFileRequestSchema } from "../gen/proto/core/v1/repository_pb";
+import { RunnerMetadataSchema } from "../gen/proto/core/v1/runner_pb";
 import { decodeMessage, encodeMessage } from "./codec";
 
 // The codec reads what each field is from the descriptors, never from its name.
@@ -83,5 +84,17 @@ describe("decodeMessage", () => {
     const set = create(UploadBlobChunkSchema, { payload: { case: "data", value: new Uint8Array([1]) } });
     expect(decodeMessage(UploadBlobChunkSchema, set)).toEqual({ payload: { case: "data", value: "AQ==" } });
     expect(decodeMessage(UploadBlobChunkSchema, create(UploadBlobChunkSchema))).toEqual({ payload: { case: undefined } });
+  });
+
+  it("preserves optional int64 zero distinct from unset on RunnerMetadata", () => {
+    const withCache = create(RunnerMetadataSchema, {
+      checkCacheMaxBytes: 0n,
+      checkCacheUsedBytes: 19327352832n
+    });
+    const decoded = decodeMessage<Record<string, unknown>>(RunnerMetadataSchema, withCache);
+    expect(decoded.checkCacheMaxBytes).toBe("0");
+    expect(decoded.checkCacheUsedBytes).toBe("19327352832");
+    expect(decoded.builderCacheMaxBytes).toBeUndefined();
+    expect(decoded.builderCacheUsedBytes).toBeUndefined();
   });
 });

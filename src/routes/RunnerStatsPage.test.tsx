@@ -64,7 +64,11 @@ describe("RunnerStatsPage", () => {
           memoryBytes: String(36 * 1024 * 1024 * 1024),
           diskFreeBytes: String(120 * 1024 * 1024 * 1024),
           checkConcurrency: 3,
-          uptimeSeconds: String(5 * 3600 + 12 * 60)
+          uptimeSeconds: String(5 * 3600 + 12 * 60),
+          checkCacheUsedBytes: String(18 * 1024 * 1024 * 1024),
+          checkCacheMaxBytes: String(200 * 1024 * 1024 * 1024),
+          builderCacheUsedBytes: String(12 * 1024 * 1024 * 1024),
+          builderCacheMaxBytes: String(50 * 1024 * 1024 * 1024)
         }
       },
       summary: {
@@ -139,6 +143,10 @@ describe("RunnerStatsPage", () => {
     );
     expect(screen.getByText("Uptime 5h 12m")).toBeInTheDocument();
     expect(screen.getByText("1/3 busy")).toBeInTheDocument();
+    expect(screen.getByText("Check cache")).toBeInTheDocument();
+    expect(screen.getByText("18 GiB / 200 GiB")).toBeInTheDocument();
+    expect(screen.getByText("Builder cache")).toBeInTheDocument();
+    expect(screen.getByText("12 GiB / 50 GiB")).toBeInTheDocument();
     expect(screen.getByText("42")).toBeInTheDocument();
     expect(screen.getByText("95%")).toBeInTheDocument();
     expect(screen.getByLabelText("Runner throughput chart")).toBeInTheDocument();
@@ -167,5 +175,32 @@ describe("RunnerStatsPage", () => {
     );
     expect(await screen.findByText("Could not load runner stats")).toBeInTheDocument();
     expect(screen.getByText(/runner not found/)).toBeInTheDocument();
+  });
+
+  it("omits cache rows on older runners without cache telemetry", async () => {
+    const getRunnerStats = vi.fn().mockResolvedValue({
+      daemonId: "daemon_123",
+      window: "24h",
+      daemon: {
+        id: "daemon_123",
+        account: "gitslice",
+        name: "legacy-ci",
+        status: "online",
+        metadata: {
+          os: "linux",
+          arch: "amd64",
+          diskFreeBytes: String(60 * 1024 * 1024 * 1024)
+        }
+      },
+      summary: { totalRuns: 0 }
+    });
+    apiMock.current = { getRunnerStats };
+
+    renderPage();
+
+    expect(await screen.findByRole("heading", { name: "legacy-ci" })).toBeInTheDocument();
+    expect(screen.queryByText("Check cache")).not.toBeInTheDocument();
+    expect(screen.queryByText("Builder cache")).not.toBeInTheDocument();
+    expect(screen.queryByText(/0 B \/ 0 B|NaN/)).not.toBeInTheDocument();
   });
 });

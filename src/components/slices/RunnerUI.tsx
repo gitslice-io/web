@@ -7,7 +7,8 @@ import {
   runnerGroups,
   runnerLabels,
   runnerSpecChips,
-  shortDaemonId
+  shortDaemonId,
+  type RunnerCacheUsage
 } from "../../lib/runners";
 import { Button } from "../ui/Button";
 import { CopyButton } from "../ui/CopyButton";
@@ -128,6 +129,49 @@ export function RunnerSpecBadges({
           {label}
         </span>
       ))}
+    </div>
+  );
+}
+
+export function RunnerCacheSpecItem({
+  label,
+  cache
+}: {
+  label: string;
+  cache: RunnerCacheUsage;
+}) {
+  const pct = cache.ratio !== null ? Math.round(cache.ratio * 100) : null;
+  const barWidth =
+    cache.ratio !== null ? Math.min(100, Math.max(0, Math.round(cache.ratio * 100))) : null;
+
+  return (
+    <div>
+      <dt className="text-[11px] text-slate-500 dark:text-zinc-400">{label}</dt>
+      <dd
+        className={
+          cache.high
+            ? "font-medium tabular-nums text-amber-700 dark:text-amber-300"
+            : "tabular-nums text-zinc-900 dark:text-zinc-100"
+        }
+        title={pct !== null ? `${cache.label} (${pct}% of limit)` : cache.label}
+      >
+        {cache.label}
+      </dd>
+      {barWidth !== null ? (
+        <div
+          aria-hidden="true"
+          className="mt-1 h-1 w-full max-w-[9rem] overflow-hidden rounded-full bg-slate-200 dark:bg-zinc-800"
+        >
+          <div
+            className={
+              cache.high
+                ? "h-full rounded-full bg-amber-500 dark:bg-amber-400"
+                : "h-full rounded-full bg-slate-400 dark:bg-zinc-500"
+            }
+            style={{ width: `${barWidth}%` }}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

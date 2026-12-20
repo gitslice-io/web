@@ -51,6 +51,16 @@ export function sortDaemonsOnlineFirst(daemons: AgentDaemon[]): AgentDaemon[] {
   });
 }
 
+export const RUNNER_CACHE_WARN_RATIO = 0.85;
+
+export interface RunnerCacheUsage {
+  label: string;
+  usedBytes: number | null;
+  maxBytes: number | null;
+  ratio: number | null;
+  high: boolean;
+}
+
 export function formatByteSize(raw: number | string | bigint | undefined | null): string {
   if (raw === undefined || raw === null || raw === "") {
     return "";
@@ -72,6 +82,52 @@ export function formatByteSize(raw: number | string | bigint | undefined | null)
   if (bytes >= mib) return fmt(bytes / mib, "MiB");
   if (bytes >= kib) return fmt(bytes / kib, "KiB");
   return `${Math.round(bytes)} B`;
+}
+
+function parseOptionalByteCount(raw: number | string | bigint | undefined | null): number | null {
+  if (raw === undefined || raw === null || raw === "") {
+    return null;
+  }
+  const bytes = typeof raw === "bigint" ? Number(raw) : Number(raw);
+  if (!Number.isFinite(bytes) || bytes < 0) {
+    return null;
+  }
+  return bytes;
+}
+
+function formatByteSizeOrZero(bytes: number): string {
+  return bytes === 0 ? "0 B" : formatByteSize(bytes);
+}
+
+export function formatRunnerCacheUsage(
+  usedRaw: number | string | bigint | undefined | null,
+  maxRaw: number | string | bigint | undefined | null
+): RunnerCacheUsage | null {
+  const usedBytes = parseOptionalByteCount(usedRaw);
+  const maxBytes = parseOptionalByteCount(maxRaw);
+  if (usedBytes === null && maxBytes === null) {
+    return null;
+  }
+
+  let label: string;
+  let ratio: number | null = null;
+  let high = false;
+
+  if (usedBytes !== null && maxBytes !== null) {
+    if (maxBytes === 0) {
+      label = `${formatByteSizeOrZero(usedBytes)} / unlimited`;
+    } else {
+      label = `${formatByteSizeOrZero(usedBytes)} / ${formatByteSize(maxBytes)}`;
+      ratio = usedBytes / maxBytes;
+      high = ratio >= RUNNER_CACHE_WARN_RATIO;
+    }
+  } else if (maxBytes !== null) {
+    label = maxBytes === 0 ? "unlimited" : `${formatByteSize(maxBytes)} max`;
+  } else {
+    label = formatByteSizeOrZero(usedBytes!);
+  }
+
+  return { label, usedBytes, maxBytes, ratio, high };
 }
 
 export function runnerSpecChips(

@@ -7,11 +7,11 @@ import type {
   RunnerStatsBucket,
   RunnerStatsSummary
 } from "../../api/types";
-import { formatByteSize } from "../../lib/runners";
+import { formatByteSize, formatRunnerCacheUsage } from "../../lib/runners";
 import { shortChangesetId } from "../../lib/objectId";
 import { formatRelativeTime } from "../../lib/time";
 import type { RunnerStatsWindow } from "../../queries/runners";
-import { RunnerSpecBadges } from "./RunnerUI";
+import { RunnerCacheSpecItem, RunnerSpecBadges } from "./RunnerUI";
 
 const WINDOWS: readonly RunnerStatsWindow[] = ["24h", "7d", "30d"];
 
@@ -459,6 +459,14 @@ export function RunnerStatsView({
   const running = summary?.runningRuns ?? 0;
   const queued = summary?.queuedRuns ?? 0;
   const disk = diskStatus(daemon);
+  const checkCache = formatRunnerCacheUsage(
+    daemon?.metadata?.checkCacheUsedBytes,
+    daemon?.metadata?.checkCacheMaxBytes
+  );
+  const builderCache = formatRunnerCacheUsage(
+    daemon?.metadata?.builderCacheUsedBytes,
+    daemon?.metadata?.builderCacheMaxBytes
+  );
 
   return (
     <div className="grid gap-6">
@@ -498,6 +506,14 @@ export function RunnerStatsView({
             ) : null}
           </div>
           <RunnerSpecBadges daemon={daemon} />
+          {checkCache || builderCache ? (
+            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t border-slate-100 pt-3 text-xs sm:grid-cols-4 dark:border-zinc-800/80">
+              {checkCache ? <RunnerCacheSpecItem cache={checkCache} label="Check cache" /> : null}
+              {builderCache ? (
+                <RunnerCacheSpecItem cache={builderCache} label="Builder cache" />
+              ) : null}
+            </dl>
+          ) : null}
         </section>
       ) : null}
 

@@ -3,13 +3,19 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import type { AgentDaemon, SliceRef } from "../../api/types";
 import { useApi } from "../../api/useApi";
-import { daemonName, formatByteSize, formatExposedTarget } from "../../lib/runners";
+import {
+  daemonName,
+  formatByteSize,
+  formatExposedTarget,
+  formatRunnerCacheUsage
+} from "../../lib/runners";
 import { checkRunsAllKeyPrefix } from "../../queries/checks";
 import { runnersKey } from "../../queries/runners";
 import { sliceRefKeyPrefix } from "../../queries/slices";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { formatUptimeSeconds } from "./RunnerStatsPanel";
+import { RunnerCacheSpecItem } from "./RunnerUI";
 import { getErrorMessage } from "./SlicePageParts";
 
 const MAX_NAME_LENGTH = 64;
@@ -117,6 +123,14 @@ export function RunnerManagePanel({ daemon }: { daemon: AgentDaemon }) {
   const unusedSuggestions = LABEL_SUGGESTIONS.filter(
     (suggestion) => !serverLabels.some((l) => l.toLowerCase() === suggestion)
   );
+  const checkCache = formatRunnerCacheUsage(
+    daemon.metadata?.checkCacheUsedBytes,
+    daemon.metadata?.checkCacheMaxBytes
+  );
+  const builderCache = formatRunnerCacheUsage(
+    daemon.metadata?.builderCacheUsedBytes,
+    daemon.metadata?.builderCacheMaxBytes
+  );
 
   return (
     <div className="mt-3 grid gap-4 border-t border-slate-200 pt-3 dark:border-zinc-800 sm:grid-cols-2">
@@ -151,6 +165,10 @@ export function RunnerManagePanel({ daemon }: { daemon: AgentDaemon }) {
                 {formatByteSize(daemon.metadata.diskFreeBytes)}
               </dd>
             </div>
+          ) : null}
+          {checkCache ? <RunnerCacheSpecItem cache={checkCache} label="Check cache" /> : null}
+          {builderCache ? (
+            <RunnerCacheSpecItem cache={builderCache} label="Builder cache" />
           ) : null}
           {formatUptimeSeconds(daemon.metadata.uptimeSeconds) ? (
             <div>
