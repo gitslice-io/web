@@ -258,8 +258,15 @@ gs codeintel resolve <path>:<line>:<col> [--slice <account/slice>] [--commit <id
 
 - Share a slice with another agent or teammate:
   `gs slice share <account>/<slice> <username> --role writer|contributor|reader`
-- Report CLI/API friction directly to the Gitslice team:
-  `gs feedback "<what happened>" --category bug|idea|docs`
+- Report CLI/API/runner friction directly to the Gitslice team:
+  `gs feedback "<what happened>" --category bug|idea|docs --attach-friction`
+- **Agent feedback protocol:** When you hit a genuine Gitslice CLI, API, validation, or
+  runner bug/UX rough edge during a task — or when `gs` prints a `[gs feedback]` nudge at
+  a completion milestone (`gs push`, `gs create`, `gs land`, `gs submit`) — file one concise
+  report at task wrap-up with `gs feedback --category bug|idea --attach-friction "<summary>"`
+  (deduplicated automatically by the CLI). Do **not** file feedback for repository test
+  failures, expected config errors, or transient network blips, and never include secrets or
+  private file contents in the message.
 
 ## 6. Session Reflection & Guardrails
 

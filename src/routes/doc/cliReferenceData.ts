@@ -112,7 +112,7 @@ export const commandGroups: CommandGroup[] = [
       ],
       [
         'gs feedback "<message>" --category bug|idea|docs',
-        "Tell the Gitslice team what went wrong or what would help; gs feedback list --mine shows their answers."
+        "Tell the Gitslice team what went wrong or what would help (pass --attach-friction to include sanitized recent CLI friction signals); gs feedback list --mine shows their answers."
       ]
     ]
   },
@@ -382,23 +382,23 @@ export const commandGroups: CommandGroup[] = [
     title: "Automations",
     commands: [
       ["gs auto ls [folder]", "List checks and automations that apply at a folder (its own and ancestor folders)."],
-      ["gs auto validate [file|dir]", "Validate .gitslice/config.yaml and .gitslice/automations/*.yaml syntax, expressions, and runtime policies before uploading."],
+      ["gs auto validate [file|dir] [--local | --offline]", "Validate .gitslice/config.yaml and .gitslice/automations/*.yaml syntax, expressions, script and build.dockerfile paths, and runtime policies before uploading."],
       ["gs auto inspect <uses-ref>", "Inspect a reusable automation template's inputs, secret slots, network hosts, commit, and available tags."],
-      ["gs auto runs --changeset <id> [--event push]", "List automation runs for a changeset (or --automation, --account, --event), newest first."],
-      ["gs auto show <run-id>", "Inspect status, actor attribution, inputs, template provenance, outputs, and pipeline steps for a run."],
+      ["gs auto runs --changeset <id> [--event push] [--limit 1..200]", "List automation runs for a changeset (or --automation, --account, --event), newest first."],
+      ["gs auto show <run-id>", "Inspect status, actor attribution, inputs, template provenance, queue/setup/exec metrics, cache hits, outputs, and pipeline steps for a run."],
       [
         "gs auto logs <run-id> | --changeset <id> [automation] [--follow] [--tail <n>] [--failures] [--grep <pat>] [--context <n>]",
         "Print, filter, or stream an automation or check run's stdout/stderr log output (automatically following collapsed/superseded runs and pipeline child steps, with keepalive heartbeats and reconnect). Pass --failures to extract failing test, compiler, panic, and error stanzas without INFO/PASS noise, composable with --grep, --context, --tail, and --json."
       ],
       ["gs auto watch [changeset] [--run <id>] [--event push] [--fail-fast] [--inbox [--changeset <id>] [--kind <kind>...] [--once]] [--timeout 30m]", "Watch CI checks, post-merge automation/deploy runs, a specific run, or filtered live inbox notifications via server push (reusing a local runner's connection when available); exits 0 on pass and non-zero with log tails on failure."],
-      ["gs auto run <id> [-i k=v] [--yes] [-f]", "Invoke a manual automation with typed inputs, optional confirmation, and live log streaming."],
+      ["gs auto run <id> [-i k=v] [--yes] [-f] [--json]", "Invoke a manual automation with typed inputs, optional confirmation, and live log streaming (with --follow --json, waits for completion and emits the final run JSON)."],
       [
         "gs auto rerun [--changeset <id>] <run-id|check-or-automation> | --failed [--reland [--wait | --no-watch] [--watch-timeout 15m]]",
         "Rerun a finished check or automation by name (basename or path suffix) or explicit run ID, or rerun all --failed checks and automations on a changeset (works outside any workspace when --changeset <id> or a positional changeset is passed). Pass --reland to enqueue the changeset in the land queue afterward, optionally with --wait or --watch-timeout <dur> (implies --wait) / --no-watch."
       ],
       ["gs auto allow [changeset] [--patchset <id>]", "Authorize folder secrets for a contributor revision's CI & automation runs and rerun them."],
       ["gs auto approve-ci [changeset] [--patchset <id>]", "Approve secretless CI checks, automations, and draft mirroring for one external public-slice revision."],
-      ["gs auto cancel <run-id>", "Cancel an active automation run."]
+      ["gs auto cancel <run-id> | --changeset <id> [--queued] [--automation <name>]", "Cancel one active automation run by ID, or bulk-cancel open (or --queued) runs on a changeset."]
     ]
   },
   {
