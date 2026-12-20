@@ -15,6 +15,16 @@ export function runnersQuery(api: Pick<ApiClient, "listRunners">) {
   });
 }
 
+// The daemons eligible for an account (owned + exposed to the account), under
+// the runners prefix so daemon mutations refresh it automatically.
+export function accountRunnersQuery(api: Pick<ApiClient, "listRunners">, account: string) {
+  return queryOptions({
+    queryKey: [...runnersKey, "forAccount", account] as const,
+    queryFn: async (): Promise<AgentDaemon[]> =>
+      (await api.listRunners({ forAccount: account })).daemons ?? []
+  });
+}
+
 // The daemons that can run a slice's checks, for its settings page; under
 // the daemons' prefix, so a change to daemons refreshes it too.
 export function sliceRunnersQuery(api: Pick<ApiClient, "listRunners">, slice: SliceRef) {

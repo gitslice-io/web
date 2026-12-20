@@ -578,4 +578,40 @@ describe("AutomationsChecksPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "View log" }));
     expect(await screen.findByText(/queued for 120m/)).toBeInTheDocument();
   });
+
+  it("surfaces queueReason diagnostics on queued automation rows and expanded log view", async () => {
+    apiMock.current = {
+      listAutomationRuns: vi.fn().mockResolvedValue({
+        runs: [
+          {
+            id: "arun_queued",
+            automationId: "crates/mitm-addon",
+            eventKind: "changeset.updated",
+            status: "queued",
+            action: "bash",
+            patchsetId: "ps_1",
+            queueReason: "no online runner matches runs_on=[ci] (online: t420 without label ci)",
+            createdAt: "2026-12-20T07:00:00Z"
+          }
+        ]
+      }),
+      listCheckRuns: vi.fn().mockResolvedValue({ runs: [] }),
+      listAutomationRunLogs: vi.fn().mockResolvedValue({ logs: [] }),
+      cancelAutomationRun: vi.fn(),
+      rerunAutomationRun: vi.fn()
+    };
+
+    renderWithQuery(<AutomationsChecksPanel changesetId="cs_1" patchsetId="ps_1" />);
+
+    expect(
+      await screen.findByText("no online runner matches runs_on=[ci] (online: t420 without label ci)")
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "View log" }));
+    expect(
+      await screen.findByText(
+        "Queued: no online runner matches runs_on=[ci] (online: t420 without label ci)"
+      )
+    ).toBeInTheDocument();
+  });
 });

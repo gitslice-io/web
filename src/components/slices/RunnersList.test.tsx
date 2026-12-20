@@ -128,30 +128,66 @@ describe("RunnersList", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("already shown as Laptop");
   });
 
-  it("shares a runner with a slice and stops sharing via the Manage panel", async () => {
+  it("shares a runner with an account or slice and stops sharing via the Manage panel", async () => {
     const exposeRunner = vi.fn().mockResolvedValue({ ...ownCi });
     const unexposeRunner = vi.fn().mockResolvedValue({ ...ownCi });
     apiMock.current = {
       listRunners: vi.fn().mockResolvedValue({
-        daemons: [{ ...ownCi, manageable: true, exposedTo: [{ account: "nic", slice: "app" }] }]
+        daemons: [
+          {
+            ...ownCi,
+            manageable: true,
+            exposedTo: [
+              { account: "okou-ai", slice: "home" },
+              { account: "nic", slice: "app" }
+            ]
+          },
+          {
+            id: "agent_shared",
+            account: "alice",
+            name: "t420",
+            runtime: "automation",
+            status: "online",
+            mine: false,
+            manageable: false,
+            ciAccounts: ["okou-ai"]
+          }
+        ]
       }),
       exposeRunner,
       unexposeRunner
     };
     renderDaemons();
 
-    expect(await screen.findByText(/Shared with 1 slice/)).toBeInTheDocument();
+    expect(await screen.findByText(/Shared with okou-ai \(account\), nic\/app/)).toBeInTheDocument();
+    // Non-manageable shared runner displays Shared badge without Manage/Stats actions.
+    expect(screen.getByText("t420")).toBeInTheDocument();
+    expect(screen.getByText("Shared")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Manage t420" })).not.toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: "Manage laptop-ci" }));
 
-    expect(screen.getByText(/Shared with \(their owners can choose this runner\)/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Shared with \(their admins can add this runner to pools or target its labels\)/)
+    ).toBeInTheDocument();
+    expect(screen.getByText("okou-ai (account)")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Stop sharing laptop-ci with nic/app" }));
     await waitFor(() =>
       expect(unexposeRunner).toHaveBeenCalledWith({ daemonId: "agent_own", slice: { account: "nic", slice: "app" } })
     );
 
-    const input = screen.getByLabelText("Share laptop-ci with a slice");
+    const input = screen.getByLabelText("Share laptop-ci with an account or slice");
     const share = screen.getByRole("button", { name: "Share" });
     expect(share).toBeDisabled();
+
+    // Bare account slug shares across the whole account (slice: "home").
+    fireEvent.change(input, { target: { value: "okou-ai" } });
+    fireEvent.click(share);
+    await waitFor(() =>
+      expect(exposeRunner).toHaveBeenCalledWith({ daemonId: "agent_own", slice: { account: "okou-ai", slice: "home" } })
+    );
+
+    // Explicit account/slice continues to work too.
     fireEvent.change(input, { target: { value: "gitslice/gitslice" } });
     fireEvent.click(share);
     await waitFor(() =>
@@ -159,11 +195,11 @@ describe("RunnersList", () => {
     );
   });
 
-  it("says when a runner is shared with no slice inside Manage", async () => {
+  it("says when a runner is shared with no account or slice inside Manage", async () => {
     apiMock.current = { listRunners: vi.fn().mockResolvedValue({ daemons: [{ ...ownCi, manageable: true, exposedTo: [] }] }) };
     renderDaemons();
     fireEvent.click(await screen.findByRole("button", { name: "Manage laptop-ci" }));
-    expect(screen.getByText(/Not shared with any slice yet/)).toBeInTheDocument();
+    expect(screen.getByText(/Not shared with any account or slice yet/)).toBeInTheDocument();
   });
 
   it("renders machine specs, purpose labels, group pills, Job runner badge, and edits labels inside Manage", async () => {

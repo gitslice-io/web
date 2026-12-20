@@ -345,15 +345,18 @@ Podman for containerized checks):
     gs runner install --events-only --name my-events
     # Optional: full CI & automation runner (container checks + runs_on jobs + events):
     gs runner doctor
-    gs runner install --account <account> --name my-runner --label ci
+    gs runner install --name my-runner --label ci   # auto-discovers accounts, or repeat --account
+    gs runner status --account <account>
     gs runner stats [runner] [--window 24h|7d|30d] [--json]
-    gs runner expose my-runner <account>/<slice>
+    gs runner expose my-runner <other-account> --label ci
     gs account set-runner <account> <runner-id>
 
-One unified runner (`gs runner start --account <account> --label linux`) handles
-push events, container CI checks, and `runs_on` automation jobs; passing
-`--events-only` keeps it strictly as a persistent push-event listener. Local `gs ci`
-runs applicable changeset checks against pending workspace edits.
+One unified runner (`gs runner start --name my-runner --label linux`) handles
+push events, containerized CI checks, and `runs_on` automation jobs across your
+own account and any org accounts or slices it is added or exposed to; passing
+`--events-only` keeps it strictly as a persistent push-event listener. Queued
+runs report a diagnostic `queue_reason` in the web UI and `gs auto runs`/`show`.
+Local `gs ci` runs applicable changeset checks against pending workspace edits.
 
 Definitions come from the target branch head, so a changed automation takes effect
 when it lands; changes under `.gitslice/` need an account owner's or admin's approval.

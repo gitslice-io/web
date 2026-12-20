@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useApi } from "../../api/useApi";
 import { daemonName, isPoolEligibleDaemon, sortDaemonsOnlineFirst } from "../../lib/runners";
 import { accountCIDaemonsKey, accountCIDaemonsQuery } from "../../queries/accounts";
-import { runnersKey, runnersQuery } from "../../queries/runners";
+import { accountRunnersQuery, runnersKey } from "../../queries/runners";
 import { InfoPopover } from "../ui/InfoPopover";
 import { RunnerPoolManager } from "./RunnerUI";
 import { SlicePanel, getErrorMessage } from "./SlicePageParts";
@@ -33,7 +33,7 @@ export function AccountRunnerPanel({
   });
 
   const allDaemonsQuery = useQuery({
-    ...runnersQuery(api),
+    ...accountRunnersQuery(api, account),
     enabled: Boolean(account && canEdit && typeof api.listRunners === "function")
   });
 
@@ -69,9 +69,7 @@ export function AccountRunnerPanel({
     }
   });
 
-  const daemons = sortDaemonsOnlineFirst(
-    (allDaemonsQuery.data ?? []).filter((d) => d.manageable !== false)
-  );
+  const daemons = sortDaemonsOnlineFirst(allDaemonsQuery.data ?? []);
   const availableOnline = daemons.filter(
     (d) =>
       d.status === "online" &&
@@ -111,9 +109,10 @@ export function AccountRunnerPanel({
               Default runner pool
             </h2>
             <InfoPopover docHash="pools-and-exposure" docSection="runners" label="About default runner pool">
-              Containerized <span className="font-mono">.gitslice/config.yaml</span> checks and
-              automations under <span className="font-mono">/{account}</span> run on the first
-              online runner in this pool unless a slice overrides it.
+              Checks and <span className="font-mono">runs_on</span> automations under{" "}
+              <span className="font-mono">/{account}</span> dispatch to online runners in this pool
+              (unless a slice overrides it). Adding a runner you own automatically shares it with{" "}
+              <span className="font-mono">@{account}</span> in one step.
             </InfoPopover>
           </div>
           {pool.length > 0 ? (
@@ -130,7 +129,7 @@ export function AccountRunnerPanel({
           emptyState={
             <p className="rounded-lg border border-dashed border-slate-200 px-3.5 py-3 text-sm text-slate-600 dark:border-zinc-800 dark:text-zinc-400">
               No default runners configured for @{account}. Add an online runner below to run checks
-              and containerized automations.
+              and label-routed automations.
             </p>
           }
           error={error}

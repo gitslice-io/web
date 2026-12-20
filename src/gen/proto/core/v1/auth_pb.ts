@@ -156,7 +156,7 @@ export type GetAuthStatusResponse = Message<"gitslice.core.v1.GetAuthStatusRespo
 
   /**
    * Account slugs the authenticated subject belongs to. The first is the
-   * subject's personal account, whose "home" slice covers "/<account>".
+   * subject's personal account, whose "home" slice covers "//<account>".
    *
    * @generated from field: repeated string accounts = 2;
    */

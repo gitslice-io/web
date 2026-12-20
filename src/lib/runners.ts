@@ -180,3 +180,19 @@ export function isStandaloneJobRunner(daemon: AgentDaemon | undefined): boolean 
 export function isInAnyPool(daemon: AgentDaemon | undefined): boolean {
   return (daemon?.ciAccounts?.length ?? 0) > 0 || (daemon?.ciSlices?.length ?? 0) > 0;
 }
+
+export function isAccountWideExposure(ref: { account?: string; slice?: string } | undefined): boolean {
+  return Boolean(ref?.account && ref.slice === "home");
+}
+
+export function formatExposedTarget(ref: { account?: string; slice?: string }): string {
+  const account = ref.account ?? "";
+  const slice = ref.slice ?? "";
+  if (!account) {
+    return slice;
+  }
+  if (!slice || slice === "home") {
+    return `${account} (account)`;
+  }
+  return `${account}/${slice}`;
+}

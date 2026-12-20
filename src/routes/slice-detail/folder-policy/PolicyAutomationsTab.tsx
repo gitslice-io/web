@@ -331,6 +331,11 @@ function AutomationRunRow({
             Cancel
           </Button>
         ) : null}
+        {status === "queued" && run.queueReason ? (
+          <span className="w-full text-amber-800 dark:text-amber-300">
+            {run.queueReason}
+          </span>
+        ) : null}
         {run.error ? (
           <span
             className={

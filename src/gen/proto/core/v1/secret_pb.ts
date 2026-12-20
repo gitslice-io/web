@@ -85,7 +85,7 @@ export const SecretSchema: GenMessage<Secret> = /*@__PURE__*/
  */
 export type SecretScope = Message<"gitslice.core.v1.SecretScope"> & {
   /**
-   * Deprecated, accepted on writes only: the account root, /<account>.
+   * Deprecated, accepted on writes only: the account root, //<account>.
    *
    * @generated from field: bool all_slices = 1;
    */
@@ -100,9 +100,10 @@ export type SecretScope = Message<"gitslice.core.v1.SecretScope"> & {
   slices: SliceRef[];
 
   /**
-   * Canonical folders inside /<account>, such as /acme or
-   * /acme/services/billing; 1 to 50. On writes, merged with what all_slices
-   * and slices stand for. Replies carry only this field.
+   * Canonical folders inside //<account>, such as //acme or
+   * //acme/services/billing (single-slash /<account>/... is also accepted on
+   * writes and used on the wire); 1 to 50. On writes, merged with what
+   * all_slices and slices stand for. Replies carry only this field.
    *
    * @generated from field: repeated string paths = 3;
    */
@@ -256,8 +257,8 @@ export const DeleteSecretRequestSchema: GenMessage<DeleteSecretRequest> = /*@__P
  */
 export type RevealSecretsRequest = Message<"gitslice.core.v1.RevealSecretsRequest"> & {
   /**
-   * A canonical folder, such as /acme/web; its account's owners and admins
-   * may ask.
+   * A canonical folder, such as //acme/web (single-slash /acme/web is also
+   * accepted); its account's owners and admins may ask.
    *
    * @generated from field: string path = 1;
    */

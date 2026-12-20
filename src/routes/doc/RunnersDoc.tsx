@@ -129,20 +129,23 @@ gs runner start --events-only
 # Or install it as a persistent user service (systemd / launchd):
 gs runner install --events-only --name my-events
 
-# Label-first CI & automation runner (handles checks + runs_on jobs across <account>'s slices)
-gs runner install --account <account> --name my-runner --label ci --concurrency 4`}</CommandBlock>
+# Label-first CI & automation runner (auto-discovers your accounts & exposed orgs, or pin one/more with --account)
+gs runner install --name my-runner --label ci --concurrency 4
+gs runner install --account acme --account okou-ai --name my-runner --label ci --concurrency 4`}</CommandBlock>
       </DocSectionCard>
 
       <DocSectionCard id="how-runners-work" title="How CI & automation execution works">
         <ul className="space-y-2.5">
           <BulletPoint label="One unified process:">
-            A single <InlineCode>gs runner start --account &lt;account&gt; --label ci</InlineCode>{" "}
-            process executes both containerized CI checks (<InlineCode>image</InlineCode> /{" "}
+            A single <InlineCode>gs runner start --name my-runner --label ci</InlineCode> process
+            executes both containerized CI checks (<InlineCode>image</InlineCode> /{" "}
             <InlineCode>build</InlineCode> / <InlineCode>services</InlineCode> in{" "}
             <DocLink hash="check-actions" section="automations">
               .gitslice/config.yaml
             </DocLink>
-            ) and self-hosted <InlineCode>runs_on</InlineCode> automation jobs.
+            ) and self-hosted <InlineCode>runs_on</InlineCode> automation jobs — automatically
+            serving your own account plus any org account or slice the runner is added or exposed
+            to (or pass repeatable <InlineCode>--account</InlineCode> flags to scope explicitly).
           </BulletPoint>
           <BulletPoint label="Docker or Podman isolation:">
             Checks run inside isolated containers as the runner&apos;s user (supporting rootful
@@ -199,8 +202,9 @@ gs runner doctor
 #    Event-listener only (no Docker required, recommended default for coding agents):
 gs runner install --events-only --name my-events
 
-#    Or label-first CI + automation runner (matches runs_on: [ci] across <account>'s slices):
-gs runner install --account <account> --name my-runner --label ci --concurrency 4
+#    Or label-first CI + automation runner (auto-discovers accounts & exposed orgs, or pass repeatable --account):
+gs runner install --name my-runner --label ci --concurrency 4
+gs runner install --account <account-a> --account <account-b> --name my-runner --label ci --concurrency 4
 
 # Optional: pin Docker, Podman, or Apple container explicitly, keep persistent connection, or preview the unit file first
 gs runner install --name my-runner --container-runtime podman --detach-after 0 --print
@@ -208,10 +212,11 @@ gs runner install --name my-mac-runner --container-runtime container --print
 
 # Or test interactively in the foreground
 gs runner start --events-only
-gs runner start --account <account> --label ci --name my-runner
+gs runner start --name my-runner --label ci
 
 # Inspect connected runners, throughput/latency stats, and remove a service when no longer needed
 gs runner status
+gs runner status --account <account>
 gs runner stats my-runner --window 24h
 gs runner uninstall my-runner`}</CommandBlock>
         <p>
@@ -230,18 +235,24 @@ gs runner uninstall my-runner`}</CommandBlock>
           that account without per-slice <InlineCode>expose</InlineCode>. You can also pin an
           account-wide default runner pool (inherited by every slice under{" "}
           <InlineCode>//&lt;account&gt;</InlineCode>), override a specific slice, or add backup
-          runners for automatic failover. Use <InlineCode>gs runner expose</InlineCode> only when
-          sharing a runner across account boundaries:
+          runners for automatic failover. Adding a runner you own to an org&apos;s pool via{" "}
+          <InlineCode>gs account set-runner</InlineCode> (or the web UI) automatically shares it
+          with that account in one step. Use <InlineCode>gs runner expose</InlineCode> to share a
+          runner across account boundaries (pass a bare account name to share across the whole
+          account, or <InlineCode>&lt;account&gt;/&lt;slice&gt;</InlineCode> for a single slice,
+          with optional <InlineCode>--label</InlineCode> to tag it at the same time):
         </p>
-        <CommandBlock label="Runner pool and exposure commands" lang="bash">{`# List runners registered for your account (or eligible for a specific slice)
+        <CommandBlock label="Runner pool and exposure commands" lang="bash">{`# List your runners (or every runner eligible for an account or slice)
 gs runner status
+gs runner status --account <account>
 gs runner status --slice <account>/<slice>
 
-# Cross-account sharing only: expose your runner to another account's slice
+# Cross-account sharing: share with an entire org account (or one slice) + optional --label
+gs runner expose my-runner <other-account> --label ci
 gs runner expose my-runner <other-account>/<slice>
-gs runner unexpose my-runner <other-account>/<slice>
+gs runner unexpose my-runner <other-account>
 
-# Optional: set an account-wide default runner pool (inherited by all slices)
+# Set an account-wide default runner pool (auto-shares owned runners with <account>)
 gs account set-runner <account> <runner-id>
 gs account set-runner <account> <backup-runner-id> --add
 
@@ -254,9 +265,10 @@ gs runner rename <runner-id> "Mac Studio CI"`}</CommandBlock>
         <p>
           With backup runners configured, each run dispatches to the first online runner in the
           pool, and queued runs waiting on a disconnected runner move automatically to the next one.
-          If every runner in the pool is offline, runs stay queued and both the Checks panel and{" "}
-          <InlineCode>gs land --wait</InlineCode> report that checks will begin once a runner
-          reconnects.
+          When a run stays queued, the web UI, <InlineCode>gs auto runs</InlineCode>,{" "}
+          <InlineCode>gs auto show</InlineCode>, and <InlineCode>gs land --wait</InlineCode>{" "}
+          surface a diagnostic <InlineCode>queue_reason</InlineCode> explaining why (for example,
+          missing <InlineCode>runs_on</InlineCode> labels or all matching runners offline).
         </p>
       </DocSectionCard>
 

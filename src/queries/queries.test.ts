@@ -5,6 +5,7 @@ import { RpcError } from "../api/rpcError";
 import type { ApiClient } from "../api/useApi";
 import { accountProfileQuery, accountSlicesQuery } from "./accounts";
 import {
+  accountRunnersQuery,
   runnersKey,
   runnersQuery,
   sliceRunnersQuery
@@ -60,6 +61,8 @@ describe("query options", () => {
       listSliceSecrets: vi.fn().mockResolvedValue({ secrets: [{ name: "TOKEN" }] })
     } as unknown as ApiClient;
     await expect(run(runnersQuery(api))).resolves.toEqual([{ id: "d1" }]);
+    await expect(run(accountRunnersQuery(api, "okou-ai"))).resolves.toEqual([{ id: "d1" }]);
+    expect(api.listRunners).toHaveBeenCalledWith({ forAccount: "okou-ai" });
     await expect(run(checkRunsQuery(api, "cs_1", "ps_1"))).resolves.toEqual([{ id: "r1" }]);
     await expect(run(automationRunsQuery(api, "cs_1"))).resolves.toEqual([]);
     expect(api.listAutomationRuns).toHaveBeenCalledWith({ changesetId: "cs_1", limit: 50 });
@@ -74,6 +77,7 @@ describe("query options", () => {
 
   it("keeps keys the callers invalidate by prefix", () => {
     const slice = { account: "acme", slice: "shop" };
+    expect(accountRunnersQuery({} as ApiClient, "acme").queryKey.slice(0, 1)).toEqual(runnersKey);
     expect(sliceRunnersQuery({} as ApiClient, slice).queryKey.slice(0, 1)).toEqual(runnersKey);
     expect(checkRunsQuery({} as ApiClient, "cs_1", "ps_2").queryKey).toEqual([...checkRunsKeyPrefix("cs_1"), "ps_2"]);
     expect(automationRunLogsQuery({} as ApiClient, "run_7").queryKey).toEqual(["automationRunLogs", "run_7"]);

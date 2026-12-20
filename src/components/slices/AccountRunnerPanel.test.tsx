@@ -142,4 +142,50 @@ describe("AccountRunnerPanel", () => {
       });
     });
   });
+
+  it("queries runners forAccount and allows selecting cross-account shared runners", async () => {
+    const listRunners = vi.fn().mockResolvedValue({
+      daemons: [
+        {
+          id: "daemon_shared",
+          account: "alice",
+          name: "t420",
+          status: "online",
+          runtime: "automation",
+          manageable: false,
+          labels: ["ci"]
+        }
+      ]
+    });
+    const setAccountCIDaemon = vi.fn().mockResolvedValue({
+      account: "okou-ai",
+      daemonIds: ["daemon_shared"],
+      daemonNames: ["t420"]
+    });
+    apiMock.current = {
+      getAccountCIDaemons: vi.fn().mockResolvedValue({
+        account: "okou-ai",
+        daemonIds: [],
+        daemonNames: []
+      }),
+      listRunners,
+      setAccountCIDaemon
+    };
+
+    renderWithQuery(<AccountRunnerPanel account="okou-ai" canEdit />);
+
+    expect(await screen.findByText("t420")).toBeInTheDocument();
+    expect(listRunners).toHaveBeenCalledWith({ forAccount: "okou-ai" });
+    expect(screen.getByText("Shared")).toBeInTheDocument();
+    expect(screen.getByText("@alice")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add to pool: t420" }));
+    await waitFor(() =>
+      expect(setAccountCIDaemon).toHaveBeenCalledWith({
+        account: "okou-ai",
+        add: true,
+        daemonId: "daemon_shared"
+      })
+    );
+  });
 });

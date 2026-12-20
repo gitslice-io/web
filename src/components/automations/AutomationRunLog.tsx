@@ -120,9 +120,19 @@ export function AutomationRunLog({ run }: { run: AutomationRun }) {
     a.localeCompare(b),
   );
   const steps = stepsQuery.data ?? [];
+  const isQueued = (run.status ?? "").toLowerCase() === "queued";
+  const queueReason = isQueued ? (run.queueReason ?? "").trim() : "";
 
   return (
     <div className="border-t border-slate-100 dark:border-zinc-800 bg-slate-950 px-3 py-3 md:px-5">
+      {queueReason ? (
+        <div
+          className="mb-2 rounded-md border border-amber-800/70 bg-amber-950/40 px-3 py-2 font-mono text-xs text-amber-200"
+          role="status"
+        >
+          Queued: {queueReason}
+        </div>
+      ) : null}
       {outputs.length > 0 ? (
         <div className="mb-2 flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
@@ -226,7 +236,7 @@ export function AutomationRunLog({ run }: { run: AutomationRun }) {
         <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words rounded-md bg-zinc-950 p-3 font-mono text-xs leading-5 text-slate-100">
           {text}
         </pre>
-      ) : isPipeline ? null : (
+      ) : isPipeline || queueReason ? null : (
         <p className="rounded-md bg-zinc-950 p-3 font-mono text-xs text-slate-400">
           {logsQuery.isPending ? "Loading log..." : "No log output."}
         </p>

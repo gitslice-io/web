@@ -190,6 +190,14 @@ export function RunnerPoolManager({
                       {member.name}
                     </span>
                     {member.daemon ? <RunnerStatusPill online={online} /> : null}
+                    {member.daemon?.manageable === false ? (
+                      <span
+                        className="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800 dark:bg-sky-950/40 dark:text-sky-300"
+                        title="Shared from another account"
+                      >
+                        Shared
+                      </span>
+                    ) : null}
                   </div>
                   <div className="mt-1">
                     <RunnerIdChip id={member.id} />
@@ -257,6 +265,14 @@ export function RunnerPoolManager({
                           {name}
                         </span>
                         <RunnerStatusPill online />
+                        {daemon.manageable === false ? (
+                          <span
+                            className="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800 dark:bg-sky-950/40 dark:text-sky-300"
+                            title="Shared from another account"
+                          >
+                            Shared
+                          </span>
+                        ) : null}
                         {daemon.account ? (
                           <span className="text-xs text-slate-500 dark:text-zinc-400">
                             @{daemon.account}
@@ -289,7 +305,11 @@ export function RunnerPoolManager({
               <code className="font-mono text-zinc-800 dark:text-zinc-200">
                 gs runner start --name &lt;name&gt;
               </code>{" "}
-              and it will appear here to add in one click.
+              (or share an existing runner with{" "}
+              <code className="font-mono text-zinc-800 dark:text-zinc-200">
+                gs runner expose &lt;runner&gt; &lt;account&gt;
+              </code>
+              ) and it will appear here to add in one click.
             </p>
           ) : !loadingDaemons ? (
             <p className="mt-1.5 text-xs text-slate-500 dark:text-zinc-400">

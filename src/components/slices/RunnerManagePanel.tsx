@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import type { AgentDaemon, SliceRef } from "../../api/types";
 import { useApi } from "../../api/useApi";
-import { daemonName, formatByteSize } from "../../lib/runners";
+import { daemonName, formatByteSize, formatExposedTarget } from "../../lib/runners";
 import { checkRunsAllKeyPrefix } from "../../queries/checks";
 import { runnersKey } from "../../queries/runners";
 import { sliceRefKeyPrefix } from "../../queries/slices";
@@ -15,10 +15,19 @@ import { getErrorMessage } from "./SlicePageParts";
 const MAX_NAME_LENGTH = 64;
 const LABEL_SUGGESTIONS = ["ci", "deploy", "prod", "gpu", "macos"] as const;
 
-// parseSliceInput reads "account/slice" or "account:slice".
-function parseSliceInput(input: string): SliceRef | null {
-  const match = /^([^/:\s]+)[/:]([^/:\s]+)$/.exec(input.trim());
-  return match ? { account: match[1], slice: match[2] } : null;
+// parseExposeTarget reads "account/slice", "account:slice", or bare "account"
+// (which shares the runner across the whole account via its home slice).
+function parseExposeTarget(input: string): SliceRef | null {
+  const trimmed = input.trim().replace(/^@+/, "");
+  if (!trimmed) {
+    return null;
+  }
+  const slashMatch = /^([^/:\s]+)[/:]([^/:\s]+)$/.exec(trimmed);
+  if (slashMatch) {
+    return { account: slashMatch[1], slice: slashMatch[2] };
+  }
+  const accountMatch = /^([a-zA-Z0-9][a-zA-Z0-9_-]*)$/.exec(trimmed);
+  return accountMatch ? { account: accountMatch[1], slice: "home" } : null;
 }
 
 export function RunnerManagePanel({ daemon }: { daemon: AgentDaemon }) {
@@ -33,7 +42,7 @@ export function RunnerManagePanel({ daemon }: { daemon: AgentDaemon }) {
   const [name, setName] = useState(() => daemon.displayName || daemon.name || "");
   const [labelInput, setLabelInput] = useState("");
   const [exposeInput, setExposeInput] = useState("");
-  const exposeRef = parseSliceInput(exposeInput);
+  const exposeRef = parseExposeTarget(exposeInput);
 
   useEffect(() => {
     setName(daemon.displayName || daemon.name || "");
@@ -276,20 +285,23 @@ export function RunnerManagePanel({ daemon }: { daemon: AgentDaemon }) {
 
       {manageable ? (
         <div className="grid content-start gap-2 text-xs text-slate-600 dark:text-zinc-400">
-          <p className="font-medium text-zinc-800 dark:text-zinc-200">Share with slices</p>
+          <p className="font-medium text-zinc-800 dark:text-zinc-200">
+            Share with accounts or slices
+          </p>
           <p>
             {exposedTo.length === 0
-              ? "Not shared with any slice yet."
-              : "Shared with (their owners can choose this runner):"}
+              ? "Not shared with any account or slice yet."
+              : "Shared with (their admins can add this runner to pools or target its labels):"}
           </p>
           {exposedTo.length > 0 ? (
             <ul className="flex flex-wrap gap-1.5">
               {exposedTo.map((ref) => {
-                const label = `${ref.account}/${ref.slice}`;
+                const key = `${ref.account}/${ref.slice}`;
+                const label = formatExposedTarget(ref);
                 return (
                   <li
                     className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
-                    key={label}
+                    key={key}
                   >
                     <span>{label}</span>
                     <button
@@ -316,10 +328,10 @@ export function RunnerManagePanel({ daemon }: { daemon: AgentDaemon }) {
             }}
           >
             <Input
-              aria-label={`Share ${shown} with a slice`}
+              aria-label={`Share ${shown} with an account or slice`}
               className="h-8 px-2 text-xs"
               onChange={(event) => setExposeInput(event.target.value)}
-              placeholder="account/slice"
+              placeholder="account or account/slice"
               value={exposeInput}
             />
             <Button

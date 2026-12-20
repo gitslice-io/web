@@ -255,7 +255,11 @@ function MergedAutomationCheckRow({
               {automation.error}
             </p>
           ) : null}
-          {offlineDaemonMessage ? (
+          {(automation.status ?? "").toLowerCase() === "queued" && automation.queueReason ? (
+            <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">
+              {automation.queueReason}
+            </p>
+          ) : offlineDaemonMessage ? (
             <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
               {offlineDaemonMessage}
             </p>
@@ -411,6 +415,11 @@ function NestedAutomationGroupRow({
               {automation.eventKind} · {automation.action} · <Timestamp relative value={automation.createdAt} />
             </span>
           </div>
+          {(automation.status ?? "").toLowerCase() === "queued" && automation.queueReason ? (
+            <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">
+              {automation.queueReason}
+            </p>
+          ) : null}
           {automation.error ? (
             <p
               className={cn(

@@ -482,7 +482,14 @@ export function AccountPage() {
                           key={account}
                         />
                         {membership.kind === "personal" || canAdmin(membership) ? (
-                          <LazyRunnersList scopeNote="Showing all runners across accounts you administer" />
+                          <LazyRunnersList
+                            forAccount={kind === "organization" ? account : undefined}
+                            scopeNote={
+                              kind === "organization"
+                                ? `Showing runners you administer and runners shared with @${account}`
+                                : "Showing all runners across accounts you administer"
+                            }
+                          />
                         ) : null}
                       </div>
                     ) : null}

@@ -8,7 +8,7 @@ import {
   isStandaloneJobRunner,
   sortDaemonsOnlineFirst
 } from "../../lib/runners";
-import { runnersQuery } from "../../queries/runners";
+import { accountRunnersQuery, runnersKey } from "../../queries/runners";
 import { InfoPopover } from "../ui/InfoPopover";
 import { RunnerRow } from "./RunnerRow";
 import { SliceNotice, getErrorMessage } from "./SlicePageParts";
@@ -21,15 +21,23 @@ import {
 
 // RunnersList lists the registered runners you started with
 // `gs runner start --name <name>` (and those of agents/accounts
-// you administer), sorted online-first with purpose filters, server-managed
-// label editing, and offline runners tucked in a native <details> disclosure.
-export function RunnersList({ scopeNote }: { scopeNote?: string } = {}) {
+// you administer, plus runners shared with forAccount when specified),
+// sorted online-first with purpose filters, server-managed label editing,
+// and offline runners tucked in a native <details> disclosure.
+export function RunnersList({
+  forAccount,
+  scopeNote
+}: {
+  forAccount?: string;
+  scopeNote?: string;
+} = {}) {
   const api = useApi();
   const { isLoaded, isSignedIn } = useAppAuth();
   const [filter, setFilter] = useState<RunnerFilter>({ kind: "all" });
   const enabled = Boolean(isLoaded && isSignedIn);
   const query = useQuery({
-    ...runnersQuery(api),
+    queryKey: forAccount ? accountRunnersQuery(api, forAccount).queryKey : runnersKey,
+    queryFn: async () => (await api.listRunners(forAccount ? { forAccount } : {})).daemons ?? [],
     enabled,
     retry: false
   });

@@ -182,7 +182,10 @@ describe("DocPage", () => {
     expect(screen.getByRole("cell", { name: "--agent-memory <size>" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "--agent-cpus <n>" })).toBeInTheDocument();
     expect(screen.getAllByText(/gs runner start --events-only/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/gs runner install --account <account> --name my-runner --label ci/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/gs runner install --name my-runner --label ci/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/gs runner status --account <account>/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/gs runner expose my-runner <other-account> --label ci/)).toBeInTheDocument();
+    expect(screen.getByText(/queue_reason/)).toBeInTheDocument();
     expect(screen.getByText(/gs runner label <runner-id> ci linux prod-vm/)).toBeInTheDocument();
     expect(screen.getByText(/GITSLICE_RUNNER_DETACH_AFTER=0/)).toBeInTheDocument();
   });
