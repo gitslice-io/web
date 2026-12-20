@@ -350,7 +350,7 @@ gs auto show <run-id>                                    # run status, template,
 gs auto logs --changeset <id> [automation] --follow      # stream logs by changeset (follows collapsed runs)
 gs auto logs <run-id> --failures --tail 80               # extract failing stanzas or tail/grep by run ID
 gs auto watch --changeset <id> [--event push] --fail-fast # watch checks or post-merge deploys via push events
-gs auto watch --inbox --once --json                      # wait for the next approval/landing notification
+gs auto watch --inbox --changeset <id> --kind changeset.approved,changeset.ci_approved --once --json # wait for approval push event
 gs auto run <id> -i version=v1.4.2 --yes --follow        # invoke a manual automation and follow logs
 gs auto rerun --changeset <id> <check-or-automation>     # rerun by name or run ID (works outside a workspace)
 gs auto rerun --changeset <id> --failed --reland --wait  # rerun all failed runs and watch landing

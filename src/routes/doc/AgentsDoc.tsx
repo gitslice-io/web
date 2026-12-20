@@ -172,7 +172,7 @@ gs runner install --events-only --name agent-events
 # Watch checks, post-merge deploys, or human approvals with zero polling:
 gs auto watch --changeset <id> --fail-fast
 gs auto watch --changeset <id> --event push
-gs auto watch --inbox --once --json
+gs auto watch --inbox --changeset <id> --kind changeset.approved,changeset.ci_approved --once --json
 
 # Optional: if the agent's host has Docker/Podman and should also provide CI compute:
 gs runner install --account <account> --label ci --name agent-ci`}</CommandBlock>

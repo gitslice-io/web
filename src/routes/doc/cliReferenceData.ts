@@ -390,7 +390,7 @@ export const commandGroups: CommandGroup[] = [
         "gs auto logs <run-id> | --changeset <id> [automation] [--follow] [--tail <n>] [--failures] [--grep <pat>] [--context <n>]",
         "Print, filter, or stream an automation or check run's stdout/stderr log output (automatically following collapsed/superseded runs and pipeline child steps, with keepalive heartbeats and reconnect). Pass --failures to extract failing test, compiler, panic, and error stanzas without INFO/PASS noise, composable with --grep, --context, --tail, and --json."
       ],
-      ["gs auto watch [changeset] [--run <id>] [--event push] [--fail-fast] [--inbox [--once]] [--timeout 30m]", "Watch CI checks, post-merge automation/deploy runs, a specific run, or live inbox notifications via server push (reusing a local runner's connection when available); exits 0 on pass and non-zero with log tails on failure."],
+      ["gs auto watch [changeset] [--run <id>] [--event push] [--fail-fast] [--inbox [--changeset <id>] [--kind <kind>...] [--once]] [--timeout 30m]", "Watch CI checks, post-merge automation/deploy runs, a specific run, or filtered live inbox notifications via server push (reusing a local runner's connection when available); exits 0 on pass and non-zero with log tails on failure."],
       ["gs auto run <id> [-i k=v] [--yes] [-f]", "Invoke a manual automation with typed inputs, optional confirmation, and live log streaming."],
       [
         "gs auto rerun [--changeset <id>] <run-id|check-or-automation> | --failed [--reland [--wait | --no-watch] [--watch-timeout 15m]]",

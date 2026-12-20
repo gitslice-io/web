@@ -74,8 +74,14 @@ Antigravity, or any Agent Skills harness loads Gitslice workflows automatically:
    by default keeps one persistent outbound connection open and exposes a
    user-private Unix socket (`~/.gitslice/runner-events.sock`) so `gs submit`
    and `gs auto watch` receive sub-second push wakeups for CI checks, post-merge
-   deploys, and approval inbox notifications — with no Docker/Podman required
-   and without executing CI checks. Optionally, if the host has Docker or Podman
+   deploys, and approval inbox notifications (`changeset.approved`,
+   `changeset.ci_approved`, `changeset.changes_requested`) — with no
+   Docker/Podman required and without executing CI checks. When blocked on
+   human review or maintainer CI approval, present the `fix:` command from
+   `gs cs status <id>` and wait via
+   `gs auto watch --inbox --changeset <id> --kind changeset.approved,changeset.ci_approved,changeset.changes_requested --once --json`
+   (re-checking `gs cs status <id>` on wakeup) instead of polling or waiting
+   for manual chat confirmation. Optionally, if the host has Docker or Podman
    and you want to provide self-hosted CI compute, omit `--events-only` and
    register as a full runner (`gs runner install --account <account> --name <name>`).
 

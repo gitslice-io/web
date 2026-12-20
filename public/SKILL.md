@@ -65,6 +65,23 @@ gs runner install --events-only --name agent-events
 - **Optional CI service registration:** If your environment has Docker or Podman and the user wants this machine to also execute CI checks or `runs_on` automation jobs, omit `--events-only` (`gs runner install --account <account> --name <name>`) and let an owner expose/assign it (`gs runner expose`, `gs account set-runner`, or `gs slice set-runner`). Even in full mode, a runner never executes CI for a slice until explicitly assigned.
 - **Zero-polling event watching:** Always use `gs auto watch` (not sleep/timer polling) to wait on CI checks (`gs auto watch --changeset <id> --fail-fast`), post-merge deploys (`--event push`), specific runs (`--run <arun_...|run_...>`), or human approvals (`--inbox --once --json`).
 
+### Waiting for Human Approval (Event-Driven, Never Poll)
+
+When `gs cs status <id>`, `gs land`, or `gs submit` reports an approval blocker (missing Path owners / Config owner approval, or `external/contributor patchset waiting for maintainer CI approval`), Gitslice immediately pushes inbox events (`changeset.approved`, `changeset.ci_approved`, `changeset.changes_requested`, `changeset.submitted`) through the connected local runner (`~/.gitslice/runner-events.sock`, falling back automatically to direct `WatchEvents` if no runner is running):
+
+1. Ensure the local event runner is running (`gs runner start --events-only` as a background daemon if `~/.gitslice/runner-events.sock` is not active).
+2. Share the changeset link and exact `fix:` command(s) from `gs cs status <id>` (`gs cs approve <id>` / `gs auto approve-ci <id>`) with the user.
+3. **Wait via push events instead of polling or waiting for the user to reply "Approved":** start a filtered inbox watch (as a background task if your harness supports async task wakeups, or inline when blocking):
+   ```sh
+   gs auto watch --inbox --changeset <id> \
+     --kind changeset.approved,changeset.ci_approved,changeset.changes_requested \
+     --once --json --timeout 30m
+   ```
+4. When the matching notification arrives, re-check `gs cs status <id>`:
+   - `changeset.ci_approved`: switch to `gs auto watch <id> --fail-fast` to stream CI runs until terminal.
+   - `changeset.approved`: if `readiness` is `ready`, proceed directly with `gs cs submit <id>` / `gs land <id> --wait` (if another approval is still pending, keep waiting with the filtered `--inbox --once` command).
+   - `changeset.changes_requested`: inspect review threads (`gs cs show <id>`) and address the requested feedback.
+
 ## 2. Core Workspace Workflow
 
 Every workspace is a lightweight, disposable directory bound to **one slice**:
