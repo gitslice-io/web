@@ -202,12 +202,12 @@ export const docNavGroups: DocNavGroup[] = [
           {
             question: "How do I upgrade a slice to compiler-precise symbol search and navigation?",
             answer:
-              "Add one of the official zero-token reusable SCIP automation templates in .gitslice/config.yaml (codeintel-scip for Go, codeintel-scip-ts for TypeScript/JS, codeintel-scip-rust for Rust, or codeintel-scip-jvm for Java/Kotlin/Android). No user tokens or folder secrets are needed."
+              "Add one of the official zero-token reusable SCIP automation templates in .gitslice/config.yaml (codeintel-scip for Go, codeintel-scip-ts for TypeScript/JS, codeintel-scip-rust for Rust, codeintel-scip-jvm for Java/Kotlin/Android, or codeintel-scip-swift for Swift/Xcode). No user tokens or folder secrets are needed."
           },
           {
             question: "Can a polyglot monorepo have multiple SCIP indexes on the same slice?",
             answer:
-              "Yes. Gitslice retains one active index per distinct (indexer_name, path_prefix) pair on a slice, so a monorepo can index TypeScript under turbo/, Rust under crates/, and Kotlin under android/ simultaneously and search across all of them in one query."
+              "Yes. Gitslice retains one active index per distinct (indexer_name, path_prefix) pair on a slice, so a monorepo can index TypeScript under turbo/, Rust under crates/, Kotlin under android/, and Swift under ios/ and desktop/ simultaneously and search across all of them in one query."
           }
         ]
       }

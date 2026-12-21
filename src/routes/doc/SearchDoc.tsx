@@ -66,23 +66,28 @@ const precisionTierRows: Array<[string, string, string]> = [
 const scipTemplateRows: Array<[string, string, string]> = [
   [
     "Go",
-    "//gitslice/automations/codeintel-scip@v2.4.5",
+    "//gitslice/automations/codeintel-scip@v2.5.0",
     "scip-go · Go toolchain container · network: [proxy.golang.org, sum.golang.org]"
   ],
   [
     "TypeScript / JavaScript",
-    "//gitslice/automations/codeintel-scip-ts@v2.4.5",
+    "//gitslice/automations/codeintel-scip-ts@v2.5.0",
     "scip-typescript · Node.js 22 container · network: [registry.npmjs.org]"
   ],
   [
     "Rust / Cargo",
-    "//gitslice/automations/codeintel-scip-rust@v2.4.5",
+    "//gitslice/automations/codeintel-scip-rust@v2.5.0",
     "rust-analyzer scip · Rust container with memory-bounded indexing & workspace/crate support"
   ],
   [
     "Java / Kotlin / Android",
-    "//gitslice/automations/codeintel-scip-jvm@v2.4.5",
+    "//gitslice/automations/codeintel-scip-jvm@v2.5.0",
     "scip-java · Gradle / Maven / Bazel / Android SDK support (JDK + scip-java)"
+  ],
+  [
+    "Swift / Xcode",
+    "//gitslice/automations/codeintel-scip-swift@v2.5.0",
+    "scip-swift · SwiftPM & Xcode (iOS / macOS) via IndexStoreDB + SwiftSyntax · macOS host runner (runs_on: [macos])"
   ]
 ];
 
@@ -143,7 +148,7 @@ automations:
     paths: ["**/*.go", "**/go.mod", "**/go.sum"]
     network: [proxy.golang.org, sum.golang.org]
     action:
-      uses: //gitslice/automations/codeintel-scip@v2.4.5`;
+      uses: //gitslice/automations/codeintel-scip@v2.5.0`;
 
 const POLYGLOT_MONOREPO_SNIPPET = `version: 1
 automations:
@@ -153,7 +158,7 @@ automations:
     paths: ["turbo/**/*.ts", "turbo/**/*.tsx", "turbo/package.json", "turbo/pnpm-lock.yaml"]
     runs_on: [ci]
     action:
-      uses: //gitslice/automations/codeintel-scip-ts@v2.4.5
+      uses: //gitslice/automations/codeintel-scip-ts@v2.5.0
       with:
         workdir: turbo
         path_prefix: turbo
@@ -165,7 +170,7 @@ automations:
     paths: ["crates/**/*.rs", "crates/**/Cargo.toml", "crates/Cargo.lock"]
     runs_on: [ci]
     action:
-      uses: //gitslice/automations/codeintel-scip-rust@v2.4.5
+      uses: //gitslice/automations/codeintel-scip-rust@v2.5.0
       with:
         workdir: crates
         path_prefix: crates
@@ -176,10 +181,24 @@ automations:
     paths: ["android/**/*.kt", "android/**/*.kts", "android/**/build.gradle*"]
     runs_on: [ci]
     action:
-      uses: //gitslice/automations/codeintel-scip-jvm@v2.4.5
+      uses: //gitslice/automations/codeintel-scip-jvm@v2.5.0
       with:
         workdir: android
-        path_prefix: android`;
+        path_prefix: android
+
+  # Swift / Xcode iOS app under ios/ (requires a macOS runner with --allow-host-exec)
+  codeintel-swift:
+    on: [push, manual]
+    paths: ["ios/**/*.swift", "ios/**/Package.swift", "ios/**/*.xcodeproj/project.pbxproj"]
+    action:
+      uses: //gitslice/automations/codeintel-scip-swift@v2.5.0
+      runs_on: [macos]
+      with:
+        workdir: ios
+        path_prefix: ios
+        build_tool: xcodebuild
+        scheme: MyApp
+        destination: "generic/platform=iOS Simulator"`;
 
 const EXTERNAL_CI_SNIPPET = `# Generate a .scip file with any SCIP indexer (scip-python, scip-clang, scip-ruby, etc.)
 scip-python index --output index.scip
@@ -198,7 +217,7 @@ export function SearchDoc() {
   return (
     <div>
       <PageHeader
-        description="Search source code, Markdown frontmatter, and compiler-precise SCIP symbols across slices—from the web UI, gs CLI, and MCP—with zero-token indexing for Go, TypeScript, Rust, Java, and Kotlin."
+        description="Search source code, Markdown frontmatter, and compiler-precise SCIP symbols across slices—from the web UI, gs CLI, and MCP—with zero-token indexing for Go, TypeScript, Rust, Java, Kotlin, and Swift."
         section="search"
         title="Search & Code Intel"
       />

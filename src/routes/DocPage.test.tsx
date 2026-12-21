@@ -203,10 +203,11 @@ describe("DocPage", () => {
     expect(screen.getByRole("cell", { name: "warm_cache" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "CI checks, Dockerfile builds & services" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Code intelligence (SCIP uploads)" })).toBeInTheDocument();
-    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-ts@v2\.4\.5/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip@v2\.4\.5/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-rust@v2\.4\.5/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-jvm@v2\.4\.5/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-ts@v2\.5\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip@v2\.5\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-rust@v2\.5\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-jvm@v2\.5\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-swift@v2\.5\.0/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/secrets: \[GS_CODEINTEL_TOKEN\]/)).not.toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "gs.revealSecret(name)" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "gs.runToken()" })).toBeInTheDocument();
@@ -228,10 +229,11 @@ describe("DocPage", () => {
     expect(screen.getByRole("heading", { level: 2, name: "External CI & custom indexers" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Search & code intel via MCP" })).toBeInTheDocument();
     expect(screen.getAllByText(/sym:MainActivity kind:class/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip@v2\.4\.5/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-ts@v2\.4\.5/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-rust@v2\.4\.5/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-jvm@v2\.4\.5/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip@v2\.5\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-ts@v2\.5\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-rust@v2\.5\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-jvm@v2\.5\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-swift@v2\.5\.0/).length).toBeGreaterThan(0);
     expect(screen.getByRole("cell", { name: "find_symbols" })).toBeInTheDocument();
   });
 

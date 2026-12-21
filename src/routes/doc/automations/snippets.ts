@@ -32,20 +32,24 @@ export const officialTemplateRows: Array<[string, string]> = [
     "Secret: none · Hosts: none · Outputs: violations_count, checked_files, skipped_files, truncated, status"
   ],
   [
-    "//gitslice/automations/codeintel-scip@v2.4.5",
+    "//gitslice/automations/codeintel-scip@v2.5.0",
     "Secret: none (automatic per-run token) · Hosts: proxy.golang.org, sum.golang.org · Outputs: index_id, slice, commit_id, indexer_name, document_count, symbol_count, occurrence_count"
   ],
   [
-    "//gitslice/automations/codeintel-scip-ts@v2.4.5",
+    "//gitslice/automations/codeintel-scip-ts@v2.5.0",
     "Secret: none (automatic per-run token) · Host: registry.npmjs.org · Outputs: index_id, slice, commit_id, indexer_name, document_count, symbol_count, occurrence_count"
   ],
   [
-    "//gitslice/automations/codeintel-scip-rust@v2.4.5",
+    "//gitslice/automations/codeintel-scip-rust@v2.5.0",
     "Secret: none (automatic per-run token) · Rust/Cargo workspace SCIP indexing via rust-analyzer · Outputs: index_id, slice, commit_id, indexer_name, document_count, symbol_count, occurrence_count"
   ],
   [
-    "//gitslice/automations/codeintel-scip-jvm@v2.4.5",
+    "//gitslice/automations/codeintel-scip-jvm@v2.5.0",
     "Secret: none (automatic per-run token) · Java, Kotlin & Android SCIP indexing via scip-java · Outputs: index_id, slice, commit_id, indexer_name, document_count, symbol_count, occurrence_count"
+  ],
+  [
+    "//gitslice/automations/codeintel-scip-swift@v2.5.0",
+    "Secret: none (automatic per-run token) · SwiftPM & Xcode (iOS / macOS) SCIP indexing via scip-swift on a macOS host runner · Outputs: index_id, slice, commit_id, indexer_name, document_count, symbol_count, occurrence_count"
   ]
 ];
 
@@ -147,7 +151,7 @@ automations:
     paths: ["**/*.go", "**/go.mod", "**/go.sum"]
     network: [proxy.golang.org, sum.golang.org]
     action:
-      uses: //gitslice/automations/codeintel-scip@v2.4.5
+      uses: //gitslice/automations/codeintel-scip@v2.5.0
 
   # TypeScript / JavaScript (Node.js 22 runtime; zero secrets required)
   codeintel-ts:
@@ -155,7 +159,7 @@ automations:
     paths: ["**/*.ts", "**/*.tsx", "package.json", "tsconfig.json"]
     network: [registry.npmjs.org]
     action:
-      uses: //gitslice/automations/codeintel-scip-ts@v2.4.5
+      uses: //gitslice/automations/codeintel-scip-ts@v2.5.0
       with:
         install_command: "pnpm install --frozen-lockfile"`;
 

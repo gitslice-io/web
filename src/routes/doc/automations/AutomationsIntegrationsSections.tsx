@@ -46,11 +46,13 @@ export function CodeIntelligenceSection() {
           Zero tokens, zero secrets, zero custom images:
         </span>{" "}
         add the official first-party reusable templates{" "}
-        <InlineCode>//gitslice/automations/codeintel-scip@v2.4.5</InlineCode> (Go default),{" "}
-        <InlineCode>//gitslice/automations/codeintel-scip-ts@v2.4.5</InlineCode> (TypeScript/JS),{" "}
-        <InlineCode>//gitslice/automations/codeintel-scip-rust@v2.4.5</InlineCode> (Rust/Cargo), or{" "}
-        <InlineCode>//gitslice/automations/codeintel-scip-jvm@v2.4.5</InlineCode>{" "}
-        (Java/Kotlin/Android). Every Gitslice automation run authenticates SCIP uploads
+        <InlineCode>//gitslice/automations/codeintel-scip@v2.5.0</InlineCode> (Go default),{" "}
+        <InlineCode>//gitslice/automations/codeintel-scip-ts@v2.5.0</InlineCode> (TypeScript/JS),{" "}
+        <InlineCode>//gitslice/automations/codeintel-scip-rust@v2.5.0</InlineCode> (Rust/Cargo),{" "}
+        <InlineCode>//gitslice/automations/codeintel-scip-jvm@v2.5.0</InlineCode>{" "}
+        (Java/Kotlin/Android), or{" "}
+        <InlineCode>//gitslice/automations/codeintel-scip-swift@v2.5.0</InlineCode> (Swift/Xcode).
+        Every Gitslice automation run authenticates SCIP uploads
         automatically over its scoped run bridge—no <InlineCode>GS_CODEINTEL_TOKEN</InlineCode>{" "}
         or folder <InlineCode>secrets:</InlineCode> required:
       </p>
