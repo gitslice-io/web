@@ -6,6 +6,7 @@ import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { Breadcrumb, type Crumb } from "../components/Breadcrumb";
 import { PageHeader } from "../components/PageHeader";
+import { InfoPopover } from "../components/ui/InfoPopover";
 import { SliceLoadingBlock, SliceNotice, getErrorMessage } from "../components/slices/SlicePageParts";
 import { parseSliceRef, sliceBreadcrumbItems } from "../lib/sliceRoutes";
 import { codeSearchQuery } from "../queries/search";
@@ -183,9 +184,20 @@ export function SearchPage() {
       <PageHeader
         breadcrumb={<Breadcrumb items={breadcrumbItems} />}
         title={
-          <h1 className="truncate text-base font-semibold tracking-normal text-zinc-950 dark:text-zinc-50 sm:text-lg">
-            {scopeTitle}
-          </h1>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <h1 className="truncate text-base font-semibold tracking-normal text-zinc-950 dark:text-zinc-50 sm:text-lg">
+              {scopeTitle}
+            </h1>
+            <InfoPopover
+              docHash="query-syntax"
+              docLabel="Search & Code Intel docs"
+              docSection="search"
+              label="About code and symbol search"
+            >
+              Search literal text, RE2 regex, Markdown frontmatter (<code>fm:key=value</code>), or
+              compiler-precise SCIP symbols (<code>sym:Name kind:fn</code>).
+            </InfoPopover>
+          </div>
         }
       />
 

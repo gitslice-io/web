@@ -11,6 +11,7 @@ const docSectionImporters: Record<DocSection, () => Promise<ComponentType>> = {
   concepts: () => import("./ConceptsDoc").then((m) => m.ConceptsDoc),
   agents: () => import("./AgentsDoc").then((m) => m.AgentsDoc),
   lazy: () => import("./LazyWorkspacesDoc").then((m) => m.LazyWorkspacesDoc),
+  search: () => import("./SearchDoc").then((m) => m.SearchDoc),
   automations: () => import("./AutomationsDoc").then((m) => m.AutomationsDoc),
   runners: () => import("./RunnersDoc").then((m) => m.RunnersDoc),
   secrets: () => import("./SecretsDoc").then((m) => m.SecretsDoc),

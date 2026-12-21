@@ -3,6 +3,7 @@ export type DocSection =
   | "concepts"
   | "agents"
   | "lazy"
+  | "search"
   | "automations"
   | "runners"
   | "secrets"

@@ -175,6 +175,41 @@ export const docNavGroups: DocNavGroup[] = [
           { id: "swarm-coordination", title: "Swarm coordination & file governance" },
           { id: "agent-web-login", title: "Sign in to the web UI" }
         ]
+      },
+      {
+        id: "search",
+        groupId: "workspaces-agents",
+        groupTitle: "Workspaces & agents",
+        title: "Search & Code Intel",
+        seoTitle: "Code Search & Compiler-Precise SCIP Code Intelligence",
+        description:
+          "Commit-exact full-text search, Markdown frontmatter queries, compiler-precise SCIP symbol search across Go, TypeScript, Rust, Java, and Kotlin, zero-token setup, and MCP tools.",
+        toc: [
+          { id: "how-search-works", title: "How search works" },
+          { id: "query-syntax", title: "Query syntax & filters" },
+          { id: "symbol-search", title: "Symbol search & 3-tier precision" },
+          { id: "setup-scip", title: "Set up SCIP code intelligence" },
+          { id: "monorepo-deltas", title: "Polyglot monorepos & deltas" },
+          { id: "external-ci", title: "External CI & custom indexers" },
+          { id: "mcp-agents", title: "Search & code intel via MCP" }
+        ],
+        faq: [
+          {
+            question: "Does Gitslice code search require any setup?",
+            answer:
+              "No. Commit-exact full-text search (literal, RE2 regex, path/glob filters), Markdown frontmatter queries (fm:key=value), and syntax-level symbol search work automatically on every slice with zero configuration."
+          },
+          {
+            question: "How do I upgrade a slice to compiler-precise symbol search and navigation?",
+            answer:
+              "Add one of the official zero-token reusable SCIP automation templates in .gitslice/config.yaml (codeintel-scip for Go, codeintel-scip-ts for TypeScript/JS, codeintel-scip-rust for Rust, or codeintel-scip-jvm for Java/Kotlin/Android). No user tokens or folder secrets are needed."
+          },
+          {
+            question: "Can a polyglot monorepo have multiple SCIP indexes on the same slice?",
+            answer:
+              "Yes. Gitslice retains one active index per distinct (indexer_name, path_prefix) pair on a slice, so a monorepo can index TypeScript under turbo/, Rust under crates/, and Kotlin under android/ simultaneously and search across all of them in one query."
+          }
+        ]
       }
     ]
   },
@@ -332,10 +367,14 @@ export function normalizeSection(value: string | undefined): DocSection {
   if (value === "triggers" || value === "checks") {
     return "automations";
   }
+  if (value === "codeintel" || value === "code-intelligence") {
+    return "search";
+  }
   if (
     value === "concepts" ||
     value === "agents" ||
     value === "lazy" ||
+    value === "search" ||
     value === "automations" ||
     value === "runners" ||
     value === "secrets" ||

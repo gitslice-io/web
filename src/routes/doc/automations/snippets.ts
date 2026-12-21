@@ -32,12 +32,20 @@ export const officialTemplateRows: Array<[string, string]> = [
     "Secret: none · Hosts: none · Outputs: violations_count, checked_files, skipped_files, truncated, status"
   ],
   [
-    "//gitslice/automations/codeintel-scip@v2.1.0",
+    "//gitslice/automations/codeintel-scip@v2.4.5",
     "Secret: none (automatic per-run token) · Hosts: proxy.golang.org, sum.golang.org · Outputs: index_id, slice, commit_id, indexer_name, document_count, symbol_count, occurrence_count"
   ],
   [
-    "//gitslice/automations/codeintel-scip-ts@v2.1.0",
+    "//gitslice/automations/codeintel-scip-ts@v2.4.5",
     "Secret: none (automatic per-run token) · Host: registry.npmjs.org · Outputs: index_id, slice, commit_id, indexer_name, document_count, symbol_count, occurrence_count"
+  ],
+  [
+    "//gitslice/automations/codeintel-scip-rust@v2.4.5",
+    "Secret: none (automatic per-run token) · Rust/Cargo workspace SCIP indexing via rust-analyzer · Outputs: index_id, slice, commit_id, indexer_name, document_count, symbol_count, occurrence_count"
+  ],
+  [
+    "//gitslice/automations/codeintel-scip-jvm@v2.4.5",
+    "Secret: none (automatic per-run token) · Java, Kotlin & Android SCIP indexing via scip-java · Outputs: index_id, slice, commit_id, indexer_name, document_count, symbol_count, occurrence_count"
   ]
 ];
 
@@ -139,7 +147,7 @@ automations:
     paths: ["**/*.go", "**/go.mod", "**/go.sum"]
     network: [proxy.golang.org, sum.golang.org]
     action:
-      uses: //gitslice/automations/codeintel-scip@v2.1.0
+      uses: //gitslice/automations/codeintel-scip@v2.4.5
 
   # TypeScript / JavaScript (Node.js 22 runtime; zero secrets required)
   codeintel-ts:
@@ -147,12 +155,15 @@ automations:
     paths: ["**/*.ts", "**/*.tsx", "package.json", "tsconfig.json"]
     network: [registry.npmjs.org]
     action:
-      uses: //gitslice/automations/codeintel-scip-ts@v2.1.0
+      uses: //gitslice/automations/codeintel-scip-ts@v2.4.5
       with:
         install_command: "pnpm install --frozen-lockfile"`;
 
 export const SCIP_CLI_SNIPPET = `# Upload from external CI (with GS_TOKEN) or locally (auto-gzips uncompressed .scip)
 gs codeintel upload index.scip --slice acme/payments
+
+# Search compiler-precise symbol definitions across a slice's SCIP indexes
+gs codeintel search --slice acme/payments --kind fn HandleCharge
 
 # List uploaded SCIP indexes for a slice or commit
 gs codeintel list --slice acme/payments --limit 20

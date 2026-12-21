@@ -81,7 +81,7 @@ export function SearchForm({
               placeholder={
                 draftRegex
                   ? "Regular expression (RE2), e.g. func\\s+Handle\\w+"
-                  : "Search code, symbols, or error messages…"
+                  : "Search code, sym:MyFunc kind:fn, or fm:status=open…"
               }
               spellCheck={false}
               type="search"

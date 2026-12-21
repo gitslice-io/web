@@ -283,11 +283,15 @@ export const commandGroups: CommandGroup[] = [
       ["gs blame <path>", "Show which commit and changeset last modified each line (--lines 10,20, --json)."],
       [
         "gs search <query>",
-        "Search source code and Markdown YAML frontmatter (fm:key=value [text]) across the workspace slice, --account, or --all accessible accounts (--glob, --regex, --path, --case-sensitive, --json)."
+        "Search source code, compiler-precise SCIP symbols (--symbols / -s [--kind <kind>] or sym:<query> [kind:<kind>]), and Markdown YAML frontmatter (fm:key=value [text]) across the workspace slice, --account, or --all accessible accounts (--glob, --regex, --path, --case-sensitive, --json)."
+      ],
+      [
+        "gs codeintel search <query> [--slice <account/slice>] [--kind <kind>] [--path <prefix>] [--commit <id>] [--limit <n>]",
+        "Search compiler-precise SCIP symbol definitions across all active indexes on a slice (ranked exact/prefix/word/substring matches with kind, signature, reference count, and indexer)."
       ],
       [
         "gs codeintel upload <file.scip> [--slice <account/slice>] [--commit <id>] [--indexer <name>] [--indexer-version <ver>] [--path-prefix <prefix>] [--no-compress]",
-        "Upload a SCIP index (auto-gzipped; --commit defaults to GITSLICE_COMMIT or slice head) for compiler-grade go-to-definition, hover, implementations, and references."
+        "Upload a SCIP index (auto-gzipped; --commit defaults to GITSLICE_COMMIT or slice head) for compiler-grade symbol search, go-to-definition, hover, implementations, and references."
       ],
       [
         "gs codeintel list [--slice <account/slice>] [--commit <id>] [--limit <n>]",

@@ -122,18 +122,18 @@ export function StartHereDoc() {
             FUSE 3) without downloading untouched files. See{" "}
             <DocLink section="lazy">Lazy Workspaces</DocLink>.
           </BulletPoint>
-          <BulletPoint label="Semantic symbol navigation:">
-            Click any identifier (or <InlineCode>Cmd/Ctrl+Click</InlineCode> to jump directly) in
-            web File View or Unified/Split Diff Views for hover docs, definitions, implementations,
-            and references—also available via <InlineCode>gs codeintel resolve</InlineCode> and{" "}
+          <BulletPoint label="Search & semantic symbol navigation:">
+            Search code, Markdown frontmatter (<InlineCode>fm:key=value</InlineCode>), and
+            compiler-precise symbols (<InlineCode>sym:Name kind:fn</InlineCode>) in{" "}
+            <InlineCode>/search</InlineCode>, <InlineCode>gs search</InlineCode>,{" "}
+            <InlineCode>gs codeintel search</InlineCode>, and{" "}
             <DocLink hash="mcp" section="agents">
               MCP
             </DocLink>
-            . Turn on compiler-exact 3-tier SCIP with zero tokens using the{" "}
-            <DocLink hash="code-intelligence" section="automations">
-              reusable SCIP automations
-            </DocLink>
-            .
+            —or click any identifier (<InlineCode>Cmd/Ctrl+Click</InlineCode> to jump) in web File
+            View and Diff Views. See{" "}
+            <DocLink section="search">Search &amp; Code Intel</DocLink> to enable zero-token SCIP
+            indexing.
           </BulletPoint>
           <BulletPoint label="Other install paths:">
             Need Windows binaries, <InlineCode>go install</InlineCode>, or a verified source build?

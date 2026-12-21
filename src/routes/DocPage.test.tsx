@@ -203,8 +203,10 @@ describe("DocPage", () => {
     expect(screen.getByRole("cell", { name: "warm_cache" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "CI checks, Dockerfile builds & services" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Code intelligence (SCIP uploads)" })).toBeInTheDocument();
-    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-ts@v2\.1\.0/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip@v2\.1\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-ts@v2\.4\.5/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip@v2\.4\.5/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-rust@v2\.4\.5/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-jvm@v2\.4\.5/).length).toBeGreaterThan(0);
     expect(screen.queryByText(/secrets: \[GS_CODEINTEL_TOKEN\]/)).not.toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "gs.revealSecret(name)" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "gs.runToken()" })).toBeInTheDocument();
@@ -212,6 +214,25 @@ describe("DocPage", () => {
     expect(screen.getByText(/Bash automations on Cloudflare Containers/)).toBeInTheDocument();
     expect(screen.getAllByText(/collapse-queued/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/wait_for_callback: true/).length).toBeGreaterThan(0);
+  });
+
+  it("documents Search & Code Intel (/doc/search and /doc/codeintel alias): query syntax, 3-tier SCIP setup, monorepos, and MCP", async () => {
+    params.current = { section: "codeintel" };
+    render(<DocPage />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Search & Code Intel" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "How search works" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Query syntax & filters" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Symbol search & 3-tier precision" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Set up SCIP code intelligence" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Polyglot monorepos & incremental deltas" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "External CI & custom indexers" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Search & code intel via MCP" })).toBeInTheDocument();
+    expect(screen.getAllByText(/sym:MainActivity kind:class/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip@v2\.4\.5/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-ts@v2\.4\.5/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-rust@v2\.4\.5/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-jvm@v2\.4\.5/).length).toBeGreaterThan(0);
+    expect(screen.getByRole("cell", { name: "find_symbols" })).toBeInTheDocument();
   });
 
   it("documents Git migration, sync, and Go modules for Git users", async () => {
@@ -245,6 +266,7 @@ describe("DocPage", () => {
     expect(screen.getByText("gs restack [--continue]")).toBeInTheDocument();
     expect(screen.getByText("gs sync")).toBeInTheDocument();
     expect(screen.getByText("gs mcp [--slice <account>/<slice>]")).toBeInTheDocument();
+    expect(screen.getByText(/gs codeintel search <query>/)).toBeInTheDocument();
     expect(screen.getByText(/gs codeintel upload <file\.scip>/)).toBeInTheDocument();
     expect(screen.getByText(/gs codeintel list/)).toBeInTheDocument();
     expect(screen.getByText("gs codeintel delete <index-id>")).toBeInTheDocument();

@@ -4,6 +4,7 @@ import { apiRows } from "../AutomationsDocData";
 import {
   BulletPoint,
   CommandBlock,
+  DocLink,
   DocSectionCard,
   DocTable,
   InlineCode,
@@ -22,15 +23,15 @@ export function CodeIntelligenceSection() {
   return (
     <DocSectionCard id="code-intelligence" title="Code intelligence (SCIP uploads)">
       <p>
-        Gitslice provides interactive symbol hover, go-to-definition, implementations, and
-        find-references in the web file viewer, Unified/Split changeset diffs, CLI (
-        <InlineCode>gs codeintel resolve</InlineCode>), and MCP (
-        <InlineCode>go_to_definition</InlineCode>, <InlineCode>symbol_hover</InlineCode>,{" "}
-        <InlineCode>find_references</InlineCode>). Out of the box, an import- and scope-aware
-        heuristic works with zero configuration; uploading a compiler-generated{" "}
-        <span className="font-semibold text-zinc-950 dark:text-zinc-50">SCIP index</span>{" "}
-        upgrades navigation to exact compiler precision on indexed commits and automatically
-        diff-maps line numbers across open draft changesets (read the{" "}
+        Gitslice provides compiler-precise symbol search (<InlineCode>sym:</InlineCode>,{" "}
+        <InlineCode>gs search --symbols</InlineCode>, <InlineCode>gs codeintel search</InlineCode>),
+        interactive hover, go-to-definition, implementations, and find-references in the web file
+        viewer, Unified/Split changeset diffs, CLI (<InlineCode>gs codeintel resolve</InlineCode>),
+        and MCP (<InlineCode>find_symbols</InlineCode>, <InlineCode>go_to_definition</InlineCode>,{" "}
+        <InlineCode>symbol_hover</InlineCode>, <InlineCode>find_references</InlineCode>). See the
+        dedicated{" "}
+        <DocLink section="search">Search &amp; Code Intel</DocLink> guide for query syntax,
+        polyglot monorepo setups, and 3-tier precision details (or read the{" "}
         <Link
           className={docTextLinkClass}
           params={{ slug: "semantic-symbol-navigation" }}
@@ -45,11 +46,11 @@ export function CodeIntelligenceSection() {
           Zero tokens, zero secrets, zero custom images:
         </span>{" "}
         add the official first-party reusable templates{" "}
-        <InlineCode>//gitslice/automations/codeintel-scip@v2.1.0</InlineCode> (Go default; also supports{" "}
-        <InlineCode>typescript</InlineCode>, <InlineCode>python</InlineCode>,{" "}
-        <InlineCode>rust</InlineCode>, or <InlineCode>custom</InlineCode>) or{" "}
-        <InlineCode>//gitslice/automations/codeintel-scip-ts@v2.1.0</InlineCode> (curated Node.js 22
-        runtime for TypeScript/JS). Every Gitslice automation run authenticates SCIP uploads
+        <InlineCode>//gitslice/automations/codeintel-scip@v2.4.5</InlineCode> (Go default),{" "}
+        <InlineCode>//gitslice/automations/codeintel-scip-ts@v2.4.5</InlineCode> (TypeScript/JS),{" "}
+        <InlineCode>//gitslice/automations/codeintel-scip-rust@v2.4.5</InlineCode> (Rust/Cargo), or{" "}
+        <InlineCode>//gitslice/automations/codeintel-scip-jvm@v2.4.5</InlineCode>{" "}
+        (Java/Kotlin/Android). Every Gitslice automation run authenticates SCIP uploads
         automatically over its scoped run bridge—no <InlineCode>GS_CODEINTEL_TOKEN</InlineCode>{" "}
         or folder <InlineCode>secrets:</InlineCode> required:
       </p>
