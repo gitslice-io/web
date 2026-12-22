@@ -132,18 +132,21 @@ describe("FolderPolicyDrawer", () => {
     expect(screen.getByText("org-ci")).toBeInTheDocument();
   });
 
-  it.each([true, false])("avoids claiming a restricted list is empty (manager: %s)", async (canManageSecrets) => {
+  it.each([
+    { canManageSecrets: true, canViewSecrets: true, title: "No secrets configured for this folder.", tabText: "Secrets0" },
+    { canManageSecrets: false, canViewSecrets: true, title: "No secrets configured for this folder.", tabText: "Secrets0" },
+    { canManageSecrets: false, canViewSecrets: false, title: "Secret details are restricted.", tabText: /^Secrets$/ }
+  ])("distinguishes authorized-empty from restricted secrets (manage=$canManageSecrets view=$canViewSecrets)", async ({ canManageSecrets, canViewSecrets, title, tabText }) => {
     const api = {
       getFolderPolicy: vi.fn().mockResolvedValue({
-        account: "acme", folder: "/acme/web", secrets: [], canManageSecrets
+        account: "acme", folder: "/acme/web", secrets: [], canManageSecrets, canViewSecrets
       })
     } as unknown as ApiClient;
     renderWithQuery(<FolderPolicyDrawer api={api} folder="/acme/web" onClose={() => {}} open />);
-    const title = canManageSecrets ? "No secrets apply here." : "No secret names visible.";
     await screen.findByText(title);
     const tab = screen.getByRole("tab", { name: /Secrets/ });
     fireEvent.click(tab);
-    expect(tab).toHaveTextContent(canManageSecrets ? "Secrets0" : /^Secrets$/);
+    expect(tab).toHaveTextContent(tabText);
     expect(screen.getByText(title)).toBeVisible();
   });
 
@@ -165,7 +168,8 @@ describe("FolderPolicyDrawer", () => {
     const getFolderPolicy = vi.fn().mockResolvedValue({
       folder: "/acme/infra",
       account: "acme",
-      commitId: "commit_2",
+      ref: "refs/accounts/acme/main",
+      commitId: "sha256:8cf210a123456789",
       ownerRules: [],
       checks: [],
       automations: [
@@ -209,10 +213,11 @@ describe("FolderPolicyDrawer", () => {
     expect(screen.getByText("Run requirements · Account admin or owner · Human only")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Run" }));
 
-    // Modal shows security boundary and inputs.
+    // Modal shows security boundary, resolved ref/commit, and inputs.
     expect(await screen.findByText(/Bash container \(cloud · basic\)/)).toBeInTheDocument();
     expect(screen.getByText("Account admin or owner · Human only")).toBeInTheDocument();
-    expect(screen.getByText(/latest landed definition on main/)).toBeInTheDocument();
+    expect(screen.getByText("refs/accounts/acme/main")).toBeInTheDocument();
+    expect(screen.getByText("8cf210a")).toBeInTheDocument();
     expect(screen.getByText(/CF_TOKEN/)).toBeInTheDocument();
     expect(screen.getByText(/\(sealed\)/)).toBeInTheDocument();
     expect(screen.getByText(/\(revealed\)/)).toBeInTheDocument();

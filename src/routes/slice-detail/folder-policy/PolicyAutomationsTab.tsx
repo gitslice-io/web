@@ -25,8 +25,10 @@ export interface PolicyAutomationsTabProps {
   api: ApiClient;
   automations: AutomationDefinition[];
   checks: FolderCheckDefinition[];
+  commitId?: string;
   folder: string;
   problems: FolderPolicyProblem[];
+  resolvedRef?: string;
 }
 
 export function PolicyAutomationsTab({
@@ -34,8 +36,10 @@ export function PolicyAutomationsTab({
   api,
   automations,
   checks,
+  commitId,
   folder,
-  problems
+  problems,
+  resolvedRef
 }: PolicyAutomationsTabProps) {
   return (
     <div className="grid min-w-0 gap-5 px-4 py-4">
@@ -91,7 +95,15 @@ export function PolicyAutomationsTab({
         ) : (
           <div className="grid gap-3">
             {automations.map((automation) => (
-              <AutomationCard account={account} api={api} automation={automation} folder={folder} key={automation.id} />
+              <AutomationCard
+                account={account}
+                api={api}
+                automation={automation}
+                commitId={commitId}
+                folder={folder}
+                key={automation.id}
+                resolvedRef={resolvedRef}
+              />
             ))}
           </div>
         )}
@@ -104,12 +116,16 @@ function AutomationCard({
   account,
   api,
   automation,
-  folder
+  commitId,
+  folder,
+  resolvedRef
 }: {
   account: string;
   api: ApiClient;
   automation: AutomationDefinition;
+  commitId?: string;
   folder: string;
+  resolvedRef?: string;
 }) {
   const queryClient = useQueryClient();
   const [openRun, setOpenRun] = useState("");
@@ -234,10 +250,12 @@ function AutomationCard({
       <RunAutomationModal
         automation={automation}
         busy={run.isPending}
+        commitId={commitId}
         error={run.error?.message}
         onClose={() => setModalOpen(false)}
         onSubmit={(inputs) => run.mutate(inputs)}
         open={modalOpen}
+        resolvedRef={resolvedRef}
       />
     </section>
   );

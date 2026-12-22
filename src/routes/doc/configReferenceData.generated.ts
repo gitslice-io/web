@@ -888,7 +888,7 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
               "admin",
               "writer"
             ],
-            "description": "Slice roles permitted to start this automation manually."
+            "description": "Roles permitted to start this automation manually. \"writer\" allows slice or account writers and above; omitting \"writer\" (admin-only) checks account administration (account owners and admins, not slice-only admins)."
           },
           {
             "key": "require_human",

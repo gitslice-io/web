@@ -120,10 +120,11 @@ export function FolderPolicyDrawer({
     }
   }
 
+  const canViewSecrets = Boolean(policy?.canViewSecrets || policy?.canManageSecrets || secrets.length > 0);
   const automationCount = automations.length + checks.length;
   const tabMeta: { id: PolicyTab; label: string; count?: number }[] = [
     { id: "automation", label: "Automation", count: policy ? automationCount : undefined },
-    { id: "secrets", label: "Secrets", count: policy?.canManageSecrets || secrets.length > 0 ? secrets.length : undefined },
+    { id: "secrets", label: "Secrets", count: policy && canViewSecrets ? secrets.length : undefined },
     { id: "owners", label: "Owners & Runners", count: policy ? ownerRules.length : undefined }
   ];
 
@@ -209,10 +210,12 @@ export function FolderPolicyDrawer({
               <PolicyAutomationsTab
                 account={account}
                 api={api}
+                automations={automations}
                 checks={checks}
+                commitId={policy?.commitId}
                 folder={folder}
                 problems={automationProblems}
-                automations={automations}
+                resolvedRef={policy?.ref}
               />
             </div>
 
@@ -225,6 +228,7 @@ export function FolderPolicyDrawer({
                 account={account}
                 addingSecret={addingSecret}
                 canManageSecrets={Boolean(policy?.canManageSecrets)}
+                canViewSecrets={canViewSecrets}
                 folder={folder}
                 isPending={createSecret.isPending}
                 onCancelAdd={() => {

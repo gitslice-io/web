@@ -135,6 +135,7 @@ export function ReadinessStrip({
   changesRequestedCount = 0,
   changesetId,
   ciApprovalStatus,
+  isAccountAdmin = false,
   patchsetId,
   pathPrefix,
   signedOut = false,
@@ -146,6 +147,7 @@ export function ReadinessStrip({
   changesRequestedCount?: number;
   changesetId: string;
   ciApprovalStatus?: PatchsetCIApprovalStatus;
+  isAccountAdmin?: boolean;
   patchsetId: string;
   pathPrefix?: string;
   signedOut?: boolean;
@@ -192,17 +194,23 @@ export function ReadinessStrip({
     [automationRuns, checkRuns, patchsetId]
   );
 
-  const ciApprovalApplies = Boolean(
-    ciApprovalStatus?.required &&
-      (!ciApprovalStatus.patchsetId || ciApprovalStatus.patchsetId === patchsetId)
+  const patchsetMatchesStatus = Boolean(
+    !ciApprovalStatus?.patchsetId || ciApprovalStatus.patchsetId === patchsetId
   );
+  const ciApprovalApplies = Boolean(ciApprovalStatus?.required && patchsetMatchesStatus);
   const ciApprovalPending = Boolean(!terminal && ciApprovalApplies && !ciApprovalStatus?.approved);
-  const [expanded, setExpanded] = useState(ciApprovalPending);
+  const secretsApprovalApplies = Boolean(
+    ciApprovalStatus?.secretsApprovalRequired && patchsetMatchesStatus
+  );
+  const secretsApprovalPending = Boolean(
+    !terminal && !ciApprovalPending && secretsApprovalApplies && !ciApprovalStatus?.secretsApproved
+  );
+  const [expanded, setExpanded] = useState(ciApprovalPending || secretsApprovalPending);
   useEffect(() => {
-    if (ciApprovalPending) {
+    if (ciApprovalPending || secretsApprovalPending) {
       setExpanded(true);
     }
-  }, [ciApprovalPending]);
+  }, [ciApprovalPending, secretsApprovalPending]);
 
   const checksSignedOut =
     signedOut || (checksQuery.isError && isUnauthenticatedError(checksQuery.error));
@@ -215,7 +223,9 @@ export function ReadinessStrip({
     rawChecksSummary ??
     (ciApprovalPending
       ? { label: "CI awaiting approval", tone: "running", live: false }
-      : null);
+      : secretsApprovalPending
+        ? { label: "CI ran without secrets", tone: "running", live: false }
+        : null);
 
   const showApprovals =
     !terminal &&
@@ -223,6 +233,7 @@ export function ReadinessStrip({
   const showChecks =
     Boolean(changesetId && patchsetId) &&
     (ciApprovalApplies ||
+      secretsApprovalApplies ||
       checksSignedOut ||
       checksQuery.isError ||
       checkRuns.length > 0 ||
@@ -384,6 +395,7 @@ export function ReadinessStrip({
                   changesetId={changesetId}
                   ciApprovalStatus={ciApprovalStatus}
                   embedded
+                  isAccountAdmin={isAccountAdmin}
                   patchsetId={patchsetId}
                   signedOut={signedOut}
                   terminal={terminal}

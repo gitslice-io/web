@@ -331,6 +331,7 @@ export function ChangesetDetailPage() {
               changesRequestedCount={changeset.changesRequestedCount ?? 0}
               changesetId={canonicalChangesetId}
               ciApprovalStatus={changeset.ciApprovalStatus}
+              isAccountAdmin={changesetPermissions.slice.isAccountAdmin}
               patchsetId={viewModel.readinessPatchsetId}
               pathPrefix={viewModel.pathPrefix}
               signedOut={viewerSignedOut}

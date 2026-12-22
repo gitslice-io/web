@@ -30,6 +30,7 @@ interface AutomationsChecksPanelProps {
   changesetId: string;
   ciApprovalStatus?: PatchsetCIApprovalStatus;
   embedded?: boolean;
+  isAccountAdmin?: boolean;
   patchsetId: string;
   signedOut?: boolean;
   terminal?: boolean;
@@ -61,6 +62,7 @@ export function AutomationsChecksPanel({
   changesetId,
   ciApprovalStatus,
   embedded = false,
+  isAccountAdmin = false,
   patchsetId,
   signedOut = false,
   terminal = false
@@ -107,6 +109,22 @@ export function AutomationsChecksPanel({
   const approveCIMutation = useMutation({
     mutationFn: () =>
       api.approvePatchsetCI({
+        changesetId,
+        patchsetId
+      }),
+    onSuccess: async () => {
+      await Promise.all([
+        refreshAll(),
+        queryClient.invalidateQueries({ queryKey: changesetKey(changesetId) }),
+        queryClient.invalidateQueries({ queryKey: changesetKeyPrefix }),
+        queryClient.invalidateQueries({ queryKey: notificationsKeyPrefix })
+      ]);
+    }
+  });
+
+  const allowSecretsMutation = useMutation({
+    mutationFn: () =>
+      api.allowPatchsetSecrets({
         changesetId,
         patchsetId
       }),
@@ -184,6 +202,7 @@ export function AutomationsChecksPanel({
   }, [checkRuns]);
 
   const { reset: resetApproveCI } = approveCIMutation;
+  const { reset: resetAllowSecrets } = allowSecretsMutation;
   const { reset: resetRerunCheck } = rerunCheckMutation;
   const { reset: resetRunAllHosted } = runAllHostedMutation;
   const { reset: resetRerunAutomation } = rerunAutomationMutation;
@@ -194,6 +213,7 @@ export function AutomationsChecksPanel({
     setOpenAutomationLogId("");
     setShowSkipped(false);
     resetApproveCI();
+    resetAllowSecrets();
     resetRerunCheck();
     resetRunAllHosted();
     resetRerunAutomation();
@@ -202,6 +222,7 @@ export function AutomationsChecksPanel({
     changesetId,
     patchsetId,
     resetApproveCI,
+    resetAllowSecrets,
     resetRerunCheck,
     resetRunAllHosted,
     resetRerunAutomation,
@@ -229,15 +250,25 @@ export function AutomationsChecksPanel({
   const totalAutomations = grouped.primaryAutomations.length + grouped.skippedAutomations.length;
   const totalChecks = grouped.activeCheckRuns.length;
 
-  const ciApprovalApplies = Boolean(
-    ciApprovalStatus?.required &&
-      (!ciApprovalStatus.patchsetId || ciApprovalStatus.patchsetId === patchsetId)
+  const patchsetMatchesStatus = Boolean(
+    !ciApprovalStatus?.patchsetId || ciApprovalStatus.patchsetId === patchsetId
   );
+  const ciApprovalApplies = Boolean(ciApprovalStatus?.required && patchsetMatchesStatus);
   const ciApprovalPending = Boolean(!terminal && ciApprovalApplies && !ciApprovalStatus?.approved);
   const ciApprovalGranted = Boolean(ciApprovalApplies && ciApprovalStatus?.approved);
+  const secretsApprovalApplies = Boolean(
+    ciApprovalStatus?.secretsApprovalRequired && patchsetMatchesStatus
+  );
+  const secretsApprovalPending = Boolean(
+    !terminal && !ciApprovalPending && secretsApprovalApplies && !ciApprovalStatus?.secretsApproved
+  );
+  const secretsApprovalGranted = Boolean(
+    secretsApprovalApplies && ciApprovalStatus?.secretsApproved
+  );
+  const anyGateApplies = ciApprovalApplies || secretsApprovalApplies;
 
   if (
-    !ciApprovalApplies &&
+    !anyGateApplies &&
     checksQuery.isPending &&
     (automationsQuery.isPending || automationsQuery.isError) &&
     totalAutomations === 0 &&
@@ -246,7 +277,7 @@ export function AutomationsChecksPanel({
     return null;
   }
 
-  if (checksQuery.isError && totalAutomations === 0 && !ciApprovalApplies) {
+  if (checksQuery.isError && totalAutomations === 0 && !anyGateApplies) {
     if (embedded) {
       return (
         <div className="bg-rose-50/70 dark:bg-rose-950/25 px-3 py-2.5 text-xs text-rose-900 dark:text-rose-200 md:px-5">
@@ -262,7 +293,7 @@ export function AutomationsChecksPanel({
     );
   }
 
-  if (totalAutomations === 0 && totalChecks === 0 && !ciApprovalApplies) {
+  if (totalAutomations === 0 && totalChecks === 0 && !anyGateApplies) {
     if (embedded) {
       return null;
     }
@@ -284,6 +315,7 @@ export function AutomationsChecksPanel({
 
   const actionError =
     approveCIMutation.error ??
+    allowSecretsMutation.error ??
     rerunCheckMutation.error ??
     runAllHostedMutation.error ??
     rerunAutomationMutation.error ??
@@ -306,6 +338,10 @@ export function AutomationsChecksPanel({
     setOpenCheckId((current) => (current === runId ? "" : runId));
   const toggleAutomationLog = (runId: string) =>
     setOpenAutomationLogId((current) => (current === runId ? "" : runId));
+
+  const canTriggerSecretAllowance = Boolean(
+    ciApprovalStatus?.secretsRequireAccountAdmin ? isAccountAdmin : canApproveCI
+  );
 
   const ciApprovalBanner = ciApprovalPending ? (
     <div
@@ -343,6 +379,49 @@ export function AutomationsChecksPanel({
           {approveCIMutation.isPending ? "Approving CI..." : "Run CI without secrets"}
         </Button>
       ) : null}
+    </div>
+  ) : secretsApprovalPending ? (
+    <div
+      className="flex flex-wrap items-start justify-between gap-3 border-b border-amber-200/80 bg-amber-50/80 px-3 py-3 text-xs text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100 md:px-5"
+      data-testid="secret-approval-banner"
+    >
+      <div className="min-w-0 space-y-1">
+        <p className="font-semibold">CI ran without folder secrets for this revision.</p>
+        <p className="text-amber-900/85 dark:text-amber-200/85">
+          Allowing secrets authorizes eligible folder credentials and reruns CI checks for this
+          revision only. Code review approval does not unlock secrets.
+        </p>
+        {ciApprovalStatus?.secretsRequireAccountAdmin ? (
+          <p className="font-medium text-rose-800 dark:text-rose-200">
+            Modifies <code className="font-mono text-[11px]">{ciApprovalStatus.secretsSensitivePath || ".gitslice/"}</code>{" "}
+            — requires an account administrator to allow secrets.
+          </p>
+        ) : null}
+      </div>
+      {canTriggerSecretAllowance ? (
+        <Button
+          className="shrink-0"
+          disabled={allowSecretsMutation.isPending}
+          onClick={() => allowSecretsMutation.mutate()}
+          variant="primary"
+        >
+          {allowSecretsMutation.isPending ? "Allowing secrets..." : "Allow secrets & rerun CI"}
+        </Button>
+      ) : null}
+    </div>
+  ) : secretsApprovalGranted ? (
+    <div
+      className="border-b border-slate-100 bg-emerald-50/50 px-3 py-2 text-xs text-emerald-900 dark:border-zinc-800 dark:bg-emerald-950/20 dark:text-emerald-200 md:px-5"
+      data-testid="secret-approval-approved-note"
+    >
+      Folder secrets allowed for this revision
+      {ciApprovalStatus?.secretsApprovedBy ? (
+        <>
+          {" "}
+          by <span className="font-medium">{ciApprovalStatus.secretsApprovedBy}</span>
+        </>
+      ) : null}
+      .
     </div>
   ) : ciApprovalGranted ? (
     <div

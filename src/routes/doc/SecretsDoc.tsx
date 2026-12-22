@@ -144,9 +144,13 @@ gs slice secret rm acme/api CI_TOKEN             # detach the slice's folders fr
         <p>
           <strong>Review one revision at a time.</strong> For external drafts,{" "}
           <InlineCode>gs auto approve-ci</InlineCode> permits CI without secrets. In contrast,{" "}
-          <InlineCode>gs auto allow</InlineCode> authorizes eligible checks to use secrets for
-          that revision. An independent code approval by an eligible reviewer can also qualify
-          the revision for secrets. Merge requirements still apply.
+          <InlineCode>gs auto allow</InlineCode> (or{" "}
+          <span className="font-semibold text-zinc-950 dark:text-zinc-50">
+            Allow secrets &amp; rerun CI
+          </span>{" "}
+          in the web UI) explicitly authorizes eligible checks to use secrets for that revision.
+          Code review approval does not implicitly unlock CI secrets. Merge requirements still
+          apply.
         </p>
         <p>
           For ordinary edits, writers and higher roles can authorize secrets. Sensitive CI

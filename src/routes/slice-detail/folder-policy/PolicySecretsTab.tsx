@@ -11,6 +11,7 @@ export interface PolicySecretsTabProps {
   account: string;
   addingSecret: boolean;
   canManageSecrets: boolean;
+  canViewSecrets: boolean;
   folder: string;
   isPending: boolean;
   onCancelAdd(): void;
@@ -24,6 +25,7 @@ export function PolicySecretsTab({
   account,
   addingSecret,
   canManageSecrets,
+  canViewSecrets,
   folder,
   isPending,
   onCancelAdd,
@@ -66,11 +68,15 @@ export function PolicySecretsTab({
         />
       ) : null}
 
-      {secrets.length === 0 ? (
-        <SliceNotice title={canManageSecrets ? "No secrets apply here." : "No secret names visible."}>
+      {!canViewSecrets ? (
+        <SliceNotice title="Secret details are restricted.">
+          Viewing secret names requires Writer access or higher for this folder. Secret values stay hidden.
+        </SliceNotice>
+      ) : secrets.length === 0 ? (
+        <SliceNotice title="No secrets configured for this folder.">
           {canManageSecrets
             ? `Add a secret scoped to ${displayFolder} (or //${account} for the whole monorepo).`
-            : "Viewing names requires Writer access or higher for this folder. Secret values stay hidden."}
+            : "Account owners and admins can configure folder secrets on the account Secrets tab."}
         </SliceNotice>
       ) : (
         <ul className="divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200 dark:divide-zinc-800 dark:border-zinc-800">

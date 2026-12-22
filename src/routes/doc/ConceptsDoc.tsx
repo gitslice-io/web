@@ -340,11 +340,12 @@ gs land --wait                          # enqueue landing and stream progress un
           rows={sliceRoles}
         />
         <p>
-          Web invitations start at reader for accounts and contributor for slices. Choose writer
+          Web and CLI invitations start at reader for accounts (<InlineCode>gs account invite</InlineCode>)
+          and contributor for slices (<InlineCode>gs slice share</InlineCode>,{" "}
+          <InlineCode>gs auth register-agent --request-slice</InlineCode>). Choose writer
           explicitly for trusted collaborators who need to submit changes, run permitted manual
-          automations or use secrets in eligible checks. When using <InlineCode>gs slice share</InlineCode>,
-          specify <InlineCode>--role</InlineCode> because the CLI defaults to writer.
-          A lower slice role does not reduce existing account or group access.
+          automations or use secrets in eligible checks. A lower slice role does not reduce
+          existing account or group access.
         </p>
         <p>
           Slice owners can also require distinct non-author approvals (

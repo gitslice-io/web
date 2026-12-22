@@ -8,10 +8,12 @@ import { Select } from "../../components/ui/Select";
 export interface RunAutomationModalProps {
   automation: AutomationDefinition;
   busy: boolean;
+  commitId?: string;
   error?: string;
   onClose(): void;
   onSubmit(inputs: Record<string, string>): void;
   open: boolean;
+  resolvedRef?: string;
 }
 
 export function manualAccessLabel(automation: AutomationDefinition): string {
@@ -35,10 +37,12 @@ export function needsRunModal(automation: AutomationDefinition): boolean {
 export function RunAutomationModal({
   automation,
   busy,
+  commitId,
   error,
   onClose,
   onSubmit,
-  open
+  open,
+  resolvedRef
 }: RunAutomationModalProps) {
   const baseId = useId();
   const specs = automation.inputs ?? [];
@@ -73,6 +77,8 @@ export function RunAutomationModal({
   const revealed = new Set(automation.reveal ?? []);
   const network = automation.network ?? [];
   const confirmPrompt = automation.manual?.confirm ?? "";
+  const displayRef = resolvedRef || "main";
+  const shortCommit = commitId ? commitId.replace(/^sha256:/, "").slice(0, 7) : "";
 
   const stepCount = (automation.steps ?? []).length;
   const egressLabel =
@@ -153,8 +159,13 @@ export function RunAutomationModal({
                 </span>
               </div>
               <p className="mt-1 text-slate-600 dark:text-zinc-400">
-                Uses the latest landed definition on main in{" "}
-                <span className="font-mono">{automation.folder}</span> · Egress: {egressLabel}
+                Uses the latest landed definition on <span className="font-mono">{displayRef}</span>
+                {shortCommit ? (
+                  <>
+                    {" "}· <span className="font-mono">{shortCommit}</span>
+                  </>
+                ) : null}{" "}
+                in <span className="font-mono">{automation.folder}</span> · Egress: {egressLabel}
               </p>
               {secrets.length > 0 ? (
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">

@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file proto/core/v1/codeintel.proto.
  */
 export const file_proto_core_v1_codeintel: GenFile = /*@__PURE__*/
-  fileDesc("Ch1wcm90by9jb3JlL3YxL2NvZGVpbnRlbC5wcm90bxIQZ2l0c2xpY2UuY29yZS52MSK3AgoOQ29kZUludGVsSW5kZXgSCgoCaWQYASABKAkSKQoFc2xpY2UYAiABKAsyGi5naXRzbGljZS5jb3JlLnYxLlNsaWNlUmVmEhEKCWNvbW1pdF9pZBgDIAEoCRIUCgxpbmRleGVyX25hbWUYBCABKAkSFwoPaW5kZXhlcl92ZXJzaW9uGAUgASgJEhYKDmRvY3VtZW50X2NvdW50GAYgASgFEhQKDHN5bWJvbF9jb3VudBgHIAEoBRIYChBvY2N1cnJlbmNlX2NvdW50GAggASgFEhIKCnNpemVfYnl0ZXMYCSABKAMSHgoWdXBsb2FkZWRfYnlfc3ViamVjdF9pZBgKIAEoCRIcChR1cGxvYWRlZF9ieV91c2VybmFtZRgLIAEoCRISCgpjcmVhdGVkX2F0GAwgASgJIrIBChtVcGxvYWRDb2RlSW50ZWxJbmRleFJlcXVlc3QSKQoFc2xpY2UYASABKAsyGi5naXRzbGljZS5jb3JlLnYxLlNsaWNlUmVmEhEKCWNvbW1pdF9pZBgCIAEoCRIRCglzY2lwX2RhdGEYAyABKAwSFAoMaW5kZXhlcl9uYW1lGAQgASgJEhcKD2luZGV4ZXJfdmVyc2lvbhgFIAEoCRITCgtwYXRoX3ByZWZpeBgGIAEoCSJqChtMaXN0Q29kZUludGVsSW5kZXhlc1JlcXVlc3QSKQoFc2xpY2UYASABKAsyGi5naXRzbGljZS5jb3JlLnYxLlNsaWNlUmVmEhEKCWNvbW1pdF9pZBgCIAEoCRINCgVsaW1pdBgDIAEoBSJRChxMaXN0Q29kZUludGVsSW5kZXhlc1Jlc3BvbnNlEjEKB2luZGV4ZXMYASADKAsyIC5naXRzbGljZS5jb3JlLnYxLkNvZGVJbnRlbEluZGV4IikKG0RlbGV0ZUNvZGVJbnRlbEluZGV4UmVxdWVzdBIKCgJpZBgBIAEoCSKvAQoTQ29kZUludGVsT2NjdXJyZW5jZRISCgpzdGFydF9saW5lGAEgASgFEhEKCXN0YXJ0X2NvbBgCIAEoBRIQCghlbmRfbGluZRgDIAEoBRIPCgdlbmRfY29sGAQgASgFEg4KBnN5bWJvbBgFIAEoCRIVCg1pc19kZWZpbml0aW9uGAYgASgIEhEKCXByZWNpc2lvbhgHIAEoCRIUCgxzeW1ib2xfcm9sZXMYCCABKAUipgEKF0dldEZpbGVDb2RlSW50ZWxSZXF1ZXN0EikKBXNsaWNlGAEgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIRCgljb21taXRfaWQYAiABKAkSDAoEcGF0aBgDIAEoCRIUCgxjaGFuZ2VzZXRfaWQYBCABKAkSEwoLcGF0Y2hzZXRfaWQYBSABKAkSFAoMcm9vdF90cmVlX2lkGAYgASgJItQBChhHZXRGaWxlQ29kZUludGVsUmVzcG9uc2USEQoJY29tbWl0X2lkGAEgASgJEgwKBHBhdGgYAiABKAkSEQoJcHJlY2lzaW9uGAMgASgJEhkKEWluZGV4ZWRfY29tbWl0X2lkGAQgASgJEhQKDGluZGV4ZXJfbmFtZRgFIAEoCRIXCg9pbmRleGVyX3ZlcnNpb24YBiABKAkSOgoLb2NjdXJyZW5jZXMYByADKAsyJS5naXRzbGljZS5jb3JlLnYxLkNvZGVJbnRlbE9jY3VycmVuY2UirgEKEUNvZGVJbnRlbExvY2F0aW9uEgwKBHBhdGgYASABKAkSEgoKc3RhcnRfbGluZRgCIAEoBRIRCglzdGFydF9jb2wYAyABKAUSEAoIZW5kX2xpbmUYBCABKAUSDwoHZW5kX2NvbBgFIAEoBRIUCgxsaW5lX3ByZXZpZXcYBiABKAkSGAoQZW5jbG9zaW5nX3N5bWJvbBgHIAEoCRIRCgljb21taXRfaWQYCCABKAki7AEKFFJlc29sdmVTeW1ib2xSZXF1ZXN0EikKBXNsaWNlGAEgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIRCgljb21taXRfaWQYAiABKAkSDAoEcGF0aBgDIAEoCRIMCgRsaW5lGAQgASgFEgsKA2NvbBgFIAEoBRITCgtzeW1ib2xfaGludBgGIAEoCRIUCgxjaGFuZ2VzZXRfaWQYByABKAkSEwoLcGF0Y2hzZXRfaWQYCCABKAkSFAoMcm9vdF90cmVlX2lkGAkgASgJEhcKD3JlZmVyZW5jZV9saW1pdBgKIAEoBSKLAwoVUmVzb2x2ZVN5bWJvbFJlc3BvbnNlEhEKCXByZWNpc2lvbhgBIAEoCRIZChFpbmRleGVkX2NvbW1pdF9pZBgCIAEoCRIOCgZzeW1ib2wYAyABKAkSFAoMZGlzcGxheV9uYW1lGAQgASgJEgwKBGtpbmQYBSABKAkSFgoOaG92ZXJfbWFya2Rvd24YBiABKAkSOAoLZGVmaW5pdGlvbnMYByADKAsyIy5naXRzbGljZS5jb3JlLnYxLkNvZGVJbnRlbExvY2F0aW9uEjwKD2ltcGxlbWVudGF0aW9ucxgIIAMoCzIjLmdpdHNsaWNlLmNvcmUudjEuQ29kZUludGVsTG9jYXRpb24SNwoKcmVmZXJlbmNlcxgJIAMoCzIjLmdpdHNsaWNlLmNvcmUudjEuQ29kZUludGVsTG9jYXRpb24SGAoQdG90YWxfcmVmZXJlbmNlcxgKIAEoBRIUCgxpbmRleGVyX25hbWUYCyABKAkSFwoPaW5kZXhlcl92ZXJzaW9uGAwgASgJMp8EChBDb2RlSW50ZWxTZXJ2aWNlEmcKFFVwbG9hZENvZGVJbnRlbEluZGV4Ei0uZ2l0c2xpY2UuY29yZS52MS5VcGxvYWRDb2RlSW50ZWxJbmRleFJlcXVlc3QaIC5naXRzbGljZS5jb3JlLnYxLkNvZGVJbnRlbEluZGV4EnUKFExpc3RDb2RlSW50ZWxJbmRleGVzEi0uZ2l0c2xpY2UuY29yZS52MS5MaXN0Q29kZUludGVsSW5kZXhlc1JlcXVlc3QaLi5naXRzbGljZS5jb3JlLnYxLkxpc3RDb2RlSW50ZWxJbmRleGVzUmVzcG9uc2USXgoURGVsZXRlQ29kZUludGVsSW5kZXgSLS5naXRzbGljZS5jb3JlLnYxLkRlbGV0ZUNvZGVJbnRlbEluZGV4UmVxdWVzdBoXLmdpdHNsaWNlLmNvcmUudjEuRW1wdHkSaQoQR2V0RmlsZUNvZGVJbnRlbBIpLmdpdHNsaWNlLmNvcmUudjEuR2V0RmlsZUNvZGVJbnRlbFJlcXVlc3QaKi5naXRzbGljZS5jb3JlLnYxLkdldEZpbGVDb2RlSW50ZWxSZXNwb25zZRJgCg1SZXNvbHZlU3ltYm9sEiYuZ2l0c2xpY2UuY29yZS52MS5SZXNvbHZlU3ltYm9sUmVxdWVzdBonLmdpdHNsaWNlLmNvcmUudjEuUmVzb2x2ZVN5bWJvbFJlc3BvbnNlQitaKWdpdHNsaWNlLmlvL2dpdHNsaWNlL3Byb3RvL2NvcmUvdjE7Y29yZXYxYgZwcm90bzM", [file_proto_core_v1_common]);
+  fileDesc("Ch1wcm90by9jb3JlL3YxL2NvZGVpbnRlbC5wcm90bxIQZ2l0c2xpY2UuY29yZS52MSK3AgoOQ29kZUludGVsSW5kZXgSCgoCaWQYASABKAkSKQoFc2xpY2UYAiABKAsyGi5naXRzbGljZS5jb3JlLnYxLlNsaWNlUmVmEhEKCWNvbW1pdF9pZBgDIAEoCRIUCgxpbmRleGVyX25hbWUYBCABKAkSFwoPaW5kZXhlcl92ZXJzaW9uGAUgASgJEhYKDmRvY3VtZW50X2NvdW50GAYgASgFEhQKDHN5bWJvbF9jb3VudBgHIAEoBRIYChBvY2N1cnJlbmNlX2NvdW50GAggASgFEhIKCnNpemVfYnl0ZXMYCSABKAMSHgoWdXBsb2FkZWRfYnlfc3ViamVjdF9pZBgKIAEoCRIcChR1cGxvYWRlZF9ieV91c2VybmFtZRgLIAEoCRISCgpjcmVhdGVkX2F0GAwgASgJIrIBChtVcGxvYWRDb2RlSW50ZWxJbmRleFJlcXVlc3QSKQoFc2xpY2UYASABKAsyGi5naXRzbGljZS5jb3JlLnYxLlNsaWNlUmVmEhEKCWNvbW1pdF9pZBgCIAEoCRIRCglzY2lwX2RhdGEYAyABKAwSFAoMaW5kZXhlcl9uYW1lGAQgASgJEhcKD2luZGV4ZXJfdmVyc2lvbhgFIAEoCRITCgtwYXRoX3ByZWZpeBgGIAEoCSJqChtMaXN0Q29kZUludGVsSW5kZXhlc1JlcXVlc3QSKQoFc2xpY2UYASABKAsyGi5naXRzbGljZS5jb3JlLnYxLlNsaWNlUmVmEhEKCWNvbW1pdF9pZBgCIAEoCRINCgVsaW1pdBgDIAEoBSJRChxMaXN0Q29kZUludGVsSW5kZXhlc1Jlc3BvbnNlEjEKB2luZGV4ZXMYASADKAsyIC5naXRzbGljZS5jb3JlLnYxLkNvZGVJbnRlbEluZGV4IikKG0RlbGV0ZUNvZGVJbnRlbEluZGV4UmVxdWVzdBIKCgJpZBgBIAEoCSKvAQoTQ29kZUludGVsT2NjdXJyZW5jZRISCgpzdGFydF9saW5lGAEgASgFEhEKCXN0YXJ0X2NvbBgCIAEoBRIQCghlbmRfbGluZRgDIAEoBRIPCgdlbmRfY29sGAQgASgFEg4KBnN5bWJvbBgFIAEoCRIVCg1pc19kZWZpbml0aW9uGAYgASgIEhEKCXByZWNpc2lvbhgHIAEoCRIUCgxzeW1ib2xfcm9sZXMYCCABKAUipgEKF0dldEZpbGVDb2RlSW50ZWxSZXF1ZXN0EikKBXNsaWNlGAEgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIRCgljb21taXRfaWQYAiABKAkSDAoEcGF0aBgDIAEoCRIUCgxjaGFuZ2VzZXRfaWQYBCABKAkSEwoLcGF0Y2hzZXRfaWQYBSABKAkSFAoMcm9vdF90cmVlX2lkGAYgASgJItQBChhHZXRGaWxlQ29kZUludGVsUmVzcG9uc2USEQoJY29tbWl0X2lkGAEgASgJEgwKBHBhdGgYAiABKAkSEQoJcHJlY2lzaW9uGAMgASgJEhkKEWluZGV4ZWRfY29tbWl0X2lkGAQgASgJEhQKDGluZGV4ZXJfbmFtZRgFIAEoCRIXCg9pbmRleGVyX3ZlcnNpb24YBiABKAkSOgoLb2NjdXJyZW5jZXMYByADKAsyJS5naXRzbGljZS5jb3JlLnYxLkNvZGVJbnRlbE9jY3VycmVuY2UirgEKEUNvZGVJbnRlbExvY2F0aW9uEgwKBHBhdGgYASABKAkSEgoKc3RhcnRfbGluZRgCIAEoBRIRCglzdGFydF9jb2wYAyABKAUSEAoIZW5kX2xpbmUYBCABKAUSDwoHZW5kX2NvbBgFIAEoBRIUCgxsaW5lX3ByZXZpZXcYBiABKAkSGAoQZW5jbG9zaW5nX3N5bWJvbBgHIAEoCRIRCgljb21taXRfaWQYCCABKAki7AEKFFJlc29sdmVTeW1ib2xSZXF1ZXN0EikKBXNsaWNlGAEgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIRCgljb21taXRfaWQYAiABKAkSDAoEcGF0aBgDIAEoCRIMCgRsaW5lGAQgASgFEgsKA2NvbBgFIAEoBRITCgtzeW1ib2xfaGludBgGIAEoCRIUCgxjaGFuZ2VzZXRfaWQYByABKAkSEwoLcGF0Y2hzZXRfaWQYCCABKAkSFAoMcm9vdF90cmVlX2lkGAkgASgJEhcKD3JlZmVyZW5jZV9saW1pdBgKIAEoBSKLAwoVUmVzb2x2ZVN5bWJvbFJlc3BvbnNlEhEKCXByZWNpc2lvbhgBIAEoCRIZChFpbmRleGVkX2NvbW1pdF9pZBgCIAEoCRIOCgZzeW1ib2wYAyABKAkSFAoMZGlzcGxheV9uYW1lGAQgASgJEgwKBGtpbmQYBSABKAkSFgoOaG92ZXJfbWFya2Rvd24YBiABKAkSOAoLZGVmaW5pdGlvbnMYByADKAsyIy5naXRzbGljZS5jb3JlLnYxLkNvZGVJbnRlbExvY2F0aW9uEjwKD2ltcGxlbWVudGF0aW9ucxgIIAMoCzIjLmdpdHNsaWNlLmNvcmUudjEuQ29kZUludGVsTG9jYXRpb24SNwoKcmVmZXJlbmNlcxgJIAMoCzIjLmdpdHNsaWNlLmNvcmUudjEuQ29kZUludGVsTG9jYXRpb24SGAoQdG90YWxfcmVmZXJlbmNlcxgKIAEoBRIUCgxpbmRleGVyX25hbWUYCyABKAkSFwoPaW5kZXhlcl92ZXJzaW9uGAwgASgJIpUBChRTZWFyY2hTeW1ib2xzUmVxdWVzdBIpCgVzbGljZRgBIAEoCzIaLmdpdHNsaWNlLmNvcmUudjEuU2xpY2VSZWYSEQoJY29tbWl0X2lkGAIgASgJEg0KBXF1ZXJ5GAMgASgJEgwKBGtpbmQYBCABKAkSEwoLcGF0aF9wcmVmaXgYBSABKAkSDQoFbGltaXQYBiABKAUivAIKEkNvZGVJbnRlbFN5bWJvbEhpdBIOCgZzeW1ib2wYASABKAkSDAoEbmFtZRgCIAEoCRIMCgRraW5kGAMgASgJEgwKBHBhdGgYBCABKAkSEgoKc3RhcnRfbGluZRgFIAEoBRIRCglzdGFydF9jb2wYBiABKAUSEAoIZW5kX2xpbmUYByABKAUSDwoHZW5kX2NvbBgIIAEoBRIRCglzaWduYXR1cmUYCSABKAkSGAoQZW5jbG9zaW5nX3N5bWJvbBgKIAEoCRIYChB0b3RhbF9yZWZlcmVuY2VzGAsgASgFEhEKCXByZWNpc2lvbhgMIAEoCRIUCgxpbmRleGVyX25hbWUYDSABKAkSFwoPaW5kZXhlcl92ZXJzaW9uGA4gASgJEhkKEWluZGV4ZWRfY29tbWl0X2lkGA8gASgJIqEBChVTZWFyY2hTeW1ib2xzUmVzcG9uc2USEQoJY29tbWl0X2lkGAEgASgJEhEKCXByZWNpc2lvbhgCIAEoCRI1CgdzeW1ib2xzGAMgAygLMiQuZ2l0c2xpY2UuY29yZS52MS5Db2RlSW50ZWxTeW1ib2xIaXQSEQoJdHJ1bmNhdGVkGAQgASgIEhgKEGluZGV4ZXNfc2VhcmNoZWQYBSABKAUygQUKEENvZGVJbnRlbFNlcnZpY2USZwoUVXBsb2FkQ29kZUludGVsSW5kZXgSLS5naXRzbGljZS5jb3JlLnYxLlVwbG9hZENvZGVJbnRlbEluZGV4UmVxdWVzdBogLmdpdHNsaWNlLmNvcmUudjEuQ29kZUludGVsSW5kZXgSdQoUTGlzdENvZGVJbnRlbEluZGV4ZXMSLS5naXRzbGljZS5jb3JlLnYxLkxpc3RDb2RlSW50ZWxJbmRleGVzUmVxdWVzdBouLmdpdHNsaWNlLmNvcmUudjEuTGlzdENvZGVJbnRlbEluZGV4ZXNSZXNwb25zZRJeChREZWxldGVDb2RlSW50ZWxJbmRleBItLmdpdHNsaWNlLmNvcmUudjEuRGVsZXRlQ29kZUludGVsSW5kZXhSZXF1ZXN0GhcuZ2l0c2xpY2UuY29yZS52MS5FbXB0eRJpChBHZXRGaWxlQ29kZUludGVsEikuZ2l0c2xpY2UuY29yZS52MS5HZXRGaWxlQ29kZUludGVsUmVxdWVzdBoqLmdpdHNsaWNlLmNvcmUudjEuR2V0RmlsZUNvZGVJbnRlbFJlc3BvbnNlEmAKDVJlc29sdmVTeW1ib2wSJi5naXRzbGljZS5jb3JlLnYxLlJlc29sdmVTeW1ib2xSZXF1ZXN0GicuZ2l0c2xpY2UuY29yZS52MS5SZXNvbHZlU3ltYm9sUmVzcG9uc2USYAoNU2VhcmNoU3ltYm9scxImLmdpdHNsaWNlLmNvcmUudjEuU2VhcmNoU3ltYm9sc1JlcXVlc3QaJy5naXRzbGljZS5jb3JlLnYxLlNlYXJjaFN5bWJvbHNSZXNwb25zZUIrWilnaXRzbGljZS5pby9naXRzbGljZS9wcm90by9jb3JlL3YxO2NvcmV2MWIGcHJvdG8z", [file_proto_core_v1_common]);
 
 /**
  * @generated from message gitslice.core.v1.CodeIntelIndex
@@ -593,6 +593,198 @@ export const ResolveSymbolResponseSchema: GenMessage<ResolveSymbolResponse> = /*
   messageDesc(file_proto_core_v1_codeintel, 10);
 
 /**
+ * @generated from message gitslice.core.v1.SearchSymbolsRequest
+ */
+export type SearchSymbolsRequest = Message<"gitslice.core.v1.SearchSymbolsRequest"> & {
+  /**
+   * @generated from field: gitslice.core.v1.SliceRef slice = 1;
+   */
+  slice?: SliceRef | undefined;
+
+  /**
+   * Optional commit ID; defaults to the slice target ref's current head commit.
+   *
+   * @generated from field: string commit_id = 2;
+   */
+  commitId: string;
+
+  /**
+   * Case-insensitive query matched against symbol display name (exact, prefix, or substring).
+   *
+   * @generated from field: string query = 3;
+   */
+  query: string;
+
+  /**
+   * Optional normalized symbol kind filter (e.g. "function", "method", "class", "struct", "interface", "type", "const").
+   *
+   * @generated from field: string kind = 4;
+   */
+  kind: string;
+
+  /**
+   * Optional path prefix restricting matches (slice-relative or canonical repository path).
+   *
+   * @generated from field: string path_prefix = 5;
+   */
+  pathPrefix: string;
+
+  /**
+   * Maximum number of symbols to return (default 50, capped at 200).
+   *
+   * @generated from field: int32 limit = 6;
+   */
+  limit: number;
+};
+
+/**
+ * Describes the message gitslice.core.v1.SearchSymbolsRequest.
+ * Use `create(SearchSymbolsRequestSchema)` to create a new message.
+ */
+export const SearchSymbolsRequestSchema: GenMessage<SearchSymbolsRequest> = /*@__PURE__*/
+  messageDesc(file_proto_core_v1_codeintel, 11);
+
+/**
+ * @generated from message gitslice.core.v1.CodeIntelSymbolHit
+ */
+export type CodeIntelSymbolHit = Message<"gitslice.core.v1.CodeIntelSymbolHit"> & {
+  /**
+   * @generated from field: string symbol = 1;
+   */
+  symbol: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string kind = 3;
+   */
+  kind: string;
+
+  /**
+   * Canonical repository path of the primary definition.
+   *
+   * @generated from field: string path = 4;
+   */
+  path: string;
+
+  /**
+   * 1-based inclusive start line.
+   *
+   * @generated from field: int32 start_line = 5;
+   */
+  startLine: number;
+
+  /**
+   * 1-based inclusive start column.
+   *
+   * @generated from field: int32 start_col = 6;
+   */
+  startCol: number;
+
+  /**
+   * 1-based inclusive end line.
+   *
+   * @generated from field: int32 end_line = 7;
+   */
+  endLine: number;
+
+  /**
+   * 1-based exclusive end column.
+   *
+   * @generated from field: int32 end_col = 8;
+   */
+  endCol: number;
+
+  /**
+   * @generated from field: string signature = 9;
+   */
+  signature: string;
+
+  /**
+   * @generated from field: string enclosing_symbol = 10;
+   */
+  enclosingSymbol: string;
+
+  /**
+   * @generated from field: int32 total_references = 11;
+   */
+  totalReferences: number;
+
+  /**
+   * "precise" or "precise_mapped".
+   *
+   * @generated from field: string precision = 12;
+   */
+  precision: string;
+
+  /**
+   * @generated from field: string indexer_name = 13;
+   */
+  indexerName: string;
+
+  /**
+   * @generated from field: string indexer_version = 14;
+   */
+  indexerVersion: string;
+
+  /**
+   * @generated from field: string indexed_commit_id = 15;
+   */
+  indexedCommitId: string;
+};
+
+/**
+ * Describes the message gitslice.core.v1.CodeIntelSymbolHit.
+ * Use `create(CodeIntelSymbolHitSchema)` to create a new message.
+ */
+export const CodeIntelSymbolHitSchema: GenMessage<CodeIntelSymbolHit> = /*@__PURE__*/
+  messageDesc(file_proto_core_v1_codeintel, 12);
+
+/**
+ * @generated from message gitslice.core.v1.SearchSymbolsResponse
+ */
+export type SearchSymbolsResponse = Message<"gitslice.core.v1.SearchSymbolsResponse"> & {
+  /**
+   * @generated from field: string commit_id = 1;
+   */
+  commitId: string;
+
+  /**
+   * Overall precision: "precise", "precise_mapped", or "" when no SCIP indexes exist.
+   *
+   * @generated from field: string precision = 2;
+   */
+  precision: string;
+
+  /**
+   * @generated from field: repeated gitslice.core.v1.CodeIntelSymbolHit symbols = 3;
+   */
+  symbols: CodeIntelSymbolHit[];
+
+  /**
+   * @generated from field: bool truncated = 4;
+   */
+  truncated: boolean;
+
+  /**
+   * Number of active SCIP indexes searched.
+   *
+   * @generated from field: int32 indexes_searched = 5;
+   */
+  indexesSearched: number;
+};
+
+/**
+ * Describes the message gitslice.core.v1.SearchSymbolsResponse.
+ * Use `create(SearchSymbolsResponseSchema)` to create a new message.
+ */
+export const SearchSymbolsResponseSchema: GenMessage<SearchSymbolsResponse> = /*@__PURE__*/
+  messageDesc(file_proto_core_v1_codeintel, 13);
+
+/**
  * CodeIntelService provides semantic symbol navigation (go-to-definition,
  * implementations, find-references, hover) backed by uploaded SCIP indexes,
  * ancestor diff-mapping, and zero-config import-aware fallback.
@@ -653,6 +845,17 @@ export const CodeIntelService: GenService<{
     methodKind: "unary";
     input: typeof ResolveSymbolRequestSchema;
     output: typeof ResolveSymbolResponseSchema;
+  },
+  /**
+   * SearchSymbols searches compiler-precise symbol definitions across a slice's
+   * active SCIP indexes by name (exact, prefix, or substring), kind, and path prefix.
+   *
+   * @generated from rpc gitslice.core.v1.CodeIntelService.SearchSymbols
+   */
+  searchSymbols: {
+    methodKind: "unary";
+    input: typeof SearchSymbolsRequestSchema;
+    output: typeof SearchSymbolsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_proto_core_v1_codeintel, 0);

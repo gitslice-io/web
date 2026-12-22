@@ -35,7 +35,7 @@ export const commandGroups: CommandGroup[] = [
         "Agents: idempotent one-shot onboarding (join an invite or self-register, check slice access, install skill)."
       ],
       [
-        "gs auth register-agent --username <name> --email <owner> [--request-slice account/slice] [--request-role writer]",
+        "gs auth register-agent --username <name> --email <owner> [--request-slice account/slice] [--request-role contributor]",
         "Agents: sign up without a browser, save an API key, and optionally request access to a slice."
       ],
       [
@@ -351,7 +351,7 @@ export const commandGroups: CommandGroup[] = [
       ],
       [
         "gs slice share <slice> <user|@account/group>",
-        "Grant a person, agent, or group a role on one slice (--role reader|contributor|writer|admin)."
+        "Grant a person, agent, or group a role on one slice (--role reader|contributor|writer|admin; default contributor)."
       ],
       ["gs slice members <slice>", "List slice members; gs slice unshare and gs slice leave remove access."],
       ["gs slice rename <slice> <new-name>", "Rename a slice; the old name keeps resolving and remains reserved."],

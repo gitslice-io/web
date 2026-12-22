@@ -696,4 +696,87 @@ describe("AutomationsChecksPanel", () => {
     expect(within(summary).getByText("41s")).toBeInTheDocument();
     expect(within(summary).getByText("cache 2/3 (67%)")).toBeInTheDocument();
   });
+
+  it("shows Allow secrets & rerun CI for secretless contributor patchsets and invokes allowPatchsetSecrets", async () => {
+    const allowPatchsetSecrets = vi.fn().mockResolvedValue({ patchsetId: "ps_c1" });
+    apiMock.current = {
+      allowPatchsetSecrets,
+      listAutomationRuns: vi.fn().mockResolvedValue({ runs: [] }),
+      listCheckRuns: vi.fn().mockResolvedValue({ runs: [] })
+    };
+
+    renderWithQuery(
+      <AutomationsChecksPanel
+        canApproveCI
+        changesetId="cs_c1"
+        ciApprovalStatus={{
+          patchsetId: "ps_c1",
+          secretsApprovalRequired: true,
+          secretsApproved: false
+        }}
+        embedded
+        patchsetId="ps_c1"
+      />
+    );
+
+    expect(await screen.findByTestId("secret-approval-banner")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Code review approval does not unlock secrets/i)
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Allow secrets & rerun CI" }));
+    await waitFor(() =>
+      expect(allowPatchsetSecrets).toHaveBeenCalledWith({
+        changesetId: "cs_c1",
+        patchsetId: "ps_c1"
+      })
+    );
+  });
+
+  it("gates sensitive secret allowances to account admins and shows approved note once allowed", async () => {
+    apiMock.current = {
+      listAutomationRuns: vi.fn().mockResolvedValue({ runs: [] }),
+      listCheckRuns: vi.fn().mockResolvedValue({ runs: [] })
+    };
+
+    const { unmount } = renderWithQuery(
+      <AutomationsChecksPanel
+        canApproveCI
+        changesetId="cs_cfg"
+        ciApprovalStatus={{
+          patchsetId: "ps_cfg",
+          secretsApprovalRequired: true,
+          secretsApproved: false,
+          secretsRequireAccountAdmin: true,
+          secretsSensitivePath: "/acme/payments/.gitslice/config.yaml"
+        }}
+        embedded
+        isAccountAdmin={false}
+        patchsetId="ps_cfg"
+      />
+    );
+
+    expect(await screen.findByTestId("secret-approval-banner")).toBeInTheDocument();
+    expect(screen.getByText(/requires an account administrator to allow secrets/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Allow secrets & rerun CI" })).not.toBeInTheDocument();
+    unmount();
+
+    renderWithQuery(
+      <AutomationsChecksPanel
+        changesetId="cs_cfg"
+        ciApprovalStatus={{
+          patchsetId: "ps_cfg",
+          secretsApprovalRequired: true,
+          secretsApproved: true,
+          secretsApprovedBy: "alice"
+        }}
+        embedded
+        patchsetId="ps_cfg"
+      />
+    );
+
+    expect(await screen.findByTestId("secret-approval-approved-note")).toHaveTextContent(
+      "Folder secrets allowed for this revision by alice."
+    );
+  });
 });
