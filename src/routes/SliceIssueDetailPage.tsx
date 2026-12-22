@@ -23,6 +23,7 @@ import {
   issueCommentsQuery,
   issueDetailQuery,
   issueKey,
+  issuesAccountKeyPrefix,
   issuesSliceKeyPrefix
 } from "../queries/issues";
 import { labelToneClass } from "../lib/issueLabels";
@@ -76,7 +77,8 @@ export function SliceIssueDetailPage() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: issueKey(account, slice, issueNumber) }),
       queryClient.invalidateQueries({ queryKey: issueCommentsKey(account, slice, issueNumber) }),
-      queryClient.invalidateQueries({ queryKey: issuesSliceKeyPrefix(account, slice) })
+      queryClient.invalidateQueries({ queryKey: issuesSliceKeyPrefix(account, slice) }),
+      queryClient.invalidateQueries({ queryKey: issuesAccountKeyPrefix(account) })
     ]);
   };
 

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 
-import type { Issue } from "../api/types";
+import type { Issue, Slice } from "../api/types";
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { AuthorLabel } from "../components/AccountAvatar";
@@ -18,12 +18,21 @@ import { SelectMenu } from "../components/ui/SelectMenu";
 import { cn } from "../lib/cn";
 import { labelToneClass } from "../lib/issueLabels";
 import { useSlicePermissions } from "../lib/permissions";
+import { isHomeSlice } from "../lib/sliceOrder";
 import { formatFullTime, formatRelativeTime } from "../lib/time";
-import { issueKey, issuesListQuery, issuesSliceKeyPrefix } from "../queries/issues";
+import { accountSlicesListQuery } from "../queries/inbox";
+import {
+  issueKey,
+  issuesAccountKeyPrefix,
+  issuesListQuery,
+  issuesSliceKeyPrefix
+} from "../queries/issues";
 import { sliceRefQuery } from "../queries/slices";
 import type { IssueStatusFilter } from "./searchSchemas";
 
 export { labelToneClass };
+
+const HOME_EXACT_OPTION = "__home_exact__";
 
 export function SliceIssuesPage() {
   const api = useApi();
@@ -36,12 +45,22 @@ export function SliceIssuesPage() {
   const slice = params.slice ?? "";
   const sliceRef = useMemo(() => ({ account, slice }), [account, slice]);
 
+  const exactHome = Boolean(search.exact);
+  const isHomeSliceView = slice === "home";
+  const isHomeAggregated = isHomeSliceView && !exactHome;
+  const listTarget = useMemo(
+    () => (isHomeAggregated ? { account } : sliceRef),
+    [account, isHomeAggregated, sliceRef]
+  );
+  const queryScopeSlice = isHomeAggregated ? "" : slice;
+
   const status: IssueStatusFilter = search.status ?? "open";
   const selectedLabel = search.label ?? "";
   const searchText = search.q ?? "";
   const [debouncedSearchText, setDebouncedSearchText] = useState(searchText);
   const seenLabelsRef = useRef<Set<string>>(new Set());
   const [composerOpen, setComposerOpen] = useState(false);
+  const [composerSlice, setComposerSlice] = useState(slice);
   const [newTitle, setNewTitle] = useState("");
   const [newBody, setNewBody] = useState("");
   const [newLabels, setNewLabels] = useState("");
@@ -52,14 +71,15 @@ export function SliceIssuesPage() {
     seenLabelsRef.current = new Set();
     setDebouncedSearchText(searchText);
     setComposerOpen(false);
+    setComposerSlice(slice);
     setNewTitle("");
     setNewBody("");
     setNewLabels("");
     setNewAssignees("");
     setFormError("");
-    // Reset only when switching slices.
+    // Reset only when switching slices or home aggregation scope.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [account, slice]);
+  }, [account, slice, exactHome]);
 
   useEffect(() => {
     if (searchText === debouncedSearchText) {
@@ -88,7 +108,8 @@ export function SliceIssuesPage() {
         return {
           status: nextStatus === "open" ? undefined : nextStatus,
           label: nextLabel.trim() === "" ? undefined : nextLabel.trim(),
-          q: nextQ.trim() === "" ? undefined : nextQ
+          q: nextQ.trim() === "" ? undefined : nextQ,
+          ...(prev.exact ? { exact: true as const } : {})
         };
       }
     });
@@ -97,20 +118,115 @@ export function SliceIssuesPage() {
   const setSelectedLabel = (label: string) => setFilter({ label }, false);
   const setSearchText = (q: string) => setFilter({ q }, true);
 
+  const handleSelectSlice = (nextValue: string) => {
+    const isAll = nextValue === "";
+    const isExactHome = nextValue === HOME_EXACT_OPTION;
+    const nextSlice = isAll || isExactHome ? "home" : nextValue;
+    void navigate({
+      to: "/slices/$account/$slice/issues",
+      params: { account, slice: nextSlice },
+      replace: false,
+      resetScroll: false,
+      search: (prev) => ({
+        ...(prev.status ? { status: prev.status } : {}),
+        ...(prev.label ? { label: prev.label } : {}),
+        ...(prev.q ? { q: prev.q } : {}),
+        ...(isExactHome ? { exact: true as const } : {})
+      })
+    });
+  };
+
   const sliceQ = useQuery({
     ...sliceRefQuery(api, account, slice),
     enabled: Boolean(isLoaded && account && slice)
   });
   const slicePermissions = useSlicePermissions(sliceQ.data ?? sliceRef);
+
+  const canFetchAccountSlices = Boolean(
+    isLoaded && account && typeof api.listSlices === "function"
+  );
+  const accountSlicesQ = useQuery({
+    ...accountSlicesListQuery(api, account),
+    enabled: canFetchAccountSlices
+  });
+
+  const accountSlices = useMemo(() => {
+    return (accountSlicesQ.data ?? [])
+      .filter((item): item is Slice & { ref: { account: string; slice: string } } =>
+        Boolean(item?.ref?.account && item?.ref?.slice)
+      )
+      .sort((a, b) => {
+        const homeDiff = Number(isHomeSlice(a)) - Number(isHomeSlice(b));
+        if (homeDiff !== 0) return homeDiff;
+        return a.ref.slice.localeCompare(b.ref.slice);
+      });
+  }, [accountSlicesQ.data]);
+
+  const sliceOptions = useMemo(() => {
+    if (!canFetchAccountSlices || accountSlices.length === 0) {
+      return undefined;
+    }
+    const options: { value: string; label: string }[] = [
+      { value: "", label: `All slices in ${account}` }
+    ];
+    const seen = new Set<string>();
+    let hasHome = false;
+    let hasNonHome = false;
+    for (const item of accountSlices) {
+      if (isHomeSlice(item)) {
+        hasHome = true;
+        continue;
+      }
+      const name = item.ref.slice;
+      if (seen.has(name)) continue;
+      seen.add(name);
+      hasNonHome = true;
+      options.push({ value: name, label: name });
+    }
+    if (hasHome || isHomeSliceView) {
+      options.push({ value: HOME_EXACT_OPTION, label: "home only" });
+    }
+    if (!isHomeSliceView && slice && !seen.has(slice)) {
+      hasNonHome = true;
+      options.push({ value: slice, label: slice });
+    }
+    return hasNonHome || exactHome ? options : undefined;
+  }, [account, accountSlices, canFetchAccountSlices, exactHome, isHomeSliceView, slice]);
+
+  const sliceSelectValue = isHomeAggregated
+    ? ""
+    : isHomeSliceView && exactHome
+      ? HOME_EXACT_OPTION
+      : slice;
+
+  const composerSliceOptions = useMemo(() => {
+    if (!isHomeAggregated || accountSlices.length <= 1) {
+      return undefined;
+    }
+    const seen = new Set<string>();
+    const options: { value: string; label: string }[] = [];
+    if (slice) {
+      seen.add(slice);
+      options.push({ value: slice, label: slice });
+    }
+    for (const item of accountSlices) {
+      const name = item.ref.slice;
+      if (!name || seen.has(name)) continue;
+      seen.add(name);
+      options.push({ value: name, label: name });
+    }
+    return options.length > 1 ? options : undefined;
+  }, [accountSlices, isHomeAggregated, slice]);
+
   const issuesQ = useQuery({
-    ...issuesListQuery(api, sliceRef, {
+    ...issuesListQuery(api, listTarget, {
       status,
       label: selectedLabel,
       query: debouncedSearchText.trim()
     }),
     enabled: Boolean(isLoaded && account && slice),
     placeholderData: (previousData, previousQuery) =>
-      previousQuery?.queryKey[1] === account && previousQuery?.queryKey[2] === slice
+      previousQuery?.queryKey[1] === account && previousQuery?.queryKey[2] === queryScopeSlice
         ? previousData
         : undefined
   });
@@ -122,8 +238,10 @@ export function SliceIssuesPage() {
     }
     for (const item of items) {
       const num = Number(item.number ?? 0);
-      if (Number.isSafeInteger(num) && num > 0) {
-        queryClient.setQueryData(issueKey(account, slice, num), item, {
+      const itemAccount = item.slice?.account?.trim() || account;
+      const itemSlice = item.slice?.slice?.trim() || slice;
+      if (Number.isSafeInteger(num) && num > 0 && itemAccount && itemSlice) {
+        queryClient.setQueryData(issueKey(itemAccount, itemSlice, num), item, {
           updatedAt: issuesQ.dataUpdatedAt
         });
       }
@@ -140,23 +258,29 @@ export function SliceIssuesPage() {
         .split(",")
         .map((s) => s.trim().replace(/^@/, ""))
         .filter(Boolean);
-      return api.createIssue({
-        slice: sliceRef,
+      const targetSlice = isHomeAggregated ? composerSlice || slice : slice;
+      const created = await api.createIssue({
+        slice: { account, slice: targetSlice },
         title: newTitle.trim(),
         body: newBody.trim(),
         labels,
         assignees
       });
+      return { created, targetSlice };
     },
     onError: (err) => setFormError(getErrorMessage(err)),
-    onSuccess: async () => {
+    onSuccess: async ({ targetSlice }) => {
       setNewTitle("");
       setNewBody("");
       setNewLabels("");
       setNewAssignees("");
+      setComposerSlice(slice);
       setFormError("");
       setComposerOpen(false);
-      await queryClient.invalidateQueries({ queryKey: issuesSliceKeyPrefix(account, slice) });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: issuesSliceKeyPrefix(account, targetSlice) }),
+        queryClient.invalidateQueries({ queryKey: issuesAccountKeyPrefix(account) })
+      ]);
     }
   });
 
@@ -213,8 +337,18 @@ export function SliceIssuesPage() {
           className="mb-4 rounded-lg border border-slate-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
           onSubmit={handleCreate}
         >
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">New issue</h2>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">New issue</h2>
+              {composerSliceOptions ? (
+                <SelectMenu<string>
+                  aria-label="Target slice"
+                  onChange={setComposerSlice}
+                  options={composerSliceOptions}
+                  value={composerSlice}
+                />
+              ) : null}
+            </div>
             <span className="text-xs text-slate-500 dark:text-zinc-400">
               Reference <code className="font-mono">Fixes #N</code> in a changeset to auto-close on submit
             </span>
@@ -275,7 +409,7 @@ export function SliceIssuesPage() {
         </form>
       ) : null}
 
-      <div className="mb-3 flex items-center gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <SelectMenu<"open" | "closed" | "all">
           aria-label="Issue status"
           onChange={setStatus}
@@ -286,6 +420,14 @@ export function SliceIssuesPage() {
           ]}
           value={status}
         />
+        {sliceOptions ? (
+          <SelectMenu<string>
+            aria-label="Filter by slice"
+            onChange={handleSelectSlice}
+            options={sliceOptions}
+            value={sliceSelectValue}
+          />
+        ) : null}
         <Input
           aria-label="Search issues"
           className="min-w-0 flex-1 sm:max-w-sm"
@@ -360,8 +502,13 @@ export function SliceIssuesPage() {
               <IssueListRow
                 account={account}
                 issue={issue}
-                key={issue.id || issue.number}
+                key={
+                  issue.id ||
+                  `${issue.slice?.account ?? account}/${issue.slice?.slice ?? slice}#${issue.number}`
+                }
                 onSelectLabel={setSelectedLabel}
+                onSelectSlice={isHomeAggregated ? handleSelectSlice : undefined}
+                showSliceBadge={isHomeAggregated}
                 slice={slice}
               />
             ))}
@@ -376,15 +523,21 @@ function IssueListRow({
   account,
   issue,
   onSelectLabel,
+  onSelectSlice,
+  showSliceBadge,
   slice
 }: {
   account: string;
   issue: Issue;
   onSelectLabel(label: string): void;
+  onSelectSlice?(sliceOption: string): void;
+  showSliceBadge?: boolean;
   slice: string;
 }) {
   const isClosed = issue.status === "closed";
   const issueNum = String(issue.number ?? "");
+  const issueAccount = issue.slice?.account?.trim() || account;
+  const issueSlice = issue.slice?.slice?.trim() || slice;
   const author = issue.authorUsername || issue.authorSubjectId || "unknown";
   const timestamp = issue.updatedAt || issue.createdAt || "";
   const linked = issue.linkedChangesets ?? [];
@@ -404,7 +557,7 @@ function IssueListRow({
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <Link
               className="font-semibold text-zinc-950 underline-offset-2 hover:text-sky-700 hover:underline dark:text-zinc-50 dark:hover:text-sky-300"
-              params={{ account, slice, number: issueNum }}
+              params={{ account: issueAccount, slice: issueSlice, number: issueNum }}
               to="/slices/$account/$slice/issues/$number"
             >
               {issue.title}
@@ -428,6 +581,24 @@ function IssueListRow({
           </div>
 
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 dark:text-zinc-400">
+            {showSliceBadge && issueSlice ? (
+              onSelectSlice ? (
+                <button
+                  className="inline-flex max-w-48 shrink-0 items-center truncate rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-100 hover:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300 dark:hover:border-zinc-600 dark:hover:text-zinc-50"
+                  onClick={() =>
+                    onSelectSlice(issueSlice === "home" ? HOME_EXACT_OPTION : issueSlice)
+                  }
+                  title={`Filter to slice ${issueAccount}/${issueSlice}`}
+                  type="button"
+                >
+                  {issueSlice}
+                </button>
+              ) : (
+                <span className="inline-flex max-w-48 shrink-0 items-center truncate rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300">
+                  {issueSlice}
+                </span>
+              )
+            ) : null}
             <span className="inline-flex items-center gap-1">
               <span>opened by</span>
               <AuthorLabel className="font-medium text-slate-700 dark:text-zinc-300" name={author} />

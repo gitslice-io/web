@@ -163,6 +163,9 @@ export interface SliceIssuesSearch {
   label?: string;
   // Typed search filter text.
   q?: string;
+  // On <account>/home/issues, restricts the list to home itself instead of
+  // aggregating issues across all slices in the account.
+  exact?: true;
 }
 
 export function validateSliceIssuesSearch(search: Record<string, unknown>): SliceIssuesSearch {
@@ -173,7 +176,8 @@ export function validateSliceIssuesSearch(search: Record<string, unknown>): Slic
   return {
     ...(status ? { status } : {}),
     ...(label ? { label } : {}),
-    ...(q ? { q } : {})
+    ...(q ? { q } : {}),
+    ...(flag(search.exact) ? { exact: true as const } : {})
   };
 }
 

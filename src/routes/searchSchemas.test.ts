@@ -128,21 +128,23 @@ describe("validateSearchPageSearch", () => {
 });
 
 describe("validateSliceIssuesSearch", () => {
-  it("keeps non-default status, label, and typed search text", () => {
-    expect(validateSliceIssuesSearch({ status: "closed", label: " feedback ", q: "crash " })).toEqual({
+  it("keeps non-default status, label, exact flag, and typed search text", () => {
+    expect(validateSliceIssuesSearch({ status: "closed", label: " feedback ", q: "crash ", exact: 1 })).toEqual({
       status: "closed",
       label: "feedback",
-      q: "crash "
+      q: "crash ",
+      exact: true
     });
-    expect(validateSliceIssuesSearch({ status: "ALL", q: 42 })).toEqual({
+    expect(validateSliceIssuesSearch({ status: "ALL", q: 42, exact: "true" })).toEqual({
       status: "all",
-      q: "42"
+      q: "42",
+      exact: true
     });
   });
 
-  it("drops default open status, unknown statuses, blanks, and invalid types", () => {
-    expect(validateSliceIssuesSearch({ status: "open", label: "  ", q: "   " })).toEqual({});
-    expect(validateSliceIssuesSearch({ status: "bogus", label: 123, q: true })).toEqual({});
+  it("drops default open status, unknown statuses, false exact flags, blanks, and invalid types", () => {
+    expect(validateSliceIssuesSearch({ status: "open", label: "  ", q: "   ", exact: "false" })).toEqual({});
+    expect(validateSliceIssuesSearch({ status: "bogus", label: 123, q: true, exact: 0 })).toEqual({});
     expect(validateSliceIssuesSearch({})).toEqual({});
   });
 });

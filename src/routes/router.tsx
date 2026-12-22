@@ -504,16 +504,24 @@ const sliceIssuesRoute = createRoute({
   getParentRoute: () => publicAppRoute,
   path: "slices/$account/$slice/issues",
   validateSearch: validateSliceIssuesSearch,
-  loaderDeps: ({ search }) => ({ status: search.status, label: search.label, q: search.q }),
+  loaderDeps: ({ search }) => ({
+    exact: search.exact,
+    status: search.status,
+    label: search.label,
+    q: search.q
+  }),
   loader: async ({ context, deps, params }) => {
     if (!params.account || !params.slice) return;
-    const sliceRef = { account: params.account, slice: params.slice };
+    const issuesTarget =
+      params.slice === "home" && !deps.exact
+        ? { account: params.account }
+        : { account: params.account, slice: params.slice };
     const filters = { status: deps.status, label: deps.label, query: deps.q };
     if (!import.meta.env.SSR) {
       const clientApi = context.getClientApi?.();
       if (clientApi) {
         void context.queryClient.prefetchQuery(sliceRefQuery(clientApi, params.account, params.slice));
-        void context.queryClient.prefetchQuery(issuesListQuery(clientApi, sliceRef, filters));
+        void context.queryClient.prefetchQuery(issuesListQuery(clientApi, issuesTarget, filters));
       }
       return;
     }
@@ -522,7 +530,7 @@ const sliceIssuesRoute = createRoute({
       const api = await createServerApiClient();
       const work = Promise.all([
         context.queryClient.prefetchQuery(sliceRefQuery(api, params.account, params.slice)),
-        context.queryClient.prefetchQuery(issuesListQuery(api, sliceRef, filters))
+        context.queryClient.prefetchQuery(issuesListQuery(api, issuesTarget, filters))
       ]).catch(() => undefined);
       await raceWithBudget(work, SSR_INITIAL_BUDGET_MS);
     } catch {
