@@ -5,9 +5,9 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Slice } from "../api/types";
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
-import { Breadcrumb, type Crumb } from "../components/Breadcrumb";
+import { Breadcrumb } from "../components/Breadcrumb";
 import { PageHeader } from "../components/PageHeader";
-import { SliceNavBar } from "../components/slices/SliceNavBar";
+import { SliceTabHeader } from "../components/slices/SliceTabHeader";
 import {
   SliceLoadingBlock,
   SliceNotice,
@@ -21,7 +21,6 @@ import { cn } from "../lib/cn";
 import { normalizeMemberships } from "../lib/accounts";
 import { resolveChangesetPermissions, useSharedSlices, useSlicePermissions } from "../lib/permissions";
 import { isHomeSlice } from "../lib/sliceOrder";
-import { sliceBreadcrumbItems } from "../lib/sliceRoutes";
 import { changesetsListQuery } from "../queries/changesets";
 import { accountSlicesListQuery, reviewSlices } from "../queries/inbox";
 import { sliceRefQuery } from "../queries/slices";
@@ -220,13 +219,6 @@ export function ChangesetsPage() {
       to: "/changesets"
     });
 
-  const breadcrumbItems: Crumb[] = [{ label: "Home", to: "/" }];
-  if (sliceRef) {
-    breadcrumbItems.push(...sliceBreadcrumbItems(sliceRef, viewerAccounts));
-  } else {
-    breadcrumbItems.push({ label: "Changesets" });
-  }
-
   const triageChips = (
     [
       { id: "ready", label: "Ready to submit", count: triageCounts.ready, show: triageCounts.ready > 0 || activeTriageFilter === "ready", tone: "emerald" },
@@ -239,29 +231,29 @@ export function ChangesetsPage() {
   return (
     <section className="mx-auto w-full max-w-[100rem]">
       {sliceRef ? (
-        <h1 className="sr-only">
-          {account}/{slice} Changesets
-        </h1>
-      ) : null}
-      <PageHeader
-        breadcrumb={<Breadcrumb items={breadcrumbItems} />}
-        layout={sliceRef ? "tabs" : "default"}
-        title={
-          sliceRef ? undefined : (
+        <>
+          <h1 className="sr-only">
+            {account}/{slice} Changesets
+          </h1>
+          <SliceTabHeader
+            account={account}
+            active="changesets"
+            showSettings={slicePermissions.canAdmin}
+            slice={slice}
+            sliceRef={sliceRef}
+          />
+        </>
+      ) : (
+        <PageHeader
+          breadcrumb={<Breadcrumb items={[{ label: "Home", to: "/" }, { label: "Changesets" }]} />}
+          layout="default"
+          title={
             <h1 className="truncate text-base font-semibold tracking-normal text-zinc-950 dark:text-zinc-50 sm:text-lg">
               Changesets
             </h1>
-          )
-        }
-      />
-      {sliceRef ? (
-        <SliceNavBar
-          account={account}
-          active="changesets"
-          showSettings={slicePermissions.canAdmin}
-          slice={slice}
+          }
         />
-      ) : null}
+      )}
       <div className="mt-0">
         {!sliceRef ? (
           canFetchPickerSlices && (pickerSlicesQuery.isPending || shared.isLoading) ? (

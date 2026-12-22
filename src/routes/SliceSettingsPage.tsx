@@ -2,9 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useParams } from "@tanstack/react-router";
 
 import { useApi } from "../api/useApi";
-import { Breadcrumb } from "../components/Breadcrumb";
-import { PageHeader } from "../components/PageHeader";
-import { SliceNavBar } from "../components/slices/SliceNavBar";
+import { SliceTabHeader } from "../components/slices/SliceTabHeader";
 import { SliceConfigFilesPanel } from "../components/slices/SliceConfigFilesPanel";
 import { SliceMembersPanel } from "../components/slices/SliceMembersPanel";
 import {
@@ -16,13 +14,11 @@ import {
 } from "../components/slices/SlicePageParts";
 import { SliceVisibilityPanel } from "../components/slices/SliceVisibilityPanel";
 import { useSlicePermissions } from "../lib/permissions";
-import { sliceBreadcrumbItems, toSliceRouteParams } from "../lib/sliceRoutes";
+import { toSliceRouteParams } from "../lib/sliceRoutes";
 import { sliceRefQuery } from "../queries/slices";
-import { useSelection } from "../state/selection";
 
 export function SliceSettingsPage() {
   const api = useApi();
-  const { accounts: viewerAccounts } = useSelection();
   const params = useParams({ from: "/app/slices/$account/$slice/settings" });
   const routeAccount = params.account ?? "";
   const routeSlice = params.slice ?? "";
@@ -46,6 +42,13 @@ export function SliceSettingsPage() {
   if (sliceQuery.isLoading) {
     return (
       <section className="mx-auto w-full max-w-[100rem]">
+        <SliceTabHeader
+          account={routeAccount}
+          active="settings"
+          showSettings
+          slice={routeSlice}
+          sliceRef={routeSliceRef}
+        />
         <SliceLoadingBlock />
       </section>
     );
@@ -78,7 +81,6 @@ export function SliceSettingsPage() {
   }
 
   const sliceLabel = sliceDisplayName(slice);
-  const sliceCrumbs = sliceBreadcrumbItems(slice.ref ?? routeSliceRef, viewerAccounts);
   // Slice admins manage slice members; account owners and admins manage
   // control-plane visibility, secrets, and mirror sync operations.
   const settingsSlice = slice.ref ?? routeSliceRef;
@@ -88,25 +90,14 @@ export function SliceSettingsPage() {
   return (
     <section className="mx-auto w-full max-w-[100rem]">
       <h1 className="sr-only">{`Slice Settings: ${sliceLabel}`}</h1>
-      <PageHeader
-        breadcrumb={
-          <Breadcrumb
-            items={[
-              { label: "Home", to: "/" },
-              ...(sliceCrumbs.length > 0 ? sliceCrumbs : [{ label: sliceLabel }])
-            ]}
-          />
-        }
-        layout="tabs"
+      <SliceTabHeader
+        account={sliceRouteParams?.account ?? routeAccount}
+        active="settings"
+        fallbackLabel={sliceLabel}
+        showSettings
+        slice={sliceRouteParams?.slice ?? routeSlice}
+        sliceRef={settingsSlice}
       />
-      {sliceRouteParams ? (
-        <SliceNavBar
-          account={sliceRouteParams.account}
-          active="settings"
-          showSettings
-          slice={sliceRouteParams.slice}
-        />
-      ) : null}
 
       <div className="mt-1 space-y-8">
         <SliceVisibilityPanel

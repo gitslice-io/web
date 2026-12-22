@@ -5,10 +5,8 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { AuthorLabel } from "../components/AccountAvatar";
-import { Breadcrumb } from "../components/Breadcrumb";
 import { StatusBadge } from "../components/changesets/StatusBadge";
-import { PageHeader } from "../components/PageHeader";
-import { SliceNavBar } from "../components/slices/SliceNavBar";
+import { SliceTabHeader } from "../components/slices/SliceTabHeader";
 import {
   SliceLoadingBlock,
   SliceNotice,
@@ -19,7 +17,6 @@ import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
 import { cn } from "../lib/cn";
 import { useSlicePermissions } from "../lib/permissions";
-import { sliceBreadcrumbItems } from "../lib/sliceRoutes";
 import { formatFullTime, formatRelativeTime } from "../lib/time";
 import {
   issueCommentsKey,
@@ -126,7 +123,6 @@ export function SliceIssueDetailPage() {
 
   const issue = issueQ.data;
   const comments = commentsQ.data ?? [];
-  const sliceCrumbs = sliceBreadcrumbItems(sliceRef, viewerAccounts);
 
   const canModifyIssue = Boolean(
     isSignedIn &&
@@ -151,25 +147,16 @@ export function SliceIssueDetailPage() {
       <h1 className="sr-only">
         {issue ? `${issue.title} #${issue.number}` : `Issue ${issueNumberLabel}`}
       </h1>
-      <PageHeader
-        breadcrumb={
-          <Breadcrumb
-            items={[
-              { label: "Home", to: "/" },
-              ...sliceCrumbs,
-              { label: "Issues", to: "/slices/$account/$slice/issues", params: { account, slice } },
-              { label: issueNumberLabel }
-            ]}
-          />
-        }
-        layout="tabs"
-      />
-
-      <SliceNavBar
+      <SliceTabHeader
         account={account}
         active="issues"
+        extraCrumbs={[
+          { label: "Issues", to: "/slices/$account/$slice/issues", params: { account, slice } },
+          { label: issueNumberLabel }
+        ]}
         showSettings={slicePermissions.canAdmin}
         slice={slice}
+        sliceRef={sliceRef}
       />
 
       {!validIssueNumber ? (

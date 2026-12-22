@@ -108,6 +108,72 @@ describe("slice detail route page", () => {
     expect(listAutomationRuns).toHaveBeenCalledWith({ account: "nic", automationId: "lint", limit: 5 });
   });
 
+  it("keeps identical breadcrumbs, fixed-height PageHeader, and container width across Code, Automations, Access, and Settings tabs", async () => {
+    authMock.current = { isLoaded: true, isSignedIn: true };
+    Object.assign(apiMock.current, {
+      getFolderPolicy: vi.fn().mockResolvedValue({ automations: [], checks: [] }),
+      listAutomationRuns: vi.fn().mockResolvedValue({ runs: [] }),
+      listSliceMembers: vi.fn().mockResolvedValue({ members: [], groupMembers: [] })
+    });
+
+    const inspectTab = async (setup: () => void, waitForReady: () => Promise<unknown>, el: JSX.Element) => {
+      cleanup();
+      setup();
+      renderSliceRoute(el);
+      await waitForReady();
+      const header = screen.getByRole("banner");
+      const section = header.closest("section");
+      const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
+      const crumbs = Array.from(breadcrumb.querySelectorAll("li")).map((li) =>
+        (li.textContent ?? "").replace(/›/g, "").trim()
+      );
+      return {
+        layout: header.getAttribute("data-layout"),
+        headerClassName: header.className,
+        sectionClassName: section?.className ?? "",
+        crumbs
+      };
+    };
+
+    const code = await inspectTab(
+      () => {
+        routerMock.search = {};
+      },
+      () => screen.findAllByText("Files"),
+      <SliceDetailPage />
+    );
+    const automations = await inspectTab(
+      () => {
+        routerMock.search = { sliceView: "automations" };
+      },
+      () => screen.findByRole("heading", { level: 1, name: "Automations" }),
+      <SliceDetailPage />
+    );
+    const access = await inspectTab(
+      () => {
+        routerMock.search = { sliceView: "access" };
+      },
+      () => screen.findByRole("heading", { level: 1, name: "Your access" }),
+      <SliceDetailPage />
+    );
+    const settings = await inspectTab(
+      () => {
+        routerMock.search = {};
+      },
+      () => screen.findByRole("heading", { name: "People" }),
+      <SliceSettingsPage />
+    );
+
+    for (const tab of [code, automations, access, settings]) {
+      expect(tab.layout).toBe("tabs");
+      expect(tab.crumbs).toEqual(["Home", "@nic", "home"]);
+      expect(tab.headerClassName).toBe(code.headerClassName);
+      expect(tab.headerClassName).toContain("h-[3.25rem]");
+      expect(tab.sectionClassName).toContain("max-w-[100rem]");
+      expect(tab.sectionClassName).not.toContain("max-w-6xl");
+    }
+  });
+
   it("renders the slice detail page past the slice-loaded guard", async () => {
     // This page held the conditional-hook crash: the `useMemo` after the
     // `if (!slice) return` guard only ran once resolveSlice resolved.

@@ -71,10 +71,14 @@ export function PageHeader({
       className={cn(
         "sticky top-0 z-30 flex border-b border-slate-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur",
         isTabs
-          ? // One row at every breakpoint with a fixed minimum height, so the
-            // tab bar under it sits at the same offset whether or not the
-            // active tab contributes an action button.
-            "mb-1.5 min-h-[3.25rem] flex-row items-center justify-between gap-3 py-2.5"
+          ? cn(
+              // One row at every breakpoint with a fixed height when no second
+              // title line is present, so the tab bar under it sits at the exact
+              // same vertical offset whether or not the active tab contributes an
+              // action button.
+              "mb-1.5 min-h-[3.25rem] shrink-0 flex-row items-center justify-between gap-2 sm:gap-3",
+              title ? "py-2.5" : "h-[3.25rem] py-0"
+            )
           : "mb-4 flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3",
         className
       )}

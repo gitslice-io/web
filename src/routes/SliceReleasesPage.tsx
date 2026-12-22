@@ -4,9 +4,7 @@ import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
-import { Breadcrumb } from "../components/Breadcrumb";
-import { PageHeader } from "../components/PageHeader";
-import { SliceNavBar } from "../components/slices/SliceNavBar";
+import { SliceTabHeader } from "../components/slices/SliceTabHeader";
 import {
   SliceLoadingBlock,
   SliceNotice,
@@ -14,11 +12,9 @@ import {
 } from "../components/slices/SlicePageParts";
 import { Button } from "../components/ui/Button";
 import { useSlicePermissions } from "../lib/permissions";
-import { sliceBreadcrumbItems } from "../lib/sliceRoutes";
 import { releasesListQuery, releasesSliceKeyPrefix } from "../queries/releases";
 import { sliceRefQuery } from "../queries/slices";
 import { sliceTagsKey, sliceTagsQuery } from "../queries/tags";
-import { useSelection } from "../state/selection";
 import { ReleaseCard } from "./slice-releases/ReleaseCard";
 import { ReleasesViewSwitch, type ReleasesView } from "./slice-releases/ReleasesViewSwitch";
 
@@ -43,7 +39,6 @@ export function SliceReleasesPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate({ from: "/slices/$account/$slice/releases" });
   const { getToken, isLoaded, isSignedIn } = useAppAuth();
-  const { accounts: viewerAccounts } = useSelection();
   const params = useParams({ from: "/publicApp/slices/$account/$slice/releases" });
   const search = useSearch({ from: "/publicApp/slices/$account/$slice/releases" });
   const account = params.account ?? "";
@@ -100,7 +95,6 @@ export function SliceReleasesPage() {
     () => releases.find((r) => !r.draft && !r.prerelease)?.id ?? "",
     [releases]
   );
-  const sliceCrumbs = sliceBreadcrumbItems(sliceRef, viewerAccounts);
 
   const handleSelectView = (nextView: ReleasesView) => {
     if (nextView === "releases") {
@@ -122,16 +116,9 @@ export function SliceReleasesPage() {
       <h1 className="sr-only">
         {account}/{slice} Releases &amp; Tags
       </h1>
-      <PageHeader
-        breadcrumb={
-          <Breadcrumb
-            items={[
-              { label: "Home", to: "/" },
-              ...sliceCrumbs
-            ]}
-          />
-        }
-        layout="tabs"
+      <SliceTabHeader
+        account={account}
+        active="releases"
         primaryAction={
           canRelease ? (
             view === "releases" ? (
@@ -153,13 +140,9 @@ export function SliceReleasesPage() {
             )
           ) : undefined
         }
-      />
-
-      <SliceNavBar
-        account={account}
-        active="releases"
         showSettings={slicePermissions.canAdmin}
         slice={slice}
+        sliceRef={sliceRef}
       />
 
       <ReleasesViewSwitch

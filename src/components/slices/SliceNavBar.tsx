@@ -5,6 +5,10 @@ import { cn } from "../../lib/cn";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
+// Preserve the horizontal scroll offset when switching tabs within the same
+// slice so narrow screens don't jump back to scrollLeft=0 on adjacent tabs.
+let lastNavScroll: { key: string; left: number } | null = null;
+
 export type SliceNavTab = "code" | "automations" | "access" | "changesets" | "issues" | "releases" | "settings";
 
 export function SliceNavBar({
@@ -21,14 +25,21 @@ export function SliceNavBar({
   slice: string;
 }) {
   const navRef = useRef<HTMLElement>(null);
+  const sliceKey = account && slice ? `${account}/${slice}` : "";
 
   // Each tab is its own route, so the bar remounts on every switch and its
-  // horizontal scroll resets. Adjust before paint on narrow screens so the
-  // active tab is in view without a visible post-paint jump.
+  // horizontal scroll resets. Restore the previous offset for the same slice
+  // first, then adjust before paint if the active tab is clipped.
   useIsomorphicLayoutEffect(() => {
     const nav = navRef.current;
     const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!nav || !current || nav.scrollWidth <= nav.clientWidth) {
+    if (!nav || !current) {
+      return;
+    }
+    if (lastNavScroll && lastNavScroll.key === sliceKey) {
+      nav.scrollLeft = lastNavScroll.left;
+    }
+    if (nav.scrollWidth <= nav.clientWidth) {
       return;
     }
     const navBox = nav.getBoundingClientRect();
@@ -36,7 +47,8 @@ export function SliceNavBar({
     if (tabBox.left < navBox.left || tabBox.right > navBox.right) {
       nav.scrollLeft += tabBox.left - navBox.left - (navBox.width - tabBox.width) / 2;
     }
-  }, [active, showSettings]);
+    lastNavScroll = { key: sliceKey, left: nav.scrollLeft };
+  }, [active, showSettings, sliceKey]);
 
   if (!account || !slice) {
     return null;
@@ -55,9 +67,14 @@ export function SliceNavBar({
   return (
     <nav
       aria-label="Slice navigation"
+      onScroll={(event) => {
+        if (sliceKey) {
+          lastNavScroll = { key: sliceKey, left: event.currentTarget.scrollLeft };
+        }
+      }}
       ref={navRef}
       className={cn(
-        "mb-2 flex items-center gap-0.5 overflow-x-auto overscroll-x-contain border-b border-slate-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-zinc-800 sm:gap-1",
+        "mb-2 flex shrink-0 items-center gap-0.5 overflow-x-auto overscroll-x-contain border-b border-slate-200 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden dark:border-zinc-800 sm:gap-1",
         className
       )}
     >

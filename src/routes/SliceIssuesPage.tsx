@@ -6,9 +6,7 @@ import type { Issue } from "../api/types";
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { AuthorLabel } from "../components/AccountAvatar";
-import { Breadcrumb } from "../components/Breadcrumb";
-import { PageHeader } from "../components/PageHeader";
-import { SliceNavBar } from "../components/slices/SliceNavBar";
+import { SliceTabHeader } from "../components/slices/SliceTabHeader";
 import {
   SliceLoadingBlock,
   SliceNotice,
@@ -20,11 +18,9 @@ import { SelectMenu } from "../components/ui/SelectMenu";
 import { cn } from "../lib/cn";
 import { labelToneClass } from "../lib/issueLabels";
 import { useSlicePermissions } from "../lib/permissions";
-import { sliceBreadcrumbItems } from "../lib/sliceRoutes";
 import { formatFullTime, formatRelativeTime } from "../lib/time";
 import { issueKey, issuesListQuery, issuesSliceKeyPrefix } from "../queries/issues";
 import { sliceRefQuery } from "../queries/slices";
-import { useSelection } from "../state/selection";
 import type { IssueStatusFilter } from "./searchSchemas";
 
 export { labelToneClass };
@@ -34,7 +30,6 @@ export function SliceIssuesPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate({ from: "/slices/$account/$slice/issues" });
   const { isLoaded, isSignedIn } = useAppAuth();
-  const { accounts: viewerAccounts } = useSelection();
   const params = useParams({ from: "/publicApp/slices/$account/$slice/issues" });
   const search = useSearch({ from: "/publicApp/slices/$account/$slice/issues" });
   const account = params.account ?? "";
@@ -189,23 +184,14 @@ export function SliceIssuesPage() {
     return Array.from(set).sort((a, b) => a.localeCompare(b));
   }, [issues, selectedLabel]);
 
-  const sliceCrumbs = sliceBreadcrumbItems(sliceRef, viewerAccounts);
-
   return (
     <section className="mx-auto w-full max-w-[100rem]">
       <h1 className="sr-only">
         {account}/{slice} Issues
       </h1>
-      <PageHeader
-        breadcrumb={
-          <Breadcrumb
-            items={[
-              { label: "Home", to: "/" },
-              ...sliceCrumbs
-            ]}
-          />
-        }
-        layout="tabs"
+      <SliceTabHeader
+        account={account}
+        active="issues"
         primaryAction={
           isSignedIn ? (
             <Button
@@ -217,13 +203,9 @@ export function SliceIssuesPage() {
             </Button>
           ) : undefined
         }
-      />
-
-      <SliceNavBar
-        account={account}
-        active="issues"
         showSettings={slicePermissions.canAdmin}
         slice={slice}
+        sliceRef={sliceRef}
       />
 
       {composerOpen ? (

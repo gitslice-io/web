@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { AutomationDefinition } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { useAppAuth } from "../../auth/AppAuthProvider";
-import { SliceNavBar } from "../../components/slices/SliceNavBar";
+import { SliceTabHeader } from "../../components/slices/SliceTabHeader";
 import { SliceAccessNotice } from "../../components/slices/SliceAccessNotice";
 import { SliceLoadingBlock, SliceNotice } from "../../components/slices/SlicePageParts";
 import { Input } from "../../components/ui/Input";
@@ -24,22 +24,45 @@ export default function SliceTools({ view, folder }: { view: "access" | "automat
   const { account, slice } = useParams({ from: "/publicApp/slices/$account/$slice" });
   const api = useApi();
   const { isLoaded, isSignedIn } = useAppAuth();
+  const routeSliceRef = account && slice ? { account, slice } : undefined;
   const query = useQuery({ ...sliceRefQuery(api, account, slice), enabled: isLoaded });
-  const permissions = useSlicePermissions(query.data);
-  if (query.isPending) return <SliceLoadingBlock />;
+  const permissions = useSlicePermissions(query.data ?? routeSliceRef);
+
+  const header = (
+    <SliceTabHeader
+      account={account}
+      active={view}
+      showSettings={permissions.canAdmin}
+      slice={slice}
+      sliceRef={query.data?.ref ?? routeSliceRef}
+    />
+  );
+
+  if (query.isPending) {
+    return (
+      <section className="mx-auto w-full max-w-[100rem] pb-12">
+        {header}
+        <SliceLoadingBlock />
+      </section>
+    );
+  }
   if (query.isError || !query.data) {
-    return <SliceAccessNotice error={query.error} isSignedIn={Boolean(isSignedIn)} sliceKey={account + "/" + slice} />;
+    return (
+      <section className="mx-auto w-full max-w-[100rem] pb-12">
+        {header}
+        <div className="mt-6">
+          <SliceAccessNotice error={query.error} isSignedIn={Boolean(isSignedIn)} sliceKey={account + "/" + slice} />
+        </div>
+      </section>
+    );
   }
   const roots = (query.data.definition?.includedPaths ?? []).map(normalizeRepositoryPath);
   const selected = folder && normalizeRepositoryPath(folder);
   const scoped = selected && roots.some((root) => selected === root || selected.startsWith(root + "/")) ? selected : "";
   return (
-    <section className="mx-auto w-full max-w-6xl pb-12">
-      <Link className="mb-3 inline-block break-all text-sm font-semibold hover:underline" params={{ account, slice }} to="/slices/$account/$slice">
-        {account} / {slice}
-      </Link>
-      <SliceNavBar account={account} slice={slice} active={view} showSettings={permissions.canAdmin} />
-      <h1 className="mb-2 mt-6 text-2xl font-semibold tracking-tight">{view === "access" ? "Your access" : "Automations"}</h1>
+    <section className="mx-auto w-full max-w-[100rem] pb-12">
+      {header}
+      <h1 className="mb-2 mt-4 text-2xl font-semibold tracking-tight">{view === "access" ? "Your access" : "Automations"}</h1>
       {view === "access" ? (
         <AccessSummary permissions={permissions} roots={roots} signedIn={Boolean(isSignedIn)} />
       ) : roots.length ? (

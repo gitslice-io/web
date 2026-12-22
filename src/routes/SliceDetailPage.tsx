@@ -8,10 +8,8 @@ import {
 
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
-import { Breadcrumb } from "../components/Breadcrumb";
 import { MobileDetailsProvider } from "../components/MobileDetails";
-import { PageHeader } from "../components/PageHeader";
-import { SliceNavBar } from "../components/slices/SliceNavBar";
+import { SliceTabHeader } from "../components/slices/SliceTabHeader";
 import { SliceAccessNotice } from "../components/slices/SliceAccessNotice";
 import { SliceDescription } from "../components/slices/SliceDescriptionPanel";
 import {
@@ -27,7 +25,6 @@ import { cn } from "../lib/cn";
 import { shortChangesetId } from "../lib/objectId";
 import { useSlicePermissions } from "../lib/permissions";
 import { readerSplatFromPath } from "../lib/readerRoutes";
-import { sliceBreadcrumbItems } from "../lib/sliceRoutes";
 import { listCodeIntelIndexesQuery } from "../queries/codeintel";
 import { sliceTagsQuery } from "../queries/tags";
 import { useSelection } from "../state/selection";
@@ -64,10 +61,26 @@ const LazyTagsDrawer = lazy(() =>
 const LazySliceTools = lazy(() => import("./slice-detail/SliceTools"));
 
 export function SliceDetailPage() {
+  const { account = "", slice = "" } = useParams({ from: "/publicApp/slices/$account/$slice" });
   const { sliceView: view, folder } = useSearch({ from: "/publicApp/slices/$account/$slice" });
+  const routeSliceRef = account && slice ? { account, slice } : undefined;
+  const routePermissions = useSlicePermissions(routeSliceRef);
   if (view) {
     return (
-      <Suspense fallback={<SliceLoadingBlock />}>
+      <Suspense
+        fallback={
+          <section className="mx-auto w-full max-w-[100rem] pb-12">
+            <SliceTabHeader
+              account={account}
+              active={view}
+              showSettings={routePermissions.canAdmin}
+              slice={slice}
+              sliceRef={routeSliceRef}
+            />
+            <SliceLoadingBlock />
+          </section>
+        }
+      >
         <LazySliceTools view={view} folder={folder} />
       </Suspense>
     );
@@ -79,7 +92,7 @@ function SliceCodePage() {
   const api = useApi();
   const navigate = useNavigate();
   const { isLoaded, isSignedIn } = useAppAuth();
-  const { account, accounts } = useSelection();
+  const { account } = useSelection();
   const params = useParams({ from: "/publicApp/slices/$account/$slice" });
   const search = useSearch({ from: "/publicApp/slices/$account/$slice" });
   const routeAccount = params.account ?? "";
@@ -212,6 +225,13 @@ function SliceCodePage() {
   if (!isLoaded || sliceQuery.isPending) {
     return (
       <section className="mx-auto w-full max-w-[100rem]">
+        <SliceTabHeader
+          account={routeAccount}
+          active="code"
+          showSettings={canConfigure}
+          slice={routeSlice}
+          sliceRef={routeSliceRef}
+        />
         <SliceLoadingBlock />
       </section>
     );
@@ -250,7 +270,6 @@ function SliceCodePage() {
     slice.ref?.slice,
     gitCloneOrigin
   );
-  const sliceCrumbs = sliceBreadcrumbItems(sliceRef, accounts);
 
   function openReaderPath(path: string) {
     if (!sliceRouteParams) {
@@ -336,22 +355,15 @@ function SliceCodePage() {
             </SliceNotice>
           </div>
         ) : null}
-        <PageHeader
-          className={cn(
-            "mb-0 min-h-[2.75rem] gap-2 py-1.5",
+        <SliceTabHeader
+          account={sliceRouteParams?.account ?? routeAccount}
+          active="code"
+          fallbackLabel={sliceLabel}
+          headerClassName={cn(
             selectedPath && "max-lg:static",
             selectedPath && !detailsOpen && "max-lg:hidden"
           )}
-          layout="tabs"
-          breadcrumb={
-            <Breadcrumb
-              compactHome
-              items={[
-                { label: "Home", to: "/" },
-                ...(sliceCrumbs.length > 0 ? sliceCrumbs : [{ label: sliceLabel }])
-              ]}
-            />
-          }
+          navClassName={cn(selectedPath && "max-lg:hidden")}
           primaryAction={
             <SliceHeaderActions
               canConfigure={canConfigure}
@@ -363,17 +375,10 @@ function SliceCodePage() {
               sliceRouteParams={sliceRouteParams}
             />
           }
+          showSettings={canConfigure}
+          slice={sliceRouteParams?.slice ?? routeSlice}
+          sliceRef={sliceRef}
         />
-
-        {sliceRouteParams ? (
-          <SliceNavBar
-            account={sliceRouteParams.account}
-            active="code"
-            className={cn(selectedPath && "max-lg:hidden")}
-            showSettings={canConfigure}
-            slice={sliceRouteParams.slice}
-          />
-        ) : null}
 
         {slice.description ? (
           <SliceDescription
