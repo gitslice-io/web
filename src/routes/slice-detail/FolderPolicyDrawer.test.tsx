@@ -191,12 +191,13 @@ describe("FolderPolicyDrawer", () => {
     renderWithQuery(<FolderPolicyDrawer api={api} folder="/acme/infra" onClose={() => {}} open />);
 
     expect(await screen.findByText("infra/deploy-staging")).toBeInTheDocument();
+    expect(screen.getByText("Run requirements · Account admin or owner · Human only")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Run" }));
 
     // Modal shows security boundary and inputs.
     expect(await screen.findByText(/Bash container \(cloud · basic\)/)).toBeInTheDocument();
-    expect(screen.getByText("Admin only")).toBeInTheDocument();
-    expect(screen.getByText("Human only")).toBeInTheDocument();
+    expect(screen.getByText("Account admin or owner · Human only")).toBeInTheDocument();
+    expect(screen.getByText(/latest landed definition on main/)).toBeInTheDocument();
     expect(screen.getByText(/CF_TOKEN/)).toBeInTheDocument();
     expect(screen.getByText(/\(sealed\)/)).toBeInTheDocument();
     expect(screen.getByText(/\(revealed\)/)).toBeInTheDocument();
@@ -275,6 +276,7 @@ describe("FolderPolicyDrawer", () => {
     expect(await screen.findByText("platform/ci-lint")).toBeInTheDocument();
     expect(screen.getByText("/acme/platform/templates/deploy-cloudrun")).toBeInTheDocument();
     expect(screen.getByText("2 steps")).toBeInTheDocument();
+    expect(screen.getAllByText("Run requirements · Writer or higher")).toHaveLength(2);
     // Only the two manual automations get Run buttons (not the push automation).
     expect(screen.getAllByRole("button", { name: "Run" })).toHaveLength(2);
   });

@@ -14,6 +14,12 @@ export interface RunAutomationModalProps {
   open: boolean;
 }
 
+export function manualAccessLabel(automation: AutomationDefinition): string {
+  const roles = automation.manual?.roles ?? [];
+  const access = roles.length && !roles.includes("writer") ? "Account admin or owner" : "Writer or higher";
+  return automation.manual?.requireHuman ? access + " · Human only" : access;
+}
+
 export function needsRunModal(automation: AutomationDefinition): boolean {
   return (
     (automation.inputs ?? []).length > 0 ||
@@ -67,9 +73,6 @@ export function RunAutomationModal({
   const revealed = new Set(automation.reveal ?? []);
   const network = automation.network ?? [];
   const confirmPrompt = automation.manual?.confirm ?? "";
-  const roles = automation.manual?.roles ?? [];
-  const adminOnly = roles.length > 0 && !roles.includes("writer");
-  const requireHuman = Boolean(automation.manual?.requireHuman);
 
   const stepCount = (automation.steps ?? []).length;
   const egressLabel =
@@ -145,19 +148,12 @@ export function RunAutomationModal({
                     ? `Bash container (${automation.bash?.runtime || "base"} · ${automation.bash?.size || "basic"})`
                     : automation.action}
                 </span>
-                {adminOnly ? (
-                  <span className="rounded border border-amber-300 bg-amber-50 px-1.5 py-px text-[11px] font-medium text-amber-900 dark:border-amber-800/80 dark:bg-amber-950/50 dark:text-amber-200">
-                    Admin only
-                  </span>
-                ) : null}
-                {requireHuman ? (
-                  <span className="rounded border border-sky-200 bg-sky-50 px-1.5 py-px text-[11px] font-medium text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/50 dark:text-sky-200">
-                    Human only
-                  </span>
-                ) : null}
+                <span className="text-xs font-medium text-slate-700 dark:text-zinc-300">
+                  {manualAccessLabel(automation)}
+                </span>
               </div>
               <p className="mt-1 text-slate-600 dark:text-zinc-400">
-                Runs landed <span className="font-mono">refs/global/main</span> definition in{" "}
+                Uses the latest landed definition on main in{" "}
                 <span className="font-mono">{automation.folder}</span> · Egress: {egressLabel}
               </p>
               {secrets.length > 0 ? (

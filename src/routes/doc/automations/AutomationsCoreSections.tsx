@@ -35,16 +35,18 @@ export function HowAutomationsWorkSection() {
           Add <InlineCode>manual</InlineCode> to <InlineCode>on</InlineCode> with typed{" "}
           <InlineCode>inputs</InlineCode> and optional <InlineCode>manual.roles</InlineCode>,{" "}
           <InlineCode>manual.require_human</InlineCode>, and{" "}
-          <InlineCode>manual.confirm</InlineCode> guards. Admins can expose safe, locked-down
-          capabilities (such as <InlineCode>deploy-staging</InlineCode>) to writers or agents
-          without ever handing them raw credentials.
+          <InlineCode>manual.confirm</InlineCode> guards. By default, writers and higher roles
+          covering the defining folder can run the job. With <InlineCode>roles: [admin]</InlineCode>,
+          only an account admin or owner can run it. A slice admin alone does not qualify.
+          A human-only rule excludes agents. Confirmation asks the caller to acknowledge the run.
         </BulletPoint>
         <BulletPoint label="Trusted landed definitions:">
-          Gitslice always loads <InlineCode>.gitslice/config.yaml</InlineCode> (and split or
+          By default, Gitslice loads <InlineCode>.gitslice/config.yaml</InlineCode> (and split or
           referenced scripts under <InlineCode>.gitslice/</InlineCode>) from the head of the
-          target ref (<InlineCode>refs/accounts/&lt;account&gt;/main</InlineCode>), never from an
-          unsubmitted
-          changeset. Any edit under <InlineCode>.gitslice/</InlineCode> requires approval from an
+          target ref (<InlineCode>refs/accounts/&lt;account&gt;/main</InlineCode>).
+          To preview an open changeset explicitly, use <InlineCode>gs auto run --from-changeset</InlineCode>.
+          Previews that declare secrets, reveal values or use self-hosted runners require an account
+          admin or owner. Any edit under <InlineCode>.gitslice/</InlineCode> requires approval from an
           account owner or admin.
         </BulletPoint>
       </ul>

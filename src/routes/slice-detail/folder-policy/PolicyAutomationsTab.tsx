@@ -17,7 +17,7 @@ import { Button } from "../../../components/ui/Button";
 import { cn } from "../../../lib/cn";
 import { shortChangesetId } from "../../../lib/objectId";
 import { automationRunsOfKey, automationRunsOfQuery } from "../../../queries/automations";
-import { needsRunModal, RunAutomationModal } from "../RunAutomationModal";
+import { manualAccessLabel, needsRunModal, RunAutomationModal } from "../RunAutomationModal";
 import { CheckCard, InheritanceBadge, ProblemNotices } from "./PolicyShared";
 
 export interface PolicyAutomationsTabProps {
@@ -183,6 +183,11 @@ function AutomationCard({
             on {(automation.on ?? []).join(", ")} · {automation.action}{" "}
             <span className="break-all font-mono">{what}</span>
           </p>
+          {manual ? (
+            <p className="mt-1 text-xs font-medium text-slate-700 dark:text-zinc-300">
+              Run requirements · {manualAccessLabel(automation)}
+            </p>
+          ) : null}
           {(automation.paths ?? []).length > 0 ? (
             <p className="mt-0.5 break-all text-xs text-slate-500 dark:text-zinc-400">
               paths {(automation.paths ?? []).join(" ")}

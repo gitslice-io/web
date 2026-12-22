@@ -375,7 +375,7 @@ gs auto cancel <run-id>                                  # stop a queued, runnin
 gs land [changeset] --retry-failed --wait                # rerun failed checks and watch landing until terminal
 gs submit [--wait | --no-watch] --wait-all               # wait for all checks (not just required gates) before landing`;
 
-export const TRY_BEFORE_LANDING_SNIPPET = `# On the server, as defined in an open changeset (one that lists secrets needs an account admin)
+export const TRY_BEFORE_LANDING_SNIPPET = `# On the server, using an open changeset (secrets, reveal or self-hosted runners require an account admin or owner)
 gs auto run <id> --from-changeset <changeset> --follow
 
 # Locally with node, from the workspace's files, with a stand-in gs

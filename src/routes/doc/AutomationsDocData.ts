@@ -110,7 +110,7 @@ export const fieldRows: Array<[string, string]> = [
   ],
   [
     "manual",
-    "Manual invocation policy: roles ([admin, writer] or [admin]), require_human (true blocks agent accounts), confirm (prompt shown before running)."
+    "Manual invocation defaults to [admin, writer]. Use [admin] for account admins and owners only, require_human to exclude agents, and confirm for a prompt."
   ],
   [
     "secrets",
