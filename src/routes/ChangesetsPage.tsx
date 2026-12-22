@@ -18,11 +18,13 @@ import {
 } from "../components/slices/SlicePageParts";
 import { Button, buttonClassName } from "../components/ui/Button";
 import { cn } from "../lib/cn";
-import { useSlicePermissions } from "../lib/permissions";
+import { normalizeMemberships } from "../lib/accounts";
+import { resolveChangesetPermissions, useSharedSlices, useSlicePermissions } from "../lib/permissions";
 import { isHomeSlice } from "../lib/sliceOrder";
 import { sliceBreadcrumbItems } from "../lib/sliceRoutes";
 import { changesetsListQuery } from "../queries/changesets";
-import { slicesListKey } from "../queries/slices";
+import { accountSlicesListQuery, reviewSlices } from "../queries/inbox";
+import { sliceRefQuery } from "../queries/slices";
 import { useSelection } from "../state/selection";
 import {
   ChangesetsTable,
@@ -44,16 +46,23 @@ import { parseSliceSearch } from "./stackPageUtils";
 export function ChangesetsPage() {
   const api = useApi();
   const { isLoaded, isSignedIn } = useAppAuth();
-  const { accounts: viewerAccounts, activeAccount, account: personalAccount } = useSelection();
-  const canManage = Boolean(isLoaded && isSignedIn);
+  const { accounts: viewerAccounts, activeAccount, account: personalAccount, memberships, subjectId } = useSelection();
+  const signedIn = Boolean(isLoaded && isSignedIn);
+  const shared = useSharedSlices(signedIn);
   const navigate = useNavigate();
   // Validated by the route (searchSchemas): the slice, the status group (open
   // when absent) and the typed text.
   const search = useSearch({ from: "/publicApp/changesets" });
   const sliceRef = parseSliceSearch(search.slice);
-  const slicePermissions = useSlicePermissions(sliceRef ?? undefined);
   const account = sliceRef?.account ?? "";
   const slice = sliceRef?.slice ?? "";
+  const resolved = useQuery({
+    ...sliceRefQuery(api, account, slice),
+    enabled: Boolean(signedIn && sliceRef && typeof api.resolveSlice === "function"),
+    retry: false
+  });
+  const target = resolved.data ?? sliceRef ?? undefined;
+  const slicePermissions = useSlicePermissions(target);
   // Which changesets to list lives in the URL, so a view can be shared.
   const tab = parseStatusTab(search.status);
   const typed = search.q ?? "";
@@ -71,34 +80,15 @@ export function ChangesetsPage() {
       typeof api.listSlices === "function"
   );
   const pickerSlicesQuery = useQuery({
-    enabled: canFetchPickerSlices,
-    queryKey: slicesListKey(pickerAccount),
-    queryFn: async () => {
-      const items: Slice[] = [];
-      let cursor = "";
-      do {
-        const response = await api.listSlices({
-          account: pickerAccount,
-          cursor,
-          pageSize: 100
-        });
-        items.push(...(response.slices ?? []));
-        cursor = response.nextCursor ?? "";
-      } while (cursor);
-      return items;
-    }
+    ...accountSlicesListQuery(api, pickerAccount),
+    enabled: canFetchPickerSlices
   });
   const accessibleSlices = useMemo(() => {
-    const raw = (pickerSlicesQuery.data ?? []).filter(
-      (item): item is Slice & { ref: { account: string; slice: string } } =>
-        Boolean(item.ref?.account && item.ref?.slice)
+    const grants = pickerAccount === personalAccount ? shared.data : undefined;
+    return reviewSlices(pickerSlicesQuery.data, grants).sort(
+      (a, b) => Number(isHomeSlice(a)) - Number(isHomeSlice(b))
     );
-    return [...raw].sort((a, b) => {
-      const aHome = isHomeSlice(a) ? 1 : 0;
-      const bHome = isHomeSlice(b) ? 1 : 0;
-      return aHome - bHome;
-    });
-  }, [pickerSlicesQuery.data]);
+  }, [pickerSlicesQuery.data, pickerAccount, personalAccount, shared.data]);
 
   const changesetsQuery = useInfiniteQuery({
     ...changesetsListQuery(api, { account, slice }, tab, typed),
@@ -141,8 +131,8 @@ export function ChangesetsPage() {
   };
 
   const viewer = useMemo(
-    () => (viewerAccounts[0] ? { account: viewerAccounts[0] } : undefined),
-    [viewerAccounts]
+    () => signedIn ? { account: personalAccount || viewerAccounts[0], subjectId } : undefined,
+    [personalAccount, signedIn, subjectId, viewerAccounts]
   );
 
   const triageById = useMemo(() => {
@@ -180,6 +170,22 @@ export function ChangesetsPage() {
       return matchesOpenTriageFilter(cs, triage, activeTriageFilter, viewerAccounts);
     });
   }, [activeTriageFilter, changesets, triageById, viewer, viewerAccounts]);
+
+  // Use the same ownership, collaboration and role checks as the detail page.
+  const submittable = useMemo(() => {
+    const roles = memberships ?? normalizeMemberships(viewerAccounts, undefined);
+    return new Set(visibleChangesets.filter((changeset) =>
+      resolveChangesetPermissions({
+        isSignedIn: signedIn,
+        account: viewer?.account ?? "",
+        subjectId: viewer?.subjectId ?? "",
+        memberships: roles,
+        sharedSlices: shared.data,
+        changeset,
+        slice: target
+      }).canSubmit
+    ));
+  }, [memberships, shared.data, signedIn, target, viewer, viewerAccounts, visibleChangesets]);
 
   const showTriageBar =
     tab === "open" &&
@@ -258,7 +264,7 @@ export function ChangesetsPage() {
       ) : null}
       <div className="mt-0">
         {!sliceRef ? (
-          canFetchPickerSlices && pickerSlicesQuery.isPending ? (
+          canFetchPickerSlices && (pickerSlicesQuery.isPending || shared.isLoading) ? (
             <SliceLoadingBlock />
           ) : canFetchPickerSlices && accessibleSlices.length > 0 ? (
             <SlicePickerView
@@ -275,7 +281,7 @@ export function ChangesetsPage() {
                   void navigate({ params: { id }, to: "/cs/$id" });
                 }}
               />
-              {canManage ? (
+              {signedIn ? (
                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3.5 text-sm dark:border-zinc-800 dark:bg-zinc-900">
                   <div className="min-w-0">
                     <p className="font-medium text-zinc-950 dark:text-zinc-50">
@@ -400,7 +406,7 @@ export function ChangesetsPage() {
                 ) : (
                   <ChangesetsTable
                     api={api}
-                    canManage={canManage}
+                    submittable={submittable}
                     changesets={visibleChangesets}
                     queryKey={queryKey}
                     tab={tab}
@@ -483,7 +489,7 @@ function SlicePickerView({
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-              Choose a slice in {account}
+              Choose a slice
             </h2>
             <span className="rounded-full bg-slate-100 px-2 py-px text-xs font-medium tabular-nums text-slate-600 dark:bg-zinc-800 dark:text-zinc-400">
               {slices.length}

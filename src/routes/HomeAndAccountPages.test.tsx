@@ -133,6 +133,41 @@ describe("home, account, and organization route pages", () => {
     expectHealthy(consoleError);
   });
 
+  it("shows shared work and the full unread count for users with only a personal home slice", async () => {
+    authMock.current = { isLoaded: true, isSignedIn: true };
+    const api = makeSlicePagesApi();
+    const ref = { account: "team", slice: "web" };
+    api.listSlices.mockResolvedValue({ slices: [{ ref: { account: "nic", slice: "home" } }] });
+    api.listSharedSlices.mockResolvedValue({ slices: [{ role: "writer", slice: { ref } }] });
+    api.listChangesets.mockImplementation(async ({ authoringSlice }) => ({
+      changesets: authoringSlice?.account === "team"
+        ? [{ id: "cs_shared", title: "Review navigation", authoringSlice, status: "draft" }]
+        : []
+    }));
+    Object.assign(api, {
+      listNotifications: vi.fn().mockResolvedValue({
+        notifications: [{ id: "notice", title: "Review requested", read: false }],
+        unreadCount: 33
+      })
+    });
+    apiMock.current = api;
+    renderSliceRoute(<HomePage />);
+    const inbox = await screen.findByRole("region", { name: "Needs your attention" });
+    expect(await within(inbox).findByText("Review navigation")).toBeInTheDocument();
+    expect(within(inbox).getByText("33")).toBeInTheDocument();
+    expect(within(inbox).queryByText("Get started in 60 seconds")).toBeNull();
+  });
+
+  it("does not report an empty inbox as caught up after a failed changeset request", async () => {
+    authMock.current = { isLoaded: true, isSignedIn: true };
+    const api = makeSlicePagesApi();
+    api.listChangesets.mockRejectedValue(new Error("unavailable"));
+    apiMock.current = api;
+    renderSliceRoute(<HomePage />);
+    expect(await screen.findByText(/Some slices could not be loaded/)).toBeInTheDocument();
+    expect(screen.queryByText(/All caught up/)).toBeNull();
+  });
+
   it("renders the Work Inbox with unread alerts and filterable open changesets across slices", async () => {
     authMock.current = { isLoaded: true, isSignedIn: true };
     const api = makeSlicePagesApi();

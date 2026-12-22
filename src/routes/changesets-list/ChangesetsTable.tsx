@@ -13,6 +13,7 @@ import { isMergeableStatus, mergeErrorMessage } from "../../lib/changesetStatus"
 import { safeDetailsUrl } from "../../lib/checkStatus";
 import { cn } from "../../lib/cn";
 import { changesetLabel, shortChangesetId } from "../../lib/objectId";
+import { workInboxKeyPrefix } from "../../queries/inbox";
 import { notificationsKeyPrefix } from "../../queries/notifications";
 import { displaySubmitBlockedReason } from "../stackPageUtils";
 import {
@@ -27,7 +28,7 @@ export type ChangesetsQueryKey = readonly ["changesets", string, string];
 
 export function ChangesetsTable({
   api,
-  canManage,
+  submittable,
   changesets,
   queryKey,
   tab = "open",
@@ -35,7 +36,7 @@ export function ChangesetsTable({
   viewer
 }: {
   api: ApiClient;
-  canManage: boolean;
+  submittable: ReadonlySet<Changeset>;
   changesets: Changeset[];
   queryKey: ChangesetsQueryKey;
   tab?: StatusTab;
@@ -52,7 +53,7 @@ export function ChangesetsTable({
               <th className="hidden px-3 py-3 sm:table-cell sm:px-4">Checks &amp; review</th>
               <th className="hidden px-4 py-3 md:table-cell">Author</th>
               <th className="hidden px-4 py-3 lg:table-cell">Updated</th>
-              {canManage ? (
+              {submittable.size > 0 ? (
                 <th className="hidden px-3 py-3 text-right sm:table-cell sm:px-4">Actions</th>
               ) : null}
             </tr>
@@ -66,7 +67,8 @@ export function ChangesetsTable({
               return (
                 <ChangesetRow
                   api={api}
-                  canManage={canManage}
+                  canSubmit={submittable.has(changeset)}
+                  showActions={submittable.size > 0}
                   changeset={changeset}
                   key={key}
                   queryKey={queryKey}
@@ -213,14 +215,16 @@ function ContextChips({ changeset }: { changeset: Changeset }) {
 
 function ChangesetRow({
   api,
-  canManage,
+  canSubmit,
+  showActions,
   changeset,
   queryKey,
   tab,
   triage
 }: {
   api: ApiClient;
-  canManage: boolean;
+  canSubmit: boolean;
+  showActions: boolean;
   changeset: Changeset;
   queryKey: ChangesetsQueryKey;
   tab: StatusTab;
@@ -237,6 +241,7 @@ function ChangesetRow({
   const invalidateList = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey }),
+      queryClient.invalidateQueries({ queryKey: workInboxKeyPrefix }),
       queryClient.invalidateQueries({ queryKey: notificationsKeyPrefix })
     ]);
   };
@@ -264,7 +269,7 @@ function ChangesetRow({
   const hasReadinessPills = Boolean(showStatus || triage.checks || triage.approval);
 
   const renderMergeButton = (compact: boolean) => {
-    if (!canManage || !mergeable) {
+    if (!canSubmit || !mergeable) {
       return null;
     }
     if (triage.isReadyToMerge) {
@@ -411,7 +416,7 @@ function ChangesetRow({
       </td>
 
       {/* Desktop Actions column */}
-      {canManage ? (
+      {showActions ? (
         <td className="hidden whitespace-nowrap px-3 py-3 sm:table-cell sm:px-4">
           <div className="flex justify-end gap-2">
             {renderMergeButton(false)}

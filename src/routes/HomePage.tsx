@@ -36,7 +36,7 @@ export function HomePage() {
         primaryAction={
           personal && activeAccount ? (
             <div className="flex flex-wrap items-center gap-2">
-              <Link className={quickActionClass} to="/connect/github">
+              <Link className={`${quickActionClass} md:hidden`} to="/connect/github">
                 Connect GitHub
               </Link>
               <Link

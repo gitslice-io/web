@@ -7,8 +7,9 @@ import { useApi } from "../../api/useApi";
 import { summarizeApprovals } from "../../lib/approvalSummary";
 import { isMergeableStatus } from "../../lib/changesetStatus";
 import { cn } from "../../lib/cn";
-import { isHomeSlice } from "../../lib/sliceOrder";
-import { accountSlicesListQuery, workInboxChangesetsQuery } from "../../queries/inbox";
+import { useSharedSlices } from "../../lib/permissions";
+import { isHomeSlice, sortSlices } from "../../lib/sliceOrder";
+import { accountSlicesListQuery, reviewSlices, workInboxChangesetsQuery } from "../../queries/inbox";
 import { notificationsQuery } from "../../queries/notifications";
 import { useSelection } from "../../state/selection";
 import { ChangesetMetaLine } from "../changesets/ChangesetMetaLine";
@@ -122,7 +123,7 @@ const FILTER_OPTIONS: ReadonlyArray<{ id: InboxFilter; label: string }> = [
   { id: "ready_to_land", label: "Ready to land" }
 ];
 
-function NotificationStrip({ notifications }: { notifications: readonly Notification[] }) {
+function NotificationStrip({ notifications, unreadCount }: { notifications: readonly Notification[]; unreadCount?: number }) {
   if (notifications.length === 0) {
     return null;
   }
@@ -136,7 +137,7 @@ function NotificationStrip({ notifications }: { notifications: readonly Notifica
             Unread alerts
           </span>
           <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-sky-100 px-1.5 py-px text-[11px] font-semibold tabular-nums text-sky-800 dark:bg-sky-950/80 dark:text-sky-300">
-            {notifications.length}
+            {unreadCount ?? notifications.length}
           </span>
         </div>
         <Link
@@ -281,12 +282,17 @@ export function WorkInboxPanel() {
     ...accountSlicesListQuery(api, effectiveAccount),
     enabled: Boolean(effectiveAccount)
   });
-  const slices = slicesQuery.data ?? [];
-  const viewSlices = useMemo(() => slices.filter((slice) => !isHomeSlice(slice)), [slices]);
+  const shared = useSharedSlices(Boolean(effectiveAccount));
+  const [expanded, setExpanded] = useState(false);
+  const slices = useMemo(
+    () => sortSlices(reviewSlices(slicesQuery.data, shared.data).filter((slice) => !slice.archived), "active"),
+    [slicesQuery.data, shared.data]
+  );
+  const fetchingSlices = slicesQuery.isLoading || shared.isLoading;
 
   const changesetsQuery = useQuery({
     ...workInboxChangesetsQuery(api, slices),
-    enabled: Boolean(effectiveAccount && slicesQuery.isSuccess && slices.length > 0)
+    enabled: Boolean(effectiveAccount && !fetchingSlices && slices.length > 0)
   });
 
   const inboxNotificationsQuery = useQuery({
@@ -305,7 +311,7 @@ export function WorkInboxPanel() {
 
   const classified = useMemo(
     () =>
-      (changesetsQuery.data ?? []).map((cs) =>
+      (changesetsQuery.data?.changesets ?? []).map((cs) =>
         classifyChangeset(cs, { account: selection.account, subjectId: selection.subjectId })
       ),
     [changesetsQuery.data, selection.account, selection.subjectId]
@@ -346,13 +352,16 @@ export function WorkInboxPanel() {
     return null;
   }
 
+  const isLoading = fetchingSlices || changesetsQuery.isLoading;
+  const incomplete = slicesQuery.isError || shared.isError || changesetsQuery.isError || changesetsQuery.data?.incomplete;
   const isBrandNewUser =
-    slicesQuery.isSuccess &&
-    !changesetsQuery.isLoading &&
-    viewSlices.length === 0 &&
+    !incomplete &&
+    !inboxNotificationsQuery.isLoading &&
+    !unreadNotifications.length &&
+    !shared.data?.length &&
+    !(slicesQuery.data ?? []).some((slice) => !isHomeSlice(slice)) &&
     classified.length === 0;
-
-  const isLoading = slicesQuery.isLoading || (slices.length > 0 && changesetsQuery.isLoading);
+  const checked = changesetsQuery.data?.checked ?? 0;
 
   return (
     <section
@@ -375,7 +384,13 @@ export function WorkInboxPanel() {
         </div>
       </div>
 
-      <NotificationStrip notifications={unreadNotifications} />
+      <NotificationStrip notifications={unreadNotifications} unreadCount={inboxNotificationsQuery.data?.unreadCount} />
+      {incomplete || (checked > 0 && checked < slices.length) ? (
+        <p className="px-4 pt-3 text-xs text-slate-600 dark:text-zinc-400" role="status">
+          {incomplete ? "Some slices could not be loaded." : `Showing recent work from ${checked} of ${slices.length} slices.`}{" "}
+          <Link className="underline" to="/changesets">Browse all slices</Link>
+        </p>
+      ) : null}
 
       {isLoading ? (
         <div className="space-y-2.5 p-4" data-testid="work-inbox-loading">
@@ -386,44 +401,9 @@ export function WorkInboxPanel() {
       ) : isBrandNewUser ? (
         <OnboardingQuickStartCard account={effectiveAccount} />
       ) : classified.length === 0 ? (
-        <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2.5 text-xs text-slate-600 dark:text-zinc-400">
-            <span
-              aria-hidden="true"
-              className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-400 dark:ring-emerald-900/60"
-            >
-              <svg
-                className="size-3.5"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2.2}
-                viewBox="0 0 24 24"
-              >
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-            </span>
-            <span>
-              All caught up — no open changesets waiting across your slices.
-            </span>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Link
-              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:bg-zinc-800"
-              to="/connect/github"
-            >
-              Connect GitHub
-            </Link>
-            <Link
-              className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:bg-zinc-800"
-              search={{ account: effectiveAccount }}
-              to="/slices/new"
-            >
-              New slice
-            </Link>
-          </div>
-        </div>
+        <p className="px-4 py-4 text-sm text-slate-600 dark:text-zinc-400">
+          {incomplete ? "No changesets to show yet." : "No open changesets in the slices checked."}
+        </p>
       ) : (
         <div>
           <div
@@ -444,7 +424,7 @@ export function WorkInboxPanel() {
                       : "border-transparent text-slate-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
                   )}
                   key={option.id}
-                  onClick={() => setFilter(option.id)}
+                  onClick={() => { setFilter(option.id); setExpanded(false); }}
                   type="button"
                 >
                   <span>{option.label}</span>
@@ -469,7 +449,7 @@ export function WorkInboxPanel() {
             </div>
           ) : (
             <ul className="divide-y divide-slate-200/80 dark:divide-zinc-800">
-              {filteredChangesets.map((entry) => {
+              {filteredChangesets.slice(0, expanded ? undefined : 8).map((entry) => {
                 const cs = entry.changeset;
                 const csRouteId = cs.handle || cs.id || "";
                 const sliceLabel =
@@ -527,6 +507,16 @@ export function WorkInboxPanel() {
               })}
             </ul>
           )}
+          {filteredChangesets.length > 8 ? (
+            <button
+              aria-expanded={expanded}
+              className="w-full border-t border-slate-200 px-4 py-3 text-xs font-medium text-sky-700 hover:underline dark:border-zinc-800 dark:text-sky-300"
+              onClick={() => setExpanded(!expanded)}
+              type="button"
+            >
+              {expanded ? "Show fewer" : `Show ${filteredChangesets.length - 8} more changesets`}
+            </button>
+          ) : null}
         </div>
       )}
     </section>

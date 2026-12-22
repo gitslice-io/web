@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ listChangesets: vi.fn(), listSlices: vi.fn() }));
+const api = vi.hoisted(() => ({ listChangesets: vi.fn(), listSlices: vi.fn(), listSharedSlices: vi.fn(), resolveSlice: vi.fn() }));
 const router = vi.hoisted(() => ({
   navigate: vi.fn(),
   search: { slice: "gitslice/gitslice" } as Record<string, unknown>
@@ -76,6 +76,8 @@ function navigatedSearch(call: number, replace: boolean, from: Record<string, un
 }
 
 beforeEach(() => {
+  api.resolveSlice.mockResolvedValue({ ref: { account: "gitslice", slice: "gitslice" } });
+  api.listSharedSlices.mockResolvedValue({ slices: [] });
   auth.isLoaded = true;
   auth.isSignedIn = false;
   selection.current = { accounts: [], activeAccount: "", account: "" };
@@ -227,6 +229,7 @@ describe("changesets list", () => {
 
   it("shows CI/approval readiness, timestamps, touched area, truthful Merge, and toggleable quick triage filters without All open", async () => {
     auth.isSignedIn = true;
+    selection.current = { accounts: ["gitslice"], activeAccount: "gitslice", account: "gitslice" };
     api.listChangesets.mockResolvedValue({
       changesets: [
         {
@@ -311,6 +314,50 @@ describe("changesets list", () => {
     fireEvent.click(within(triageGroup).getByRole("button", { name: "Clear" }));
     expect(screen.getByText("treestore: propagate rename errors")).toBeInTheDocument();
     expect(screen.getByText("runner: fix timeout")).toBeInTheDocument();
+  });
+
+  it("offers Submit only on changesets the shared writer can submit", async () => {
+    auth.isSignedIn = true;
+    selection.current = { accounts: ["nic"], activeAccount: "nic", account: "nic" };
+    const ref = { account: "gitslice", slice: "gitslice" };
+    api.listSharedSlices.mockResolvedValue({ slices: [{ role: "writer", slice: { ref } }] });
+    api.listChangesets.mockResolvedValue({
+      changesets: ["nic", "alice"].map((author) => ({
+        id: "cs_" + author, author, authoringSlice: ref, title: author + " work", status: "draft"
+      }))
+    });
+    renderPage();
+    const own = (await screen.findByText("nic work")).closest("tr")!;
+    const other = screen.getByText("alice work").closest("tr")!;
+    await waitFor(() => expect(within(own).getAllByRole("button", { name: "Submit" }).length).toBeGreaterThan(0));
+    expect(within(other).queryByRole("button", { name: "Submit" })).toBeNull();
+  });
+
+  it("omits the actions column and Submit for an archived slice", async () => {
+    auth.isSignedIn = true;
+    selection.current = { accounts: ["gitslice"], activeAccount: "gitslice", account: "gitslice" };
+    const ref = { account: "gitslice", slice: "gitslice" };
+    api.resolveSlice.mockResolvedValue({ ref, archived: true });
+    api.listChangesets.mockResolvedValue({
+      changesets: [{ id: "cs_archived", author: "alice", authoringSlice: ref, title: "Old work", status: "draft" }]
+    });
+    renderPage();
+    await screen.findByText("Old work");
+    expect(screen.queryByRole("columnheader", { name: "Actions" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Submit" })).toBeNull();
+  });
+
+  it("offers shared slices in the personal picker without duplicating grants", async () => {
+    auth.isSignedIn = true;
+    selection.current = { accounts: ["nic"], activeAccount: "nic", account: "nic" };
+    router.search = {};
+    api.listSlices.mockResolvedValue({ slices: [] });
+    const grant = { role: "reader", slice: { ref: { account: "team", slice: "shared" } } };
+    api.listSharedSlices.mockResolvedValue({ slices: [grant, grant] });
+    renderPage();
+    expect(await screen.findByRole("link", { name: /team\/shared/ })).toHaveAttribute(
+      "href", "/changesets?slice=team%2Fshared"
+    );
   });
 
   it("shows a Slice Selector for signed-in users when ?slice= is omitted", async () => {

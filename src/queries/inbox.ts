@@ -1,12 +1,13 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import type { Changeset, Slice, SliceRef } from "../api/types";
+import type { Changeset, SharedSlice, Slice, SliceRef } from "../api/types";
 import type { ApiClient } from "../api/useApi";
 import { statusTabs } from "../lib/changesetFilters";
 import { slicesListKey } from "./slices";
 
 const SLICES_PAGE_SIZE = 100;
-const WORK_INBOX_MAX_SLICES = 4;
+const WORK_INBOX_MAX_SLICES = 12;
+const INBOX_CONCURRENCY = 4;
 const WORK_INBOX_CHANGESETS_PER_SLICE = 8;
 
 const OPEN_CHANGESET_STATUSES =
@@ -28,26 +29,18 @@ function sliceRefKey(ref: SliceRef | undefined): string {
   return account && slice ? `${account}/${slice}` : "";
 }
 
-function selectInboxSlices(slices: readonly Slice[]): SliceRef[] {
+// An account can own a slice and have a direct grant to it. Use one row and
+// one request per canonical ref, preferring the account's own record.
+export function reviewSlices(owned: readonly Slice[] = [], shared: readonly SharedSlice[] = []) {
   const seen = new Set<string>();
-  const refs: SliceRef[] = [];
-  for (const slice of slices) {
-    const account = (slice.ref?.account ?? "").trim();
-    const name = (slice.ref?.slice ?? "").trim();
-    if (!account || !name) {
-      continue;
+  return [...owned, ...shared.map((grant) => grant.slice)].filter(
+    (item): item is Slice & { ref: { account: string; slice: string } } => {
+      const key = sliceRefKey(item?.ref);
+      if (!key || seen.has(key)) return false;
+      seen.add(key);
+      return true;
     }
-    const key = `${account}/${name}`;
-    if (seen.has(key)) {
-      continue;
-    }
-    seen.add(key);
-    refs.push({ account, slice: name });
-    if (refs.length >= WORK_INBOX_MAX_SLICES) {
-      break;
-    }
-  }
-  return refs;
+  );
 }
 
 function changesetSortStamp(cs: Changeset): number {
@@ -92,38 +85,38 @@ export function accountSlicesListQuery(
   });
 }
 
-/**
- * Fetches recent open changesets across up to the first 4 slices of the active
- * account in parallel for the Work Inbox dashboard. Returns `[]` gracefully if
- * `listChangesets` is unavailable or individual slice queries fail.
- */
+// Bound the size of the preview and concurrent requests even for large teams.
 export function workInboxChangesetsQuery(
   api: Partial<Pick<ApiClient, "listChangesets">>,
   slices: readonly Slice[]
 ) {
-  const targets = selectInboxSlices(slices);
-  const keys = targets.map((ref) => sliceRefKey(ref));
+  const targets = slices.flatMap((slice) => slice.ref ? [slice.ref] : []).slice(0, WORK_INBOX_MAX_SLICES);
+  const keys = targets.map(sliceRefKey);
 
   return queryOptions({
     queryKey: workInboxChangesetsKey(keys),
-    queryFn: async (): Promise<Changeset[]> => {
-      if (targets.length === 0 || typeof api.listChangesets !== "function") {
-        return [];
+    queryFn: async () => {
+      const responses: Changeset[][] = [];
+      let incomplete = false;
+      const listChangesets = api.listChangesets?.bind(api);
+      if (listChangesets) {
+        for (let i = 0; i < targets.length; i += INBOX_CONCURRENCY) {
+          const batch = await Promise.allSettled(
+            targets.slice(i, i + INBOX_CONCURRENCY).map((authoringSlice) =>
+              listChangesets({
+                authoringSlice,
+                statuses: OPEN_CHANGESET_STATUSES,
+                summary: true,
+                limit: WORK_INBOX_CHANGESETS_PER_SLICE
+              })
+            )
+          );
+          for (const result of batch) {
+            if (result.status === "fulfilled") responses.push(result.value?.changesets ?? []);
+            else incomplete = true;
+          }
+        }
       }
-      const listChangesets = api.listChangesets.bind(api);
-      const responses = await Promise.all(
-        targets.map((authoringSlice) =>
-          listChangesets({
-            authoringSlice,
-            statuses: OPEN_CHANGESET_STATUSES,
-            summary: true,
-            limit: WORK_INBOX_CHANGESETS_PER_SLICE
-          })
-            .then((res) => res?.changesets ?? [])
-            .catch(() => [] as Changeset[])
-        )
-      );
-
       const deduped = new Map<string, Changeset>();
       for (const batch of responses) {
         for (const cs of batch) {
@@ -137,9 +130,10 @@ export function workInboxChangesetsQuery(
         }
       }
 
-      return Array.from(deduped.values()).sort(
+      const changesets = Array.from(deduped.values()).sort(
         (left, right) => changesetSortStamp(right) - changesetSortStamp(left)
       );
+      return { changesets, incomplete, checked: targets.length };
     },
     retry: false,
     staleTime: 30_000
