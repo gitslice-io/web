@@ -15,11 +15,11 @@ const accessRows: Array<[string, string]> = [
   ],
   [
     "Slice writers and slice admins",
-    "List secret names that apply in the slice (gs slice secret ls). Their changesets' checks receive declared secret values (except edits under .gitslice/, which require an account admin), and they can allow contributor patchsets via gs auto allow, but they cannot read raw values out."
+    "List secret names that apply in the slice (gs slice secret ls). Eligible checks can use declared secrets. Writers can authorize ordinary contributor revisions, but cannot retrieve raw values with gs secret env."
   ],
   [
     "Slice contributors",
-    "Cannot list secret names or values. Their changesets' checks run without secrets until a writer or admin runs gs auto allow."
+    "Cannot list secret names or values. Their checks start without secrets. Authorization applies to a specific revision."
   ],
   ["Readers and everyone else", "No access to secret names or values."]
 ];
@@ -139,10 +139,19 @@ gs slice secret rm acme/api CI_TOKEN             # detach the slice's folders fr
           <InlineCode>***</InlineCode>) catches accidental prints, not deliberate exfiltration such
           as base64-encoding a value. Attach secrets only to folders whose writers you trust, and
           assign external collaborators or autonomous agents the{" "}
-          <InlineCode>contributor</InlineCode> role so their patchsets run secretless until
-          explicitly allowed with <InlineCode>gs auto allow</InlineCode>. Changesets that edit{" "}
-          <InlineCode>.gitslice/</InlineCode> files also run without secrets until an account owner
-          or admin approves them.
+          <InlineCode>contributor</InlineCode> role so checks start without secrets.
+        </p>
+        <p>
+          <strong>Review one revision at a time.</strong> For external drafts,{" "}
+          <InlineCode>gs auto approve-ci</InlineCode> permits CI without secrets. In contrast,{" "}
+          <InlineCode>gs auto allow</InlineCode> authorizes eligible checks to use secrets for
+          that revision. An independent code approval by an eligible reviewer can also qualify
+          the revision for secrets. Merge requirements still apply.
+        </p>
+        <p>
+          For ordinary edits, writers and higher roles can authorize secrets. Sensitive CI
+          edits require an account admin or owner. Examples include <InlineCode>.gitslice/</InlineCode>,
+          Dockerfiles and files under <InlineCode>ci/</InlineCode> or <InlineCode>ops/proto/</InlineCode>.
         </p>
       </DocSectionCard>
 

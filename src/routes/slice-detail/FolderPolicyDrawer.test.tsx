@@ -132,6 +132,21 @@ describe("FolderPolicyDrawer", () => {
     expect(screen.getByText("org-ci")).toBeInTheDocument();
   });
 
+  it.each([true, false])("avoids claiming a restricted list is empty (manager: %s)", async (canManageSecrets) => {
+    const api = {
+      getFolderPolicy: vi.fn().mockResolvedValue({
+        account: "acme", folder: "/acme/web", secrets: [], canManageSecrets
+      })
+    } as unknown as ApiClient;
+    renderWithQuery(<FolderPolicyDrawer api={api} folder="/acme/web" onClose={() => {}} open />);
+    const title = canManageSecrets ? "No secrets apply here." : "No secret names visible.";
+    await screen.findByText(title);
+    const tab = screen.getByRole("tab", { name: /Secrets/ });
+    fireEvent.click(tab);
+    expect(tab).toHaveTextContent(canManageSecrets ? "Secrets0" : /^Secrets$/);
+    expect(screen.getByText(title)).toBeVisible();
+  });
+
   it("does not load policy until opened", () => {
     const getFolderPolicy = vi.fn();
     renderWithQuery(

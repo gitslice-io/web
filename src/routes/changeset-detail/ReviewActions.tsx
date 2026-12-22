@@ -150,7 +150,7 @@ export function ReviewActions({
                         Approve
                       </span>
                       <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                        Approve current patchset to submit
+                        Approve current patchset for submission. Your approval may also allow eligible CI checks to use secrets.
                       </span>
                     </span>
                   </label>

@@ -198,8 +198,9 @@ gs runner install --account <account> --label ci --name agent-ci`}</CommandBlock
             Grant untrusted or autonomous agents the <InlineCode>contributor</InlineCode> role
             instead of <InlineCode>writer</InlineCode>. Contributors can open changesets and push
             revisions (<InlineCode>v1</InlineCode>, <InlineCode>v2</InlineCode>), while their CI
-            runs without secrets until a writer or admin reviews the revision and runs{" "}
-            <InlineCode>gs auto allow &lt;changeset&gt;</InlineCode>.
+            starts without secrets. A qualifying reviewer can authorize a specific revision
+            through code approval or <InlineCode>gs auto allow &lt;changeset&gt;</InlineCode>.
+            Sensitive CI edits require an account admin or owner.
           </BulletPoint>
           <BulletPoint label="Human approval & harness protection gates:">
             Require at least one human review before landing with{" "}

@@ -199,9 +199,9 @@ export function CheckActionsSection() {
           <InlineCode>ready</InlineCode> probe before the check begins.
         </BulletPoint>
         <BulletPoint label="Secretless contributor runs & self-hosted runners:">
-          Patchsets from <InlineCode>contributor</InlineCode>-role members (or non-admins editing{" "}
-          <InlineCode>.gitslice/</InlineCode>) run without secrets until approved with{" "}
-          <InlineCode>gs auto allow [changeset]</InlineCode>. Containerized checks run on your
+          Contributor checks start without secrets. A qualifying review or{" "}
+          <InlineCode>gs auto allow [changeset]</InlineCode> can authorize secrets for one revision.
+          Sensitive CI edits require an account admin or owner. Containerized checks run on your
           account or slice&apos;s{" "}
           <DocLink hash="install-runner" section="runners">
             self-hosted runners

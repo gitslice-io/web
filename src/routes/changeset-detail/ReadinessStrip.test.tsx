@@ -234,7 +234,7 @@ describe("summarizeChecksAndAutomations & ReadinessStrip", () => {
     );
 
     expect(await screen.findByText("CI awaiting approval")).toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: "Approve & run CI" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Run CI without secrets" })).toBeInTheDocument();
     expect(container.querySelector("details")).toHaveAttribute("open");
   });
 

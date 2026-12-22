@@ -123,7 +123,7 @@ export function FolderPolicyDrawer({
   const automationCount = automations.length + checks.length;
   const tabMeta: { id: PolicyTab; label: string; count?: number }[] = [
     { id: "automation", label: "Automation", count: policy ? automationCount : undefined },
-    { id: "secrets", label: "Secrets", count: policy ? secrets.length : undefined },
+    { id: "secrets", label: "Secrets", count: policy?.canManageSecrets || secrets.length > 0 ? secrets.length : undefined },
     { id: "owners", label: "Owners & Runners", count: policy ? ownerRules.length : undefined }
   ];
 

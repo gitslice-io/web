@@ -39,8 +39,8 @@ export function PolicySecretsTab({
     <div className="grid gap-4 px-4 py-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="max-w-md text-xs leading-5 text-slate-600 dark:text-zinc-400">
-          Secrets defined on <span className="font-mono">{displayFolder}</span> or inherited from an ancestor folder are
-          injected into checks and automations here.
+          Checks and automations resolve secrets from the folder where they are defined.
+          For duplicate names, the closest folder wins.
         </p>
         {canManageSecrets && !addingSecret ? (
           <Button onClick={onStartAdd} size="sm" variant="primary">
@@ -67,10 +67,10 @@ export function PolicySecretsTab({
       ) : null}
 
       {secrets.length === 0 ? (
-        <SliceNotice title="No secrets apply here.">
+        <SliceNotice title={canManageSecrets ? "No secrets apply here." : "No secret names visible."}>
           {canManageSecrets
             ? `Add a secret scoped to ${displayFolder} (or //${account} for the whole monorepo).`
-            : "Only writers and admins of this folder see secret names. Values are never shown in the UI."}
+            : "Viewing names requires Writer access or higher for this folder. Secret values stay hidden."}
         </SliceNotice>
       ) : (
         <ul className="divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200 dark:divide-zinc-800 dark:border-zinc-800">

@@ -340,7 +340,7 @@ export function AutomationsChecksPanel({
           onClick={() => approveCIMutation.mutate()}
           variant="primary"
         >
-          {approveCIMutation.isPending ? "Approving CI..." : "Approve & run CI"}
+          {approveCIMutation.isPending ? "Approving CI..." : "Run CI without secrets"}
         </Button>
       ) : null}
     </div>

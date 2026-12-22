@@ -233,7 +233,7 @@ describe("AutomationsChecksPanel", () => {
     expect(await screen.findByText("unit")).toBeInTheDocument();
   });
 
-  it("shows the Approve & run CI banner for external patchsets with zero runs and invokes approvePatchsetCI", async () => {
+  it("shows the Run CI without secrets banner for external patchsets with zero runs and invokes approvePatchsetCI", async () => {
     const approvePatchsetCI = vi.fn().mockResolvedValue({ created: true });
     apiMock.current = {
       approvePatchsetCI,
@@ -265,7 +265,7 @@ describe("AutomationsChecksPanel", () => {
       screen.getByText("/gitslice/gitslice/.gitslice/automations.yaml")
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Approve & run CI" }));
+    fireEvent.click(screen.getByRole("button", { name: "Run CI without secrets" }));
     await waitFor(() =>
       expect(approvePatchsetCI).toHaveBeenCalledWith({
         changesetId: "cs_ext",
@@ -297,7 +297,7 @@ describe("AutomationsChecksPanel", () => {
     expect(await screen.findByTestId("ci-approval-approved-note")).toHaveTextContent(
       "Secretless CI approved for this patchset by alice."
     );
-    expect(screen.queryByRole("button", { name: "Approve & run CI" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Run CI without secrets" })).not.toBeInTheDocument();
   });
 
   it("highlights user-uploaded local container checks and allows running one or all on Hosted CI", async () => {
