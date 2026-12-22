@@ -227,7 +227,10 @@ describe("home, account, and organization route pages", () => {
     expect(within(inbox).getByText("Add SCIP symbol index")).toBeInTheDocument();
     expect(within(inbox).getByText("Polish keyboard shortcuts")).toBeInTheDocument();
 
-    const reviewLinks = within(inbox).getAllByRole("link", { name: "Review →" });
+    const reviewLinks = within(inbox).getAllByRole("link", {
+      name: /Fix flaky parser check|Add SCIP symbol index|Polish keyboard shortcuts/
+    });
+    expect(within(inbox).queryByRole("link", { name: /Review →/ })).not.toBeInTheDocument();
     expect(reviewLinks.map((el) => el.getAttribute("href"))).toEqual([
       "/cs/fail111",
       "/cs/rev222",

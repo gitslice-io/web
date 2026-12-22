@@ -48,7 +48,8 @@ export function ChangesetsToolbar({
         aria-label="Search changesets"
         className="min-w-0 flex-1 sm:max-w-sm"
         onChange={(event) => setText(event.target.value)}
-        placeholder="Search titles and ids, or author:name"
+        placeholder="Search changesets"
+        title="Search by title, ID or author:name"
         type="search"
         value={text}
       />

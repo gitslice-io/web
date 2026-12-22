@@ -26,6 +26,16 @@ describe("ReviewActions finish-review modal dialog", () => {
     return render(<ReviewActions {...base} {...props} />);
   }
 
+  it("keeps bulk approval in More without exposing an unauthorized abandon action", () => {
+    const onApproveStack = vi.fn();
+    renderActions({ canAbandon: false, approveStackCount: 3, onApproveStack });
+    expect(screen.queryByText("Approve stack (3)")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More changeset actions" }));
+    expect(screen.queryByText("Abandon changeset")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Approve stack (3)" }));
+    expect(onApproveStack).toHaveBeenCalledOnce();
+  });
+
   it("opens Finish review inside a centered native modal dialog instead of an edge-clipped popover", () => {
     renderActions();
     const trigger = screen.getByRole("button", { name: "Review" });

@@ -10,6 +10,7 @@ import {
   changeset,
   cleanupChangesetTestHooks,
   makeChangesetApi,
+  mockReviewScroll,
   renderChangesetRoute,
   resetChangesetTestHooks,
   routerMock
@@ -165,16 +166,16 @@ describe("changeset detail links and errors", () => {
     api.getChangeset = vi.fn().mockResolvedValue(detail);
     apiMock.current = api;
 
+    const scrollReviewTabs = mockReviewScroll();
     renderChangesetRoute(<ChangesetDetailPage />);
-
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByTestId("decision-bar")).toBeNull();
+    scrollReviewTabs(-1);
     const bar = await screen.findByTestId("decision-bar");
     expect(within(bar).getByText("Submitted")).toBeInTheDocument();
     expect(within(bar).getByText("ship agent-authored fix")).toBeInTheDocument();
     expect(within(bar).getByText("v3")).toBeInTheDocument();
-    expect(within(bar).getByRole("link", { name: "PR #412" })).toHaveAttribute(
-      "href",
-      "https://github.com/acme/payment/pull/412"
-    );
+    expect(within(bar).getAllByRole("link")).toHaveLength(1);
     expect(within(bar).getByRole("link", { name: "Open GitHub PR" })).toHaveAttribute(
       "href",
       "https://github.com/acme/payment/pull/412"

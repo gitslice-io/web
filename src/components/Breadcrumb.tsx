@@ -5,7 +5,7 @@ import { useHomeTarget } from "../state/homeTarget";
 
 export type { Crumb };
 
-export function Breadcrumb({ items }: { items: Crumb[] }): JSX.Element {
+export function Breadcrumb({ items, compactHome = false }: { items: Crumb[]; compactHome?: boolean }): JSX.Element {
   // "Home" crumbs go to the active account's Home itself.
   const home = useHomeTarget();
   return (
@@ -16,11 +16,11 @@ export function Breadcrumb({ items }: { items: Crumb[] }): JSX.Element {
 
           return (
             <li
-              className="flex min-w-0 max-w-full items-center gap-x-1.5"
+              className={compactHome && index === 0 ? "hidden sm:flex" : "flex min-w-0 max-w-full items-center gap-x-1.5"}
               key={`${index}-${item.label}`}
             >
               {index > 0 ? (
-                <span aria-hidden="true" className="shrink-0 text-slate-400 dark:text-zinc-500">
+                <span aria-hidden="true" className={compactHome && index === 1 ? "hidden text-slate-400 sm:inline" : "shrink-0 text-slate-400 dark:text-zinc-500"}>
                   &rsaquo;
                 </span>
               ) : null}
@@ -29,7 +29,7 @@ export function Breadcrumb({ items }: { items: Crumb[] }): JSX.Element {
                   className="-my-1.5 min-w-0 truncate py-1.5 font-medium text-slate-600 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
                   params={(item.to === "/" ? home.params : item.params) as never}
                   search={item.search as never}
-                  title={item.title}
+                  title={item.title ?? item.label}
                   to={(item.to === "/" ? home.to : item.to) as never}
                 >
                   {item.label}
@@ -38,7 +38,7 @@ export function Breadcrumb({ items }: { items: Crumb[] }): JSX.Element {
                 <span
                   aria-current={isLast ? "page" : undefined}
                   className="min-w-0 truncate font-semibold text-zinc-950 dark:text-zinc-50"
-                  title={item.title}
+                  title={item.title ?? item.label}
                 >
                   {item.label}
                 </span>

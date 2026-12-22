@@ -338,13 +338,14 @@ function SliceCodePage() {
         ) : null}
         <PageHeader
           className={cn(
-            "mb-0 min-h-[2.75rem] py-1.5",
+            "mb-0 min-h-[2.75rem] gap-2 py-1.5",
             selectedPath && "max-lg:static",
             selectedPath && !detailsOpen && "max-lg:hidden"
           )}
           layout="tabs"
           breadcrumb={
             <Breadcrumb
+              compactHome
               items={[
                 { label: "Home", to: "/" },
                 ...(sliceCrumbs.length > 0 ? sliceCrumbs : [{ label: sliceLabel }])
@@ -387,7 +388,7 @@ function SliceCodePage() {
         <>
           <div
             className={cn(
-              "mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-3 lg:min-h-0 lg:flex-1",
+              "mt-2 grid grid-cols-[minmax(0,1fr)] gap-2 lg:min-h-0 lg:gap-3 lg:flex-1",
               showTree
                 ? "lg:grid-cols-[19rem_minmax(0,1fr)]"
                 : "lg:grid-cols-[2.75rem_minmax(0,1fr)]"
@@ -426,7 +427,7 @@ function SliceCodePage() {
               <button
                 aria-controls="slice-file-tree-panel"
                 aria-expanded={showTree}
-                className="order-1 flex items-center justify-between rounded-md border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-3 text-left text-sm font-semibold text-zinc-950 dark:text-zinc-50 lg:hidden"
+                className="order-1 flex min-h-10 items-center justify-between rounded-md bg-slate-50 px-3 text-left text-sm font-medium text-zinc-950 hover:bg-slate-100 dark:bg-zinc-900 dark:text-zinc-50 dark:hover:bg-zinc-800 lg:hidden"
                 onClick={() => setTreeChoice(!showTree)}
                 type="button"
               >

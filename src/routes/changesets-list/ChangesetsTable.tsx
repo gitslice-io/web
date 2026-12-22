@@ -10,6 +10,7 @@ import { StatusBadge } from "../../components/changesets/StatusBadge";
 import { Timestamp } from "../../components/Timestamp";
 import type { StatusTab } from "../../lib/changesetFilters";
 import { isMergeableStatus, mergeErrorMessage } from "../../lib/changesetStatus";
+import { safeDetailsUrl } from "../../lib/checkStatus";
 import { cn } from "../../lib/cn";
 import { changesetLabel, shortChangesetId } from "../../lib/objectId";
 import { notificationsKeyPrefix } from "../../queries/notifications";
@@ -44,8 +45,8 @@ export function ChangesetsTable({
   return (
     <div className="overflow-hidden rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm shadow-slate-200/50 dark:shadow-black/50">
       <div className="overflow-x-auto">
-        <table className="min-w-full divide-y divide-slate-200 dark:divide-zinc-800 text-left text-sm">
-          <thead className="hidden bg-slate-50 dark:bg-zinc-950 text-xs font-semibold uppercase tracking-normal text-slate-500 dark:text-zinc-400 sm:table-header-group">
+        <table className="w-full divide-y divide-slate-200 dark:divide-zinc-800 text-left text-sm">
+          <thead className="hidden bg-slate-50 dark:bg-zinc-950 text-xs font-medium text-slate-500 dark:text-zinc-400 sm:table-header-group">
             <tr>
               <th className="px-3 py-3 sm:px-4">Changeset</th>
               <th className="hidden px-3 py-3 sm:table-cell sm:px-4">Checks &amp; review</th>
@@ -94,17 +95,17 @@ function showStatusBadgeForRow(status: string | undefined, tab: StatusTab): bool
 function ChecksPill({ pill }: { pill: ListChecksPill }) {
   const toneClass =
     pill.tone === "passed"
-      ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/45 dark:text-emerald-300"
+      ? "text-emerald-700 dark:text-emerald-300"
       : pill.tone === "failed"
-        ? "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800/70 dark:bg-rose-950/45 dark:text-rose-300"
+        ? "text-rose-700 dark:text-rose-300"
         : pill.tone === "running"
-          ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/45 dark:text-amber-200"
-          : "border-slate-200 bg-slate-50 text-slate-700 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300";
+          ? "text-amber-800 dark:text-amber-200"
+          : "text-slate-600 dark:text-zinc-300";
 
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-4 whitespace-nowrap",
+        "inline-flex items-center gap-1 text-xs font-medium leading-4 whitespace-nowrap",
         toneClass
       )}
       title={pill.title}
@@ -129,15 +130,15 @@ function ChecksPill({ pill }: { pill: ListChecksPill }) {
 function ApprovalPill({ pill }: { pill: ListApprovalPill }) {
   const toneClass =
     pill.tone === "met" || pill.tone === "approved"
-      ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-950/45 dark:text-emerald-300"
+      ? "text-emerald-700 dark:text-emerald-300"
       : pill.tone === "changes_requested"
-        ? "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800/70 dark:bg-rose-950/45 dark:text-rose-300"
-        : "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/45 dark:text-amber-200";
+        ? "text-rose-700 dark:text-rose-300"
+        : "text-amber-800 dark:text-amber-200";
 
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium leading-4 whitespace-nowrap",
+        "inline-flex items-center gap-1 text-xs font-medium leading-4 whitespace-nowrap",
         toneClass
       )}
       title={pill.title}
@@ -156,6 +157,7 @@ function ContextChips({ changeset }: { changeset: Changeset }) {
   const patchsetNum = Number(changeset.currentPatchsetNumber ?? 0);
   const isStacked = Boolean(changeset.parentChangesetId) || Number(changeset.stackDepth ?? 0) > 0;
   const externalPr = changeset.externalPr;
+  const prUrl = safeDetailsUrl(externalPr?.url);
   const unresolvedThreads = changeset.unresolvedThreadCount ?? 0;
 
   if (patchsetNum <= 1 && !isStacked && !externalPr?.number && unresolvedThreads <= 0) {
@@ -174,7 +176,7 @@ function ContextChips({ changeset }: { changeset: Changeset }) {
       ) : null}
       {patchsetNum > 1 ? (
         <span
-          className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-medium leading-4 text-slate-600 dark:border-zinc-700 dark:bg-zinc-800/70 dark:text-zinc-300"
+          className="font-mono text-[11px] text-slate-500 dark:text-zinc-400"
           title={`Revision v${patchsetNum}`}
         >
           v{patchsetNum}
@@ -189,10 +191,10 @@ function ContextChips({ changeset }: { changeset: Changeset }) {
         </span>
       ) : null}
       {externalPr?.number ? (
-        externalPr.url ? (
+        prUrl ? (
           <a
             className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium leading-4 text-slate-700 transition hover:border-slate-300 hover:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-800/70 dark:text-zinc-300 dark:hover:text-zinc-50"
-            href={externalPr.url}
+            href={prUrl}
             rel="noreferrer"
             target="_blank"
             title={`GitHub PR #${externalPr.number} (${externalPr.state || "open"})`}
@@ -200,7 +202,7 @@ function ContextChips({ changeset }: { changeset: Changeset }) {
             PR #{externalPr.number}
           </a>
         ) : (
-          <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-medium leading-4 text-slate-600 dark:border-zinc-700 dark:bg-zinc-800/70 dark:text-zinc-300">
+          <span className="text-[11px] text-slate-500 dark:text-zinc-400">
             PR #{externalPr.number}
           </span>
         )
@@ -297,22 +299,23 @@ function ChangesetRow({
 
   return (
     <tr className="align-top transition hover:bg-slate-50/80 dark:hover:bg-zinc-950/60">
-      <td className="px-3 py-3 sm:min-w-72 sm:px-4 sm:py-3.5">
+      <td className="px-3 py-3 sm:px-4">
         <div className="flex flex-col gap-1.5">
           {/* Title first — full width on mobile */}
           <div className="min-w-0">
             {detailId ? (
               <Link
-                className="group block min-w-0"
+                className="group block min-w-0 [overflow-wrap:anywhere]"
+                title={changeset.title}
                 params={{ id: detailId }}
                 to="/cs/$id"
               >
-                <span className="block max-w-2xl line-clamp-2 break-words font-semibold leading-snug text-zinc-950 dark:text-zinc-50 underline-offset-2 group-hover:text-sky-700 group-hover:underline dark:group-hover:text-sky-300">
+                <span className="max-w-2xl line-clamp-2 [overflow-wrap:anywhere] font-semibold leading-snug text-zinc-950 dark:text-zinc-50 underline-offset-2 group-hover:text-sky-700 group-hover:underline dark:group-hover:text-sky-300">
                   {changeset.title || "Untitled changeset"}
                 </span>
               </Link>
             ) : (
-              <span className="block max-w-2xl line-clamp-2 break-words font-semibold leading-snug text-zinc-950 dark:text-zinc-50">
+              <span className="max-w-2xl line-clamp-2 [overflow-wrap:anywhere] font-semibold leading-snug text-zinc-950 dark:text-zinc-50">
                 {changeset.title || "Untitled changeset"}
               </span>
             )}
@@ -320,7 +323,7 @@ function ChangesetRow({
 
           {/* Mobile readiness strip + context chips + truthful Merge button */}
           <div className="flex flex-wrap items-center justify-between gap-2 sm:hidden">
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {showStatus ? <StatusBadge status={changeset.status} /> : null}
               {triage.checks ? <ChecksPill pill={triage.checks} /> : null}
               {triage.approval ? <ApprovalPill pill={triage.approval} /> : null}
@@ -331,7 +334,7 @@ function ChangesetRow({
 
           {/* Dense metadata line: author (below md), relative time (below lg), touched area, short id, desktop context chips */}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-zinc-400">
-            <div className="md:hidden">
+            <div className="min-w-0 md:hidden">
               <ChangesetMetaLine changeset={changeset} />
             </div>
             {triage.timestamp ? (
@@ -339,18 +342,18 @@ function ChangesetRow({
             ) : null}
             {triage.areaLabel ? (
               <span
-                className="truncate max-w-[16rem] font-mono text-[11px] text-slate-600 dark:text-zinc-400"
+                className="truncate max-w-48 lg:max-w-64 font-mono text-[11px] text-slate-600 dark:text-zinc-400"
                 title={changeset.affectedPaths?.join("\n")}
               >
                 {triage.areaLabel}
               </span>
             ) : null}
             {label ? (
-              <span className="font-mono text-[11px] text-slate-400 dark:text-zinc-500">
+              <span className="max-w-full truncate font-mono text-[11px] text-slate-500 dark:text-zinc-400">
                 {label}
               </span>
             ) : null}
-            <div className="hidden sm:inline-flex items-center gap-1.5">
+            <div className="hidden flex-wrap items-center gap-2 sm:inline-flex">
               <ContextChips changeset={changeset} />
             </div>
           </div>
@@ -369,10 +372,10 @@ function ChangesetRow({
       </td>
 
       {/* Desktop Checks & review column */}
-      <td className="hidden px-3 py-3.5 sm:table-cell sm:px-4">
+      <td className="hidden px-3 py-3 sm:table-cell sm:px-4">
         <div className="flex flex-col items-start gap-1.5">
           {hasReadinessPills ? (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               {showStatus ? <StatusBadge status={changeset.status} /> : null}
               {triage.checks ? <ChecksPill pill={triage.checks} /> : null}
               {triage.approval ? <ApprovalPill pill={triage.approval} /> : null}
@@ -394,12 +397,12 @@ function ChangesetRow({
       </td>
 
       {/* Desktop Author column */}
-      <td className="hidden whitespace-nowrap px-4 py-3.5 text-slate-700 dark:text-zinc-300 md:table-cell">
+      <td className="hidden max-w-48 px-4 py-3 text-xs [overflow-wrap:anywhere] text-slate-700 dark:text-zinc-300 md:table-cell">
         {changeset.author ? <AuthorLabel name={changeset.author} /> : "—"}
       </td>
 
       {/* Desktop Updated column */}
-      <td className="hidden whitespace-nowrap px-4 py-3.5 text-xs text-slate-500 dark:text-zinc-400 lg:table-cell">
+      <td className="hidden whitespace-nowrap px-4 py-3 text-xs text-slate-500 dark:text-zinc-400 lg:table-cell">
         {triage.timestamp ? (
           <Timestamp relative value={triage.timestamp} />
         ) : (
@@ -409,7 +412,7 @@ function ChangesetRow({
 
       {/* Desktop Actions column */}
       {canManage ? (
-        <td className="hidden whitespace-nowrap px-3 py-3.5 sm:table-cell sm:px-4">
+        <td className="hidden whitespace-nowrap px-3 py-3 sm:table-cell sm:px-4">
           <div className="flex justify-end gap-2">
             {renderMergeButton(false)}
           </div>

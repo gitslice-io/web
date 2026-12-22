@@ -106,7 +106,7 @@ export function StackStrip({
         <button
           aria-controls={listId}
           aria-expanded={manualOpen === null ? undefined : manualOpen}
-          className="flex min-h-[32px] min-w-0 flex-1 items-center gap-2 rounded text-left text-xs transition hover:text-zinc-950 dark:hover:text-zinc-50"
+          className="flex min-h-[32px] min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 rounded text-left text-xs transition sm:gap-x-2 hover:text-zinc-950 dark:hover:text-zinc-50"
           onClick={handleToggle}
           type="button"
         >
@@ -128,7 +128,7 @@ export function StackStrip({
 
           <svg
             aria-hidden="true"
-            className="h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-zinc-400"
+            className="hidden h-3.5 w-3.5 shrink-0 text-slate-500 dark:text-zinc-400 sm:block"
             fill="none"
             stroke="currentColor"
             strokeLinecap="round"
@@ -150,13 +150,13 @@ export function StackStrip({
           </span>
 
           {model.needsRestackCount > 0 ? (
-            <span className="inline-flex min-w-0 items-center gap-1 truncate font-medium text-amber-800 dark:text-amber-200">
+            <span className="inline-flex items-center gap-1 font-medium text-amber-800 dark:text-amber-200">
               <span
                 aria-hidden="true"
                 className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500"
               />
-              <span className="truncate">
-                {model.needsRestackCount} needs restack
+              <span>
+                {model.needsRestackCount} {model.needsRestackCount === 1 ? "needs" : "need"} restack
               </span>
             </span>
           ) : model.submittedCount > 0 && model.submittedCount < model.rows.length ? (

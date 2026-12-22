@@ -9,6 +9,7 @@ import {
   changeset,
   cleanupChangesetTestHooks,
   makeChangesetApi,
+  mockReviewScroll,
   renderChangesetRoute,
   resetChangesetTestHooks,
   routerMock,
@@ -188,7 +189,12 @@ describe("changeset detail dependencies, errors, and review gating", () => {
     renderChangesetRoute(<ChangesetDetailPage />);
     expect(await screen.findByRole("heading", { level: 1, name: "alice work" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Submit" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "More changeset actions" })).toBeNull();
+    // A reviewer can still approve the stack, but cannot abandon someone else's work.
+    const more = screen.getByRole("button", { name: "More changeset actions" });
+    fireEvent.click(more);
+    expect(screen.getByRole("button", { name: /Approve stack/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Abandon" })).toBeNull();
+    fireEvent.click(more);
     fireEvent.click(screen.getByRole("button", { name: "Changeset options" }));
     expect(screen.queryByRole("menuitem", { name: /^Edit/ })).toBeNull();
     cleanup();
@@ -211,7 +217,10 @@ describe("changeset detail dependencies, errors, and review gating", () => {
     apiMock.current = contribApi;
 
     renderChangesetRoute(<ChangesetDetailPage />);
-    expect(await screen.findByRole("button", { name: "More changeset actions" })).toBeInTheDocument();
+    const contributorActions = await screen.findByRole("button", { name: "More changeset actions" });
+    fireEvent.click(contributorActions);
+    expect(screen.getByRole("button", { name: "Abandon" })).toBeInTheDocument();
+    fireEvent.click(contributorActions);
     fireEvent.click(screen.getByRole("button", { name: "Changeset options" }));
     expect(screen.getByRole("menuitem", { name: /^Edit/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Submit" })).toBeNull();
@@ -260,6 +269,11 @@ describe("changeset detail dependencies, errors, and review gating", () => {
       expect(discussionTab).toHaveAttribute("aria-selected", "false");
       expect(screen.getByTestId("diff-viewer")).toBeVisible();
       expect(screen.queryByRole("button", { name: "Add comment" })).toBeNull();
+
+      fireEvent.keyDown(filesTab, { key: "ArrowRight" });
+      expect(discussionTab).toHaveFocus();
+      fireEvent.keyDown(discussionTab, { key: "Home" });
+      expect(filesTab).toHaveFocus();
 
       // Switch to Discussion & Reviews tab.
       fireEvent.click(discussionTab);
@@ -322,8 +336,11 @@ describe("changeset detail dependencies, errors, and review gating", () => {
     });
     apiMock.current = api;
 
+    const scrollReviewTabs = mockReviewScroll();
     renderChangesetRoute(<ChangesetDetailPage />);
-
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByTestId("decision-bar")).toBeNull();
+    scrollReviewTabs(-1);
     const bar = await screen.findByTestId("decision-bar");
     expect(within(bar).getByText("v2")).toBeInTheDocument();
     // Reviewer (nic on alice's changeset) gets dominant Approve CTA in decision bar.
@@ -332,6 +349,9 @@ describe("changeset detail dependencies, errors, and review gating", () => {
     await waitFor(() =>
       expect(approveChangeset).toHaveBeenCalledWith({ changesetId: "cs_review" })
     );
+
+    scrollReviewTabs(24);
+    expect(screen.queryByTestId("decision-bar")).toBeNull();
 
     // Discussion tab reflects live review + thread count and unresolved badge.
     const discussionTab = screen.getByRole("tab", { name: /Discussion & Reviews/i });

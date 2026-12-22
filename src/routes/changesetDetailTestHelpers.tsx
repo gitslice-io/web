@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, type RenderResult } from "@testing-library/react";
+import { act, cleanup, render, type RenderResult } from "@testing-library/react";
 import { createElement, type ReactElement, type ReactNode } from "react";
 import { type Mock, vi } from "vitest";
 
@@ -87,7 +87,20 @@ export function resetChangesetTestHooks({
   }
 }
 
+export function mockReviewScroll() {
+  let update: (bottom: number) => void;
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(callback: (entries: Partial<IntersectionObserverEntry>[]) => void) {
+      update = (bottom) => callback([{ isIntersecting: bottom > 0, boundingClientRect: { bottom } as DOMRect }]);
+    }
+    observe() {}
+    disconnect() {}
+  });
+  return (bottom: number) => act(() => update(bottom));
+}
+
 export function cleanupChangesetTestHooks() {
+  vi.unstubAllGlobals();
   resetSelectionMock();
   cleanup();
   vi.clearAllMocks();

@@ -92,7 +92,7 @@ export function ChangesetMetaLine({ changeset }: { changeset: Changeset }) {
   }
 
   return (
-    <span className="inline-flex min-w-0 flex-wrap items-center gap-1 text-xs text-slate-500 dark:text-zinc-400">
+    <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-1 text-xs [overflow-wrap:anywhere] text-slate-500 dark:text-zinc-400">
       <span className="shrink-0">by</span>{" "}
       <AuthorLabel
         className="font-medium text-slate-700 transition hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-zinc-50"
@@ -101,7 +101,7 @@ export function ChangesetMetaLine({ changeset }: { changeset: Changeset }) {
       {showController ? (
         <>
           {" "}
-          <span className="shrink-0">
+          <span className="min-w-0">
             (for{" "}
             <AccountLink
               account={controller}
@@ -116,13 +116,13 @@ export function ChangesetMetaLine({ changeset }: { changeset: Changeset }) {
       {daemon ? (
         <>
           {" "}
-          <span className="shrink-0">
+          <span className="min-w-0">
             via <span className="font-medium text-slate-700 dark:text-zinc-300">{daemon}</span>
             {conversationId ? `, conversation ${conversationId}` : ""}
           </span>
         </>
       ) : conversationId ? (
-        <span className="shrink-0">{`, conversation ${conversationId}`}</span>
+        <span className="min-w-0">{`, conversation ${conversationId}`}</span>
       ) : null}
     </span>
   );

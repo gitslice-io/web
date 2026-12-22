@@ -158,9 +158,9 @@ export function DirectoryHeader({
   const readerButton = readerUrl ? (
     <a
       className={buttonClassName({
-        className: cn("py-1.5 font-semibold", hideActionOnPhone),
+        className: cn("min-h-8 px-2 py-1.5 font-medium", hideActionOnPhone),
         size: "sm",
-        variant: "secondary"
+        variant: "ghost"
       })}
       href={readerUrl}
       onClick={(event) => {
@@ -185,21 +185,21 @@ export function DirectoryHeader({
   ) : null;
   const policyButton = onOpenPolicy ? (
     <Button
-      className={cn("py-1.5 font-semibold", hideActionOnPhone)}
+      className={cn("min-h-8 px-2 py-1.5 font-medium", hideActionOnPhone)}
       onClick={onOpenPolicy}
       size="sm"
       title="Owners, checks, automations, and secrets for this folder"
-      variant="secondary"
+      variant="ghost"
     >
       Policy
     </Button>
   ) : null;
   const historyButton = onOpenHistory ? (
     <Button
-      className={cn("py-1.5 font-semibold", hideActionOnPhone)}
+      className={cn("min-h-8 px-2 py-1.5 font-medium", hideActionOnPhone)}
       onClick={onOpenHistory}
       size="sm"
-      variant="secondary"
+      variant="ghost"
     >
       History
     </Button>
@@ -207,11 +207,11 @@ export function DirectoryHeader({
   const Heading = headingAs;
 
   return (
-    <div className={cn("border-b border-slate-200 dark:border-zinc-800 px-4 py-3 sm:px-5 sm:py-4", selectedPath && mode === "" && foldedOnPhone)}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
+    <div className={cn("border-b border-slate-200 dark:border-zinc-800 px-3 py-2 sm:px-4 sm:py-2.5", selectedPath && mode === "" && foldedOnPhone)}>
+      <div className="flex flex-wrap items-center justify-between gap-1">
+        <div className="min-w-0 flex-[1_1_5rem]">
           <Heading
-            className="break-all text-base font-semibold text-zinc-950 dark:text-zinc-50"
+            className="[overflow-wrap:anywhere] text-sm font-semibold text-zinc-950 dark:text-zinc-50"
             title={compact ? `Commit ${commitId}` : undefined}
           >
             {selectedPath || "Slice root"}
@@ -226,7 +226,7 @@ export function DirectoryHeader({
           )}
         </div>
         {readerButton || policyButton || historyButton || rightActions ? (
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex max-w-full flex-wrap items-center gap-0.5">
             {readerButton}
             {policyButton}
             {historyButton}

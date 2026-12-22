@@ -73,10 +73,10 @@ export function FolderReadme({ canEdit, commitId, entry, includedPaths, label, o
 
   return (
     <section aria-label={label ?? name} className="min-w-0">
-      <div className="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-zinc-800 px-4 py-2.5 sm:px-5">
-        <h3 className="min-w-0 truncate text-sm font-semibold text-zinc-950 dark:text-zinc-50" title={label ?? name}>{label ?? name}</h3>
+      <div className="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-zinc-800 bg-slate-50/60 px-3 py-1.5 sm:px-4 dark:bg-zinc-950/40">
+        <h3 className="min-w-0 truncate font-mono text-xs text-slate-600 dark:text-zinc-400" title={label ?? name}>{label ?? name}</h3>
         <button
-          className="shrink-0 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:text-zinc-300 transition hover:bg-slate-50 dark:hover:bg-zinc-950 active:scale-[0.98]"
+          className="shrink-0 px-2 py-1.5 text-xs font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
           onClick={() => onSelectPath(path)}
           type="button"
         >

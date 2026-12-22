@@ -38,7 +38,7 @@ export function ScipIntelBadge({ indexes }: { indexes?: readonly CodeIntelIndex[
 
   return (
     <span
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/90 px-2 py-0.5 text-[11px] font-semibold leading-4 text-emerald-800 dark:border-emerald-900/70 dark:bg-emerald-950/50 dark:text-emerald-300"
+      className="hidden shrink-0 items-center gap-1.5 rounded-full sm:inline-flex border border-emerald-200 bg-emerald-50/90 px-2 py-0.5 text-[11px] font-semibold leading-4 text-emerald-800 dark:border-emerald-900/70 dark:bg-emerald-950/50 dark:text-emerald-300"
       title={title}
     >
       <span
@@ -73,13 +73,17 @@ export function SliceHeaderActions({
       <ScipIntelBadge indexes={codeIntelIndexes} />
       {commitId ? (
         <Button
-          className="border-slate-300 py-1.5 font-semibold dark:border-zinc-700"
+          className="min-h-8 px-2 py-1.5 font-medium"
           onClick={onOpenFinder}
           size="sm"
           title="Go to a file by name (t)"
-          variant="secondary"
+          variant="ghost"
         >
-          Find file
+          <svg aria-hidden="true" className="size-4 sm:mr-1.5" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+            <circle cx="10" cy="10" r="6.5" />
+            <path d="m15 15 6 6" />
+          </svg>
+          <span className="max-sm:sr-only">Find file</span>
         </Button>
       ) : null}
       <CheckoutMenu gitUrl={gitUrl} sliceRef={sliceLabel} />

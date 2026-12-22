@@ -256,13 +256,6 @@ export function ChangesetsPage() {
           slice={slice}
         />
       ) : null}
-      {!sliceRef ? (
-        <p className="mb-4 text-sm leading-6 text-slate-600 dark:text-zinc-400">
-          {accessibleSlices.length > 0
-            ? "Choose a slice to jump straight into its open changesets, or open a changeset directly by ID."
-            : "Open a slice and use its Changesets tab to see the slice-scoped review queue."}
-        </p>
-      ) : null}
       <div className="mt-0">
         {!sliceRef ? (
           canFetchPickerSlices && pickerSlicesQuery.isPending ? (
@@ -348,7 +341,7 @@ export function ChangesetsPage() {
                 {showTriageBar && triageChips.length > 0 ? (
                   <div
                     aria-label="Quick triage filters"
-                    className="mb-2.5 flex items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                    className="mb-3 flex flex-wrap items-center gap-1.5"
                     role="group"
                   >
                     {triageChips.map((chip) => {
@@ -365,10 +358,10 @@ export function ChangesetsPage() {
                         <button
                           aria-pressed={pressed}
                           className={cn(
-                            "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium transition",
+                            "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-xs font-medium transition",
                             pressed
                               ? activeClass
-                              : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-zinc-950 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
+                              : "border-transparent bg-slate-50 text-slate-600 hover:border-slate-300 hover:text-zinc-950 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
                           )}
                           key={chip.id}
                           onClick={() =>
@@ -490,7 +483,7 @@ function SlicePickerView({
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-              Slices in {account}
+              Choose a slice in {account}
             </h2>
             <span className="rounded-full bg-slate-100 px-2 py-px text-xs font-medium tabular-nums text-slate-600 dark:bg-zinc-800 dark:text-zinc-400">
               {slices.length}
@@ -507,12 +500,6 @@ function SlicePickerView({
                 value={filter}
               />
             ) : null}
-            <Link
-              className="shrink-0 text-xs font-medium text-sky-700 underline-offset-4 hover:underline dark:text-sky-400"
-              to="/connect/github"
-            >
-              Connect GitHub →
-            </Link>
           </div>
         </div>
 
@@ -521,7 +508,7 @@ function SlicePickerView({
             Try another slice name or clear the search box.
           </SliceNotice>
         ) : (
-          <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
+          <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
             {filteredSlices.map((item) => {
               const refStr = `${item.ref.account}/${item.ref.slice}`;
               const label = sliceDisplayName(item);
@@ -530,13 +517,13 @@ function SlicePickerView({
               return (
                 <li className="min-w-0" key={item.id || refStr}>
                   <Link
-                    className="group flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-lg border border-slate-200 bg-white p-3.5 shadow-sm shadow-slate-200/50 transition hover:border-sky-300 hover:bg-slate-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-black/50 dark:hover:border-sky-700/80 dark:hover:bg-zinc-900/90 dark:focus-visible:ring-offset-zinc-950 sm:p-4"
+                    className="group flex min-w-0 items-center justify-between gap-4 px-4 py-3 transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500 dark:hover:bg-zinc-800/60"
                     search={{ slice: refStr }}
                     to="/changesets"
                   >
                     <div className="min-w-0">
-                      <div className="flex min-w-0 items-center justify-between gap-2">
-                        <span className="min-w-0 flex-1 truncate font-mono text-sm font-semibold text-zinc-950 group-hover:text-sky-700 dark:text-zinc-50 dark:group-hover:text-sky-300">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="min-w-0 truncate text-sm font-semibold text-zinc-950 group-hover:text-sky-700 dark:text-zinc-50 dark:group-hover:text-sky-300">
                           {label}
                         </span>
                         <span className="shrink-0">
@@ -544,25 +531,19 @@ function SlicePickerView({
                         </span>
                       </div>
                       {description ? (
-                        <p className="mt-1.5 line-clamp-2 break-words text-xs leading-5 text-slate-600 dark:text-zinc-400">
+                        <p className="mt-0.5 line-clamp-2 break-words text-xs leading-5 text-slate-600 dark:text-zinc-400">
                           {description}
                         </p>
                       ) : null}
                       {paths.length > 0 ? (
-                        <p className="mt-1.5 truncate font-mono text-[11px] text-slate-500 dark:text-zinc-500">
+                        <p className="mt-0.5 truncate font-mono text-[11px] text-slate-500 dark:text-zinc-500">
                           {formatPathPreview(paths)}
                         </p>
                       ) : null}
                     </div>
-                    <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs font-medium text-sky-700 dark:border-zinc-800/80 dark:text-sky-400">
-                      <span>View open changesets</span>
-                      <span
-                        aria-hidden="true"
-                        className="shrink-0 transition group-hover:translate-x-0.5"
-                      >
-                        →
-                      </span>
-                    </div>
+                    <span aria-hidden="true" className="text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-sky-600">
+                      →
+                    </span>
                   </Link>
                 </li>
               );
@@ -596,28 +577,20 @@ function SlicePickerView({
           </Button>
         </form>
 
-        <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-900/40">
-          <p className="text-xs font-semibold text-zinc-950 dark:text-zinc-50">
-            Want to add another repository?
-          </p>
-          <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-zinc-400">
-            Mirror a GitHub repo in read-only, GitHub PR, or native sync mode, or create a new slice.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Link
-              className={buttonClassName({ size: "xs", variant: "secondary" })}
-              to="/connect/github"
-            >
-              Connect GitHub
-            </Link>
-            <Link
-              className={buttonClassName({ size: "xs", variant: "secondary" })}
-              search={{ account }}
-              to="/slices/new"
-            >
-              New slice
-            </Link>
-          </div>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            className={buttonClassName({ size: "xs", variant: "secondary" })}
+            to="/connect/github"
+          >
+            Connect GitHub
+          </Link>
+          <Link
+            className={buttonClassName({ size: "xs", variant: "secondary" })}
+            search={{ account }}
+            to="/slices/new"
+          >
+            New slice
+          </Link>
         </div>
       </div>
     </div>

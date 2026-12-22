@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { Suspense, lazy, useEffect, useState, type KeyboardEvent } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 import type { CodeIntelLocation } from "../api/types";
 import { useApi } from "../api/useApi";
@@ -296,6 +296,7 @@ export function ChangesetDetailPage() {
     isMergeableStatus(changeset.status);
   const externalPr = changeset.externalPr;
   const safeExternalPrUrl = safeDetailsUrl(externalPr?.url);
+  const showReviewAction = (!viewModel.terminal && viewModel.canApprove) || canMergeNow;
   const conversationSummary = viewModel.preferredConversationPatchset?.conversationSummary;
   const conversationTurnCount = conversationSummary?.turnCount ?? 0;
 
@@ -305,16 +306,13 @@ export function ChangesetDetailPage() {
   };
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
-    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
-      event.preventDefault();
-      setActiveTab((current) => (current === "files" ? "discussion" : "files"));
-    } else if (event.key === "Home") {
-      event.preventDefault();
-      setActiveTab("files");
-    } else if (event.key === "End") {
-      event.preventDefault();
-      setActiveTab("discussion");
-    }
+    const toggle = event.key === "ArrowRight" || event.key === "ArrowLeft";
+    if (!toggle && event.key !== "Home" && event.key !== "End") return;
+    event.preventDefault();
+    const files = event.key === "Home" || (toggle && activeTab !== "files");
+    const next = files ? "files" : "discussion";
+    setActiveTab(next);
+    document.getElementById("changeset-tab-" + next)?.focus();
   };
 
   const showApprovalPill =
@@ -431,14 +429,96 @@ export function ChangesetDetailPage() {
           terminal={viewModel.terminal}
         />
 
-        {/* Sticky Decision Bar: keeps status, title, version, readiness, agent context, and dominant CTA accessible while scrolling diffs */}
-        <div
-          aria-label="Changeset decision bar"
-          className="sticky top-0 z-20 mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg border border-slate-200/90 bg-white/90 px-3 py-2 shadow-xs shadow-slate-200/40 backdrop-blur-md dark:border-zinc-800/90 dark:bg-zinc-900/90 dark:shadow-black/40 md:px-4"
-          data-testid="decision-bar"
-          role="region"
-        >
-          <div className="flex min-w-0 flex-1 items-center gap-2">
+        {/* 2-Tab Review Switcher + inline Version comparison toolbar */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-slate-200 dark:border-zinc-800">
+          <div
+            aria-label="Changeset review sections"
+            className="-mb-px flex items-center gap-1"
+            role="tablist"
+          >
+            <button
+              aria-controls="changeset-panel-files"
+              aria-label={`Files changed (${filesChangedCount})`}
+              aria-selected={activeTab === "files"}
+              className={cn(
+                "inline-flex items-center gap-1 border-b-2 px-1.5 py-2 text-xs font-semibold sm:gap-1.5 sm:px-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500 sm:text-[13px]",
+                activeTab === "files"
+                  ? "border-sky-600 text-zinc-950 dark:border-sky-400 dark:text-zinc-50"
+                  : "border-transparent text-slate-600 hover:border-slate-300 hover:text-zinc-950 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
+              )}
+              id="changeset-tab-files"
+              onClick={() => setActiveTab("files")}
+              onKeyDown={handleTabKeyDown}
+              role="tab"
+              tabIndex={activeTab === "files" ? 0 : -1}
+              type="button"
+            >
+              <span>Files<span className="max-sm:hidden"> changed</span></span>
+              <span
+                className={cn(
+                  "inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums leading-none",
+                  activeTab === "files"
+                    ? "bg-sky-50 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300"
+                    : "bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-400"
+                )}
+              >
+                {filesChangedCount}
+              </span>
+            </button>
+
+            <button
+              aria-controls="changeset-panel-discussion"
+              aria-label={`Discussion & Reviews (${discussionCount})${unresolvedThreadsCount ? `, ${unresolvedThreadsCount} unresolved` : ""}`}
+              aria-selected={activeTab === "discussion"}
+              className={cn(
+                "inline-flex items-center gap-1 border-b-2 px-1.5 py-2 text-xs font-semibold sm:gap-1.5 sm:px-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500 sm:text-[13px]",
+                activeTab === "discussion"
+                  ? "border-sky-600 text-zinc-950 dark:border-sky-400 dark:text-zinc-50"
+                  : "border-transparent text-slate-600 hover:border-slate-300 hover:text-zinc-950 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
+              )}
+              id="changeset-tab-discussion"
+              onClick={() => setActiveTab("discussion")}
+              onKeyDown={handleTabKeyDown}
+              role="tab"
+              tabIndex={activeTab === "discussion" ? 0 : -1}
+              type="button"
+            >
+              <span>Discussion<span className="max-sm:hidden"> &amp; Reviews</span></span>
+              <span
+                className={cn(
+                  "inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums leading-none",
+                  activeTab === "discussion"
+                    ? "bg-sky-50 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300"
+                    : "bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-400"
+                )}
+              >
+                {discussionCount}
+              </span>
+              {unresolvedThreadsCount > 0 ? (
+                <span className="text-[11px] font-medium text-amber-800 max-sm:hidden dark:text-amber-200">
+                  {unresolvedThreadsCount} unresolved
+                </span>
+              ) : null}
+            </button>
+          </div>
+
+          {activeTab === "files" ? (
+            <div className="pb-1.5">
+              <PatchsetComparePanel
+                align="right"
+                currentPatchsetId={changeset.currentPatchsetId}
+                fromPatchset={fromPatchset}
+                isRefreshing={isDiffRefreshing}
+                onCompareChange={urlState.updateCompareSearch}
+                patchsets={patchsets}
+                toPatchset={selectedToPatchset}
+              />
+            </div>
+          ) : null}
+        </div>
+
+        <ScrollingReviewBar key={canonicalChangesetId}>
+          <div className="flex min-w-0 basis-full items-center gap-2 sm:min-w-48 sm:flex-1">
             <span
               className={cn(
                 "inline-flex shrink-0 rounded border px-1.5 py-0.5 text-[11px] font-semibold leading-none",
@@ -452,7 +532,8 @@ export function ChangesetDetailPage() {
               className="min-w-0 truncate text-left text-xs font-semibold text-zinc-950 transition hover:text-sky-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-50 dark:hover:text-sky-300 sm:text-[13px]"
               onClick={() => {
                 if (typeof window !== "undefined") {
-                  window.scrollTo({ top: 0, behavior: "smooth" });
+                  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+                  window.scrollTo({ top: 0, behavior: reducedMotion ? "instant" : "smooth" });
                 }
               }}
               title={changeset.title || "Untitled changeset"}
@@ -462,7 +543,7 @@ export function ChangesetDetailPage() {
             </button>
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:gap-2">
+          <div className="flex max-w-full flex-wrap items-center gap-1.5 sm:gap-2">
             {activeVersionNumber ? (
               <span
                 className="inline-flex items-center rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-200"
@@ -512,13 +593,13 @@ export function ChangesetDetailPage() {
               </span>
             ) : null}
 
-            {externalPr && (externalPr.number || externalPr.url) ? (
+            {externalPr && (externalPr.number || externalPr.url) && (!safeExternalPrUrl || showReviewAction) ? (
               <DecisionExternalPrChip externalPr={externalPr} safeUrl={safeExternalPrUrl} />
             ) : null}
 
             {conversationSummary ? (
               <button
-                className="inline-flex h-7 items-center gap-1.5 rounded-md border border-sky-200 bg-sky-50/80 px-2 text-xs font-medium text-sky-900 transition hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-sky-900/70 dark:bg-sky-950/50 dark:text-sky-200 dark:hover:bg-sky-950/80"
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-sky-200 bg-sky-50/80 px-2 text-xs font-medium text-sky-900 transition hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-sky-900/70 dark:bg-sky-950/50 dark:text-sky-200 dark:hover:bg-sky-950/80"
                 onClick={() =>
                   urlState.openConversation(viewModel.preferredConversationPatchset?.id ?? "")
                 }
@@ -526,7 +607,7 @@ export function ChangesetDetailPage() {
                 type="button"
               >
                 <AgentContextIcon />
-                <span>Agent context</span>
+                <span className="max-sm:sr-only">Agent context</span>
                 {conversationTurnCount > 0 ? (
                   <span className="hidden font-mono text-[11px] opacity-75 sm:inline">
                     {conversationTurnCount}
@@ -537,7 +618,7 @@ export function ChangesetDetailPage() {
 
             {!viewModel.terminal && viewModel.canApprove ? (
               <button
-                className="inline-flex h-7 items-center rounded-md bg-emerald-600 px-2.5 text-xs font-semibold text-white transition hover:bg-emerald-700 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
+                className="inline-flex min-h-8 items-center rounded-md bg-emerald-600 px-2.5 text-xs font-semibold text-white transition hover:bg-emerald-700 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
                 disabled={actions.actionBusy || reviewState.reviewPending}
                 onClick={actions.approve}
                 type="button"
@@ -546,7 +627,7 @@ export function ChangesetDetailPage() {
               </button>
             ) : canMergeNow ? (
               <button
-                className="inline-flex h-7 items-center rounded-md bg-zinc-950 px-2.5 text-xs font-semibold text-white transition hover:bg-zinc-800 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
+                className="inline-flex min-h-8 items-center rounded-md bg-zinc-950 px-2.5 text-xs font-semibold text-white transition hover:bg-zinc-800 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
                 disabled={actions.actionBusy}
                 onClick={actions.merge}
                 type="button"
@@ -555,7 +636,7 @@ export function ChangesetDetailPage() {
               </button>
             ) : safeExternalPrUrl ? (
               <a
-                className="inline-flex h-7 items-center gap-1 rounded-md bg-zinc-950 px-2.5 text-xs font-semibold text-white transition hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
+                className="inline-flex min-h-8 items-center gap-1 rounded-md bg-zinc-950 px-2.5 text-xs font-semibold text-white transition hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
                 href={safeExternalPrUrl}
                 rel="noopener noreferrer"
                 target="_blank"
@@ -564,93 +645,7 @@ export function ChangesetDetailPage() {
               </a>
             ) : null}
           </div>
-        </div>
-
-        {/* 2-Tab Review Switcher + inline Version comparison toolbar */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-slate-200 dark:border-zinc-800">
-          <div
-            aria-label="Changeset review sections"
-            className="-mb-px flex items-center gap-1"
-            role="tablist"
-          >
-            <button
-              aria-controls="changeset-panel-files"
-              aria-selected={activeTab === "files"}
-              className={cn(
-                "inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500 sm:text-[13px]",
-                activeTab === "files"
-                  ? "border-sky-600 text-zinc-950 dark:border-sky-400 dark:text-zinc-50"
-                  : "border-transparent text-slate-600 hover:border-slate-300 hover:text-zinc-950 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
-              )}
-              id="changeset-tab-files"
-              onClick={() => setActiveTab("files")}
-              onKeyDown={handleTabKeyDown}
-              role="tab"
-              tabIndex={activeTab === "files" ? 0 : -1}
-              type="button"
-            >
-              <span>Files changed</span>
-              <span
-                className={cn(
-                  "inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums leading-none",
-                  activeTab === "files"
-                    ? "bg-sky-50 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300"
-                    : "bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-400"
-                )}
-              >
-                {filesChangedCount}
-              </span>
-            </button>
-
-            <button
-              aria-controls="changeset-panel-discussion"
-              aria-selected={activeTab === "discussion"}
-              className={cn(
-                "inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500 sm:text-[13px]",
-                activeTab === "discussion"
-                  ? "border-sky-600 text-zinc-950 dark:border-sky-400 dark:text-zinc-50"
-                  : "border-transparent text-slate-600 hover:border-slate-300 hover:text-zinc-950 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
-              )}
-              id="changeset-tab-discussion"
-              onClick={() => setActiveTab("discussion")}
-              onKeyDown={handleTabKeyDown}
-              role="tab"
-              tabIndex={activeTab === "discussion" ? 0 : -1}
-              type="button"
-            >
-              <span>Discussion &amp; Reviews</span>
-              <span
-                className={cn(
-                  "inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums leading-none",
-                  activeTab === "discussion"
-                    ? "bg-sky-50 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300"
-                    : "bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-400"
-                )}
-              >
-                {discussionCount}
-              </span>
-              {unresolvedThreadsCount > 0 ? (
-                <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-200">
-                  {unresolvedThreadsCount} unresolved
-                </span>
-              ) : null}
-            </button>
-          </div>
-
-          {activeTab === "files" ? (
-            <div className="pb-1.5">
-              <PatchsetComparePanel
-                align="right"
-                currentPatchsetId={changeset.currentPatchsetId}
-                fromPatchset={fromPatchset}
-                isRefreshing={isDiffRefreshing}
-                onCompareChange={urlState.updateCompareSearch}
-                patchsets={patchsets}
-                toPatchset={selectedToPatchset}
-              />
-            </div>
-          ) : null}
-        </div>
+        </ScrollingReviewBar>
 
         {/* Keep DiffViewer mounted across tab toggles so expanded hunks and lazy diffs stay intact */}
         <div
@@ -766,6 +761,57 @@ export function ChangesetDetailPage() {
           </Suspense>
         ) : null}
       </section>
+    </>
+  );
+}
+
+// Keep the title and actions in one place until the review tabs scroll offscreen.
+// The sticky wrapper takes no space, so switching the bar on cannot move the diff.
+function ScrollingReviewBar({ children }: { children: ReactNode }) {
+  const marker = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    if (!marker.current || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => {
+      setVisible(!entry.isIntersecting && entry.boundingClientRect.bottom <= 0);
+    });
+    observer.observe(marker.current);
+    return () => observer.disconnect();
+  }, []);
+
+  // DiffViewer uses this offset for its own sticky file switcher and sidebar.
+  useEffect(() => {
+    const element = bar.current;
+    const section = element?.closest("section");
+    if (!element || !section || typeof ResizeObserver === "undefined") return;
+    const update = () => section.style.setProperty("--page-header-height", element.offsetHeight + "px");
+    const observer = new ResizeObserver(update);
+    update();
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      section.style.removeProperty("--page-header-height");
+    };
+  }, [visible]);
+
+  return (
+    <>
+      <div aria-hidden="true" className="h-px" ref={marker} />
+      {visible ? (
+        <div className="sticky top-0 z-30 h-0">
+          <div
+            aria-label="Changeset decision bar"
+            className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-slate-200 bg-white px-3 py-2 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 md:px-4"
+            data-testid="decision-bar"
+            ref={bar}
+            role="region"
+          >
+            {children}
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }
