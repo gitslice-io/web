@@ -525,7 +525,7 @@ describe("home, account, and organization route pages", () => {
     fireEvent.change(within(people).getByPlaceholderText("username"), { target: { value: "@alice" } });
     fireEvent.click(within(people).getByRole("button", { name: "Invite" }));
     await waitFor(() =>
-      expect(api.inviteAccountMember).toHaveBeenLastCalledWith({ account: "gitslice", role: "writer", username: "alice" })
+      expect(api.inviteAccountMember).toHaveBeenLastCalledWith({ account: "gitslice", role: "reader", username: "alice" })
     );
     expect(await within(people).findByText("pending-pat")).toBeInTheDocument();
     fireEvent.click(within(people).getByRole("button", { name: "Cancel invitation" }));

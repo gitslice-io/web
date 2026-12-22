@@ -17,12 +17,12 @@ const ROLES = ["owner", "admin", "writer", "member", "contributor", "reader"] as
 const INVITE_ROLES = ["owner", "admin", "writer", "contributor", "reader"] as const;
 
 const ROLE_HELP: Record<string, string> = {
-  admin: "manages members and slices",
+  admin: "manages members, slices, runners and secrets",
   contributor: "can propose changesets",
-  member: "can change files",
+  member: "can submit, review and use secrets in CI",
   owner: "full control",
   reader: "can read private slices",
-  writer: "can change files"
+  writer: "can submit, review and use secrets in CI"
 };
 
 // An organization's people, for its members. Owners and admins invite people
@@ -42,13 +42,13 @@ export function AccountPeople({
   const queryClient = useQueryClient();
   const manage = canAdmin(membership);
   const [username, setUsername] = useState("");
-  const [role, setRole] = useState<string>("writer");
+  const [role, setRole] = useState<string>("reader");
   const [error, setError] = useState("");
   const [pendingRemove, setPendingRemove] = useState<string | null>(null);
 
   useEffect(() => {
     setUsername("");
-    setRole("writer");
+    setRole("reader");
     setError("");
     setPendingRemove(null);
   }, [account]);
@@ -110,7 +110,12 @@ export function AccountPeople({
     if (!name) {
       return;
     }
-    invite.mutate({ role, username: name }, { onSuccess: () => setUsername("") });
+    invite.mutate({ role, username: name }, {
+      onSuccess: () => {
+        setUsername("");
+        setRole("reader");
+      }
+    });
   }
 
   const members = membersQuery.data?.members ?? [];
@@ -307,6 +312,10 @@ export function AccountPeople({
           >
             Invite
           </Button>
+          <p className="w-full text-xs leading-5 text-slate-600 dark:text-zinc-400" aria-live="polite">
+            This role applies across {account}. For access to selected folders, share a slice instead.
+            {role === "writer" ? " Writers can run permitted manual automations and use secrets in eligible checks." : null}
+          </p>
         </form>
       ) : null}
       <ConfirmDialog

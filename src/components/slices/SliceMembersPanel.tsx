@@ -14,8 +14,8 @@ import { SliceLoadingBlock, SliceNotice, SlicePanel, getErrorMessage } from "./S
 export const SLICE_ROLES: { role: string; help: string }[] = [
   { role: "reader", help: "read and clone the slice" },
   { role: "contributor", help: "also create changesets and push patchsets" },
-  { role: "writer", help: "also submit and approve changesets" },
-  { role: "admin", help: "also manage the slice's members" }
+  { role: "writer", help: "also submit and review changes, run permitted automations and use secrets in eligible checks" },
+  { role: "admin", help: "also manage slice members. Account admins manage runners and secrets" }
 ];
 
 /**
@@ -28,7 +28,7 @@ export function SliceMembersPanel({ slice }: { slice: SliceRef }) {
   const queryClient = useQueryClient();
   const queryKey = ["sliceMembers", slice.account, slice.slice];
   const [username, setUsername] = useState("");
-  const [role, setRole] = useState("writer");
+  const [role, setRole] = useState("contributor");
   const [error, setError] = useState("");
 
   const membersQuery = useQuery({
@@ -48,6 +48,7 @@ export function SliceMembersPanel({ slice }: { slice: SliceRef }) {
     onSuccess: async () => {
       setError("");
       setUsername("");
+      setRole("contributor");
       await refresh();
     }
   });
@@ -96,6 +97,10 @@ export function SliceMembersPanel({ slice }: { slice: SliceRef }) {
           <Button disabled={busy || !username.trim()} type="submit" variant="primary">
             Share
           </Button>
+          <p className="w-full text-xs leading-5 text-slate-600 dark:text-zinc-400" aria-live="polite">
+            With this role, recipients can {SLICE_ROLES.find((item) => item.role === role)?.help}.
+            {" "}Higher access from account or group membership still applies.
+          </p>
         </form>
         {error ? (
           <p className="mt-2 text-sm text-rose-700 dark:text-rose-300" role="alert">

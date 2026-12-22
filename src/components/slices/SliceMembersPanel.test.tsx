@@ -54,9 +54,17 @@ describe("SliceMembersPanel", () => {
     expect(screen.getByText("group")).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("Username"), { target: { value: "carol" } });
-    chooseSelectOption(screen.getByLabelText("Role"), "contributor");
+    expect(screen.getByLabelText("Role")).toHaveTextContent("contributor");
     fireEvent.click(screen.getByRole("button", { name: "Share" }));
     await waitFor(() => expect(api.setSliceMember).toHaveBeenCalledWith({ role: "contributor", slice, username: "carol" }));
+
+    await waitFor(() => expect(screen.getByLabelText("Username")).toHaveValue(""));
+    chooseSelectOption(screen.getByLabelText("Role"), "writer");
+    expect(screen.getByText(/use secrets in eligible checks/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Username"), { target: { value: "dave" } });
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+    await waitFor(() => expect(api.setSliceMember).toHaveBeenLastCalledWith({ role: "writer", slice, username: "dave" }));
+    await waitFor(() => expect(screen.getByLabelText("Role")).toHaveTextContent("contributor"));
 
     fireEvent.click(screen.getByRole("button", { name: "Role and actions for bob-agent" }));
     fireEvent.click(screen.getByRole("menuitemradio", { name: /admin/i }));
