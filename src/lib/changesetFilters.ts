@@ -45,16 +45,34 @@ export function parseSearch(typed: string): ChangesetSearch {
   return { query: words.join(" "), author };
 }
 
+export type ChangesetsListTarget =
+  | SliceRef
+  | { account: string; slice?: undefined; allAccessible?: false }
+  | { allAccessible: true; account?: undefined; slice?: undefined };
+
+export function isAllAccessibleTarget(
+  target: ChangesetsListTarget
+): target is { allAccessible: true; account?: undefined; slice?: undefined } {
+  return "allAccessible" in target && target.allAccessible === true;
+}
+
 export function changesetsListRequest(
-  slice: SliceRef,
+  target: ChangesetsListTarget,
   tab: StatusTab,
   typed: string,
-  pageToken: string
+  pageToken: string,
+  explicitAuthor = ""
 ): ListChangesetsRequest {
-  const { query, author } = parseSearch(typed);
+  const { query, author: parsedAuthor } = parseSearch(typed);
+  const author = parsedAuthor || explicitAuthor.trim().replace(/^@/, "").toLowerCase();
   const statuses = statusTabs.find((entry) => entry.value === tab)?.statuses ?? [];
+  const scope = isAllAccessibleTarget(target)
+    ? { allAccessible: true }
+    : target.slice && target.slice.trim() !== ""
+      ? { authoringSlice: { account: target.account, slice: target.slice } }
+      : { account: target.account };
   return {
-    authoringSlice: slice,
+    ...scope,
     // The list shows each changeset's own fields; patchsets are the heavy
     // part of the answer.
     summary: true,

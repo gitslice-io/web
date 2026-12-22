@@ -70,4 +70,28 @@ describe("changesets list filters", () => {
     await fetchPage({ pageParam: "next" });
     expect(listChangesets).toHaveBeenLastCalledWith(expect.objectContaining({ pageToken: "next" }));
   });
+
+  it("builds account-scoped requests and merges explicit author filters", () => {
+    expect(changesetsListRequest({ account: "okou-ai" }, "open", "codeintel", "", "anti-agent")).toEqual({
+      account: "okou-ai",
+      summary: true,
+      limit: 50,
+      statuses: ["draft", "open", "published", "pending_publish"],
+      query: "codeintel",
+      author: "anti-agent"
+    });
+    // Inline author: in the search query takes precedence over explicit author filter.
+    expect(changesetsListRequest({ account: "okou-ai" }, "all", "author:alice", "", "anti-agent")).toEqual({
+      account: "okou-ai",
+      summary: true,
+      limit: 50,
+      author: "alice"
+    });
+    expect(changesetsListRequest({ allAccessible: true }, "open", "", "")).toEqual({
+      allAccessible: true,
+      summary: true,
+      limit: 50,
+      statuses: ["draft", "open", "published", "pending_publish"]
+    });
+  });
 });

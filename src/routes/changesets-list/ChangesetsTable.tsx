@@ -13,6 +13,11 @@ import { isMergeableStatus, mergeErrorMessage } from "../../lib/changesetStatus"
 import { safeDetailsUrl } from "../../lib/checkStatus";
 import { cn } from "../../lib/cn";
 import { changesetLabel, shortChangesetId } from "../../lib/objectId";
+import {
+  accountChangesetsListKeyPrefix,
+  allChangesetsListKeyPrefix,
+  changesetsListKeyPrefix
+} from "../../queries/changesets";
 import { workInboxKeyPrefix } from "../../queries/inbox";
 import { notificationsKeyPrefix } from "../../queries/notifications";
 import { displaySubmitBlockedReason } from "../stackPageUtils";
@@ -30,7 +35,10 @@ export function ChangesetsTable({
   api,
   submittable,
   changesets,
+  onSelectSlice,
   queryKey,
+  selectedAccount,
+  showSliceBadge = false,
   tab = "open",
   triageById,
   viewer
@@ -38,7 +46,10 @@ export function ChangesetsTable({
   api: ApiClient;
   submittable: ReadonlySet<Changeset>;
   changesets: Changeset[];
+  onSelectSlice?(sliceRef: string): void;
   queryKey: ChangesetsQueryKey;
+  selectedAccount?: string;
+  showSliceBadge?: boolean;
   tab?: StatusTab;
   triageById?: ReadonlyMap<string, ListTriageInfo>;
   viewer?: { account?: string; subjectId?: string };
@@ -71,7 +82,10 @@ export function ChangesetsTable({
                   showActions={submittable.size > 0}
                   changeset={changeset}
                   key={key}
+                  onSelectSlice={onSelectSlice}
                   queryKey={queryKey}
+                  selectedAccount={selectedAccount}
+                  showSliceBadge={showSliceBadge}
                   tab={tab}
                   triage={triage}
                 />
@@ -218,7 +232,10 @@ function ChangesetRow({
   canSubmit,
   showActions,
   changeset,
+  onSelectSlice,
   queryKey,
+  selectedAccount,
+  showSliceBadge,
   tab,
   triage
 }: {
@@ -226,7 +243,10 @@ function ChangesetRow({
   canSubmit: boolean;
   showActions: boolean;
   changeset: Changeset;
+  onSelectSlice?(sliceRef: string): void;
   queryKey: ChangesetsQueryKey;
+  selectedAccount?: string;
+  showSliceBadge?: boolean;
   tab: StatusTab;
   triage: ListTriageInfo;
 }) {
@@ -237,13 +257,30 @@ function ChangesetRow({
   const mergeable = isMergeableStatus(changeset.status);
   const showStatus = showStatusBadgeForRow(changeset.status, tab);
   const [rowError, setRowError] = useState("");
+  const sliceAccount = changeset.authoringSlice?.account?.trim() ?? "";
+  const sliceSlug = changeset.authoringSlice?.slice?.trim() ?? "";
+  const sliceRefStr = sliceAccount && sliceSlug ? `${sliceAccount}/${sliceSlug}` : "";
+  const sliceBadgeLabel =
+    sliceRefStr && selectedAccount && sliceAccount === selectedAccount ? sliceSlug : sliceRefStr;
 
   const invalidateList = async () => {
-    await Promise.all([
+    const tasks: Promise<unknown>[] = [
       queryClient.invalidateQueries({ queryKey }),
+      queryClient.invalidateQueries({ queryKey: allChangesetsListKeyPrefix }),
       queryClient.invalidateQueries({ queryKey: workInboxKeyPrefix }),
       queryClient.invalidateQueries({ queryKey: notificationsKeyPrefix })
-    ]);
+    ];
+    if (sliceAccount && sliceSlug) {
+      tasks.push(
+        queryClient.invalidateQueries({
+          queryKey: changesetsListKeyPrefix({ account: sliceAccount, slice: sliceSlug })
+        }),
+        queryClient.invalidateQueries({
+          queryKey: accountChangesetsListKeyPrefix(sliceAccount)
+        })
+      );
+    }
+    await Promise.all(tasks);
   };
 
   const mergeMutation = useMutation({
@@ -337,8 +374,24 @@ function ChangesetRow({
             {renderMergeButton(true)}
           </div>
 
-          {/* Dense metadata line: author (below md), relative time (below lg), touched area, short id, desktop context chips */}
+          {/* Dense metadata line: slice badge (aggregated view), author (below md), relative time (below lg), touched area, short id, desktop context chips */}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-zinc-400">
+            {showSliceBadge && sliceRefStr ? (
+              onSelectSlice ? (
+                <button
+                  className="inline-flex max-w-48 shrink-0 items-center truncate rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-100 hover:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300 dark:hover:border-zinc-600 dark:hover:text-zinc-50"
+                  onClick={() => onSelectSlice(sliceRefStr)}
+                  title={`Filter to slice ${sliceRefStr}`}
+                  type="button"
+                >
+                  {sliceBadgeLabel}
+                </button>
+              ) : (
+                <span className="inline-flex max-w-48 shrink-0 items-center truncate rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300">
+                  {sliceBadgeLabel}
+                </span>
+              )
+            ) : null}
             <div className="min-w-0 md:hidden">
               <ChangesetMetaLine changeset={changeset} />
             </div>

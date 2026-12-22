@@ -7,17 +7,40 @@ import { statusTabs, type StatusTab } from "../../lib/changesetFilters";
 
 const statusOptions = statusTabs.map((entry) => ({ value: entry.value, label: entry.label }));
 
-// ChangesetsToolbar picks which changesets to list: a status group, and text
-// to find in titles and ids or `author:name`. Typing updates the address after
-// a short pause, so each keystroke is not a request.
+export interface ToolbarFilterOption {
+  value: string;
+  label: string;
+}
+
+// ChangesetsToolbar picks which changesets to list: optional slice and author
+// filters, a status group, and text to find in titles and ids or `author:name`.
+// Typing updates the address after a short pause, so each keystroke is not a request.
 export function ChangesetsToolbar({
+  accountOptions,
+  authorOptions,
+  onAccountChange,
+  onAuthorChange,
   onSearch,
+  onSliceChange,
   onTab,
+  selectedAccount = "",
+  selectedAuthor = "",
+  selectedSlice = "",
+  sliceOptions,
   tab,
   typed
 }: {
+  accountOptions?: ToolbarFilterOption[];
+  authorOptions?: ToolbarFilterOption[];
+  onAccountChange?(account: string): void;
+  onAuthorChange?(author: string): void;
   onSearch(q: string): void;
+  onSliceChange?(slice: string): void;
   onTab(tab: StatusTab): void;
+  selectedAccount?: string;
+  selectedAuthor?: string;
+  selectedSlice?: string;
+  sliceOptions?: ToolbarFilterOption[];
   tab: StatusTab;
   typed: string;
 }) {
@@ -37,18 +60,42 @@ export function ChangesetsToolbar({
   }, [text]);
 
   return (
-    <div className="mb-3 flex items-center gap-2">
+    <div className="mb-3 flex flex-wrap items-center gap-2">
+      {accountOptions && accountOptions.length > 1 && onAccountChange ? (
+        <SelectMenu
+          aria-label="Account"
+          onChange={onAccountChange}
+          options={accountOptions}
+          value={selectedAccount}
+        />
+      ) : null}
+      {sliceOptions && sliceOptions.length > 1 && onSliceChange ? (
+        <SelectMenu
+          aria-label="Slice"
+          onChange={onSliceChange}
+          options={sliceOptions}
+          value={selectedSlice}
+        />
+      ) : null}
       <SelectMenu
         aria-label="Status"
         onChange={onTab}
         options={statusOptions}
         value={tab}
       />
+      {authorOptions && authorOptions.length > 1 && onAuthorChange ? (
+        <SelectMenu
+          aria-label="Author"
+          onChange={onAuthorChange}
+          options={authorOptions}
+          value={selectedAuthor}
+        />
+      ) : null}
       <Input
         aria-label="Search changesets"
-        className="min-w-0 flex-1 sm:max-w-sm"
+        className="min-w-[12rem] flex-1 sm:max-w-sm"
         onChange={(event) => setText(event.target.value)}
-        placeholder="Search changesets"
+        placeholder="Search title, ID, or author:name"
         title="Search by title, ID or author:name"
         type="search"
         value={text}

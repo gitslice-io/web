@@ -687,17 +687,29 @@ const changesetsRoute = createRoute({
       undefined,
       { robots: "noindex, follow" }
     ),
-  loaderDeps: ({ search }) => ({ slice: search.slice, status: search.status, q: search.q }),
+  loaderDeps: ({ search }) => ({
+    slice: search.slice,
+    account: search.account,
+    exact: search.exact,
+    status: search.status,
+    q: search.q,
+    author: search.author
+  }),
   loader: async ({ context, deps }) => {
     const sliceRef = parseSliceSearch(deps.slice);
     if (!sliceRef) return;
     const statusTab = parseStatusTab(deps.status);
     const typed = deps.q ?? "";
+    const author = deps.author ?? "";
+    const target =
+      sliceRef.slice === "home" && !deps.exact
+        ? { account: sliceRef.account }
+        : sliceRef;
     if (!import.meta.env.SSR) {
       const clientApi = context.getClientApi?.();
       if (clientApi) {
         void context.queryClient.prefetchInfiniteQuery(
-          changesetsListQuery(clientApi, sliceRef, statusTab, typed)
+          changesetsListQuery(clientApi, target, statusTab, typed, author)
         );
       }
       return;
@@ -706,7 +718,7 @@ const changesetsRoute = createRoute({
       const { createServerApiClient } = await import("../api/serverApi");
       const work = context.queryClient
         .prefetchInfiniteQuery(
-          changesetsListQuery(await createServerApiClient(), sliceRef, statusTab, typed)
+          changesetsListQuery(await createServerApiClient(), target, statusTab, typed, author)
         )
         .catch(() => undefined);
       await raceWithBudget(work, SSR_INITIAL_BUDGET_MS);

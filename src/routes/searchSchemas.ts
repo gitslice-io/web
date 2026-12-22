@@ -116,18 +116,28 @@ export type ChangesetsTriageParam = "ready" | "failing" | "needs_review" | "mine
 export interface ChangesetsSearch {
   // The slice, as account/slice (account:slice also opens).
   slice?: string;
+  // Optional account filter in the cross-account /changesets inbox.
+  account?: string;
+  // When true on a home slice (?slice=<account>/home&exact=1), show only
+  // changesets authored directly in the home slice instead of aggregating.
+  exact?: true;
   // The status group; open is the default and stays out of the address.
   status?: StatusTab;
   // The typed filter text.
   q?: string;
+  // Filter by changeset author username.
+  author?: string;
   // Quick triage chip on the open tab; unset means all open.
   triage?: ChangesetsTriageParam;
 }
 
 export function validateChangesetsSearch(search: Record<string, unknown>): ChangesetsSearch {
   const slice = text(search.slice);
+  const account = text(search.account);
+  const exact = flag(search.exact);
   const status = text(search.status) ? parseStatusTab(search.status) : undefined;
   const q = typedText(search.q);
+  const author = text(search.author);
   const rawTriage = text(search.triage);
   const triage: ChangesetsTriageParam | undefined =
     rawTriage === "ready" ||
@@ -138,8 +148,11 @@ export function validateChangesetsSearch(search: Record<string, unknown>): Chang
       : undefined;
   return {
     ...(slice ? { slice } : {}),
+    ...(account ? { account } : {}),
+    ...(exact ? { exact: true as const } : {}),
     ...(status ? { status } : {}),
     ...(q ? { q } : {}),
+    ...(author ? { author } : {}),
     ...(triage ? { triage } : {})
   };
 }

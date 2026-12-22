@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { Slice } from "../api/types";
 import { useApi } from "../api/useApi";
@@ -11,10 +11,7 @@ import { SliceTabHeader } from "../components/slices/SliceTabHeader";
 import {
   SliceLoadingBlock,
   SliceNotice,
-  VisibilityBadge,
-  formatPathPreview,
-  getErrorMessage,
-  sliceDisplayName
+  getErrorMessage
 } from "../components/slices/SlicePageParts";
 import { Button, buttonClassName } from "../components/ui/Button";
 import { cn } from "../lib/cn";
@@ -22,7 +19,7 @@ import { normalizeMemberships } from "../lib/accounts";
 import { resolveChangesetPermissions, useSharedSlices, useSlicePermissions } from "../lib/permissions";
 import { isHomeSlice } from "../lib/sliceOrder";
 import { changesetsListQuery } from "../queries/changesets";
-import { accountSlicesListQuery, reviewSlices } from "../queries/inbox";
+import { accountSlicesListQuery } from "../queries/inbox";
 import { sliceRefQuery } from "../queries/slices";
 import { useSelection } from "../state/selection";
 import {
@@ -37,10 +34,18 @@ import {
 } from "./changesets-list/changesetListReadiness";
 import {
   ChangesetsToolbar,
-  MissingSliceState
+  MissingSliceState,
+  type ToolbarFilterOption
 } from "./changesets-list/ChangesetsToolbar";
-import { parseStatusTab, type StatusTab } from "../lib/changesetFilters";
+import {
+  isAllAccessibleTarget,
+  parseStatusTab,
+  type ChangesetsListTarget,
+  type StatusTab
+} from "../lib/changesetFilters";
 import { parseSliceSearch } from "./stackPageUtils";
+
+const HOME_EXACT_OPTION = "__home_exact__";
 
 export function ChangesetsPage() {
   const api = useApi();
@@ -49,12 +54,24 @@ export function ChangesetsPage() {
   const signedIn = Boolean(isLoaded && isSignedIn);
   const shared = useSharedSlices(signedIn);
   const navigate = useNavigate();
-  // Validated by the route (searchSchemas): the slice, the status group (open
-  // when absent) and the typed text.
+
+  // Three coherent scopes:
+  // 1. Top-level `/changesets` (no ?slice=): cross-account personal inbox across
+  //    all accounts + shared slices (optionally narrowed by ?account=).
+  // 2. `<account>/home` (`/changesets?slice=<account>/home`, without ?exact=1):
+  //    aggregated changesets across all slices in `<account>`.
+  // 3. `<account>/<slice>` (non-home, or home with ?exact=1): single-slice list.
   const search = useSearch({ from: "/publicApp/changesets" });
   const sliceRef = parseSliceSearch(search.slice);
   const account = sliceRef?.account ?? "";
   const slice = sliceRef?.slice ?? "";
+  const exactHome = Boolean(search.exact);
+  const isHomeSliceView = Boolean(sliceRef && slice === "home");
+  const isHomeAggregated = Boolean(isHomeSliceView && !exactHome);
+  const inboxAccountFilter = !sliceRef ? (search.account ?? "").trim() : "";
+  const isCrossAccountInbox = Boolean(!sliceRef && signedIn);
+  const isAggregatedList = isCrossAccountInbox || isHomeAggregated;
+
   const resolved = useQuery({
     ...sliceRefQuery(api, account, slice),
     enabled: Boolean(signedIn && sliceRef && typeof api.resolveSlice === "function"),
@@ -62,43 +79,75 @@ export function ChangesetsPage() {
   });
   const target = resolved.data ?? sliceRef ?? undefined;
   const slicePermissions = useSlicePermissions(target);
+
   // Which changesets to list lives in the URL, so a view can be shared.
   const tab = parseStatusTab(search.status);
   const typed = search.q ?? "";
+  const selectedAuthor = (search.author ?? "").trim();
+
+  const listTarget = useMemo<ChangesetsListTarget>(() => {
+    if (sliceRef) {
+      return isHomeAggregated ? { account } : { account, slice };
+    }
+    if (inboxAccountFilter) {
+      return { account: inboxAccountFilter };
+    }
+    return { allAccessible: true };
+  }, [account, inboxAccountFilter, isHomeAggregated, slice, sliceRef]);
+
+  const queryScopeAccount = isAllAccessibleTarget(listTarget) ? "" : (listTarget.account ?? "");
+  const queryScopeSlice = isAllAccessibleTarget(listTarget) ? "" : (listTarget.slice ?? "");
   const queryKey = useMemo<ChangesetsQueryKey>(
-    () => ["changesets", account, slice],
-    [account, slice]
+    () => ["changesets", queryScopeAccount, queryScopeSlice],
+    [queryScopeAccount, queryScopeSlice]
   );
 
-  const pickerAccount = (activeAccount || personalAccount || viewerAccounts[0] || "").trim();
-  const canFetchPickerSlices = Boolean(
-    !sliceRef &&
-      isLoaded &&
-      isSignedIn &&
-      pickerAccount &&
-      typeof api.listSlices === "function"
+  // Fetch slices for the relevant account to power the Slice dropdown and
+  // per-row submit permission checks in aggregated views.
+  const slicesFetchAccount = sliceRef ? account : inboxAccountFilter;
+  const canFetchAccountSlices = Boolean(
+    signedIn && slicesFetchAccount && typeof api.listSlices === "function"
   );
-  const pickerSlicesQuery = useQuery({
-    ...accountSlicesListQuery(api, pickerAccount),
-    enabled: canFetchPickerSlices
+  const accountSlicesQuery = useQuery({
+    ...accountSlicesListQuery(api, slicesFetchAccount),
+    enabled: canFetchAccountSlices
   });
-  const accessibleSlices = useMemo(() => {
-    const grants = pickerAccount === personalAccount ? shared.data : undefined;
-    return reviewSlices(pickerSlicesQuery.data, grants).sort(
-      (a, b) => Number(isHomeSlice(a)) - Number(isHomeSlice(b))
-    );
-  }, [pickerSlicesQuery.data, pickerAccount, personalAccount, shared.data]);
+
+  const accountSlices = useMemo(() => {
+    return (accountSlicesQuery.data ?? [])
+      .filter((item): item is Slice & { ref: { account: string; slice: string } } =>
+        Boolean(item?.ref?.account && item?.ref?.slice)
+      )
+      .sort((a, b) => Number(isHomeSlice(a)) - Number(isHomeSlice(b)));
+  }, [accountSlicesQuery.data]);
+
+  const sliceByRef = useMemo(() => {
+    const map = new Map<string, Slice>();
+    for (const item of accountSlices) {
+      map.set(`${item.ref.account}/${item.ref.slice}`, item);
+    }
+    for (const grant of shared.data ?? []) {
+      const sl = grant.slice;
+      if (sl?.ref?.account && sl.ref.slice) {
+        const key = `${sl.ref.account}/${sl.ref.slice}`;
+        if (!map.has(key)) {
+          map.set(key, sl);
+        }
+      }
+    }
+    return map;
+  }, [accountSlices, shared.data]);
 
   const changesetsQuery = useInfiniteQuery({
-    ...changesetsListQuery(api, { account, slice }, tab, typed),
+    ...changesetsListQuery(api, listTarget, tab, typed, selectedAuthor),
     // Wait for Clerk before fetching so a signed-in user's token is attached on
     // the first request (this public page renders before auth resolves). See
     // ChangesetDetailPage for the same reasoning.
-    enabled: Boolean(isLoaded && account && slice),
-    // Keep the list on screen, dimmed, only when switching status/search within
-    // the same slice so navigating to another slice never flashes stale rows.
+    enabled: Boolean(isLoaded && (sliceRef ? account && slice : signedIn)),
+    // Keep the list on screen, dimmed, only when switching filters within
+    // the same scope so navigating across slices/accounts never flashes stale rows.
     placeholderData: (previousData, previousQuery) =>
-      previousQuery?.queryKey[1] === account && previousQuery?.queryKey[2] === slice
+      previousQuery?.queryKey[1] === queryScopeAccount && previousQuery?.queryKey[2] === queryScopeSlice
         ? previousData
         : undefined
   });
@@ -108,11 +157,145 @@ export function ChangesetsPage() {
     () => changesetsQuery.data?.pages.flatMap((page) => page.changesets ?? []) ?? [],
     [changesetsQuery.data?.pages]
   );
+
+  // Account dropdown in cross-account inbox mode (All accounts + viewer accounts + accounts from results/shared).
+  const accountOptions = useMemo<ToolbarFilterOption[] | undefined>(() => {
+    if (!isCrossAccountInbox) {
+      return undefined;
+    }
+    const accounts = new Set<string>();
+    for (const acct of viewerAccounts) {
+      const trimmed = acct.trim();
+      if (trimmed) accounts.add(trimmed);
+    }
+    if (inboxAccountFilter) {
+      accounts.add(inboxAccountFilter);
+    }
+    for (const grant of shared.data ?? []) {
+      const acct = grant.slice?.ref?.account?.trim();
+      if (acct) accounts.add(acct);
+    }
+    for (const cs of changesets) {
+      const acct = cs.authoringSlice?.account?.trim();
+      if (acct) accounts.add(acct);
+    }
+    if (accounts.size <= 1) {
+      return undefined;
+    }
+    const sorted = Array.from(accounts).sort((a, b) => a.localeCompare(b));
+    return [
+      { value: "", label: "All accounts" },
+      ...sorted.map((acct) => ({ value: acct, label: acct }))
+    ];
+  }, [changesets, inboxAccountFilter, isCrossAccountInbox, shared.data, viewerAccounts]);
+
+  // Slice dropdown:
+  // - Inside `<account>/home` or `<account>/<slice>`: All slices in `<account>` + child slices + `home only`.
+  // - In cross-account inbox with `?account=`: All slices + slices in that account.
+  // - In cross-account inbox (`All accounts`): All slices + slices seen in changesets/shared.
+  const sliceOptions = useMemo<ToolbarFilterOption[] | undefined>(() => {
+    if (sliceRef) {
+      if (!canFetchAccountSlices || accountSlices.length === 0) {
+        return undefined;
+      }
+      const options: ToolbarFilterOption[] = [{ value: "", label: `All slices in ${account}` }];
+      const seen = new Set<string>();
+      let hasHome = false;
+      for (const item of accountSlices) {
+        if (isHomeSlice(item)) {
+          hasHome = true;
+          continue;
+        }
+        const refStr = `${item.ref.account}/${item.ref.slice}`;
+        if (seen.has(refStr)) continue;
+        seen.add(refStr);
+        options.push({ value: refStr, label: item.ref.slice });
+      }
+      if (hasHome || isHomeSliceView) {
+        options.push({ value: HOME_EXACT_OPTION, label: "home only" });
+      }
+      if (!isHomeSliceView) {
+        const activeRefStr = `${sliceRef.account}/${sliceRef.slice}`;
+        if (!seen.has(activeRefStr)) {
+          options.push({ value: activeRefStr, label: sliceRef.slice });
+        }
+      }
+      return options;
+    }
+    if (!isCrossAccountInbox) {
+      return undefined;
+    }
+    const options: ToolbarFilterOption[] = [{ value: "", label: "All slices" }];
+    const seen = new Set<string>();
+    if (inboxAccountFilter) {
+      for (const item of accountSlices) {
+        const refStr = `${item.ref.account}/${item.ref.slice}`;
+        if (seen.has(refStr)) continue;
+        seen.add(refStr);
+        options.push({ value: refStr, label: item.ref.slice });
+      }
+    } else {
+      const dynamic: ToolbarFilterOption[] = [];
+      for (const cs of changesets) {
+        const a = cs.authoringSlice?.account?.trim();
+        const s = cs.authoringSlice?.slice?.trim();
+        if (!a || !s) continue;
+        const refStr = `${a}/${s}`;
+        if (seen.has(refStr)) continue;
+        seen.add(refStr);
+        dynamic.push({ value: refStr, label: refStr });
+      }
+      for (const grant of shared.data ?? []) {
+        const a = grant.slice?.ref?.account?.trim();
+        const s = grant.slice?.ref?.slice?.trim();
+        if (!a || !s) continue;
+        const refStr = `${a}/${s}`;
+        if (seen.has(refStr)) continue;
+        seen.add(refStr);
+        dynamic.push({ value: refStr, label: refStr });
+      }
+      dynamic.sort((a, b) => a.label.localeCompare(b.label));
+      options.push(...dynamic);
+    }
+    return options.length > 1 ? options : undefined;
+  }, [account, accountSlices, canFetchAccountSlices, changesets, inboxAccountFilter, isCrossAccountInbox, isHomeSliceView, shared.data, sliceRef]);
+
+  const authorOptions = useMemo<ToolbarFilterOption[] | undefined>(() => {
+    const names = new Set<string>();
+    if (signedIn && personalAccount) {
+      names.add(personalAccount);
+    }
+    if (selectedAuthor) {
+      names.add(selectedAuthor);
+    }
+    for (const cs of changesets) {
+      const name = (cs.author ?? "").trim();
+      if (name) {
+        names.add(name);
+      }
+    }
+    if (names.size === 0) {
+      return undefined;
+    }
+    const sorted = Array.from(names).sort((a, b) => {
+      if (personalAccount && a === personalAccount) return -1;
+      if (personalAccount && b === personalAccount) return 1;
+      return a.localeCompare(b);
+    });
+    return [
+      { value: "", label: "All authors" },
+      ...sorted.map((name) => ({
+        value: name,
+        label: personalAccount && name === personalAccount ? `${name} (me)` : name
+      }))
+    ];
+  }, [changesets, personalAccount, selectedAuthor, signedIn]);
+
   const urlTriage: OpenTriageFilter = search.triage ?? "all";
   const [triageFilter, setTriageFilter] = useState<OpenTriageFilter>(urlTriage);
   useEffect(() => {
     setTriageFilter(tab === "open" ? urlTriage : "all");
-  }, [account, slice, tab, urlTriage]);
+  }, [queryScopeAccount, queryScopeSlice, tab, urlTriage]);
 
   const selectTriageFilter = (next: OpenTriageFilter) => {
     setTriageFilter(next);
@@ -121,8 +304,11 @@ export function ChangesetsPage() {
       resetScroll: false,
       search: {
         slice: search.slice,
+        account: search.account,
+        exact: search.exact,
         status: tab === "open" ? undefined : tab,
         q: typed.trim() === "" ? undefined : typed,
+        author: selectedAuthor === "" ? undefined : selectedAuthor,
         triage: next === "all" ? undefined : next
       },
       to: "/changesets"
@@ -130,7 +316,7 @@ export function ChangesetsPage() {
   };
 
   const viewer = useMemo(
-    () => signedIn ? { account: personalAccount || viewerAccounts[0], subjectId } : undefined,
+    () => (signedIn ? { account: personalAccount || viewerAccounts[0], subjectId } : undefined),
     [personalAccount, signedIn, subjectId, viewerAccounts]
   );
 
@@ -173,18 +359,27 @@ export function ChangesetsPage() {
   // Use the same ownership, collaboration and role checks as the detail page.
   const submittable = useMemo(() => {
     const roles = memberships ?? normalizeMemberships(viewerAccounts, undefined);
-    return new Set(visibleChangesets.filter((changeset) =>
-      resolveChangesetPermissions({
-        isSignedIn: signedIn,
-        account: viewer?.account ?? "",
-        subjectId: viewer?.subjectId ?? "",
-        memberships: roles,
-        sharedSlices: shared.data,
-        changeset,
-        slice: target
-      }).canSubmit
-    ));
-  }, [memberships, shared.data, signedIn, target, viewer, viewerAccounts, visibleChangesets]);
+    return new Set(
+      visibleChangesets.filter((changeset) => {
+        const csSliceRef = changeset.authoringSlice;
+        const resolvedSlice =
+          !isAggregatedList && target
+            ? target
+            : csSliceRef?.account && csSliceRef?.slice
+              ? sliceByRef.get(`${csSliceRef.account}/${csSliceRef.slice}`) ?? csSliceRef
+              : undefined;
+        return resolveChangesetPermissions({
+          isSignedIn: signedIn,
+          account: viewer?.account ?? "",
+          subjectId: viewer?.subjectId ?? "",
+          memberships: roles,
+          sharedSlices: shared.data,
+          changeset,
+          slice: resolvedSlice
+        }).canSubmit;
+      })
+    );
+  }, [isAggregatedList, memberships, shared.data, signedIn, sliceByRef, target, viewer, viewerAccounts, visibleChangesets]);
 
   const showTriageBar =
     tab === "open" &&
@@ -195,29 +390,77 @@ export function ChangesetsPage() {
       (triageCounts.mine > 0 && triageCounts.mine < changesets.length) ||
       activeTriageFilter !== "all");
 
-  const filtered = tab !== "open" || typed.trim() !== "";
+  const filtered =
+    tab !== "open" ||
+    typed.trim() !== "" ||
+    selectedAuthor !== "" ||
+    inboxAccountFilter !== "";
   const queryError = changesetsQuery.error;
   const loadMoreFailed = changesetsQuery.isFetchNextPageError;
 
-  // A tab is a place to go back to, so choosing one adds a history entry;
-  // typing only refines the one you are on.
-  const setView = (next: { status?: StatusTab; q?: string }, replace: boolean) =>
+  // A tab or filter change is a place to go back to, so choosing one adds a
+  // history entry; typing only refines the one you are on.
+  const setView = (
+    next: {
+      slice?: string;
+      account?: string;
+      exact?: boolean;
+      status?: StatusTab;
+      q?: string;
+      author?: string;
+    },
+    replace: boolean
+  ) =>
     void navigate({
       replace,
       resetScroll: false,
       search: (prev) => {
+        const nextSlice = next.slice !== undefined ? next.slice : prev.slice;
+        const nextAccount = next.account !== undefined ? next.account : prev.account;
+        const nextExact = next.exact !== undefined ? next.exact : Boolean(prev.exact);
         const status = next.status ?? parseStatusTab(prev.status);
         const q = next.q ?? (prev.q ?? "");
+        const author = next.author !== undefined ? next.author : (prev.author ?? "");
+        const normalizedSlice = nextSlice && nextSlice.trim() !== "" ? nextSlice.trim() : undefined;
         return {
           ...prev,
+          slice: normalizedSlice,
+          account: normalizedSlice ? undefined : nextAccount && nextAccount.trim() !== "" ? nextAccount.trim() : undefined,
+          exact: normalizedSlice && nextExact ? (true as const) : undefined,
           // Open and no text are the defaults, and keep the address clean.
           status: status === "open" ? undefined : status,
           q: q.trim() === "" ? undefined : q,
+          author: author.trim() === "" ? undefined : author.trim(),
           triage: status === "open" ? prev.triage : undefined
         };
       },
       to: "/changesets"
     });
+
+  const handleSliceSelect = (value: string) => {
+    if (sliceRef) {
+      if (value === "") {
+        // "All slices in <account>" maps cleanly to `<account>/home` aggregated.
+        setView({ slice: `${account}/home`, exact: false }, false);
+        return;
+      }
+      if (value === HOME_EXACT_OPTION) {
+        setView({ slice: `${account}/home`, exact: true }, false);
+        return;
+      }
+      setView({ slice: value, exact: false }, false);
+      return;
+    }
+    setView({ slice: value, account: "", exact: false }, false);
+  };
+
+  const selectedSliceValue = sliceRef
+    ? isHomeAggregated
+      ? ""
+      : isHomeSliceView && exactHome
+        ? HOME_EXACT_OPTION
+        : `${sliceRef.account}/${sliceRef.slice}`
+    : "";
 
   const triageChips = (
     [
@@ -227,6 +470,9 @@ export function ChangesetsPage() {
       { id: "mine", label: "Mine", count: triageCounts.mine, show: triageCounts.mine > 0 || activeTriageFilter === "mine", tone: "neutral" }
     ] as const
   ).filter((chip) => chip.show);
+
+  const badgeContextAccount = sliceRef ? account : inboxAccountFilter || undefined;
+  const fallbackNewSliceAccount = activeAccount || personalAccount || viewerAccounts[0] || "";
 
   return (
     <section className="mx-auto w-full max-w-[100rem]">
@@ -248,65 +494,40 @@ export function ChangesetsPage() {
           breadcrumb={<Breadcrumb items={[{ label: "Home", to: "/" }, { label: "Changesets" }]} />}
           layout="default"
           title={
-            <h1 className="truncate text-base font-semibold tracking-normal text-zinc-950 dark:text-zinc-50 sm:text-lg">
-              Changesets
-            </h1>
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="truncate text-base font-semibold tracking-normal text-zinc-950 dark:text-zinc-50 sm:text-lg">
+                Changesets
+              </h1>
+              {isCrossAccountInbox ? (
+                <span className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-xs font-medium text-slate-600 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300">
+                  {inboxAccountFilter || "All accounts"}
+                </span>
+              ) : null}
+            </div>
           }
         />
       )}
       <div className="mt-0">
-        {!sliceRef ? (
-          canFetchPickerSlices && (pickerSlicesQuery.isPending || shared.isLoading) ? (
-            <SliceLoadingBlock />
-          ) : canFetchPickerSlices && accessibleSlices.length > 0 ? (
-            <SlicePickerView
-              account={pickerAccount}
-              navigateToChangeset={(id) => {
-                void navigate({ params: { id }, to: "/cs/$id" });
-              }}
-              slices={accessibleSlices}
-            />
-          ) : (
-            <div className="space-y-4">
-              <MissingSliceState
-                navigateToChangeset={(id) => {
-                  void navigate({ params: { id }, to: "/cs/$id" });
-                }}
-              />
-              {signedIn ? (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3.5 text-sm dark:border-zinc-800 dark:bg-zinc-900">
-                  <div className="min-w-0">
-                    <p className="font-medium text-zinc-950 dark:text-zinc-50">
-                      No slices yet? Connect a GitHub repository
-                    </p>
-                    <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-400">
-                      Adopt Gitslice in 3 steps — read-only, GitHub PRs, or native sync — or create a new slice.
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <Link
-                      className={buttonClassName({ size: "sm", variant: "primary" })}
-                      to="/connect/github"
-                    >
-                      Connect GitHub
-                    </Link>
-                    <Link
-                      className={buttonClassName({ size: "sm", variant: "secondary" })}
-                      search={pickerAccount ? { account: pickerAccount } : {}}
-                      to="/slices/new"
-                    >
-                      New slice
-                    </Link>
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          )
+        {!sliceRef && !isCrossAccountInbox ? (
+          <MissingSliceState
+            navigateToChangeset={(id) => {
+              void navigate({ params: { id }, to: "/cs/$id" });
+            }}
+          />
         ) : (
           <>
             <ChangesetsToolbar
+              accountOptions={accountOptions}
+              authorOptions={authorOptions}
+              onAccountChange={(nextAccount) => setView({ account: nextAccount, slice: "" }, false)}
+              onAuthorChange={(author) => setView({ author }, false)}
               onSearch={(q) => setView({ q }, true)}
+              onSliceChange={handleSliceSelect}
               onTab={(status) => setView({ status }, false)}
+              selectedAccount={inboxAccountFilter}
+              selectedAuthor={selectedAuthor}
+              selectedSlice={selectedSliceValue}
+              sliceOptions={sliceOptions}
               tab={tab}
               typed={typed}
             />
@@ -317,23 +538,76 @@ export function ChangesetsPage() {
                 {getErrorMessage(queryError)}
               </SliceNotice>
             ) : changesets.length === 0 ? (
-              <SliceNotice title={filtered ? "No changesets match." : "No changesets for this slice yet."}>
-                {filtered ? (
-                  <>
-                    Nothing in {tab === "all" ? "any status" : `the ${tab} changesets`}
-                    {typed.trim() ? ` matches "${typed.trim()}"` : ""}.{" "}
-                    <button
-                      className="font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
-                      onClick={() => setView({ status: "all", q: "" }, false)}
-                      type="button"
-                    >
-                      Show all changesets
-                    </button>
-                  </>
-                ) : (
-                  "New changesets created from the slice workspace will appear here."
-                )}
-              </SliceNotice>
+              <div className="space-y-4">
+                <SliceNotice
+                  title={
+                    filtered
+                      ? "No changesets match."
+                      : isHomeAggregated
+                        ? `No open changesets in ${account}.`
+                        : sliceRef
+                          ? "No changesets for this slice yet."
+                          : "No open changesets across your accounts."
+                  }
+                >
+                  {filtered ? (
+                    <>
+                      Nothing in {tab === "all" ? "any status" : `the ${tab} changesets`}
+                      {inboxAccountFilter ? ` for ${inboxAccountFilter}` : ""}
+                      {typed.trim() ? ` matches "${typed.trim()}"` : ""}
+                      {selectedAuthor ? ` by ${selectedAuthor}` : ""}.{" "}
+                      <button
+                        className="font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
+                        onClick={() => setView({ status: "all", q: "", author: "", account: "" }, false)}
+                        type="button"
+                      >
+                        Show all changesets
+                      </button>
+                    </>
+                  ) : isAggregatedList ? (
+                    <>
+                      New changesets across{" "}
+                      {isHomeAggregated ? `slices in ${account}` : "your slices"} will appear here.{" "}
+                      <button
+                        className="font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
+                        onClick={() => setView({ status: "all", q: "", author: "" }, false)}
+                        type="button"
+                      >
+                        Show landed and abandoned changesets
+                      </button>
+                    </>
+                  ) : (
+                    "New changesets created from the slice workspace will appear here."
+                  )}
+                </SliceNotice>
+                {isCrossAccountInbox && !filtered ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3.5 text-sm dark:border-zinc-800 dark:bg-zinc-900">
+                    <div className="min-w-0">
+                      <p className="font-medium text-zinc-950 dark:text-zinc-50">
+                        Get started with a repository or slice
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-400">
+                        Connect a GitHub repository or create a new slice to start opening changesets.
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <Link
+                        className={buttonClassName({ size: "sm", variant: "primary" })}
+                        to="/connect/github"
+                      >
+                        Connect GitHub
+                      </Link>
+                      <Link
+                        className={buttonClassName({ size: "sm", variant: "secondary" })}
+                        search={fallbackNewSliceAccount ? { account: fallbackNewSliceAccount } : {}}
+                        to="/slices/new"
+                      >
+                        New slice
+                      </Link>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
             ) : (
               <div className={cn("transition-opacity", changesetsQuery.isPlaceholderData && "opacity-60")}>
                 {showTriageBar && triageChips.length > 0 ? (
@@ -400,7 +674,14 @@ export function ChangesetsPage() {
                     api={api}
                     submittable={submittable}
                     changesets={visibleChangesets}
+                    onSelectSlice={
+                      isAggregatedList
+                        ? (nextSlice) => setView({ slice: nextSlice, exact: false }, false)
+                        : undefined
+                    }
                     queryKey={queryKey}
+                    selectedAccount={badgeContextAccount}
+                    showSliceBadge={isAggregatedList}
                     tab={tab}
                     triageById={triageById}
                     viewer={viewer}
@@ -438,160 +719,3 @@ export function ChangesetsPage() {
     </section>
   );
 }
-
-function SlicePickerView({
-  account,
-  navigateToChangeset,
-  slices
-}: {
-  account: string;
-  navigateToChangeset(id: string): void;
-  slices: Array<Slice & { ref: { account: string; slice: string } }>;
-}) {
-  const [filter, setFilter] = useState("");
-  const [changesetId, setChangesetId] = useState("");
-  const [idError, setIdError] = useState("");
-
-  const filteredSlices = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    if (!q) {
-      return slices;
-    }
-    return slices.filter((item) => {
-      const refStr = `${item.ref.account}/${item.ref.slice}`.toLowerCase();
-      const desc = (item.description ?? "").toLowerCase();
-      return refStr.includes(q) || desc.includes(q);
-    });
-  }, [filter, slices]);
-
-  const handleOpenById = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const id = changesetId.trim();
-    if (!id) {
-      setIdError("Enter a changeset id.");
-      return;
-    }
-    setIdError("");
-    navigateToChangeset(id);
-  };
-
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <section aria-label="Choose a slice" className="min-w-0">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-              Choose a slice
-            </h2>
-            <span className="rounded-full bg-slate-100 px-2 py-px text-xs font-medium tabular-nums text-slate-600 dark:bg-zinc-800 dark:text-zinc-400">
-              {slices.length}
-            </span>
-          </div>
-          <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
-            {slices.length > 6 ? (
-              <input
-                aria-label="Filter slices"
-                className="h-8 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-zinc-950 outline-none transition placeholder:text-slate-400 focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:ring-zinc-700 sm:w-44 sm:flex-none"
-                onChange={(event) => setFilter(event.target.value)}
-                placeholder="Filter slices..."
-                type="search"
-                value={filter}
-              />
-            ) : null}
-          </div>
-        </div>
-
-        {filteredSlices.length === 0 ? (
-          <SliceNotice title="No slices match your filter">
-            Try another slice name or clear the search box.
-          </SliceNotice>
-        ) : (
-          <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
-            {filteredSlices.map((item) => {
-              const refStr = `${item.ref.account}/${item.ref.slice}`;
-              const label = sliceDisplayName(item);
-              const description = (item.description ?? "").trim();
-              const paths = item.definition?.includedPaths ?? [];
-              return (
-                <li className="min-w-0" key={item.id || refStr}>
-                  <Link
-                    className="group flex min-w-0 items-center justify-between gap-4 px-4 py-3 transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500 dark:hover:bg-zinc-800/60"
-                    search={{ slice: refStr }}
-                    to="/changesets"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span className="min-w-0 truncate text-sm font-semibold text-zinc-950 group-hover:text-sky-700 dark:text-zinc-50 dark:group-hover:text-sky-300">
-                          {label}
-                        </span>
-                        <span className="shrink-0">
-                          <VisibilityBadge visibility={item.definition?.visibility} />
-                        </span>
-                      </div>
-                      {description ? (
-                        <p className="mt-0.5 line-clamp-2 break-words text-xs leading-5 text-slate-600 dark:text-zinc-400">
-                          {description}
-                        </p>
-                      ) : null}
-                      {paths.length > 0 ? (
-                        <p className="mt-0.5 truncate font-mono text-[11px] text-slate-500 dark:text-zinc-500">
-                          {formatPathPreview(paths)}
-                        </p>
-                      ) : null}
-                    </div>
-                    <span aria-hidden="true" className="text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-sky-600">
-                      →
-                    </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      <div className="min-w-0 space-y-4">
-        <form
-          className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm shadow-slate-200/50 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-black/50"
-          onSubmit={handleOpenById}
-        >
-          <label className="grid gap-2 text-sm font-medium text-zinc-800 dark:text-zinc-200">
-            Open changeset by ID
-            <input
-              className="h-10 rounded-md border border-slate-300 bg-white px-3 text-base text-zinc-950 outline-none transition placeholder:text-slate-400 focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:ring-zinc-700 sm:text-sm"
-              onChange={(event) => {
-                setChangesetId(event.target.value);
-                if (idError) setIdError("");
-              }}
-              placeholder="3f9a2b1c4d"
-              value={changesetId}
-            />
-          </label>
-          {idError ? (
-            <p className="mt-2 text-xs text-rose-700 dark:text-rose-300">{idError}</p>
-          ) : null}
-          <Button className="mt-4" size="md" type="submit" variant="primary">
-            Open
-          </Button>
-        </form>
-
-        <div className="flex flex-wrap gap-2">
-          <Link
-            className={buttonClassName({ size: "xs", variant: "secondary" })}
-            to="/connect/github"
-          >
-            Connect GitHub
-          </Link>
-          <Link
-            className={buttonClassName({ size: "xs", variant: "secondary" })}
-            search={{ account }}
-            to="/slices/new"
-          >
-            New slice
-          </Link>
-        </div>
-      </div>
-    </div>
-  );
-}
-

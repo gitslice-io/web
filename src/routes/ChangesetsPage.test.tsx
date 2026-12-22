@@ -347,64 +347,156 @@ describe("changesets list", () => {
     expect(screen.queryByRole("button", { name: "Submit" })).toBeNull();
   });
 
-  it("offers shared slices in the personal picker without duplicating grants", async () => {
+  it("lists cross-account changesets on top-level /changesets and filters by account, slice, and author", async () => {
     auth.isSignedIn = true;
-    selection.current = { accounts: ["nic"], activeAccount: "nic", account: "nic" };
+    selection.current = { accounts: ["gitslice", "okou-ai"], activeAccount: "gitslice", account: "nic" };
     router.search = {};
-    api.listSlices.mockResolvedValue({ slices: [] });
-    const grant = { role: "reader", slice: { ref: { account: "team", slice: "shared" } } };
-    api.listSharedSlices.mockResolvedValue({ slices: [grant, grant] });
-    renderPage();
-    expect(await screen.findByRole("link", { name: /team\/shared/ })).toHaveAttribute(
-      "href", "/changesets?slice=team%2Fshared"
-    );
-  });
-
-  it("shows a Slice Selector for signed-in users when ?slice= is omitted", async () => {
-    auth.isSignedIn = true;
-    selection.current = { accounts: ["acme"], activeAccount: "acme", account: "acme" };
-    router.search = {};
-    api.listSlices.mockResolvedValue({
-      slices: [
+    api.listChangesets.mockResolvedValue({
+      changesets: [
         {
-          id: "slice_1",
-          ref: { account: "acme", slice: "checkout" },
-          description: "Checkout and payments services",
-          definition: { includedPaths: ["/acme/services/checkout"], visibility: "private" }
+          id: "cs_1111111111111111",
+          title: "okou: migrate codeintel",
+          author: "anti-agent",
+          authoringSlice: { account: "okou-ai", slice: "okou" },
+          status: "draft"
         },
         {
-          id: "slice_2",
-          ref: { account: "acme", slice: "web" },
-          definition: { includedPaths: ["/acme/apps/web"], visibility: "public" }
+          id: "cs_2222222222222222",
+          title: "web: improve empty state",
+          author: "alice",
+          authoringSlice: { account: "gitslice", slice: "web" },
+          status: "draft"
         }
       ]
     });
 
     renderPage();
 
-    const picker = await screen.findByRole("region", { name: "Choose a slice" });
-    expect(api.listSlices).toHaveBeenCalledWith({
-      account: "acme",
-      cursor: "",
-      pageSize: 100
+    expect(await screen.findByText("okou: migrate codeintel")).toBeInTheDocument();
+    expect(screen.getByText("web: improve empty state")).toBeInTheDocument();
+    expect(api.listChangesets).toHaveBeenCalledWith({
+      allAccessible: true,
+      summary: true,
+      limit: 50,
+      statuses: openStatuses
     });
 
-    const checkoutLink = within(picker).getByRole("link", { name: /acme\/checkout/i });
-    expect(checkoutLink).toHaveAttribute("href", "/changesets?slice=acme%2Fcheckout");
-    const webLink = within(picker).getByRole("link", { name: /acme\/web/i });
-    expect(webLink).toHaveAttribute("href", "/changesets?slice=acme%2Fweb");
-    expect(within(picker).getByText("Checkout and payments services")).toBeInTheDocument();
+    // Clicking a row's full account/slice badge filters directly to that slice.
+    const okouRow = screen.getByText("okou: migrate codeintel").closest("tr") as HTMLElement;
+    const sliceBadge = within(okouRow).getByRole("button", { name: "okou-ai/okou" });
+    fireEvent.click(sliceBadge);
+    expect(navigatedSearch(0, false, {})).toEqual({ slice: "okou-ai/okou" });
+
+    // Choosing an account from the toolbar Account filter updates ?account=.
+    const accountSelect = screen.getByRole("combobox", { name: "Account" });
+    expect(accountSelect).toHaveAttribute("data-value", "");
+    fireEvent.click(accountSelect);
+    fireEvent.click(screen.getByRole("option", { name: "okou-ai" }));
+    expect(navigatedSearch(1, false, {})).toEqual({ account: "okou-ai" });
+
+    // Choosing an author from the toolbar Author filter updates ?author=.
+    const authorSelect = screen.getByRole("combobox", { name: "Author" });
+    fireEvent.click(authorSelect);
+    fireEvent.click(screen.getByRole("option", { name: "anti-agent" }));
+    expect(navigatedSearch(2, false, {})).toEqual({ author: "anti-agent" });
   });
 
-  it("falls back to MissingSliceState with a /connect/github link when signed-in user has zero slices", async () => {
+  it("aggregates all slices in an account when viewing <account>/home Changesets and supports exact home filtering", async () => {
     auth.isSignedIn = true;
-    selection.current = { accounts: ["acme"], activeAccount: "acme", account: "acme" };
-    router.search = {};
-    api.listSlices.mockResolvedValue({ slices: [] });
+    selection.current = { accounts: ["acme"], activeAccount: "acme", account: "nic" };
+    router.search = { slice: "acme/home" };
+    api.resolveSlice.mockResolvedValue({ ref: { account: "acme", slice: "home" } });
+    api.listSlices.mockResolvedValue({
+      slices: [
+        { id: "slice_home", ref: { account: "acme", slice: "home" } },
+        { id: "slice_1", ref: { account: "acme", slice: "checkout" } },
+        { id: "slice_2", ref: { account: "acme", slice: "web" } }
+      ]
+    });
+    api.listChangesets.mockResolvedValue({
+      changesets: [
+        {
+          id: "cs_3333333333333333",
+          title: "checkout: fix rounding",
+          author: "alice",
+          authoringSlice: { account: "acme", slice: "checkout" },
+          status: "draft"
+        }
+      ]
+    });
 
     renderPage();
 
-    expect(await screen.findByText("Open a slice first")).toBeInTheDocument();
+    expect(await screen.findByText("checkout: fix rounding")).toBeInTheDocument();
+    expect(api.listChangesets).toHaveBeenCalledWith({
+      account: "acme",
+      summary: true,
+      limit: 50,
+      statuses: openStatuses
+    });
+
+    // Concise slice badge shown inside <account>/home aggregated view.
+    const row = screen.getByText("checkout: fix rounding").closest("tr") as HTMLElement;
+    expect(within(row).getByRole("button", { name: "checkout" })).toBeInTheDocument();
+
+    // Selecting "home only" sets ?slice=acme/home&exact=true.
+    const sliceSelect = screen.getByRole("combobox", { name: "Slice" });
+    fireEvent.click(sliceSelect);
+    fireEvent.click(screen.getByRole("option", { name: "home only" }));
+    expect(navigatedSearch(0, false, { slice: "acme/home" })).toEqual({ slice: "acme/home", exact: true });
+  });
+
+  it("lists only home-slice changesets when ?slice=<account>/home&exact=true", async () => {
+    auth.isSignedIn = true;
+    selection.current = { accounts: ["acme"], activeAccount: "acme", account: "nic" };
+    router.search = { slice: "acme/home", exact: true };
+    api.resolveSlice.mockResolvedValue({ ref: { account: "acme", slice: "home" } });
+    api.listSlices.mockResolvedValue({
+      slices: [{ id: "slice_home", ref: { account: "acme", slice: "home" } }]
+    });
+    api.listChangesets.mockResolvedValue({ changesets: [] });
+
+    renderPage();
+
+    expect(await screen.findByText("No changesets for this slice yet.")).toBeInTheDocument();
+    expect(api.listChangesets).toHaveBeenCalledWith({
+      authoringSlice: { account: "acme", slice: "home" },
+      summary: true,
+      limit: 50,
+      statuses: openStatuses
+    });
+  });
+
+  it("passes ?account= and ?author= to ListChangesets in the top-level inbox", async () => {
+    auth.isSignedIn = true;
+    selection.current = { accounts: ["acme", "other"], activeAccount: "acme", account: "nic" };
+    router.search = { account: "other", author: "anti-agent" };
+    api.listSlices.mockResolvedValue({
+      slices: [{ id: "slice_1", ref: { account: "other", slice: "web" } }]
+    });
+    api.listChangesets.mockResolvedValue({ changesets: [] });
+
+    renderPage();
+
+    expect(await screen.findByText("No changesets match.")).toBeInTheDocument();
+    expect(api.listChangesets).toHaveBeenCalledWith({
+      account: "other",
+      summary: true,
+      limit: 50,
+      statuses: openStatuses,
+      author: "anti-agent"
+    });
+  });
+
+  it("shows empty inbox onboarding with /connect/github link when signed-in user has zero open changesets", async () => {
+    auth.isSignedIn = true;
+    selection.current = { accounts: ["acme"], activeAccount: "acme", account: "acme" };
+    router.search = {};
+    api.listChangesets.mockResolvedValue({ changesets: [] });
+
+    renderPage();
+
+    expect(await screen.findByText("No open changesets across your accounts.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Connect GitHub" })).toHaveAttribute(
       "href",
       "/connect/github"
@@ -419,5 +511,6 @@ describe("changesets list", () => {
 
     expect(screen.getByText("Open a slice first")).toBeInTheDocument();
     expect(api.listSlices).not.toHaveBeenCalled();
+    expect(api.listChangesets).not.toHaveBeenCalled();
   });
 });

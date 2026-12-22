@@ -3,7 +3,13 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import type { Changeset } from "../../api/types";
 import type { ApiClient } from "../../api/useApi";
-import { changesetKey, changesetsListKeyPrefix, stackKey } from "../../queries/changesets";
+import {
+  accountChangesetsListKeyPrefix,
+  allChangesetsListKeyPrefix,
+  changesetKey,
+  changesetsListKeyPrefix,
+  stackKey
+} from "../../queries/changesets";
 import { notificationsKeyPrefix } from "../../queries/notifications";
 import { errorMessage, mergeErrorMessage } from "./status";
 
@@ -52,6 +58,12 @@ export function useChangesetActions({
       invalidations.push(
         queryClient.invalidateQueries({
           queryKey: changesetsListKeyPrefix(changeset.authoringSlice)
+        }),
+        queryClient.invalidateQueries({
+          queryKey: accountChangesetsListKeyPrefix(changeset.authoringSlice.account)
+        }),
+        queryClient.invalidateQueries({
+          queryKey: allChangesetsListKeyPrefix
         })
       );
     }

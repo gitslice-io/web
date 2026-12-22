@@ -2,10 +2,20 @@ import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 
 import type { ListChangesetsResponse, SliceRef } from "../api/types";
 import type { ApiClient } from "../api/useApi";
-import { changesetsListRequest, type StatusTab } from "../lib/changesetFilters";
+import {
+  changesetsListRequest,
+  isAllAccessibleTarget,
+  type ChangesetsListTarget,
+  type StatusTab
+} from "../lib/changesetFilters";
 
 export const changesetsListKeyPrefix = (slice: SliceRef) =>
   ["changesets", slice.account ?? "", slice.slice ?? ""] as const;
+
+export const accountChangesetsListKeyPrefix = (account: string) =>
+  ["changesets", account.trim(), ""] as const;
+
+export const allChangesetsListKeyPrefix = ["changesets", "", ""] as const;
 
 export interface DependentChangeset {
   id: string;
@@ -153,19 +163,31 @@ export function dependentChangesetsQuery(
   });
 }
 
-// The slice's changesets list, one status group at a time, page after page.
+// The slice's or account's changesets list, one status group at a time, page after page.
 // Shared by the page and the server render that prefetches its first page.
 export function changesetsListQuery(
   api: Pick<ApiClient, "listChangesets">,
-  slice: SliceRef,
+  target: ChangesetsListTarget,
   tab: StatusTab,
-  typed: string
+  typed: string,
+  author = ""
 ) {
+  const normalizedAuthor = author.trim().replace(/^@/, "").toLowerCase();
+  const prefix = isAllAccessibleTarget(target)
+    ? allChangesetsListKeyPrefix
+    : target.slice
+      ? changesetsListKeyPrefix({ account: target.account, slice: target.slice })
+      : accountChangesetsListKeyPrefix(target.account ?? "");
   return infiniteQueryOptions({
-    queryKey: [...changesetsListKeyPrefix(slice), tab, typed.trim()] as const,
+    queryKey: [
+      ...prefix,
+      tab,
+      typed.trim(),
+      ...(normalizedAuthor ? [normalizedAuthor] : [])
+    ] as const,
     initialPageParam: "",
     queryFn: ({ pageParam }): Promise<ListChangesetsResponse> =>
-      api.listChangesets(changesetsListRequest(slice, tab, typed, pageParam)),
+      api.listChangesets(changesetsListRequest(target, tab, typed, pageParam, normalizedAuthor)),
     getNextPageParam: (last: ListChangesetsResponse) => last.nextPageToken || undefined
   });
 }
