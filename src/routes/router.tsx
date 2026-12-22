@@ -697,25 +697,36 @@ const changesetsRoute = createRoute({
   }),
   loader: async ({ context, deps }) => {
     const sliceRef = parseSliceSearch(deps.slice);
-    if (!sliceRef) return;
     const statusTab = parseStatusTab(deps.status);
     const typed = deps.q ?? "";
     const author = deps.author ?? "";
-    const target =
-      sliceRef.slice === "home" && !deps.exact
+    const accountFilter = !sliceRef ? (deps.account ?? "").trim() : "";
+    const target = sliceRef
+      ? sliceRef.slice === "home" && !deps.exact
         ? { account: sliceRef.account }
-        : sliceRef;
+        : sliceRef
+      : accountFilter
+        ? { account: accountFilter }
+        : { allAccessible: true as const };
     if (!import.meta.env.SSR) {
       const clientApi = context.getClientApi?.();
-      if (clientApi) {
-        void context.queryClient.prefetchInfiniteQuery(
-          changesetsListQuery(clientApi, target, statusTab, typed, author)
-        );
+      if (!clientApi) return;
+      if (!sliceRef) {
+        const signedIn =
+          typeof document !== "undefined" &&
+          document.documentElement.getAttribute("data-signed-in") === "1";
+        if (!signedIn) return;
       }
+      void context.queryClient.prefetchInfiniteQuery(
+        changesetsListQuery(clientApi, target, statusTab, typed, author)
+      );
       return;
     }
     try {
-      const { createServerApiClient } = await import("../api/serverApi");
+      const { createServerApiClient, isServerSignedIn } = await import("../api/serverApi");
+      if (!sliceRef && !(await isServerSignedIn())) {
+        return;
+      }
       const work = context.queryClient
         .prefetchInfiniteQuery(
           changesetsListQuery(await createServerApiClient(), target, statusTab, typed, author)

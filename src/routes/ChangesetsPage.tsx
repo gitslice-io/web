@@ -49,9 +49,10 @@ const HOME_EXACT_OPTION = "__home_exact__";
 
 export function ChangesetsPage() {
   const api = useApi();
-  const { isLoaded, isSignedIn } = useAppAuth();
+  const { initialSignedIn, isLoaded, isSignedIn } = useAppAuth();
   const { accounts: viewerAccounts, activeAccount, account: personalAccount, memberships, subjectId } = useSelection();
   const signedIn = Boolean(isLoaded && isSignedIn);
+  const effectivelySignedIn = isLoaded ? Boolean(isSignedIn) : Boolean(initialSignedIn);
   const shared = useSharedSlices(signedIn);
   const navigate = useNavigate();
 
@@ -69,7 +70,7 @@ export function ChangesetsPage() {
   const isHomeSliceView = Boolean(sliceRef && slice === "home");
   const isHomeAggregated = Boolean(isHomeSliceView && !exactHome);
   const inboxAccountFilter = !sliceRef ? (search.account ?? "").trim() : "";
-  const isCrossAccountInbox = Boolean(!sliceRef && signedIn);
+  const isCrossAccountInbox = Boolean(!sliceRef && effectivelySignedIn);
   const isAggregatedList = isCrossAccountInbox || isHomeAggregated;
 
   const resolved = useQuery({
@@ -531,7 +532,7 @@ export function ChangesetsPage() {
               tab={tab}
               typed={typed}
             />
-            {!isLoaded || changesetsQuery.isPending ? (
+            {(!isLoaded && !changesetsQuery.data) || changesetsQuery.isPending ? (
               <SliceLoadingBlock />
             ) : changesetsQuery.isError && !changesetsQuery.data ? (
               <SliceNotice title="Could not load changesets" tone="error">
