@@ -66,7 +66,8 @@ describe("withSecurityHeaders", () => {
       "'unsafe-inline'",
       "'wasm-unsafe-eval'",
       "https://clerk.gitslice.io",
-      "https://challenges.cloudflare.com"
+      "https://challenges.cloudflare.com",
+      "https://static.cloudflareinsights.com/beacon.min.js/"
     ]);
     expect(formAction).toEqual([
       "'self'",
@@ -76,6 +77,14 @@ describe("withSecurityHeaders", () => {
     expect(scriptSrc).not.toContain("https:");
     expect(formAction).not.toContain("https:");
   });
+
+  it.each(["https://gitslice.corp", "http://gitslice.io", "https://preview.gitslice.io"])(
+    "keeps the production analytics exception off %s",
+    (origin) => {
+      const csp = buildHtmlCsp(origin, { authProvider: "clerk", clerkPublishableKey: PROD_CLERK_KEY });
+      expect(csp).not.toContain("cloudflareinsights.com");
+    }
+  );
 
   it("allowlists concrete PostHog script origins only when PostHog is not same-origin proxied", () => {
     const directCsp = buildHtmlCsp("https://gitslice.io/", {

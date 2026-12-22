@@ -73,7 +73,7 @@ test.describe("Public web routes and asset health", () => {
     await expect(page).toHaveURL(/\/doc\/git-users$/);
     await assertNoErrorBoundary(page);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(/For Git Users/i);
-    await expect(page.locator("body")).toContainText(/hooks\.yaml/i);
+    await expect(page.locator("body")).toContainText(/\.gitslice\/config\.yaml\s*\(hooks: section\)/i);
 
     guard.assertClean();
   });

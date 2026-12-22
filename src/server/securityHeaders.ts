@@ -140,6 +140,11 @@ export function buildHtmlCsp(requestUrl: string, options?: HtmlCspOptions): stri
     addCspOrigin(scriptSources, clerkOrigin, requestOrigin);
     addCspOrigin(scriptSources, CLOUDFLARE_TURNSTILE_ORIGIN, requestOrigin);
   }
+  // The hosted zone injects a versioned Cloudflare Web Analytics beacon.
+  // Restrict the exception to its HTTPS path, leaving self-hosted CSP unchanged.
+  if (requestOrigin === "https://gitslice.io" && clerkOrigin === "https://clerk.gitslice.io") {
+    scriptSources.push("https://static.cloudflareinsights.com/beacon.min.js/");
+  }
   if (posthogKey) {
     if (posthogHost) {
       const phOrigin = normalizeCspOrigin(posthogHost, isHttp);
