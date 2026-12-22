@@ -373,7 +373,7 @@ export function SliceDetailPage() {
         <>
           <div
             className={cn(
-              "mt-2.5 grid gap-3 lg:min-h-0 lg:flex-1",
+              "mt-2.5 grid grid-cols-[minmax(0,1fr)] gap-3 lg:min-h-0 lg:flex-1",
               showTree
                 ? "lg:grid-cols-[19rem_minmax(0,1fr)]"
                 : "lg:grid-cols-[2.75rem_minmax(0,1fr)]"

@@ -69,7 +69,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        "sticky top-0 z-30 flex border-b border-slate-200 dark:border-zinc-800 bg-slate-50/95 dark:bg-zinc-950/95 backdrop-blur",
+        "sticky top-0 z-30 flex border-b border-slate-200 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur",
         isTabs
           ? // One row at every breakpoint with a fixed minimum height, so the
             // tab bar under it sits at the same offset whether or not the

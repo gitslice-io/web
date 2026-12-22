@@ -250,10 +250,10 @@ function OnboardingQuickStartCard({ account }: { account: string }) {
           </p>
         </div>
       </div>
-      <ol className="mt-4 grid gap-3 md:grid-cols-3">
+      <ol className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-3">
         {steps.map((item) => (
           <li
-            className="flex flex-col justify-between rounded-lg border border-slate-200/90 bg-slate-50/60 p-3.5 transition hover:border-slate-300 hover:bg-slate-50 dark:border-zinc-800 dark:bg-zinc-950/60 dark:hover:border-zinc-700 dark:hover:bg-zinc-900/80"
+            className="flex min-w-0 flex-col justify-between rounded-lg border border-slate-200/90 bg-slate-50/60 p-3.5 transition hover:border-slate-300 hover:bg-slate-50 dark:border-zinc-800 dark:bg-zinc-950/60 dark:hover:border-zinc-700 dark:hover:bg-zinc-900/80"
             key={item.step}
           >
             <div>

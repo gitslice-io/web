@@ -485,10 +485,10 @@ function SlicePickerView({
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <section aria-label="Choose a slice" className="min-w-0">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
               Slices in {account}
             </h2>
@@ -496,11 +496,11 @@ function SlicePickerView({
               {slices.length}
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end">
             {slices.length > 6 ? (
               <input
                 aria-label="Filter slices"
-                className="h-8 w-44 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-zinc-950 outline-none transition placeholder:text-slate-400 focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:ring-zinc-700"
+                className="h-8 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-zinc-950 outline-none transition placeholder:text-slate-400 focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:ring-zinc-700 sm:w-44 sm:flex-none"
                 onChange={(event) => setFilter(event.target.value)}
                 placeholder="Filter slices..."
                 type="search"
@@ -508,7 +508,7 @@ function SlicePickerView({
               />
             ) : null}
             <Link
-              className="text-xs font-medium text-sky-700 underline-offset-4 hover:underline dark:text-sky-400"
+              className="shrink-0 text-xs font-medium text-sky-700 underline-offset-4 hover:underline dark:text-sky-400"
               to="/connect/github"
             >
               Connect GitHub →
@@ -521,28 +521,30 @@ function SlicePickerView({
             Try another slice name or clear the search box.
           </SliceNotice>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-2">
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2">
             {filteredSlices.map((item) => {
               const refStr = `${item.ref.account}/${item.ref.slice}`;
               const label = sliceDisplayName(item);
               const description = (item.description ?? "").trim();
               const paths = item.definition?.includedPaths ?? [];
               return (
-                <li key={item.id || refStr}>
+                <li className="min-w-0" key={item.id || refStr}>
                   <Link
-                    className="group flex h-full flex-col justify-between rounded-lg border border-slate-200 bg-white p-4 shadow-sm shadow-slate-200/50 transition hover:border-sky-300 hover:bg-slate-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-black/50 dark:hover:border-sky-700/80 dark:hover:bg-zinc-900/90 dark:focus-visible:ring-offset-zinc-950"
+                    className="group flex h-full min-w-0 flex-col justify-between overflow-hidden rounded-lg border border-slate-200 bg-white p-3.5 shadow-sm shadow-slate-200/50 transition hover:border-sky-300 hover:bg-slate-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-black/50 dark:hover:border-sky-700/80 dark:hover:bg-zinc-900/90 dark:focus-visible:ring-offset-zinc-950 sm:p-4"
                     search={{ slice: refStr }}
                     to="/changesets"
                   >
                     <div className="min-w-0">
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="truncate font-mono text-sm font-semibold text-zinc-950 group-hover:text-sky-700 dark:text-zinc-50 dark:group-hover:text-sky-300">
+                      <div className="flex min-w-0 items-center justify-between gap-2">
+                        <span className="min-w-0 flex-1 truncate font-mono text-sm font-semibold text-zinc-950 group-hover:text-sky-700 dark:text-zinc-50 dark:group-hover:text-sky-300">
                           {label}
                         </span>
-                        <VisibilityBadge visibility={item.definition?.visibility} />
+                        <span className="shrink-0">
+                          <VisibilityBadge visibility={item.definition?.visibility} />
+                        </span>
                       </div>
                       {description ? (
-                        <p className="mt-1.5 line-clamp-2 text-xs leading-5 text-slate-600 dark:text-zinc-400">
+                        <p className="mt-1.5 line-clamp-2 break-words text-xs leading-5 text-slate-600 dark:text-zinc-400">
                           {description}
                         </p>
                       ) : null}
@@ -556,7 +558,7 @@ function SlicePickerView({
                       <span>View open changesets</span>
                       <span
                         aria-hidden="true"
-                        className="transition group-hover:translate-x-0.5"
+                        className="shrink-0 transition group-hover:translate-x-0.5"
                       >
                         →
                       </span>
@@ -569,7 +571,7 @@ function SlicePickerView({
         )}
       </section>
 
-      <div className="space-y-4">
+      <div className="min-w-0 space-y-4">
         <form
           className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm shadow-slate-200/50 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-black/50"
           onSubmit={handleOpenById}

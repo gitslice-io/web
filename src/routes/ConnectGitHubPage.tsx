@@ -592,7 +592,7 @@ export function ConnectGitHubPage() {
 
         <div
           className={cn(
-            "mt-4 grid gap-3",
+            "mt-4 grid grid-cols-[minmax(0,1fr)] gap-3",
             signedIn && eligibleAccounts.length > 0
               ? "sm:grid-cols-[12rem_minmax(0,1fr)_minmax(0,1fr)]"
               : "sm:grid-cols-2"
@@ -785,7 +785,7 @@ export function ConnectGitHubPage() {
             )}
 
             <form
-              className="mt-4 grid gap-3 sm:grid-cols-[12rem_1fr_auto] sm:items-end"
+              className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-[12rem_minmax(0,1fr)_auto] sm:items-end"
               onSubmit={handleIdentitySubmit}
             >
               <label className="grid gap-1 text-xs font-medium text-slate-600 dark:text-zinc-400">
