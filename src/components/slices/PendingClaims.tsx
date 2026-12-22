@@ -149,7 +149,7 @@ export function PendingClaims({ showEmpty = false }: { showEmpty?: boolean }) {
       ) : null}
 
       {claims.length > 0 ? (
-        <ul className="mt-3 grid gap-2">
+        <ul className="mt-3 divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
           {claims.map((claim) => (
             <PendingClaimRow
               claim={claim}
@@ -194,7 +194,7 @@ function PendingClaimRow({
   const requestedRole = claim.requestedRole || "writer";
 
   return (
-    <li className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-white px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+    <li className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5">
       <div className="min-w-0 space-y-1">
         <p className="truncate text-sm font-medium text-zinc-950 dark:text-zinc-50">
           {claim.agentDisplayName || claim.account}

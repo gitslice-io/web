@@ -208,15 +208,15 @@ export function RunnerPoolManager({
   saveMessage?: string | null;
 }) {
   return (
-    <div className="mt-4 grid gap-4">
+    <div className="mt-3 grid gap-4">
       {pool.length > 0 ? (
-        <ol className="grid gap-2">
+        <ol className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm shadow-slate-200/50 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-black/50">
           {pool.map((member, index) => {
             const isPrimary = index === 0;
             const online = member.daemon?.status === "online";
             return (
               <li
-                className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50/50 px-3.5 py-3 dark:border-zinc-800 dark:bg-zinc-950/50"
+                className="flex flex-wrap items-start justify-between gap-3 px-4 py-3"
                 key={member.id}
               >
                 <div className="min-w-0 flex-1">
@@ -284,7 +284,7 @@ export function RunnerPoolManager({
       )}
 
       {canEdit ? (
-        <div className="border-t border-slate-200/80 pt-3 dark:border-zinc-800">
+        <div>
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-slate-600 dark:text-zinc-400">
               {pool.length > 0 ? "Add another online runner" : "Available online runners"}
@@ -295,12 +295,12 @@ export function RunnerPoolManager({
           </div>
 
           {!loadingDaemons && availableOnline.length > 0 ? (
-            <ul className="mt-2 grid gap-2">
+            <ul className="mt-2 divide-y divide-slate-200 overflow-hidden rounded-lg border border-dashed border-slate-300 bg-white dark:divide-zinc-800 dark:border-zinc-700 dark:bg-zinc-900">
               {availableOnline.map((daemon) => {
                 const name = daemonName(daemon, daemon.id ?? "");
                 return (
                   <li
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-slate-300 bg-white px-3 py-2.5 dark:border-zinc-700 dark:bg-zinc-900/60"
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
                     key={daemon.id ?? name}
                   >
                     <div className="min-w-0 flex-1">

@@ -7,7 +7,7 @@ import { accountCIDaemonsKey, accountCIDaemonsQuery } from "../../queries/accoun
 import { accountRunnersQuery, runnersKey } from "../../queries/runners";
 import { InfoPopover } from "../ui/InfoPopover";
 import { RunnerPoolManager } from "./RunnerUI";
-import { SlicePanel, getErrorMessage } from "./SlicePageParts";
+import { getErrorMessage } from "./SlicePageParts";
 
 type AccountPoolAction =
   | { kind: "add"; daemonId: string }
@@ -102,45 +102,43 @@ export function AccountRunnerPanel({
 
   return (
     <section aria-label="Default runner pool" className={className || undefined}>
-      <SlicePanel>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
-              Default runner pool
-            </h2>
-            <InfoPopover docHash="pools-and-exposure" docSection="runners" label="About default runner pool">
-              Checks and <span className="font-mono">runs_on</span> automations under{" "}
-              <span className="font-mono">/{account}</span> dispatch to online runners in this pool
-              (unless a slice overrides it). Adding a runner you own automatically shares it with{" "}
-              <span className="font-mono">@{account}</span> in one step.
-            </InfoPopover>
-          </div>
-          {pool.length > 0 ? (
-            <span className="text-xs text-slate-500 dark:text-zinc-400">
-              Runs dispatch to the first online runner in order
-            </span>
-          ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5">
+          <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+            Default runner pool
+          </h2>
+          <InfoPopover docHash="pools-and-exposure" docSection="runners" label="About default runner pool">
+            Checks and <span className="font-mono">runs_on</span> automations under{" "}
+            <span className="font-mono">/{account}</span> dispatch to online runners in this pool
+            (unless a slice overrides it). Adding a runner you own automatically shares it with{" "}
+            <span className="font-mono">@{account}</span> in one step.
+          </InfoPopover>
         </div>
+        {pool.length > 0 ? (
+          <span className="text-xs text-slate-500 dark:text-zinc-400">
+            Runs dispatch to the first online runner in order
+          </span>
+        ) : null}
+      </div>
 
-        <RunnerPoolManager
-          availableOnline={availableOnline}
-          canEdit={canEdit}
-          disabled={disabled}
-          emptyState={
-            <p className="rounded-lg border border-dashed border-slate-200 px-3.5 py-3 text-sm text-slate-600 dark:border-zinc-800 dark:text-zinc-400">
-              No default runners configured for @{account}. Add an online runner below to run checks
-              and label-routed automations.
-            </p>
-          }
-          error={error}
-          loadingDaemons={allDaemonsQuery.isPending}
-          onAdd={(daemonId) => mutation.mutate({ kind: "add", daemonId })}
-          onMakePrimary={(daemonId) => mutation.mutate({ kind: "promote", daemonId })}
-          onRemove={(daemonId) => mutation.mutate({ kind: "remove", daemonId })}
-          pool={pool}
-          saveMessage={saveMessage}
-        />
-      </SlicePanel>
+      <RunnerPoolManager
+        availableOnline={availableOnline}
+        canEdit={canEdit}
+        disabled={disabled}
+        emptyState={
+          <p className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-3 text-sm text-slate-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
+            No default runners configured for @{account}. Add an online runner below to run checks
+            and label-routed automations.
+          </p>
+        }
+        error={error}
+        loadingDaemons={allDaemonsQuery.isPending}
+        onAdd={(daemonId) => mutation.mutate({ kind: "add", daemonId })}
+        onMakePrimary={(daemonId) => mutation.mutate({ kind: "promote", daemonId })}
+        onRemove={(daemonId) => mutation.mutate({ kind: "remove", daemonId })}
+        pool={pool}
+        saveMessage={saveMessage}
+      />
     </section>
   );
 }

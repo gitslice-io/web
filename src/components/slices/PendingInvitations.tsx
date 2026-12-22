@@ -116,7 +116,7 @@ export function PendingInvitations({ showEmpty = false }: { showEmpty?: boolean 
         </p>
       ) : null}
       {invitations.length > 0 ? (
-        <ul className="mt-3 grid gap-2">
+        <ul className="mt-3 divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
           {invitations.map((invitation) => {
             const account = invitation.account ?? "";
             const invitee = invitation.username ?? "";
@@ -127,7 +127,7 @@ export function PendingInvitations({ showEmpty = false }: { showEmpty?: boolean 
               (respond.variables?.username ?? "") === (forAgent ? invitee : "");
             return (
               <li
-                className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-200 bg-white px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900"
+                className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5"
                 key={`${account}:${invitee}`}
               >
                 <div className="min-w-0">

@@ -187,7 +187,11 @@ export function SecretForm({
   return (
     <form
       aria-label={submitLabel}
-      className="mt-4 grid gap-4 rounded-lg border border-slate-200 p-4 dark:border-zinc-800"
+      className={
+        editing
+          ? "grid gap-4"
+          : "mt-4 grid gap-4 rounded-lg border border-slate-200 bg-white p-4 shadow-sm shadow-slate-200/50 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-black/50"
+      }
       onSubmit={submit}
     >
       <label className="grid gap-1 text-xs font-medium text-slate-600 dark:text-zinc-400">

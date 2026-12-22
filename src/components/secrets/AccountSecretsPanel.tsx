@@ -14,7 +14,7 @@ import {
 import { ActionMenu } from "../source/ActionMenu";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { Timestamp } from "../Timestamp";
-import { SliceLoadingBlock, SliceNotice, SlicePanel, getErrorMessage } from "../slices/SlicePageParts";
+import { SliceLoadingBlock, SliceNotice, getErrorMessage } from "../slices/SlicePageParts";
 import { Button } from "../ui/Button";
 import { InfoPopover } from "../ui/InfoPopover";
 import { Input } from "../ui/Input";
@@ -87,7 +87,7 @@ export function AccountSecretsPanel({ account }: { account: string }) {
   const busy = create.isPending || update.isPending || remove.isPending;
 
   return (
-    <SlicePanel>
+    <section aria-label="Secrets">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 max-w-2xl">
           <div className="flex items-center gap-1.5">
@@ -139,7 +139,9 @@ export function AccountSecretsPanel({ account }: { account: string }) {
             {getErrorMessage(secretsQuery.error)}
           </SliceNotice>
         ) : secrets.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-zinc-400">No secrets yet.</p>
+          <p className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-3 text-sm text-slate-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
+            No secrets yet.
+          </p>
         ) : (
           <>
             {secrets.length > FILTER_FROM ? (
@@ -159,7 +161,7 @@ export function AccountSecretsPanel({ account }: { account: string }) {
                 {groups.map((group) => (
                   <section
                     aria-label={group.label}
-                    className="overflow-hidden rounded-lg border border-slate-200 dark:border-zinc-800"
+                    className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm shadow-slate-200/50 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-black/50"
                     key={group.label}
                   >
                     <div className="flex items-baseline justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-2 dark:border-zinc-800 dark:bg-zinc-950">
@@ -248,7 +250,7 @@ export function AccountSecretsPanel({ account }: { account: string }) {
         title={`Delete ${crud.deleting?.name ?? "secret"}?`}
         tone="danger"
       />
-    </SlicePanel>
+    </section>
   );
 }
 

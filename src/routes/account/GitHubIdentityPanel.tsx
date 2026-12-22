@@ -75,8 +75,8 @@ export function GitHubIdentityPanel() {
   };
 
   return (
-    <div className="mt-8">
-      <SlicePanel>
+    <section aria-label="GitHub PR identity" className="mt-10">
+      <div className="mb-3">
         <div className="flex items-center gap-1.5">
           <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">GitHub PR identity</h2>
           <InfoPopover docHash="pr-identity" docSection="mirrors" label="About GitHub PR identity">
@@ -89,19 +89,18 @@ export function GitHubIdentityPanel() {
           Open draft PRs on mirrored slices under your GitHub handle (or run{" "}
           <code className="font-mono text-xs">gs auth github --from-gh</code>).
         </p>
-
+      </div>
+      <SlicePanel>
         {identityQuery.isPending && typeof api.getGitHubIdentity === "function" ? (
-          <p className="mt-3 text-xs text-slate-500 dark:text-zinc-400">
+          <p className="text-xs text-slate-500 dark:text-zinc-400">
             Checking connection for <code className="font-mono">{debouncedHost}</code>…
           </p>
         ) : identityQuery.isError ? (
-          <div className="mt-3">
-            <SliceNotice title="Could not check GitHub identity" tone="error">
-              {getErrorMessage(identityQuery.error)}
-            </SliceNotice>
-          </div>
+          <SliceNotice title="Could not check GitHub identity" tone="error">
+            {getErrorMessage(identityQuery.error)}
+          </SliceNotice>
         ) : identity?.connected ? (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-emerald-200 bg-emerald-50/60 px-3 py-2.5 text-sm dark:border-emerald-900/60 dark:bg-emerald-950/30">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-emerald-200 bg-emerald-50/60 px-3 py-2.5 text-sm dark:border-emerald-900/60 dark:bg-emerald-950/30">
             <div className="text-zinc-800 dark:text-zinc-200">
               <span className="font-medium">Connected on {identity.host || debouncedHost}</span> as{" "}
               <code className="font-mono text-xs">@{identity.githubLogin}</code>
@@ -116,7 +115,7 @@ export function GitHubIdentityPanel() {
             </Button>
           </div>
         ) : (
-          <p className="mt-3 text-xs text-slate-500 dark:text-zinc-400">
+          <p className="text-xs text-slate-500 dark:text-zinc-400">
             Not connected for <code className="font-mono">{debouncedHost}</code>.
           </p>
         )}
@@ -162,6 +161,6 @@ export function GitHubIdentityPanel() {
           <p className="mt-3 text-sm text-emerald-700 dark:text-emerald-300">{message}</p>
         ) : null}
       </SlicePanel>
-    </div>
+    </section>
   );
 }
