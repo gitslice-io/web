@@ -100,6 +100,12 @@ gs secret update <secret-id|NAME> --add-path //acme/web # or --remove-path, --pa
 printf %s "$NEW" | gs secret update <secret-id|NAME> --value
 gs secret rm <secret-id|NAME>`}</CommandBlock>
         <p>
+          In Scope preview, compare which definition applies before and after a change.
+          Select a folder to inspect direct workflow references and the account runner pool.
+          A slice overlapping the folder does not mean every workflow uses the secret.
+          Review nested definitions and mirrors separately.
+        </p>
+        <p>
           Secret names follow environment variable rules: uppercase letters, digits, and{" "}
           <InlineCode>_</InlineCode>, not starting with a digit. Values can be up to 48 KiB (large
           enough for certificates or key files). Each secret can attach to up to 50 folders, and an

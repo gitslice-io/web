@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import type { ReactElement, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { resolutionAt } from "./ScopePreview";
 import { AccountSecretsPanel } from "./AccountSecretsPanel";
 
 const apiMock = vi.hoisted(() => ({
@@ -39,6 +40,48 @@ const acmeSlices = {
 
 describe("AccountSecretsPanel", () => {
   afterEach(cleanup);
+
+  it("resolves the closest definition on segment boundaries", () => {
+    expect(resolutionAt("/acme/api2", ["/acme/api"], [])).toBe("Outside scope");
+    expect(resolutionAt("/acme/api/x", ["/acme"], ["/acme/api"])).toBe("Other definition at //acme/api");
+    expect(resolutionAt("/acme/api", ["/acme/api"], ["/acme"])).toBe("This secret at //acme/api");
+    expect(resolutionAt("/acme/api", ["/acme/api"], ["/acme/api"])).toBe("Conflict at //acme/api");
+  });
+
+  it("previews active slices and folder references without sending the draft value", async () => {
+    const listSlices = vi.fn()
+      .mockResolvedValueOnce({ slices: [], nextCursor: "second" })
+      .mockResolvedValueOnce(acmeSlices);
+    const getFolderPolicy = vi.fn().mockResolvedValue({
+      canManageSecrets: true,
+      ciDaemonNames: ["staging"],
+      automations: [
+        { id: "api/test", folder: "/acme/api", secrets: ["API_KEY"] },
+        { id: "parent-job", folder: "/acme", secrets: ["API_KEY"] }
+      ]
+    });
+    const createSecret = vi.fn();
+    apiMock.current = {
+      listSlices, getFolderPolicy, createSecret,
+      listSecrets: vi.fn().mockResolvedValue({
+        secrets: [{ id: "old", name: "API_KEY", scope: { paths: ["/acme"] } }]
+      })
+    };
+    renderWithQuery(<AccountSecretsPanel account="acme" />);
+    fireEvent.click(await screen.findByRole("button", { name: "New secret" }));
+    fireEvent.change(screen.getByPlaceholderText("DEPLOY_TOKEN"), { target: { value: "API_KEY" } });
+    fireEvent.change(screen.getByLabelText("Value"), { target: { value: "draft-only" } });
+    fireEvent.click(await screen.findByRole("button", { name: "api" }));
+    expect(screen.getByText("Before · Other definition at //acme")).toBeInTheDocument();
+    expect(screen.getByText("After · This secret at //acme/api")).toBeInTheDocument();
+    expect(screen.getByText("Overlapping active slices · api")).toBeInTheDocument();
+    expect(getFolderPolicy).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /Check workflow references/ }));
+    expect(await screen.findByText("Direct references here · api/test")).toBeInTheDocument();
+    expect(getFolderPolicy).toHaveBeenCalledWith({ path: "/acme/api" });
+    expect(createSecret).not.toHaveBeenCalled();
+    expect(screen.getByRole("region", { name: "Scope preview" })).not.toHaveTextContent("draft-only");
+  });
 
   it("lists secrets with their folders and never a value", async () => {
     apiMock.current = {

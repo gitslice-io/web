@@ -2,7 +2,8 @@ import { queryOptions } from "@tanstack/react-query";
 
 import type { ApiClient } from "../api/useApi";
 
-export const folderPolicyKey = (folder: string) => ["folderPolicy", folder] as const;
+export const folderPolicyKeyPrefix = ["folderPolicy"] as const;
+export const folderPolicyKey = (folder: string) => [...folderPolicyKeyPrefix, folder] as const;
 export const automationRunStepsKey = (runId: string) => ["automationRunSteps", runId] as const;
 export const automationRunsOfKey = (account: string, automationId?: string) =>
   ["automationRunsOf", account, automationId] as const;

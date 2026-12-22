@@ -5,6 +5,7 @@ import type { Secret } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { cn } from "../../lib/cn";
 import { formatDepotPath } from "../../lib/repoPaths";
+import { folderPolicyKeyPrefix } from "../../queries/automations";
 import {
   accountSecretsQuery,
   secretsKey,
@@ -43,6 +44,7 @@ export function AccountSecretsPanel({ account }: { account: string }) {
   const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey }),
+      queryClient.invalidateQueries({ queryKey: folderPolicyKeyPrefix }),
       queryClient.invalidateQueries({ queryKey: sliceSecretsKeyPrefix })
     ]);
 
@@ -183,6 +185,7 @@ export function AccountSecretsPanel({ account }: { account: string }) {
                                 account={account}
                                 busy={update.isPending}
                                 editing
+                                secretId={id}
                                 initial={draftFromSecret(account, secret)}
                                 onCancel={crud.cancelEditing}
                                 onSubmit={(draft) => update.mutate({ draft, id })}

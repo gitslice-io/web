@@ -5,7 +5,8 @@ import type { Secret, SecretScope } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { cn } from "../../lib/cn";
 import { formatDepotPath, normalizeDepotPathInput } from "../../lib/repoPaths";
-import { secretScopeSlicesKey } from "../../queries/secrets";
+import { ScopePreview } from "./ScopePreview";
+import { accountSecretsQuery, secretScopeSlicesKey } from "../../queries/secrets";
 import { getErrorMessage } from "../slices/SlicePageParts";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
@@ -77,6 +78,7 @@ export function SecretForm({
   account,
   busy,
   editing = false,
+  secretId,
   initial,
   onCancel,
   onSubmit,
@@ -86,6 +88,7 @@ export function SecretForm({
   account: string;
   busy: boolean;
   editing?: boolean;
+  secretId?: string;
   initial: SecretDraft;
   onCancel(): void;
   onSubmit(draft: SecretDraft): void;
@@ -106,14 +109,29 @@ export function SecretForm({
   // Shortcuts: the whole account, and the folders of each of its slices.
   const slicesQuery = useQuery({
     queryKey: secretScopeSlicesKey(account),
-    queryFn: async () =>
-      ((await api.listSlices({ account, pageSize: 200 })).slices ?? [])
-        .map((slice) => ({
-          label: slice.ref?.slice ?? "",
-          paths: (slice.definition?.includedPaths ?? []).map(normalizeDepotPathInput).filter(Boolean)
-        }))
-        .filter((choice) => choice.label !== "" && choice.paths.length > 0)
+    queryFn: async () => {
+      const entries: FolderChoice[] = [];
+      let cursor = "";
+      do {
+        const response = await api.listSlices({ account, pageSize: 200, cursor });
+        for (const slice of response.slices ?? []) {
+          const label = slice.ref?.slice;
+          const paths = (slice.definition?.includedPaths ?? []).map(normalizeDepotPathInput).filter(Boolean);
+          if (label && paths.length) entries.push({ label, paths });
+        }
+        cursor = response.nextCursor ?? "";
+      } while (cursor);
+      return entries;
+    }
   });
+  const inventory = useQuery({
+    ...accountSecretsQuery(api, account),
+    enabled: Boolean(api.listSecrets),
+    staleTime: 30_000
+  });
+  const otherPaths = inventory.isError ? undefined : inventory.data
+    ?.filter((item) => item.name === draft.name.trim() && (!secretId || item.id !== secretId))
+    .flatMap((item) => secretPaths(account, item.scope));
   const choices: FolderChoice[] = [{ label: `All of ${account}`, paths: [`/${account}`] }, ...(slicesQuery.data ?? [])];
 
   function addPaths(paths: string[]) {
@@ -347,6 +365,15 @@ export function SecretForm({
         </div>
         <p className="text-xs leading-5 text-amber-800 dark:text-amber-300">{SECRET_EXPOSURE_NOTE}</p>
       </fieldset>
+
+      <ScopePreview
+        account={account}
+        name={draft.name.trim()}
+        paths={draft.paths}
+        previous={initial.paths.map(normalizeDepotPathInput).filter(Boolean)}
+        slices={slicesQuery.isError ? undefined : slicesQuery.data}
+        otherPaths={otherPaths}
+      />
 
       {problem || serverProblem ? (
         <p className="text-sm text-rose-700 dark:text-rose-300" role="alert">
