@@ -154,7 +154,8 @@ function Workflows({ account, folders, signedIn, permissions }: {
                 ))}
               </div>
               <div className="min-w-0">
-                <h2 className="mb-2 text-sm font-semibold">Workflow and recent runs</h2>
+                <h2 className="mb-2 text-sm font-semibold">{signedIn ? "Workflow and recent runs" : "Workflow details"}</h2>
+                {!signedIn ? <p className="mb-2 text-xs text-slate-500 dark:text-zinc-400">Sign in to see recent runs.</p> : null}
                 <AutomationCard key={current.id} api={api} account={account} automation={current} commitId={policy.data.commitId} resolvedRef={policy.data.ref} folder={folder} readOnlyReason={blocked} />
               </div>
             </div>

@@ -9,6 +9,7 @@ import type {
   FolderPolicyProblem
 } from "../../../api/types";
 import type { ApiClient } from "../../../api/useApi";
+import { useAppAuth } from "../../../auth/AppAuthProvider";
 import { AutomationRunLog, extractCreatedChangesetIds, isFinalAutomationStatus } from "../../../components/automations/AutomationRunLog";
 import { SliceNotice } from "../../../components/slices/SlicePageParts";
 import { Timestamp } from "../../../components/Timestamp";
@@ -135,10 +136,12 @@ export function AutomationCard({
   const queryClient = useQueryClient();
   const [openRun, setOpenRun] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
+  const { isLoaded, isSignedIn } = useAppAuth();
+  const showHistory = isLoaded && isSignedIn;
   const runsKey = automationRunsOfKey(account, automation.id);
   const runsQuery = useQuery({
     ...automationRunsOfQuery(api, account, automation.id),
-    enabled: Boolean(account && automation.id),
+    enabled: Boolean(showHistory && account && automation.id),
     refetchInterval: (query) => (query.state.data?.some((run) => !isFinalAutomationStatus(run.status)) ? 3500 : false)
   });
   const run = useMutation({
@@ -236,26 +239,28 @@ export function AutomationCard({
       </div>
       {!modalOpen && run.error ? <p className="px-3 pb-2 text-xs text-rose-700 dark:text-rose-300">{run.error.message}</p> : null}
       {cancel.error ? <p className="px-3 pb-2 text-xs text-rose-700 dark:text-rose-300">{cancel.error.message}</p> : null}
-      <div className="border-t border-slate-100 dark:border-zinc-800">
-        {runsQuery.isError ? (
-          <p className="px-3 py-2 text-xs text-slate-600 dark:text-zinc-400">Run history unavailable.</p>
-        ) : runsQuery.isPending ? null : runs.length === 0 ? (
-          <p className="px-3 py-2 text-xs text-slate-500 dark:text-zinc-400">No runs yet.</p>
-        ) : (
-          <ul className="divide-y divide-slate-100 dark:divide-zinc-800">
-            {runs.map((r) => (
-              <AutomationRunRow
-                canceling={cancel.isPending}
-                key={r.id}
-                onCancel={r.id && !readOnlyReason ? () => cancel.mutate(r.id!) : undefined}
-                onToggle={() => setOpenRun(openRun === r.id ? "" : (r.id ?? ""))}
-                open={openRun === r.id}
-                run={r}
-              />
-            ))}
-          </ul>
-        )}
-      </div>
+      {showHistory ? (
+        <div className="border-t border-slate-100 dark:border-zinc-800">
+          {runsQuery.isError ? (
+            <p className="px-3 py-2 text-xs text-slate-600 dark:text-zinc-400">Run history unavailable.</p>
+          ) : runsQuery.isPending ? null : runs.length === 0 ? (
+            <p className="px-3 py-2 text-xs text-slate-500 dark:text-zinc-400">No runs yet.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100 dark:divide-zinc-800">
+              {runs.map((r) => (
+                <AutomationRunRow
+                  canceling={cancel.isPending}
+                  key={r.id}
+                  onCancel={r.id && !readOnlyReason ? () => cancel.mutate(r.id!) : undefined}
+                  onToggle={() => setOpenRun(openRun === r.id ? "" : (r.id ?? ""))}
+                  open={openRun === r.id}
+                  run={r}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : null}
       <RunAutomationModal
         automation={automation}
         busy={run.isPending}

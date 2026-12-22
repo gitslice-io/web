@@ -11,6 +11,10 @@ import { chooseSelectOption } from "../../components/ui/selectMenuTestUtils";
 
 const apiMock = vi.hoisted(() => ({ current: {} as ApiClient }));
 
+vi.mock("../../auth/AppAuthProvider", () => ({
+  useAppAuth: () => ({ isLoaded: true, isSignedIn: true })
+}));
+
 vi.mock("../../api/useApi", () => ({
   useApi: () => apiMock.current
 }));

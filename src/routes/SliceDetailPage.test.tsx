@@ -84,12 +84,28 @@ describe("slice detail route page", () => {
     expect(await screen.findByText("Sign in to run")).toBeInTheDocument();
     expect(getFolderPolicy).toHaveBeenCalledWith({ path: "/nic" });
     expect(screen.queryByRole("button", { name: "Run" })).toBeNull();
-    expect(listAutomationRuns).toHaveBeenCalledTimes(1);
+    expect(listAutomationRuns).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText("Find a workflow"), { target: { value: "LINT" } });
     expect(screen.queryByText("Sign in to run")).toBeNull();
     expect(screen.getByRole("button", { name: /lint/ })).toHaveAttribute("aria-pressed", "true");
     fireEvent.change(screen.getByLabelText("Find a workflow"), { target: { value: "missing" } });
     expect(screen.getByText("No matching workflows")).toBeInTheDocument();
+    expect(listAutomationRuns).not.toHaveBeenCalled();
+  });
+
+  it("loads recent runs for signed-in workflow viewers", async () => {
+    authMock.current = { isLoaded: true, isSignedIn: true };
+    routerMock.search = { sliceView: "automations" };
+    const listAutomationRuns = vi.fn().mockResolvedValue({ runs: [] });
+    Object.assign(apiMock.current, {
+      getFolderPolicy: vi.fn().mockResolvedValue({
+        automations: [{ id: "lint", on: ["push"], action: "check" }]
+      }),
+      listAutomationRuns
+    });
+    renderSliceRoute(<SliceDetailPage />);
+    expect(await screen.findByText("No runs yet.")).toBeInTheDocument();
+    expect(listAutomationRuns).toHaveBeenCalledWith({ account: "nic", automationId: "lint", limit: 5 });
   });
 
   it("renders the slice detail page past the slice-loaded guard", async () => {
