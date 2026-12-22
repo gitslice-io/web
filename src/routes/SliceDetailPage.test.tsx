@@ -56,6 +56,42 @@ describe("slice detail route page", () => {
     cleanupSlicePagesHooks(consoleError);
   });
 
+  it("explains account access even when a lower slice grant exists", async () => {
+    authMock.current = { isLoaded: true, isSignedIn: true };
+    routerMock.search = { sliceView: "access" };
+    selectionMock.current.memberships = [{ account: "nic", kind: "organization", role: "writer" }];
+    apiMock.current.listSharedSlices = vi.fn().mockResolvedValue({
+      slices: [{ role: "reader", slice: { ref: routerMock.params } }]
+    });
+    renderSliceRoute(<SliceDetailPage />);
+    expect(await screen.findByText("Effective role · writer")).toBeInTheDocument();
+    expect(screen.getByText("reader")).toBeInTheDocument();
+    expect(screen.getByText("Manage account secrets and runners").parentElement).toHaveTextContent("Restricted");
+    expect(screen.getByText("Submit changes").parentElement).toHaveTextContent("Allowed");
+  });
+
+  it("scopes automation browsing, filters workflows and keeps visitors read only", async () => {
+    routerMock.search = { sliceView: "automations", folder: "/nic-other" };
+    const getFolderPolicy = vi.fn().mockResolvedValue({
+      automations: [
+        { id: "publish", on: ["manual"], action: "http" },
+        { id: "lint", on: ["push"], action: "check" }
+      ]
+    });
+    const listAutomationRuns = vi.fn().mockResolvedValue({ runs: [] });
+    Object.assign(apiMock.current, { getFolderPolicy, listAutomationRuns });
+    renderSliceRoute(<SliceDetailPage />);
+    expect(await screen.findByText("Sign in to run")).toBeInTheDocument();
+    expect(getFolderPolicy).toHaveBeenCalledWith({ path: "/nic" });
+    expect(screen.queryByRole("button", { name: "Run" })).toBeNull();
+    expect(listAutomationRuns).toHaveBeenCalledTimes(1);
+    fireEvent.change(screen.getByLabelText("Find a workflow"), { target: { value: "LINT" } });
+    expect(screen.queryByText("Sign in to run")).toBeNull();
+    expect(screen.getByRole("button", { name: /lint/ })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.change(screen.getByLabelText("Find a workflow"), { target: { value: "missing" } });
+    expect(screen.getByText("No matching workflows")).toBeInTheDocument();
+  });
+
   it("renders the slice detail page past the slice-loaded guard", async () => {
     // This page held the conditional-hook crash: the `useMemo` after the
     // `if (!slice) return` guard only ran once resolveSlice resolved.

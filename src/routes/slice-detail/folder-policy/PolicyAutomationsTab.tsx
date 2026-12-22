@@ -28,6 +28,7 @@ export interface PolicyAutomationsTabProps {
   commitId?: string;
   folder: string;
   problems: FolderPolicyProblem[];
+  readOnlyReason?: string;
   resolvedRef?: string;
 }
 
@@ -39,6 +40,7 @@ export function PolicyAutomationsTab({
   commitId,
   folder,
   problems,
+  readOnlyReason,
   resolvedRef
 }: PolicyAutomationsTabProps) {
   return (
@@ -102,6 +104,7 @@ export function PolicyAutomationsTab({
                 commitId={commitId}
                 folder={folder}
                 key={automation.id}
+                readOnlyReason={readOnlyReason}
                 resolvedRef={resolvedRef}
               />
             ))}
@@ -112,12 +115,13 @@ export function PolicyAutomationsTab({
   );
 }
 
-function AutomationCard({
+export function AutomationCard({
   account,
   api,
   automation,
   commitId,
   folder,
+  readOnlyReason,
   resolvedRef
 }: {
   account: string;
@@ -125,6 +129,7 @@ function AutomationCard({
   automation: AutomationDefinition;
   commitId?: string;
   folder: string;
+  readOnlyReason?: string;
   resolvedRef?: string;
 }) {
   const queryClient = useQueryClient();
@@ -215,7 +220,9 @@ function AutomationCard({
             </p>
           ) : null}
         </div>
-        {manual ? (
+        {manual && readOnlyReason ? (
+          <span className="text-xs text-slate-600 dark:text-zinc-400">{readOnlyReason}</span>
+        ) : manual ? (
           <Button
             className="shrink-0 font-semibold"
             disabled={run.isPending}
@@ -230,7 +237,9 @@ function AutomationCard({
       {!modalOpen && run.error ? <p className="px-3 pb-2 text-xs text-rose-700 dark:text-rose-300">{run.error.message}</p> : null}
       {cancel.error ? <p className="px-3 pb-2 text-xs text-rose-700 dark:text-rose-300">{cancel.error.message}</p> : null}
       <div className="border-t border-slate-100 dark:border-zinc-800">
-        {runsQuery.isPending ? null : runs.length === 0 ? (
+        {runsQuery.isError ? (
+          <p className="px-3 py-2 text-xs text-slate-600 dark:text-zinc-400">Run history unavailable.</p>
+        ) : runsQuery.isPending ? null : runs.length === 0 ? (
           <p className="px-3 py-2 text-xs text-slate-500 dark:text-zinc-400">No runs yet.</p>
         ) : (
           <ul className="divide-y divide-slate-100 dark:divide-zinc-800">
@@ -238,7 +247,7 @@ function AutomationCard({
               <AutomationRunRow
                 canceling={cancel.isPending}
                 key={r.id}
-                onCancel={r.id ? () => cancel.mutate(r.id!) : undefined}
+                onCancel={r.id && !readOnlyReason ? () => cancel.mutate(r.id!) : undefined}
                 onToggle={() => setOpenRun(openRun === r.id ? "" : (r.id ?? ""))}
                 open={openRun === r.id}
                 run={r}

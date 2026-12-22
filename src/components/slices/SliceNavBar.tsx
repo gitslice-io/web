@@ -5,7 +5,7 @@ import { cn } from "../../lib/cn";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
-export type SliceNavTab = "code" | "changesets" | "issues" | "releases" | "settings";
+export type SliceNavTab = "code" | "automations" | "access" | "changesets" | "issues" | "releases" | "settings";
 
 export function SliceNavBar({
   account,
@@ -93,6 +93,18 @@ export function SliceNavBar({
       >
         Releases
       </Link>
+      {(["automations", "access"] as const).map((view) => (
+        <Link
+          key={view}
+          aria-current={active === view ? "page" : undefined}
+          className={tabClass(active === view)}
+          params={params}
+          search={{ sliceView: view }}
+          to="/slices/$account/$slice"
+        >
+          {view === "automations" ? "Automations" : "Access"}
+        </Link>
+      ))}
       {showSettings ? (
         <Link
           aria-current={active === "settings" ? "page" : undefined}

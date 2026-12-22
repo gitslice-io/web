@@ -61,7 +61,21 @@ const LazyTagsDrawer = lazy(() =>
   import("./slice-detail/TagsDrawer").then((module) => ({ default: module.TagsDrawer }))
 );
 
+const LazySliceTools = lazy(() => import("./slice-detail/SliceTools"));
+
 export function SliceDetailPage() {
+  const { sliceView: view, folder } = useSearch({ from: "/publicApp/slices/$account/$slice" });
+  if (view) {
+    return (
+      <Suspense fallback={<SliceLoadingBlock />}>
+        <LazySliceTools view={view} folder={folder} />
+      </Suspense>
+    );
+  }
+  return <SliceCodePage />;
+}
+
+function SliceCodePage() {
   const api = useApi();
   const navigate = useNavigate();
   const { isLoaded, isSignedIn } = useAppAuth();
@@ -482,6 +496,7 @@ export function SliceDetailPage() {
                 folder={triggersFolder(selectedPath, isFile, includedPaths)}
                 onClose={closePolicy}
                 open={policyOpen}
+                readOnlyReason={!isSignedIn ? "Sign in to run" : slice.archived ? "Archived slice" : undefined}
                 sliceCIDaemonNames={
                   slice.ciDaemonNames && slice.ciDaemonNames.length > 0
                     ? slice.ciDaemonNames

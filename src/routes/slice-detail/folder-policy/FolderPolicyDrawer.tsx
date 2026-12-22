@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
@@ -26,6 +27,7 @@ export interface FolderPolicyDrawerProps {
   // Optional slice-level CI override names so the Owners & Runners tab can
   // clarify when this slice view overrides the account default pool.
   sliceCIDaemonNames?: string[];
+  readOnlyReason?: string;
   sliceRouteParams?: { account: string; slice: string } | null;
 }
 
@@ -40,6 +42,7 @@ export function FolderPolicyDrawer({
   folder,
   onClose,
   open,
+  readOnlyReason,
   sliceCIDaemonNames,
   sliceRouteParams
 }: FolderPolicyDrawerProps) {
@@ -144,6 +147,11 @@ export function FolderPolicyDrawer({
           <p className="mt-0.5 break-all font-mono text-xs text-slate-600 dark:text-zinc-300">{formatDepotPath(folder)}</p>
           <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
             Effective rules, checks, automations, and secrets for this folder at the head of main.
+            {sliceRouteParams ? (
+              <Link className="ml-2 underline" params={sliceRouteParams} search={{ sliceView: "automations", folder }} to="/slices/$account/$slice">
+                Browse automations
+              </Link>
+            ) : null}
           </p>
         </>
       }
@@ -215,6 +223,7 @@ export function FolderPolicyDrawer({
                 commitId={policy?.commitId}
                 folder={folder}
                 problems={automationProblems}
+                readOnlyReason={readOnlyReason}
                 resolvedRef={policy?.ref}
               />
             </div>

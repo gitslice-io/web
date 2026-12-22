@@ -11,6 +11,14 @@ import {
 } from "./searchSchemas";
 
 describe("validateSliceDetailSearch", () => {
+  it("accepts only known slice views and ignores stray folder parameters", () => {
+    expect(validateSliceDetailSearch({ sliceView: "automations", folder: "/a/jobs" })).toEqual({
+      sliceView: "automations", folder: "/a/jobs"
+    });
+    expect(validateSliceDetailSearch({ sliceView: "access" })).toEqual({ sliceView: "access" });
+    expect(validateSliceDetailSearch({ sliceView: "other", folder: "/a/jobs" })).toEqual({});
+  });
+
   it("keeps a normalized path and the on/off views, however the address spelled them", () => {
     expect(validateSliceDetailSearch({ path: "/nic/app/", history: 1, policy: "1", triggers: "1", blame: true, blameAt: "abc123" })).toEqual({
       path: "/nic/app",

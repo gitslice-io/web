@@ -39,6 +39,8 @@ function flag(value: unknown): true | undefined {
 }
 
 export interface SliceDetailSearch {
+  sliceView?: "automations" | "access";
+  folder?: string;
   // The file or folder shown.
   path?: string;
   // The history, tags, Folder Policy (and legacy ?triggers=1 alias), and (for
@@ -61,6 +63,9 @@ export function validateSliceDetailSearch(search: Record<string, unknown>): Slic
   const at = text(search.at);
   return {
     ...(path ? { path } : {}),
+    ...(search.sliceView === "automations" || search.sliceView === "access"
+      ? { sliceView: search.sliceView as "automations" | "access", ...(text(search.folder) ? { folder: text(search.folder) } : {}) }
+      : {}),
     ...(flag(search.history) ? { history: true as const } : {}),
     ...(flag(search.tags) ? { tags: true as const } : {}),
     ...(flag(search.policy) ? { policy: true as const } : {}),

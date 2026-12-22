@@ -31,6 +31,11 @@ export function HowAutomationsWorkSection() {
           <span className="font-semibold text-zinc-950 dark:text-zinc-50">Policy</span> drawer in
           the web UI.
         </BulletPoint>
+        <BulletPoint label="Browse workflows:">
+          Open Automations on a slice to search workflows by name, filter by trigger and inspect
+          recent runs. For a nested folder, choose Policy, then Browse automations. Open Access
+          to compare your account and slice roles. The server checks permissions for each action.
+        </BulletPoint>
         <BulletPoint label="Secure manual runbooks:">
           Add <InlineCode>manual</InlineCode> to <InlineCode>on</InlineCode> with typed{" "}
           <InlineCode>inputs</InlineCode> and optional <InlineCode>manual.roles</InlineCode>,{" "}
