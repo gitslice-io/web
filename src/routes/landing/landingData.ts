@@ -3,71 +3,32 @@ import type { DocSection } from "../../lib/docSections";
 // Gitslice is developed on Gitslice.
 export const LANDING_SOURCE_SLICE = { account: "gitslice", slice: "gitslice" } as const;
 
-export type FeatureIconName =
-  | "slice"
-  | "changeset"
-  | "agent"
-  | "check"
-  | "git"
-  | "terminal";
-
-export const features: Array<{
+export const concepts: Array<{
   description: string;
-  doc: DocSection;
-  docHash?: string;
-  docLabel: string;
-  icon: FeatureIconName;
-  title: string;
+  index: string;
+  name: string;
+  summary: string;
 }> = [
   {
-    title: "CoW, lazy mounts & warm build caches",
+    index: "01",
+    name: "Slice",
+    summary: "Which files you work on",
     description:
-      "Flat ./ checkouts clone from one shared cache via APFS clonefile or Linux FICLONE (98% less disk, zero kexts). Add --lazy (NFSv3 on macOS, FUSE 3 on Linux) to open 100 GiB repos in ~200 ms, and --warm-cache to hydrate Rust/Go build caches up to 25×–29× faster.",
-    icon: "terminal",
-    doc: "lazy",
-    docLabel: "Workspaces & warm caches"
+      "A path-scoped view of the folders a human or agent needs, with its own permissions, checks, and agent instructions."
   },
   {
-    title: "GitHub follower & automatic PRs",
+    index: "02",
+    name: "Workspace",
+    summary: "Where changes happen",
     description:
-      "Keep GitHub as your source of truth with --mode follow --open-prs. Webhooks ingest main continuously — hydrating Git LFS binaries and submodules — while gs push opens and reconciles real GitHub PRs through your existing review and merge queue.",
-    icon: "git",
-    doc: "mirrors",
-    docHash: "follower-mode",
-    docLabel: "GitHub mirrors & PRs"
+      "An isolated checkout cloned from a shared local cache on laptops or mounted lazily in milliseconds for cloud sandboxes."
   },
   {
-    title: "48-language AST merge & parallel landing",
+    index: "03",
+    name: "Changeset",
+    summary: "What gets reviewed & merged",
     description:
-      "Pure-Go fail-safe structural merge resolves false line conflicts across 48 language families with zero false negatives, paired with deterministic .gitslice/config.yaml lockfile regeneration and a durable multi-replica gs land queue.",
-    icon: "changeset",
-    doc: "concepts",
-    docHash: "submit-lifecycle",
-    docLabel: "AST merge & submit lifecycle"
-  },
-  {
-    title: "Slices & harness governance",
-    description:
-      "Path-scoped views over one global source graph. Give each team or agent only the folders it owns — with inherited AGENTS.md/CLAUDE.md guides, protect_agent_harness human gates, and implicit draft overlap warnings.",
-    icon: "slice",
-    doc: "concepts",
-    docLabel: "Slices & governance"
-  },
-  {
-    title: "Unified config.yaml, CI & BYOA automations",
-    description:
-      "Commit owners, checks, merge rules, build caches, sealed folder secrets, reusable templates, pipelines, and sandboxed BYOA action.agent runs in one .gitslice/config.yaml — without agents ever holding raw credentials.",
-    icon: "check",
-    doc: "automations",
-    docLabel: "Automations & pipelines"
-  },
-  {
-    title: "Hosted MCP, SCIP search & transcripts",
-    description:
-      "Onboard agents in one gs onboard command, connect hosted /mcp or stdio gs mcp, navigate symbols in <5 ms with 3-tier SCIP code intelligence, and attach secret-scrubbed agent transcripts beside every review diff.",
-    icon: "agent",
-    doc: "agents",
-    docLabel: "Agents, MCP & SCIP"
+      "A versioned patch with checks, attached agent transcripts, and an automatic GitHub pull request ready for your team."
   }
 ];
 
@@ -178,39 +139,39 @@ export const pillars: Array<{
 }> = [
   {
     index: "01",
-    title: "100 workspaces on one laptop",
+    title: "Lightweight laptop workspaces",
     blogSlug: "cow-shared-storage-workspaces",
-    docLabel: "Read APFS & XFS benchmarks",
+    docLabel: "APFS & XFS benchmarks",
     stat: "98% less disk",
-    statLabel: "36.5 MiB / 97k-file Linux tree, flat ./",
-    body: "Native APFS clonefile and Linux FICLONE clone flat ./ workspaces from one shared cache with zero kernel extensions, zero reboots, and native compiler speed — auto-sizing between CoW and lazy mounts."
+    statLabel: "36.5 MiB / 97k-file Linux tree",
+    body: "Native APFS clonefile and Linux FICLONE clone flat ./ workspaces from one shared cache with zero kernel extensions and full local compiler speed."
   },
   {
     index: "02",
-    title: "Sub-second sandboxes & warm builds",
+    title: "Fast sandboxes & warm caches",
     blogSlug: "warm-build-cache-slices",
-    docLabel: "Read warm cache benchmarks",
+    docLabel: "Warm cache benchmarks",
     stat: "203 ms · 25×",
-    statLabel: "100 GiB mount + 25×–29× faster builds",
-    body: "gs init --lazy --warm-cache mounts a 100 GiB repo immediately (loopback NFSv3 on macOS, FUSE 3 on Linux) over zero-egress edge reads and hydrates FastCDC Rust/Go build caches in seconds instead of cold-compiling."
+    statLabel: "100 GiB mount + warmer builds",
+    body: "Mount 100 GiB repos on demand over loopback NFSv3 or FUSE 3 and hydrate shared Rust and Go build caches up to 25×–29× faster."
   },
   {
     index: "03",
-    title: "Adopt alongside GitHub today",
+    title: "Works alongside GitHub today",
     doc: "mirrors",
     docHash: "follower-mode",
     docLabel: "Follower mode & GitHub PRs",
     stat: "0 migration",
     statLabel: "keep PRs, Actions, LFS & submodules",
-    body: "Run in follower mode so GitHub stays your source of truth. Webhooks ingest main continuously (hydrating LFS and submodules automatically), and gs push opens real GitHub PRs through your existing review and merge queue."
+    body: "Keep GitHub as your source of truth. Follower mode tracks main continuously and turns gs push into real GitHub PRs through your existing merge queue."
   },
   {
     index: "04",
-    title: "48-language AST merge & parallel landing",
-    blogSlug: "ast-merge-for-coding-agents",
-    docLabel: "Read 48-language AST merge eval",
-    stat: "42/42 · 0 retries",
-    statLabel: "0 false negatives · durable land queue",
-    body: "Pure-Go fail-safe AST merge across 48 languages eliminates false conflicts on server and CLI without accepting semantic hazards — paired with .gitslice/config.yaml lockfile regen and a durable parallel gs land queue."
+    title: "Clean merges & code intelligence",
+    doc: "search",
+    docLabel: "Search & SCIP navigation",
+    stat: "42/42 · <5 ms",
+    statLabel: "48-lang AST merge · SCIP search",
+    body: "Fail-safe structural merge resolves false line conflicts across 48 languages alongside lockfile regeneration, durable landing, and exact SCIP symbol search."
   }
 ];

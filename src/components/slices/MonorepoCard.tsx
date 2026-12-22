@@ -37,7 +37,7 @@ export function MonorepoCard({ account, homeSlice, className }: MonorepoCardProp
             >
               <span
                 aria-hidden="true"
-                className="flex size-7 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600 transition group-hover:bg-slate-200/80 group-hover:text-zinc-950 dark:bg-zinc-800 dark:text-zinc-300 dark:group-hover:bg-zinc-700 dark:group-hover:text-zinc-50"
+                className="flex size-8 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-600 transition group-hover:bg-slate-200/80 group-hover:text-zinc-950 dark:bg-zinc-800 dark:text-zinc-300 dark:group-hover:bg-zinc-700 dark:group-hover:text-zinc-50"
               >
                 <svg
                   className="size-4"
@@ -52,32 +52,30 @@ export function MonorepoCard({ account, homeSlice, className }: MonorepoCardProp
                 </svg>
               </span>
               <span className="sr-only">{`Browse //${account}`}</span>
-              <span
-                aria-hidden="true"
-                className="min-w-0 truncate font-mono text-sm font-semibold text-zinc-950 transition group-hover:text-sky-700 dark:text-zinc-50 dark:group-hover:text-sky-300"
-              >
-                //{account}
-              </span>
-              <span
-                aria-hidden="true"
-                className="shrink-0 text-xs font-medium text-slate-500 dark:text-zinc-400"
-              >
-                Monorepo
-              </span>
-              <span
-                aria-hidden="true"
-                className="shrink-0 text-xs text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-zinc-950 dark:text-zinc-500 dark:group-hover:text-zinc-100"
-              >
-                →
+              <span aria-hidden="true" className="min-w-0">
+                <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <span className="text-sm font-semibold text-zinc-950 transition group-hover:text-sky-700 dark:text-zinc-50 dark:group-hover:text-sky-300">
+                    All files
+                  </span>
+                  <span className="truncate font-mono text-xs font-medium text-slate-500 transition group-hover:text-sky-700 dark:text-zinc-400 dark:group-hover:text-sky-300">
+                    //{account}
+                  </span>
+                  <span className="shrink-0 text-xs text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-zinc-950 dark:text-zinc-500 dark:group-hover:text-zinc-100">
+                    →
+                  </span>
+                </span>
+                <span className="mt-0.5 block truncate text-xs text-slate-500 dark:text-zinc-400">
+                  Every file in this account · scoped slices below
+                </span>
               </span>
             </Link>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <VisibilityBadge visibility={homeSlice.definition?.visibility} />
             <InfoPopover docSection="concepts" label="About Monorepo">
-              One unified source tree for everything in{" "}
-              <span className="whitespace-nowrap font-mono">//{account}</span>. Checks, automations,
-              path owners, and secrets live on folders inside it.
+              Every file in <span className="whitespace-nowrap font-mono">//{account}</span> lives
+              in one unified source tree. Checks, automations, path owners, and secrets attach to
+              folders inside it.
             </InfoPopover>
           </div>
         </div>

@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { features as landingFeatures, pillars as landingPillars } from "./landing/landingData";
+import { pillars as landingPillars } from "./landing/landingData";
 import { docNavGroups, docSections } from "./doc/docData";
 import { isDocSectionLoaded, preloadDocSection } from "./doc/sectionLoaders";
 import { DocPage } from "./DocPage";
@@ -426,14 +426,6 @@ describe("DocPage", () => {
         }
       }
 
-      for (const feature of landingFeatures) {
-        if (feature.docHash) {
-          expect(
-            tocIdsBySection.get(feature.doc)?.has(feature.docHash),
-            `broken landing feature hash /doc/${feature.doc}#${feature.docHash}`
-          ).toBe(true);
-        }
-      }
       for (const pillar of landingPillars) {
         if (pillar.doc && pillar.docHash) {
           expect(

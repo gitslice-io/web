@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { Suspense, lazy, useEffect } from "react";
+import { Suspense, lazy, useEffect, useState, type KeyboardEvent } from "react";
 
 import type { CodeIntelLocation } from "../api/types";
 import { useApi } from "../api/useApi";
@@ -9,6 +9,7 @@ import { Breadcrumb } from "../components/Breadcrumb";
 import { DiffViewer } from "../components/diff/DiffViewer";
 import { type DiffReviewProps } from "../components/diff/InlineReviewWidgets";
 import { PageHeader } from "../components/PageHeader";
+import { safeDetailsUrl } from "../lib/checkStatus";
 import { cn } from "../lib/cn";
 import { shortChangesetId } from "../lib/objectId";
 import { numericPatchsetNumber, sortedPatchsets } from "../lib/patchsets";
@@ -28,11 +29,22 @@ import { ConversationTriggerBadge } from "./changeset-detail/ConversationBadge";
 import { HeaderCard } from "./changeset-detail/HeaderCard";
 import { PageMessage } from "./changeset-detail/PageMessage";
 import { PatchsetComparePanel } from "./changeset-detail/PatchsetComparePanel";
-import { ReadinessStrip } from "./changeset-detail/ReadinessStrip";
+import {
+  ReadinessStrip,
+  useChangesetChecksSummary,
+  type ChecksSummary
+} from "./changeset-detail/ReadinessStrip";
 import { ReviewDiscussionPanel } from "./changeset-detail/ReviewDiscussionPanel";
 import { StackStrip } from "./changeset-detail/StackStrip";
 import { deriveChangesetViewModel } from "./changeset-detail/changesetViewModel";
-import { changesetBreadcrumbItems, changesetSliceSearch } from "./changeset-detail/status";
+import {
+  changesetBreadcrumbItems,
+  changesetSliceSearch,
+  humanizeStatus,
+  isMergeableStatus,
+  isTerminalStatus,
+  statusClass
+} from "./changeset-detail/status";
 import { useChangesetActions } from "./changeset-detail/useChangesetActions";
 import { useChangesetReviewState } from "./changeset-detail/useChangesetReviewState";
 import { useChangesetUrlState } from "./changeset-detail/useChangesetUrlState";
@@ -51,6 +63,8 @@ const LazyConversationDrawer = lazy(() =>
 
 const NO_DEPENDENTS: DependentChangeset[] = [];
 
+type ReviewTab = "files" | "discussion";
+
 export function ChangesetDetailPage() {
   const api = useApi();
   const { isLoaded, isSignedIn } = useAppAuth();
@@ -64,6 +78,11 @@ export function ChangesetDetailPage() {
   const changesetId = params.id ?? "";
   const navigate = useNavigate();
   const search = useSearch({ from: "/publicApp/cs/$id" });
+
+  const [activeTab, setActiveTab] = useState<ReviewTab>("files");
+  useEffect(() => {
+    setActiveTab("files");
+  }, [changesetId]);
 
   const changesetQuery = useQuery({
     ...changesetQuery_(api, changesetId),
@@ -166,6 +185,19 @@ export function ChangesetDetailPage() {
     isSignedIn: Boolean(isSignedIn)
   });
 
+  const readinessPatchsetIdForChecks =
+    (!toIsBase ? selectedToPatchsetMetadata?.id : undefined) ||
+    changeset?.currentPatchsetId ||
+    selectedToPatchsetMetadata?.id ||
+    "";
+  const { checksSummary } = useChangesetChecksSummary({
+    changesetId: changeset ? canonicalChangesetId : "",
+    ciApprovalStatus: changeset?.ciApprovalStatus,
+    patchsetId: readinessPatchsetIdForChecks,
+    signedOut: viewerSignedOut,
+    terminal: changeset ? isTerminalStatus(changeset.status) : false
+  });
+
   const codeIntelCommitId =
     selectedToPatchsetMetadata?.baseCommitId || changeset?.baseCommitId || "";
 
@@ -238,12 +270,69 @@ export function ChangesetDetailPage() {
   const isDiffRefreshing =
     !usesLazyFileDiffs && diffQuery.isFetching && diffQuery.isPlaceholderData;
 
+  const filesChangedCount =
+    changedPaths.length ||
+    diffQuery.data?.changedPaths?.length ||
+    selectedToPatchsetMetadata?.changedPaths?.length ||
+    changeset.affectedPaths?.length ||
+    0;
+
+  const openThreadCountFromList = reviewState.reviewThreads.filter(
+    (thread) => thread.status !== "resolved"
+  ).length;
+  const unresolvedThreadsCount = Math.max(
+    changeset.unresolvedThreadCount ?? 0,
+    openThreadCountFromList
+  );
+  const discussionCount =
+    reviewState.changesetReviews.length + reviewState.reviewThreads.length;
+
+  const activeVersionNumber =
+    selectedToPatchsetMetadata?.number || changeset.currentPatchsetNumber || "";
+  const canMergeNow =
+    !viewModel.terminal &&
+    changesetPermissions.canSubmit &&
+    Boolean(changeset.currentPatchsetId) &&
+    isMergeableStatus(changeset.status);
+  const externalPr = changeset.externalPr;
+  const safeExternalPrUrl = safeDetailsUrl(externalPr?.url);
+  const conversationSummary = viewModel.preferredConversationPatchset?.conversationSummary;
+  const conversationTurnCount = conversationSummary?.turnCount ?? 0;
+
+  const handleJumpToFile = (path: string) => {
+    setActiveTab("files");
+    urlState.focusDiffFile(path);
+  };
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      setActiveTab((current) => (current === "files" ? "discussion" : "files"));
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setActiveTab("files");
+    } else if (event.key === "End") {
+      event.preventDefault();
+      setActiveTab("discussion");
+    }
+  };
+
+  const showApprovalPill =
+    !viewModel.terminal &&
+    (viewModel.approvalSummary.hasRequirements ||
+      viewModel.approvalSummary.currentApprovals.length > 0);
+  const changesRequestedCount = changeset.changesRequestedCount ?? 0;
+
   return (
     <>
       <section className="mx-auto w-full max-w-[100rem]">
         <PageHeader
+          // Non-sticky on changeset detail so the Sticky Decision Bar owns top-0 while scrolling.
           // On phones the one-line back link below replaces the full trail.
-          className={cn(sliceSearch && "max-lg:hidden")}
+          className={cn(
+            "static z-auto mb-2 border-b-0 bg-transparent py-1.5 backdrop-blur-none dark:bg-transparent",
+            sliceSearch && "max-lg:hidden"
+          )}
           breadcrumb={
             <Breadcrumb
               items={changesetBreadcrumbItems({
@@ -283,7 +372,7 @@ export function ChangesetDetailPage() {
           canSubmit={changesetPermissions.canSubmit}
           changeset={changeset}
           conversationBadge={
-            viewModel.preferredConversationPatchset?.conversationSummary ? (
+            conversationSummary && viewModel.preferredConversationPatchset ? (
               <ConversationTriggerBadge
                 onOpen={() =>
                   urlState.openConversation(viewModel.preferredConversationPatchset?.id ?? "")
@@ -291,7 +380,7 @@ export function ChangesetDetailPage() {
                 patchsetNumber={numericPatchsetNumber(
                   viewModel.preferredConversationPatchset
                 )}
-                summary={viewModel.preferredConversationPatchset.conversationSummary}
+                summary={conversationSummary}
               />
             ) : undefined
           }
@@ -314,21 +403,11 @@ export function ChangesetDetailPage() {
                 }
               : undefined
           }
-          patchsetCompare={
-            <PatchsetComparePanel
-              currentPatchsetId={changeset.currentPatchsetId}
-              fromPatchset={fromPatchset}
-              isRefreshing={isDiffRefreshing}
-              onCompareChange={urlState.updateCompareSearch}
-              patchsets={patchsets}
-              toPatchset={selectedToPatchset}
-            />
-          }
           readiness={
             <ReadinessStrip
               approvalSummary={viewModel.approvalSummary}
               canApproveCI={changesetPermissions.canReview && !viewModel.terminal}
-              changesRequestedCount={changeset.changesRequestedCount ?? 0}
+              changesRequestedCount={changesRequestedCount}
               changesetId={canonicalChangesetId}
               ciApprovalStatus={changeset.ciApprovalStatus}
               isAccountAdmin={changesetPermissions.slice.isAccountAdmin}
@@ -352,58 +431,305 @@ export function ChangesetDetailPage() {
           terminal={viewModel.terminal}
         />
 
-        <ReviewDiscussionPanel
-          canComment={Boolean(isSignedIn)}
-          key={`discussion:${canonicalChangesetId || changesetId}`}
-          onCreateGeneralThread={reviewState.handleCreateGeneralThread}
-          onJumpToFile={urlState.focusDiffFile}
-          onReplyThread={reviewState.handleReplyReviewThread}
-          onSetThreadStatus={reviewState.handleSetThreadStatus}
-          pathPrefix={viewModel.pathPrefix}
-          reviews={reviewState.changesetReviews}
-          threads={reviewState.reviewThreads}
-        />
-
-        <DiffViewer
-          codeIntel={
-            authoringSlice?.account && authoringSlice?.slice
-              ? {
-                  changedTreeId: viewModel.changedTreeId,
-                  changesetId: canonicalChangesetId,
-                  commitId: viewModel.codeIntelCommitId,
-                  onOpenLocation: (loc: CodeIntelLocation) => urlState.openSymbolLocation(loc),
-                  originalTreeId: viewModel.originalTreeId,
-                  patchsetId: viewModel.codeIntelPatchsetId,
-                  slice: authoringSlice
+        {/* Sticky Decision Bar: keeps status, title, version, readiness, agent context, and dominant CTA accessible while scrolling diffs */}
+        <div
+          aria-label="Changeset decision bar"
+          className="sticky top-0 z-20 mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg border border-slate-200/90 bg-white/90 px-3 py-2 shadow-xs shadow-slate-200/40 backdrop-blur-md dark:border-zinc-800/90 dark:bg-zinc-900/90 dark:shadow-black/40 md:px-4"
+          data-testid="decision-bar"
+          role="region"
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <span
+              className={cn(
+                "inline-flex shrink-0 rounded border px-1.5 py-0.5 text-[11px] font-semibold leading-none",
+                statusClass(changeset.status)
+              )}
+              title={changeset.status || "unknown"}
+            >
+              {humanizeStatus(changeset.status)}
+            </span>
+            <button
+              className="min-w-0 truncate text-left text-xs font-semibold text-zinc-950 transition hover:text-sky-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-50 dark:hover:text-sky-300 sm:text-[13px]"
+              onClick={() => {
+                if (typeof window !== "undefined") {
+                  window.scrollTo({ top: 0, behavior: "smooth" });
                 }
-              : undefined
-          }
-          diffResponse={diffQuery.data}
-          error={diffQuery.error}
-          fileStates={fileStates}
-          focusFilePath={search.file}
-          isError={diffQuery.isError}
-          isLoading={!usesLazyFileDiffs && diffQuery.isPending && !diffQuery.data}
-          isRefreshing={isDiffRefreshing}
-          key={`diff:${canonicalChangesetId}`}
-          onFileNeeded={requestFileDiff}
-          onFileRetry={retryFileDiff}
-          onViewFile={urlState.openFileView}
-          onViewModeChange={urlState.setDiffViewMode}
-          pathPrefix={viewModel.pathPrefix}
-          review={
-            {
-              annotationsByPath: reviewState.annotationsByPath,
-              canComment: Boolean(isSignedIn),
-              onCreateThread: reviewState.handleCreateReviewThread,
-              onReplyThread: reviewState.handleReplyReviewThread,
-              onSetThreadStatus: reviewState.handleSetThreadStatus,
-              threadsByPath: reviewState.threadsByPath
-            } satisfies DiffReviewProps
-          }
-          viewedScope={canonicalChangesetId}
-          viewMode={urlState.diffViewMode}
-        />
+              }}
+              title={changeset.title || "Untitled changeset"}
+              type="button"
+            >
+              {changeset.title || "Untitled changeset"}
+            </button>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:gap-2">
+            {activeVersionNumber ? (
+              <span
+                className="inline-flex items-center rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-200"
+                title={`Viewing Version ${activeVersionNumber}`}
+              >
+                v{activeVersionNumber}
+              </span>
+            ) : null}
+
+            {showApprovalPill ? (
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium",
+                  checksSummary && "max-md:hidden",
+                  viewModel.approvalSummary.badgeTone === "met" ||
+                    viewModel.approvalSummary.badgeTone === "approved"
+                    ? "border-emerald-200 bg-emerald-50/80 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200"
+                    : viewModel.approvalSummary.badgeTone === "needed"
+                      ? "border-amber-200 bg-amber-50/80 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+                      : "border-slate-200 bg-slate-50 text-slate-600 dark:border-zinc-700 dark:bg-zinc-800/70 dark:text-zinc-300"
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "inline-block size-1.5 rounded-full",
+                    viewModel.approvalSummary.badgeTone === "met" ||
+                      viewModel.approvalSummary.badgeTone === "approved"
+                      ? "bg-emerald-500"
+                      : viewModel.approvalSummary.badgeTone === "needed"
+                        ? "bg-amber-500"
+                        : "bg-slate-400 dark:bg-zinc-500"
+                  )}
+                />
+                <span>{viewModel.approvalSummary.badgeLabel}</span>
+              </span>
+            ) : null}
+
+            {checksSummary ? (
+              <DecisionChecksPill summary={checksSummary} />
+            ) : null}
+
+            {!viewModel.terminal && changesRequestedCount > 0 ? (
+              <span className="inline-flex items-center gap-1 rounded border border-rose-200 bg-rose-50/80 px-1.5 py-0.5 text-[11px] font-medium text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+                <span aria-hidden="true" className="inline-block size-1.5 rounded-full bg-rose-500" />
+                <span>Changes requested</span>
+              </span>
+            ) : null}
+
+            {externalPr && (externalPr.number || externalPr.url) ? (
+              <DecisionExternalPrChip externalPr={externalPr} safeUrl={safeExternalPrUrl} />
+            ) : null}
+
+            {conversationSummary ? (
+              <button
+                className="inline-flex h-7 items-center gap-1.5 rounded-md border border-sky-200 bg-sky-50/80 px-2 text-xs font-medium text-sky-900 transition hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-sky-900/70 dark:bg-sky-950/50 dark:text-sky-200 dark:hover:bg-sky-950/80"
+                onClick={() =>
+                  urlState.openConversation(viewModel.preferredConversationPatchset?.id ?? "")
+                }
+                title={`Inspect agent context (${conversationTurnCount} ${conversationTurnCount === 1 ? "turn" : "turns"})`}
+                type="button"
+              >
+                <AgentContextIcon />
+                <span>Agent context</span>
+                {conversationTurnCount > 0 ? (
+                  <span className="hidden font-mono text-[11px] opacity-75 sm:inline">
+                    {conversationTurnCount}
+                  </span>
+                ) : null}
+              </button>
+            ) : null}
+
+            {!viewModel.terminal && viewModel.canApprove ? (
+              <button
+                className="inline-flex h-7 items-center rounded-md bg-emerald-600 px-2.5 text-xs font-semibold text-white transition hover:bg-emerald-700 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-emerald-500 dark:text-zinc-950 dark:hover:bg-emerald-400"
+                disabled={actions.actionBusy || reviewState.reviewPending}
+                onClick={actions.approve}
+                type="button"
+              >
+                {actions.approvePending ? "Approving…" : "Approve"}
+              </button>
+            ) : canMergeNow ? (
+              <button
+                className="inline-flex h-7 items-center rounded-md bg-zinc-950 px-2.5 text-xs font-semibold text-white transition hover:bg-zinc-800 active:translate-y-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
+                disabled={actions.actionBusy}
+                onClick={actions.merge}
+                type="button"
+              >
+                {actions.mergePending ? "Submitting…" : "Submit"}
+              </button>
+            ) : safeExternalPrUrl ? (
+              <a
+                className="inline-flex h-7 items-center gap-1 rounded-md bg-zinc-950 px-2.5 text-xs font-semibold text-white transition hover:bg-zinc-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
+                href={safeExternalPrUrl}
+                rel="noopener noreferrer"
+                target="_blank"
+              >
+                <span>Open GitHub PR</span>
+              </a>
+            ) : null}
+          </div>
+        </div>
+
+        {/* 2-Tab Review Switcher + inline Version comparison toolbar */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-slate-200 dark:border-zinc-800">
+          <div
+            aria-label="Changeset review sections"
+            className="-mb-px flex items-center gap-1"
+            role="tablist"
+          >
+            <button
+              aria-controls="changeset-panel-files"
+              aria-selected={activeTab === "files"}
+              className={cn(
+                "inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500 sm:text-[13px]",
+                activeTab === "files"
+                  ? "border-sky-600 text-zinc-950 dark:border-sky-400 dark:text-zinc-50"
+                  : "border-transparent text-slate-600 hover:border-slate-300 hover:text-zinc-950 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
+              )}
+              id="changeset-tab-files"
+              onClick={() => setActiveTab("files")}
+              onKeyDown={handleTabKeyDown}
+              role="tab"
+              tabIndex={activeTab === "files" ? 0 : -1}
+              type="button"
+            >
+              <span>Files changed</span>
+              <span
+                className={cn(
+                  "inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums leading-none",
+                  activeTab === "files"
+                    ? "bg-sky-50 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300"
+                    : "bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-400"
+                )}
+              >
+                {filesChangedCount}
+              </span>
+            </button>
+
+            <button
+              aria-controls="changeset-panel-discussion"
+              aria-selected={activeTab === "discussion"}
+              className={cn(
+                "inline-flex items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500 sm:text-[13px]",
+                activeTab === "discussion"
+                  ? "border-sky-600 text-zinc-950 dark:border-sky-400 dark:text-zinc-50"
+                  : "border-transparent text-slate-600 hover:border-slate-300 hover:text-zinc-950 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"
+              )}
+              id="changeset-tab-discussion"
+              onClick={() => setActiveTab("discussion")}
+              onKeyDown={handleTabKeyDown}
+              role="tab"
+              tabIndex={activeTab === "discussion" ? 0 : -1}
+              type="button"
+            >
+              <span>Discussion &amp; Reviews</span>
+              <span
+                className={cn(
+                  "inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums leading-none",
+                  activeTab === "discussion"
+                    ? "bg-sky-50 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300"
+                    : "bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-400"
+                )}
+              >
+                {discussionCount}
+              </span>
+              {unresolvedThreadsCount > 0 ? (
+                <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-200">
+                  {unresolvedThreadsCount} unresolved
+                </span>
+              ) : null}
+            </button>
+          </div>
+
+          {activeTab === "files" ? (
+            <div className="pb-1.5">
+              <PatchsetComparePanel
+                align="right"
+                currentPatchsetId={changeset.currentPatchsetId}
+                fromPatchset={fromPatchset}
+                isRefreshing={isDiffRefreshing}
+                onCompareChange={urlState.updateCompareSearch}
+                patchsets={patchsets}
+                toPatchset={selectedToPatchset}
+              />
+            </div>
+          ) : null}
+        </div>
+
+        {/* Keep DiffViewer mounted across tab toggles so expanded hunks and lazy diffs stay intact */}
+        <div
+          aria-labelledby="changeset-tab-files"
+          className={cn(activeTab !== "files" && "hidden")}
+          hidden={activeTab !== "files"}
+          id="changeset-panel-files"
+          role="tabpanel"
+        >
+          <DiffViewer
+            codeIntel={
+              authoringSlice?.account && authoringSlice?.slice
+                ? {
+                    changedTreeId: viewModel.changedTreeId,
+                    changesetId: canonicalChangesetId,
+                    commitId: viewModel.codeIntelCommitId,
+                    onOpenLocation: (loc: CodeIntelLocation) => urlState.openSymbolLocation(loc),
+                    originalTreeId: viewModel.originalTreeId,
+                    patchsetId: viewModel.codeIntelPatchsetId,
+                    slice: authoringSlice
+                  }
+                : undefined
+            }
+            diffResponse={diffQuery.data}
+            error={diffQuery.error}
+            fileStates={fileStates}
+            focusFilePath={search.file}
+            isError={diffQuery.isError}
+            isLoading={!usesLazyFileDiffs && diffQuery.isPending && !diffQuery.data}
+            isRefreshing={isDiffRefreshing}
+            key={`diff:${canonicalChangesetId}`}
+            onFileNeeded={requestFileDiff}
+            onFileRetry={retryFileDiff}
+            onViewFile={urlState.openFileView}
+            onViewModeChange={urlState.setDiffViewMode}
+            pathPrefix={viewModel.pathPrefix}
+            review={
+              {
+                annotationsByPath: reviewState.annotationsByPath,
+                canComment: Boolean(isSignedIn),
+                onCreateThread: reviewState.handleCreateReviewThread,
+                onReplyThread: reviewState.handleReplyReviewThread,
+                onSetThreadStatus: reviewState.handleSetThreadStatus,
+                threadsByPath: reviewState.threadsByPath
+              } satisfies DiffReviewProps
+            }
+            viewedScope={canonicalChangesetId}
+            viewMode={urlState.diffViewMode}
+          />
+        </div>
+
+        {activeTab === "discussion" ? (
+          <div
+            aria-labelledby="changeset-tab-discussion"
+            id="changeset-panel-discussion"
+            role="tabpanel"
+          >
+            {!isSignedIn &&
+            reviewState.changesetReviews.length === 0 &&
+            reviewState.reviewThreads.length === 0 ? (
+              <div className="mt-3 rounded-lg border border-dashed border-slate-300 bg-white px-4 py-6 text-center text-sm text-slate-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
+                No reviews or comments yet. Sign in to join the discussion.
+              </div>
+            ) : (
+              <ReviewDiscussionPanel
+                canComment={Boolean(isSignedIn)}
+                key={`discussion:${canonicalChangesetId || changesetId}`}
+                onCreateGeneralThread={reviewState.handleCreateGeneralThread}
+                onJumpToFile={handleJumpToFile}
+                onReplyThread={reviewState.handleReplyReviewThread}
+                onSetThreadStatus={reviewState.handleSetThreadStatus}
+                pathPrefix={viewModel.pathPrefix}
+                reviews={reviewState.changesetReviews}
+                threads={reviewState.reviewThreads}
+              />
+            )}
+          </div>
+        ) : null}
+
         {urlState.fileViewTarget ? (
           <Suspense fallback={null}>
             <LazyFileVersionDrawer
@@ -441,6 +767,98 @@ export function ChangesetDetailPage() {
         ) : null}
       </section>
     </>
+  );
+}
+
+function DecisionChecksPill({ summary }: { summary: ChecksSummary }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] font-medium",
+        summary.tone === "passed" &&
+          "border-emerald-200 bg-emerald-50/80 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200",
+        summary.tone === "running" &&
+          "border-amber-200 bg-amber-50/80 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200",
+        summary.tone === "failed" &&
+          "border-rose-200 bg-rose-50/80 text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200",
+        summary.tone === "muted" &&
+          "border-slate-200 bg-slate-50 text-slate-600 dark:border-zinc-700 dark:bg-zinc-800/70 dark:text-zinc-300"
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "inline-block size-1.5 rounded-full",
+          summary.tone === "passed" && "bg-emerald-500",
+          summary.tone === "running" && cn("bg-amber-500", summary.live && "animate-pulse"),
+          summary.tone === "failed" && "bg-rose-500",
+          summary.tone === "muted" && "bg-slate-400 dark:bg-zinc-500"
+        )}
+      />
+      <span>{summary.label}</span>
+    </span>
+  );
+}
+
+function DecisionExternalPrChip({
+  externalPr,
+  safeUrl
+}: {
+  externalPr: { number?: number; state?: string; url?: string };
+  safeUrl?: string;
+}) {
+  const state = externalPr.state || "open";
+  const label = externalPr.number ? `PR #${externalPr.number}` : "GitHub PR";
+  const dotClass =
+    state === "merged"
+      ? "bg-purple-500"
+      : state === "closed"
+        ? "bg-rose-500"
+        : "bg-emerald-500";
+  const baseClass =
+    "inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300";
+
+  if (!safeUrl) {
+    return (
+      <span className={baseClass}>
+        <span aria-hidden="true" className={cn("inline-block size-1.5 rounded-full", dotClass)} />
+        <span>{label}</span>
+      </span>
+    );
+  }
+  return (
+    <a
+      className={cn(
+        baseClass,
+        "transition hover:border-slate-300 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:hover:border-zinc-600 dark:hover:text-zinc-50"
+      )}
+      href={safeUrl}
+      rel="noopener noreferrer"
+      target="_blank"
+      title={`GitHub Pull Request ${externalPr.number ? `#${externalPr.number}` : ""} (${state})`}
+    >
+      <span aria-hidden="true" className={cn("inline-block size-1.5 rounded-full", dotClass)} />
+      <span>{label}</span>
+    </a>
+  );
+}
+
+function AgentContextIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="size-3.5 shrink-0"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      strokeWidth="1.9"
+      viewBox="0 0 24 24"
+    >
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      <path d="M8 10h8" />
+      <path d="M8 13h5" />
+    </svg>
   );
 }
 

@@ -104,14 +104,18 @@ describe("changeset detail diff controls and lazy fetching", () => {
 
     renderChangesetRoute(<ChangesetDetailPage />);
 
-    expect(await screen.findByText("use parser in payment API")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "use parser in payment API" })
+    ).toBeInTheDocument();
     expect(screen.getByText("Base changeset")).toBeInTheDocument();
     expect(screen.queryByText(/^Dependencies /)).not.toBeInTheDocument();
     expect(screen.queryByText(/^dependencies /)).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Patchsets" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /→\s*Patchset 2/i }));
+    expect(screen.getByRole("heading", { name: "Versions" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /→\s*Version 2/i }));
+    expect(screen.getByText("Compare versions")).toBeInTheDocument();
+    expect(screen.getByText("Version 2")).toBeInTheDocument();
     expect((await screen.findAllByText("Patchset 1")).length).toBeGreaterThan(0);
-    expect(screen.getAllByText("Patchset 2").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Patchset 2/).length).toBeGreaterThan(0);
 
     chooseSelectOption(await screen.findByLabelText("Diff base"), "ps_child_1");
 

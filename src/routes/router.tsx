@@ -87,6 +87,7 @@ const lazyPages = {
   ChangesetsPage: lazyRouteComponent(() => import("./ChangesetsPage"), "ChangesetsPage"),
   ClaimsPage: lazyRouteComponent(() => import("./ClaimsPage"), "ClaimsPage"),
   CliLoginPage: lazyRouteComponent(() => import("./CliLoginPage"), "CliLoginPage"),
+  ConnectGitHubPage: lazyRouteComponent(() => import("./ConnectGitHubPage"), "ConnectGitHubPage"),
   DocPage: lazyRouteComponent(() => import("./DocPage"), "DocPage"),
   HomePage: lazyRouteComponent(() => import("./HomePage"), "HomePage"),
   IndexPage: lazyRouteComponent(() => import("./IndexPage"), "IndexPage"),
@@ -784,6 +785,18 @@ const searchRoute = createRoute({
   component: lazyPages.SearchPage
 });
 
+const connectGitHubRoute = createRoute({
+  getParentRoute: () => publicAppRoute,
+  path: "connect/github",
+  head: () =>
+    staticPageHead(
+      "Connect GitHub · Gitslice",
+      "Adopt Gitslice progressively with your existing GitHub repository: explore read-only, open GitHub pull requests from scoped slices, or sync natively.",
+      "/connect/github"
+    ),
+  component: lazyPages.ConnectGitHubPage
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute, loginRoute, loginFlowRoute, agentLoginRoute, signupRoute, signupFlowRoute, cliLoginRoute,
   readSliceRoute, readSlicePathRoute,
@@ -791,6 +804,7 @@ const routeTree = rootRoute.addChildren([
   publicAppRoute.addChildren([
     docRoute.addChildren([docIndexRoute, docSectionRoute]), blogsRoute, blogPostRoute,
     securityRoute, pricingRoute, changelogRoute, statusRoute, aboutRoute, privacyRoute, termsRoute,
+    connectGitHubRoute,
     accountRoute, sliceDetailRoute, sliceIssuesRoute, sliceIssueDetailRoute, sliceReleasesRoute, changesetsRoute, changesetShortRoute, searchRoute
   ])
 ]);

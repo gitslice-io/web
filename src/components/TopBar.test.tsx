@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -15,7 +16,10 @@ const auth = vi.hoisted(() => ({
   }
 }));
 const selection = vi.hoisted(() => ({
-  current: { account: "" }
+  current: { account: "", activeAccount: "" }
+}));
+const apiMock = vi.hoisted(() => ({
+  listSlices: vi.fn().mockResolvedValue({ slices: [], nextCursor: "" })
 }));
 const routerLocation = vi.hoisted(() => ({ pathname: "/", search: {} as Record<string, unknown> }));
 const navigateMock = vi.hoisted(() => vi.fn());
@@ -33,17 +37,23 @@ vi.mock("../auth/AppAuthProvider", () => ({
   useAppAuth: () => auth.current
 }));
 
+vi.mock("../api/useApi", () => ({
+  useApi: () => apiMock
+}));
+
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
     children,
     "aria-label": ariaLabel,
-    title
+    title,
+    to
   }: {
     children: ReactNode;
     "aria-label"?: string;
     title?: string;
+    to?: string;
   }) => (
-    <a aria-label={ariaLabel} href="#" title={title}>
+    <a aria-label={ariaLabel} href={to ?? "#"} title={title}>
       {children}
     </a>
   ),
@@ -61,6 +71,13 @@ vi.mock("./NotificationCenter", () => ({ NotificationCenter: () => null }));
 
 import { TopBar } from "./TopBar";
 
+function renderWithQueryClient(ui: ReactNode) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } }
+  });
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
+
 afterEach(() => {
   cleanup();
   auth.current = {
@@ -71,7 +88,8 @@ afterEach(() => {
     isLoaded: true,
     isSignedIn: false
   };
-  selection.current = { account: "" };
+  selection.current = { account: "", activeAccount: "" };
+  apiMock.listSlices.mockReset().mockResolvedValue({ slices: [], nextCursor: "" });
   userButtonProps.last = null;
   routerLocation.pathname = "/";
   routerLocation.search = {};
@@ -79,16 +97,21 @@ afterEach(() => {
 });
 
 describe("TopBar", () => {
-  it("links the blog for visitors", () => {
+  it("links the blog for visitors and hides signed-in workflow links", () => {
     auth.current = { ...auth.current, isLoaded: true, isSignedIn: false };
     render(<TopBar />);
     expect(screen.getByRole("link", { name: "Blog" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Changesets" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Connect GitHub" })).not.toBeInTheDocument();
   });
 
-  it("drops the blog once signed in", () => {
+  it("shows Changesets and Connect GitHub and drops the blog once signed in", () => {
     auth.current = { ...auth.current, authKind: "clerk", isLoaded: true, isSignedIn: true };
     render(<TopBar />);
     expect(screen.queryByRole("link", { name: "Blog" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Home" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Changesets" })).toHaveAttribute("href", "/changesets");
+    expect(screen.getByRole("link", { name: "Connect GitHub" })).toHaveAttribute("href", "/connect/github");
     expect(screen.getByRole("link", { name: "Docs" })).toBeInTheDocument();
   });
 
@@ -126,6 +149,7 @@ describe("TopBar", () => {
     expect(screen.queryByRole("link", { name: "Blog" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Pricing" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Changesets" })).toBeInTheDocument();
     expect(screen.getByTestId("account-switcher-placeholder")).toBeInTheDocument();
 
     cleanup();
@@ -149,7 +173,7 @@ describe("TopBar", () => {
     expect(screen.getByTestId("user-avatar-fallback-img")).toHaveAttribute("src", photo);
 
     cleanup();
-    selection.current = { account: "nic" };
+    selection.current = { account: "nic", activeAccount: "nic" };
     auth.current = {
       ...auth.current,
       authKind: "clerk",
@@ -181,5 +205,74 @@ describe("TopBar", () => {
       to: "/search",
       search: { q: "SearchCode", slice: "gitslice/gitslice" }
     });
+  });
+
+  it("opens the Cmd+K command palette for SCIP symbol search and keyboard navigation", () => {
+    auth.current = { ...auth.current, authKind: "clerk", isLoaded: true, isSignedIn: true };
+    routerLocation.pathname = "/slices/gitslice/gitslice";
+    render(<TopBar />);
+
+    fireEvent.keyDown(window, { key: "k", metaKey: true });
+    const dialog = screen.getByRole("dialog", { name: "Command palette" });
+    const input = within(dialog).getByRole("combobox", { name: "Command palette search" });
+
+    fireEvent.change(input, { target: { value: "WorkInbox" } });
+    expect(within(dialog).getByRole("option", { name: /Search code for "WorkInbox"/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole("option", { name: /Search symbols sym:WorkInbox/ })).toBeInTheDocument();
+
+    // Move selection to the SCIP symbol search item and press Enter.
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(navigateMock).toHaveBeenCalledWith({
+      to: "/search",
+      search: { q: "sym:WorkInbox", slice: "gitslice/gitslice" }
+    });
+    expect(screen.queryByRole("dialog", { name: "Command palette" })).not.toBeInTheDocument();
+  });
+
+  it("lists and filters accessible slices and closes on Escape from the ⌘K trigger", async () => {
+    auth.current = { ...auth.current, authKind: "clerk", isLoaded: true, isSignedIn: true };
+    selection.current = { account: "nic", activeAccount: "nic" };
+    apiMock.listSlices.mockResolvedValue({
+      slices: [
+        {
+          id: "slice_web",
+          ref: { account: "nic", slice: "web-app" },
+          description: "Frontend workspace",
+          definition: { visibility: "public" }
+        },
+        {
+          id: "slice_api",
+          ref: { account: "nic", slice: "core-api" },
+          description: "Backend service",
+          definition: { visibility: "private" }
+        }
+      ],
+      nextCursor: ""
+    });
+
+    renderWithQueryClient(<TopBar />);
+    fireEvent.click(screen.getByRole("button", { name: "Open command palette" }));
+
+    const dialog = await screen.findByRole("dialog", { name: "Command palette" });
+    expect(await within(dialog).findByRole("option", { name: /nic\/web-app/ })).toBeInTheDocument();
+    expect(within(dialog).getByRole("option", { name: /Connect a GitHub repository/ })).toBeInTheDocument();
+
+    const input = within(dialog).getByRole("combobox", { name: "Command palette search" });
+    fireEvent.change(input, { target: { value: "core" } });
+    const coreOption = within(dialog).getByRole("option", { name: /nic\/core-api/ });
+    expect(within(dialog).queryByRole("option", { name: /nic\/web-app/ })).not.toBeInTheDocument();
+
+    fireEvent.click(coreOption);
+    expect(navigateMock).toHaveBeenCalledWith({
+      to: "/slices/$account/$slice",
+      params: { account: "nic", slice: "core-api" }
+    });
+
+    // Re-open with Ctrl+K and dismiss via Escape.
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    const reopened = screen.getByRole("dialog", { name: "Command palette" });
+    fireEvent.keyDown(within(reopened).getByRole("combobox"), { key: "Escape" });
+    expect(screen.queryByRole("dialog", { name: "Command palette" })).not.toBeInTheDocument();
   });
 });

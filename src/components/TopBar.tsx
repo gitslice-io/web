@@ -22,9 +22,11 @@ const OidcAccountMenu = lazy(() =>
 );
 
 const navItems = [
-  { label: "Home", to: "/", section: "slices" },
-  { label: "Docs", to: "/doc", section: "doc" },
-  { label: "Blog", to: "/blogs", section: "blog" }
+  { label: "Home", to: "/", section: "slices", signedInOnly: false, mdOnly: false },
+  { label: "Changesets", to: "/changesets", section: "changesets", signedInOnly: true, mdOnly: false },
+  { label: "Connect GitHub", to: "/connect/github", section: "github", signedInOnly: true, mdOnly: true },
+  { label: "Docs", to: "/doc", section: "doc", signedInOnly: false, mdOnly: false },
+  { label: "Blog", to: "/blogs", section: "blog", signedInOnly: false, mdOnly: false }
 ] as const;
 
 type NavSection = (typeof navItems)[number]["section"];
@@ -40,6 +42,26 @@ function NavIcon({ section }: { section: NavSection }) {
     strokeWidth: 1.8,
     viewBox: "0 0 24 24"
   };
+
+  if (section === "changesets") {
+    return (
+      <svg {...common}>
+        <circle cx="6" cy="6" r="2.5" />
+        <circle cx="18" cy="18" r="2.5" />
+        <path d="M6 8.5v7a2 2 0 0 0 2 2h4.5" />
+        <path d="M18 15.5v-7a2 2 0 0 0-2-2h-4.5" />
+        <polyline points="14 4 11.5 6.5 14 9" />
+      </svg>
+    );
+  }
+
+  if (section === "github") {
+    return (
+      <svg {...common}>
+        <path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21" />
+      </svg>
+    );
+  }
 
   if (section === "doc") {
     return (
@@ -148,13 +170,17 @@ export function TopBar() {
     pathname === "/" ||
     pathname === "/slices" ||
     Boolean(home.params?.account && pathname === `/accounts/${home.params.account}`);
+  const isChangesetsActive = pathname === "/changesets" || pathname.startsWith("/cs/");
+  const isGitHubActive = pathname.startsWith("/connect/github");
   const isDocActive = pathname.startsWith("/doc");
   const isBlogActive = pathname.startsWith("/blogs");
   const isPricingActive = pathname === "/pricing";
   const isSecurityActive = pathname === "/security";
 
-  const isActive = (section: string) =>
+  const isActive = (section: NavSection) =>
     (section === "slices" && isSlicesActive) ||
+    (section === "changesets" && isChangesetsActive) ||
+    (section === "github" && isGitHubActive) ||
     (section === "doc" && isDocActive) ||
     (section === "blog" && isBlogActive);
 
@@ -163,12 +189,12 @@ export function TopBar() {
   );
 
   return (
-    <header className="relative z-[35] border-b border-slate-200 bg-white/95 px-2 backdrop-blur transition-colors duration-200 dark:border-zinc-800 dark:bg-zinc-950/90 sm:px-4 lg:px-6">
-      <div className="mx-auto flex min-h-14 w-full max-w-[100rem] flex-nowrap items-center justify-between gap-1.5 py-1.5 sm:min-h-16 sm:gap-3 sm:py-0">
+    <header className="relative z-[35] border-b border-slate-200/80 bg-white/95 px-2 backdrop-blur transition-colors duration-200 dark:border-zinc-800/90 dark:bg-zinc-950/90 sm:px-4 lg:px-6">
+      <div className="mx-auto flex min-h-14 w-full max-w-[100rem] flex-nowrap items-center justify-between gap-1.5 py-1.5 sm:gap-3 sm:py-0">
         {/* Left-anchor brand + primary navigation so right-side controls
             (search, bell, account switcher, user button) can never shift
             navigation links horizontally during load or account switches. */}
-        <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-4">
+        <div className="flex min-w-0 shrink-0 items-center gap-2 sm:gap-3.5">
           <Link
             className="-my-2 flex shrink-0 items-center gap-1.5 rounded-md py-2 text-sm font-semibold tracking-normal text-zinc-950 outline-none transition hover:text-zinc-700 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-50 dark:hover:text-zinc-200 sm:gap-2"
             params={home.params as never}
@@ -179,14 +205,24 @@ export function TopBar() {
           </Link>
           <nav aria-label="Primary" className="flex shrink-0 items-center gap-0.5 sm:gap-1">
             {navItems
-              // The blog is for visitors on gitslice.io; signed-in people and
-              // private self-hosted deployments work in the app.
-              .filter((item) => !((showSignedInChrome || selfHosted) && item.section === "blog"))
+              .filter((item) => {
+                if (item.signedInOnly && !showSignedInChrome) {
+                  return false;
+                }
+                // The blog is for visitors on gitslice.io; signed-in people and
+                // private self-hosted deployments work in the app.
+                if ((showSignedInChrome || selfHosted) && item.section === "blog") {
+                  return false;
+                }
+                return true;
+              })
               .map((item) => (
                 <Link
                   aria-current={isActive(item.section) ? "page" : undefined}
                   className={cn(
-                    "inline-flex size-8 shrink-0 items-center justify-center gap-1 rounded-md text-sm font-medium text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 sm:h-9 sm:w-auto sm:gap-2 sm:px-3",
+                    item.mdOnly
+                      ? "hidden h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 md:inline-flex"
+                      : "inline-flex size-8 shrink-0 items-center justify-center gap-1 rounded-md text-sm font-medium text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 sm:h-8 sm:w-auto sm:gap-1.5 sm:px-2.5",
                     isActive(item.section) &&
                       "bg-zinc-950 text-white hover:bg-zinc-950 hover:text-white dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:hover:text-zinc-950"
                   )}
@@ -198,7 +234,9 @@ export function TopBar() {
                   <NavIcon section={item.section} />
                   {/* Fixed icon-only width on phones so switching active pages
                       or resolving active org Home never shifts sibling nav items. */}
-                  <span className="sr-only sm:not-sr-only">{item.label}</span>
+                  <span className={item.mdOnly ? "whitespace-nowrap" : "sr-only sm:not-sr-only"}>
+                    {item.label}
+                  </span>
                 </Link>
               ))}
             {!showSignedInChrome && !selfHosted ? (
@@ -206,7 +244,7 @@ export function TopBar() {
                 <Link
                   aria-current={isPricingActive ? "page" : undefined}
                   className={cn(
-                    "hidden h-9 shrink-0 items-center justify-center rounded-md px-2.5 text-sm font-medium text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 lg:inline-flex xl:px-3",
+                    "hidden h-8 shrink-0 items-center justify-center rounded-md px-2.5 text-sm font-medium text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 lg:inline-flex xl:px-3",
                     isPricingActive &&
                       "bg-zinc-950 text-white hover:bg-zinc-950 hover:text-white dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:hover:text-zinc-950"
                   )}
@@ -217,7 +255,7 @@ export function TopBar() {
                 <Link
                   aria-current={isSecurityActive ? "page" : undefined}
                   className={cn(
-                    "hidden h-9 shrink-0 items-center justify-center rounded-md px-2.5 text-sm font-medium text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 lg:inline-flex xl:px-3",
+                    "hidden h-8 shrink-0 items-center justify-center rounded-md px-2.5 text-sm font-medium text-slate-600 outline-none transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 lg:inline-flex xl:px-3",
                     isSecurityActive &&
                       "bg-zinc-950 text-white hover:bg-zinc-950 hover:text-white dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white dark:hover:text-zinc-950"
                   )}

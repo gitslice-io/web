@@ -556,42 +556,80 @@ describe("slice detail route page", () => {
     });
   });
 
-  it("shows the quickstart strip to signed-out visitors with slice init command, supports dismissal, and hides it when signed in", async () => {
-    window.sessionStorage.removeItem("gs_slice_quickstart_dismissed");
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText }
-    });
-
+  it("puts code first with no top quickstart banner and folds CLI install + checkout into the Checkout menu", async () => {
     authMock.current = { ...authMock.current, isLoaded: true, isSignedIn: false };
     renderSliceRoute(<SliceDetailPage />);
     await waitFor(() => expect(apiMock.current.resolveSlice).toHaveBeenCalled());
     await flushAsync();
 
-    const banner = await screen.findByRole("region", { name: "Gitslice quickstart" });
-    expect(within(banner).getByRole("link", { name: "Read Docs" })).toBeInTheDocument();
-    expect(within(banner).getByRole("link", { name: "vs. Git" })).toBeInTheDocument();
-
-    fireEvent.click(within(banner).getByRole("button", { name: "Copy install command" }));
-    await waitFor(() =>
-      expect(writeText).toHaveBeenCalledWith(
-        "curl -fsSL https://gitslice.io/install.sh | sh && gs init nic/home"
-      )
-    );
-
-    fireEvent.click(within(banner).getByRole("button", { name: "Dismiss quickstart banner" }));
+    // No bulky signed-out promo strip stacked above the header or code.
     expect(screen.queryByRole("region", { name: "Gitslice quickstart" })).toBeNull();
-    expect(window.sessionStorage.getItem("gs_slice_quickstart_dismissed")).toBe("1");
-    expectHealthy(consoleError);
 
-    cleanup();
-    window.sessionStorage.removeItem("gs_slice_quickstart_dismissed");
-    authMock.current = { ...authMock.current, isLoaded: true, isSignedIn: true };
+    const checkoutButton = screen.getByRole("button", { name: "Checkout" });
+    fireEvent.click(checkoutButton);
+
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByLabelText("gs command to check out this slice")).toHaveValue(
+      "gs init nic/home"
+    );
+    expect(within(menu).getByLabelText("gs command to mount this slice")).toHaveValue(
+      "gs init --lazy nic/home ./home"
+    );
+    expect(within(menu).getByLabelText("install gs CLI and check out this slice")).toHaveValue(
+      "curl -fsSL https://gitslice.io/install.sh | sh && gs init nic/home"
+    );
+    const gitCloneInput = within(menu).getByLabelText("git clone command") as HTMLInputElement;
+    expect(gitCloneInput.value).toContain("git clone ");
+    expect(gitCloneInput.value).toContain("/git/nic/home.git");
+    expect(within(menu).getByRole("link", { name: "CLI docs" })).toBeInTheDocument();
+    expect(within(menu).getByRole("link", { name: "vs. Git" })).toBeInTheDocument();
+    expectHealthy(consoleError);
+  });
+
+  it("shows a SCIP code intelligence badge in the slice header when indexes exist and stays silent otherwise", async () => {
+    // Default API without listCodeIntelIndexes: no badge and no errors.
     renderSliceRoute(<SliceDetailPage />);
     await waitFor(() => expect(apiMock.current.resolveSlice).toHaveBeenCalled());
     await flushAsync();
-    expect(screen.queryByRole("region", { name: "Gitslice quickstart" })).toBeNull();
+    expect(screen.queryByText("SCIP")).toBeNull();
+    expectHealthy(consoleError);
+    cleanup();
+
+    // Single indexer: compact SCIP badge with indexer tooltip.
+    const singleApi = Object.assign(makeSlicePagesApi(), {
+      listCodeIntelIndexes: vi.fn().mockResolvedValue({
+        indexes: [{ id: "idx_1", indexerName: "scip-go", commitId: "commit_1" }]
+      })
+    });
+    apiMock.current = singleApi;
+    renderSliceRoute(<SliceDetailPage />);
+    const singleBadge = await screen.findByText("SCIP");
+    expect(singleBadge.closest("span[title]")).toHaveAttribute(
+      "title",
+      expect.stringContaining("scip-go")
+    );
+    expect(screen.queryByText(/languages/)).toBeNull();
+    expectHealthy(consoleError);
+    cleanup();
+
+    // Multiple distinct indexers (deduplicated): shows language count and full tooltip.
+    const multiApi = Object.assign(makeSlicePagesApi(), {
+      listCodeIntelIndexes: vi.fn().mockResolvedValue({
+        indexes: [
+          { id: "idx_1", indexerName: "scip-go", commitId: "commit_1" },
+          { id: "idx_2", indexerName: "scip-typescript", commitId: "commit_1" },
+          { id: "idx_3", indexerName: "scip-go", commitId: "commit_0" }
+        ]
+      })
+    });
+    apiMock.current = multiApi;
+    renderSliceRoute(<SliceDetailPage />);
+    const multiBadge = await screen.findByText("SCIP");
+    expect(screen.getByText("· 2 languages")).toBeInTheDocument();
+    expect(multiBadge.closest("span[title]")).toHaveAttribute(
+      "title",
+      expect.stringContaining("scip-go, scip-typescript")
+    );
     expectHealthy(consoleError);
   });
 });

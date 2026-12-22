@@ -1,17 +1,63 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 
 import { AnalyticsEvents, AnalyticsProps } from "../../analytics/events";
 import { capture } from "../../analytics/posthog";
+import type { CodeIntelIndex } from "../../api/types";
 import { MobileDetailsToggle } from "../../components/MobileDetails";
 import { Button, buttonClassName } from "../../components/ui/Button";
 import { shortHash } from "../../lib/objectId";
-import { CheckoutMenu } from "./CheckoutMenu";
+import { buildSliceQuickstartCommand, CheckoutMenu } from "./CheckoutMenu";
+
+export { buildSliceQuickstartCommand };
+
+export function ScipIntelBadge({ indexes }: { indexes?: readonly CodeIntelIndex[] }) {
+  if (!indexes || indexes.length === 0) {
+    return null;
+  }
+
+  const uniqueIndexers: string[] = [];
+  const seen = new Set<string>();
+  for (const index of indexes) {
+    const name = (index.indexerName ?? "").trim();
+    if (!name) {
+      continue;
+    }
+    const key = name.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      uniqueIndexers.push(name);
+    }
+  }
+
+  const languageCount = uniqueIndexers.length;
+  const indexerList = uniqueIndexers.join(", ");
+  const title = indexerList
+    ? `SCIP code intelligence active (${indexerList}) — compiler-precise hover, go-to-definition, and symbol search`
+    : "SCIP code intelligence active — compiler-precise hover, go-to-definition, and symbol search";
+
+  return (
+    <span
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/90 px-2 py-0.5 text-[11px] font-semibold leading-4 text-emerald-800 dark:border-emerald-900/70 dark:bg-emerald-950/50 dark:text-emerald-300"
+      title={title}
+    >
+      <span
+        aria-hidden="true"
+        className="size-1.5 shrink-0 rounded-full bg-emerald-500 dark:bg-emerald-400"
+      />
+      <span>SCIP</span>
+      {languageCount > 1 ? (
+        <span className="hidden sm:inline">· {languageCount} languages</span>
+      ) : null}
+    </span>
+  );
+}
 
 export function SliceHeaderActions({
   sliceLabel,
   commitId,
   gitUrl,
+  codeIntelIndexes,
   onOpenFinder
 }: {
   sliceLabel: string;
@@ -19,10 +65,12 @@ export function SliceHeaderActions({
   canConfigure?: boolean;
   commitId: string;
   gitUrl: string;
+  codeIntelIndexes?: readonly CodeIntelIndex[];
   onOpenFinder: () => void;
 }) {
   return (
     <>
+      <ScipIntelBadge indexes={codeIntelIndexes} />
       {commitId ? (
         <Button
           className="border-slate-300 py-1.5 font-semibold dark:border-zinc-700"
@@ -39,24 +87,10 @@ export function SliceHeaderActions({
   );
 }
 
-const INSTALL_CLI_COMMAND = "curl -fsSL https://gitslice.io/install.sh | sh";
 const QUICKSTART_DISMISSED_KEY = "gs_slice_quickstart_dismissed";
 
-export function buildSliceQuickstartCommand(sliceLabel: string): string {
-  const trimmed = sliceLabel.trim();
-  return trimmed ? `${INSTALL_CLI_COMMAND} && gs init ${trimmed}` : INSTALL_CLI_COMMAND;
-}
-
-function readQuickstartDismissed(): boolean {
-  try {
-    return typeof window !== "undefined" && window.sessionStorage.getItem(QUICKSTART_DISMISSED_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-// Compact quickstart strip shown to signed-out visitors landing on a public
-// slice so they can copy the slice-specific CLI quickstart or jump to docs.
+// Compact quickstart strip kept exported for compatibility; public slice pages
+// now surface the quickstart directly inside CheckoutMenu to keep code first.
 export function SignedOutQuickstartBanner({
   sliceLabel,
   hideOnMobile = false
@@ -65,8 +99,18 @@ export function SignedOutQuickstartBanner({
   hideOnMobile?: boolean;
 }) {
   const [copied, setCopied] = useState(false);
-  const [dismissed, setDismissed] = useState(readQuickstartDismissed);
+  const [dismissed, setDismissed] = useState(false);
   const quickstartCommand = buildSliceQuickstartCommand(sliceLabel);
+
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem(QUICKSTART_DISMISSED_KEY) === "1") {
+        setDismissed(true);
+      }
+    } catch {
+      // Ignore storage failures in restricted environments.
+    }
+  }, []);
 
   if (dismissed) {
     return null;

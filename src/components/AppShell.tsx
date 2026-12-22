@@ -10,7 +10,7 @@ import { TopBar } from "./TopBar";
 // (clicks needing two presses to take effect).
 export function AppShell({ banner, children }: { banner?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="flex min-h-[100dvh] flex-col overflow-x-clip bg-slate-50 text-zinc-900 transition-colors duration-200 dark:bg-zinc-950 dark:text-zinc-100">
+    <div className="flex min-h-[100dvh] flex-col overflow-x-clip bg-white text-zinc-900 transition-colors duration-200 dark:bg-zinc-950 dark:text-zinc-100">
       <a
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-zinc-950 focus:px-3.5 focus:py-2 focus:text-sm focus:font-semibold focus:text-white focus:outline-none focus:ring-2 focus:ring-sky-500 dark:focus:bg-white dark:focus:text-zinc-950"
         href="#app-main"
@@ -20,7 +20,7 @@ export function AppShell({ banner, children }: { banner?: ReactNode; children?: 
       <TopBar />
       {banner}
       <main
-        className="min-w-0 flex-1 px-4 py-4 outline-none sm:px-6 sm:py-6 md:px-8 md:py-8"
+        className="min-w-0 flex-1 px-3 py-3 outline-none sm:px-5 sm:py-4 lg:px-6 lg:py-5"
         id="app-main"
         tabIndex={-1}
       >

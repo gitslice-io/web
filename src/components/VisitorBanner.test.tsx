@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const auth = vi.hoisted(() => ({ current: { isLoaded: true, isSignedIn: false } }));
-const router = vi.hoisted(() => ({ pathname: "/slices/gitslice/gitslice" }));
+const router = vi.hoisted(() => ({ pathname: "/cs/abc123" }));
 
 vi.mock("@clerk/tanstack-react-start", () => ({ useAuth: () => auth.current }));
 vi.mock("@tanstack/react-router", () => ({
@@ -21,7 +21,7 @@ import { VisitorBanner } from "./VisitorBanner";
 
 beforeEach(() => {
   auth.current = { isLoaded: true, isSignedIn: false };
-  router.pathname = "/slices/gitslice/gitslice";
+  router.pathname = "/cs/abc123";
   document.cookie = "gitslice_welcome=; Max-Age=0; Path=/";
 });
 afterEach(cleanup);
@@ -51,11 +51,18 @@ describe("VisitorBanner", () => {
     expect(screen.getByRole("region", { name: "About Gitslice" })).toBeInTheDocument();
   });
 
-  it("is left off the docs and the blog", () => {
-    for (const pathname of ["/doc", "/doc/cli", "/blogs/a-post"]) {
+  it("is left off the docs, the blog, and slice routes", () => {
+    for (const pathname of [
+      "/doc",
+      "/doc/cli",
+      "/blogs/a-post",
+      "/slices",
+      "/slices/gitslice/gitslice",
+      "/slices/gitslice/gitslice/issues"
+    ]) {
       router.pathname = pathname;
       render(<VisitorBanner show />);
-      expect(screen.queryByRole("region", { name: "About Gitslice" })).toBeNull();
+      expect(screen.queryByRole("region", { name: "About Gitslice" }), pathname).toBeNull();
       cleanup();
     }
   });

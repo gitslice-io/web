@@ -28,6 +28,7 @@ import { shortChangesetId } from "../lib/objectId";
 import { useSlicePermissions } from "../lib/permissions";
 import { readerSplatFromPath } from "../lib/readerRoutes";
 import { sliceBreadcrumbItems } from "../lib/sliceRoutes";
+import { listCodeIntelIndexesQuery } from "../queries/codeintel";
 import { sliceTagsQuery } from "../queries/tags";
 import { useSelection } from "../state/selection";
 import { CopyMoveProvider } from "./slice-detail/CopyMove";
@@ -37,7 +38,6 @@ import {
   CreatingChangesetOverlay,
   MobileFileBar,
   PinnedCommitBanner,
-  SignedOutQuickstartBanner,
   SliceHeaderActions
 } from "./slice-detail/SliceDetailChrome";
 import { SliceFolderNavigator } from "./slice-detail/SliceFolderNavigator";
@@ -147,6 +147,17 @@ export function SliceDetailPage() {
   const pinnedTagNames = at
     ? (pinnedTagsQuery.data?.tags ?? []).filter((tag) => tag.commitId === at).map((tag) => tag.name ?? "")
     : [];
+
+  const codeIntelIndexesQuery = useQuery({
+    ...listCodeIntelIndexesQuery(api, sliceRef, commitId, 5),
+    enabled: Boolean(
+      isLoaded &&
+        sliceRef?.account &&
+        sliceRef?.slice &&
+        typeof api.listCodeIntelIndexes === "function"
+    )
+  });
+  const codeIntelIndexes = codeIntelIndexesQuery.data ?? [];
 
   const slicePermissions = useSlicePermissions(slice ?? routeSliceRef);
   // An older commit is for reading: changesets start from the latest.
@@ -295,12 +306,6 @@ export function SliceDetailPage() {
             onBack={() => selectPath("")}
           />
         ) : null}
-        {isLoaded && !isSignedIn ? (
-          <SignedOutQuickstartBanner
-            hideOnMobile={Boolean(selectedPath)}
-            sliceLabel={sliceLabel}
-          />
-        ) : null}
         {at ? (
           <PinnedCommitBanner
             commitId={at}
@@ -319,6 +324,7 @@ export function SliceDetailPage() {
         ) : null}
         <PageHeader
           className={cn(
+            "mb-0 min-h-[2.75rem] py-1.5",
             selectedPath && "max-lg:static",
             selectedPath && !detailsOpen && "max-lg:hidden"
           )}
@@ -334,6 +340,7 @@ export function SliceDetailPage() {
           primaryAction={
             <SliceHeaderActions
               canConfigure={canConfigure}
+              codeIntelIndexes={codeIntelIndexes}
               commitId={commitId}
               gitUrl={gitCloneHint.url}
               onOpenFinder={() => setFinderOpen(true)}
@@ -356,7 +363,7 @@ export function SliceDetailPage() {
         {slice.description ? (
           <SliceDescription
             className={cn(
-              "mt-2 max-w-3xl whitespace-pre-line text-sm leading-6 text-slate-600 dark:text-zinc-400",
+              "mt-1.5 max-w-3xl whitespace-pre-line text-sm leading-5 text-slate-600 dark:text-zinc-400",
               selectedPath && "max-lg:hidden"
             )}
             text={slice.description}
@@ -366,7 +373,7 @@ export function SliceDetailPage() {
         <>
           <div
             className={cn(
-              "mt-4 grid gap-4 lg:min-h-0 lg:flex-1",
+              "mt-2.5 grid gap-3 lg:min-h-0 lg:flex-1",
               showTree
                 ? "lg:grid-cols-[19rem_minmax(0,1fr)]"
                 : "lg:grid-cols-[2.75rem_minmax(0,1fr)]"

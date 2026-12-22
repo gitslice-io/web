@@ -5,34 +5,52 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const api = vi.hoisted(() => ({ listChangesets: vi.fn() }));
+const api = vi.hoisted(() => ({ listChangesets: vi.fn(), listSlices: vi.fn() }));
 const router = vi.hoisted(() => ({
   navigate: vi.fn(),
   search: { slice: "gitslice/gitslice" } as Record<string, unknown>
 }));
 
 const auth = vi.hoisted(() => ({ isLoaded: true, isSignedIn: false }));
+const selection = vi.hoisted(() => ({
+  current: { accounts: [] as string[], activeAccount: "", account: "" }
+}));
 
 vi.mock("@clerk/tanstack-react-start", () => ({
   useAuth: () => auth
 }));
 vi.mock("../api/useApi", () => ({ useApi: () => api }));
-vi.mock("../state/selection", () => ({ useSelection: () => ({ accounts: [] }) }));
+vi.mock("../state/selection", () => ({ useSelection: () => selection.current }));
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
     children,
     params,
+    search,
     to,
     ...rest
   }: {
     children: ReactNode;
     params?: { id?: string; account?: string };
+    search?: Record<string, string | undefined>;
     to: string;
-  }) => (
-    <a {...(rest as Record<string, unknown>)} href={to.replace("$id", params?.id ?? "").replace("$account", params?.account ?? "")}>
-      {children}
-    </a>
-  ),
+  }) => {
+    let href = to
+      .replace("$id", params?.id ?? "")
+      .replace("$account", params?.account ?? "");
+    if (search) {
+      const qs = new URLSearchParams();
+      for (const [k, v] of Object.entries(search)) {
+        if (v) qs.set(k, v);
+      }
+      const query = qs.toString();
+      if (query) href = `${href}?${query}`;
+    }
+    return (
+      <a {...(rest as Record<string, unknown>)} href={href}>
+        {children}
+      </a>
+    );
+  },
   useNavigate: () => router.navigate,
   useSearch: () => router.search
 }));
@@ -60,6 +78,7 @@ function navigatedSearch(call: number, replace: boolean, from: Record<string, un
 beforeEach(() => {
   auth.isLoaded = true;
   auth.isSignedIn = false;
+  selection.current = { accounts: [], activeAccount: "", account: "" };
   router.search = { slice: "gitslice/gitslice" };
 });
 
@@ -292,5 +311,66 @@ describe("changesets list", () => {
     fireEvent.click(within(triageGroup).getByRole("button", { name: "Clear" }));
     expect(screen.getByText("treestore: propagate rename errors")).toBeInTheDocument();
     expect(screen.getByText("runner: fix timeout")).toBeInTheDocument();
+  });
+
+  it("shows a Slice Selector for signed-in users when ?slice= is omitted", async () => {
+    auth.isSignedIn = true;
+    selection.current = { accounts: ["acme"], activeAccount: "acme", account: "acme" };
+    router.search = {};
+    api.listSlices.mockResolvedValue({
+      slices: [
+        {
+          id: "slice_1",
+          ref: { account: "acme", slice: "checkout" },
+          description: "Checkout and payments services",
+          definition: { includedPaths: ["/acme/services/checkout"], visibility: "private" }
+        },
+        {
+          id: "slice_2",
+          ref: { account: "acme", slice: "web" },
+          definition: { includedPaths: ["/acme/apps/web"], visibility: "public" }
+        }
+      ]
+    });
+
+    renderPage();
+
+    const picker = await screen.findByRole("region", { name: "Choose a slice" });
+    expect(api.listSlices).toHaveBeenCalledWith({
+      account: "acme",
+      cursor: "",
+      pageSize: 100
+    });
+
+    const checkoutLink = within(picker).getByRole("link", { name: /acme\/checkout/i });
+    expect(checkoutLink).toHaveAttribute("href", "/changesets?slice=acme%2Fcheckout");
+    const webLink = within(picker).getByRole("link", { name: /acme\/web/i });
+    expect(webLink).toHaveAttribute("href", "/changesets?slice=acme%2Fweb");
+    expect(within(picker).getByText("Checkout and payments services")).toBeInTheDocument();
+  });
+
+  it("falls back to MissingSliceState with a /connect/github link when signed-in user has zero slices", async () => {
+    auth.isSignedIn = true;
+    selection.current = { accounts: ["acme"], activeAccount: "acme", account: "acme" };
+    router.search = {};
+    api.listSlices.mockResolvedValue({ slices: [] });
+
+    renderPage();
+
+    expect(await screen.findByText("Open a slice first")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Connect GitHub" })).toHaveAttribute(
+      "href",
+      "/connect/github"
+    );
+  });
+
+  it("falls back to MissingSliceState when signed out and ?slice= is omitted", () => {
+    auth.isSignedIn = false;
+    router.search = {};
+
+    renderPage();
+
+    expect(screen.getByText("Open a slice first")).toBeInTheDocument();
+    expect(api.listSlices).not.toHaveBeenCalled();
   });
 });

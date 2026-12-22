@@ -4,6 +4,10 @@ import { useState } from "react";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { dismissalCookie, visitorBannerHiddenOn } from "../lib/visitorBanner";
 
+function isSliceRoute(pathname: string): boolean {
+  return /^\/slices(?:\/|$)/.test(pathname);
+}
+
 // A strip under the top bar for someone who arrived by a link and is not
 // signed in: what Gitslice is, and where to go from here. `show` is decided
 // from cookies by the route (see lib/visitorBanner), so it is in the server's
@@ -13,7 +17,13 @@ export function VisitorBanner({ show }: { show: boolean }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [dismissed, setDismissed] = useState(false);
 
-  if (!show || dismissed || (isLoaded && isSignedIn) || visitorBannerHiddenOn(pathname)) {
+  if (
+    !show ||
+    dismissed ||
+    (isLoaded && isSignedIn) ||
+    visitorBannerHiddenOn(pathname) ||
+    isSliceRoute(pathname)
+  ) {
     return null;
   }
 

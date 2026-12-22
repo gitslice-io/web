@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RpcError } from "../api/rpcError";
@@ -77,7 +77,9 @@ describe("changeset detail links and errors", () => {
 
     renderChangesetRoute(<ChangesetDetailPage />);
 
-    expect(await screen.findByText("add expenses")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "add expenses" })
+    ).toBeInTheDocument();
     expect(api.getChangeset).toHaveBeenCalledWith({ changesetId: "2d15cca3e1b1" });
     await waitFor(() =>
       expect(routerMock.navigate).toHaveBeenCalledWith(
@@ -117,7 +119,9 @@ describe("changeset detail links and errors", () => {
 
     renderChangesetRoute(<ChangesetDetailPage />);
 
-    expect(await screen.findByText("add expenses")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "add expenses" })
+    ).toBeInTheDocument();
     expect(routerMock.navigate).not.toHaveBeenCalledWith(expect.objectContaining({ to: "/cs/$id" }));
   });
 
@@ -133,7 +137,50 @@ describe("changeset detail links and errors", () => {
 
     renderChangesetRoute(<ChangesetDetailPage />);
 
-    expect(await screen.findByText("add expenses")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "add expenses" })
+    ).toBeInTheDocument();
     await waitFor(() => expect(document.title).toBe("add expenses · acme/payment · Gitslice"));
+  });
+
+  it("exposes Agent context, version pill, and Open GitHub PR in the sticky decision bar", async () => {
+    routerMock.params = { id: "cs_conv" };
+    routerMock.search = {};
+    const api = makeChangesetApi();
+    const detail = changeset("cs_conv", "ship agent-authored fix", {
+      patchsetId: "ps_conv_3",
+      patchsetNumber: "3",
+      status: "submitted"
+    });
+    detail.externalPr = {
+      number: 412,
+      state: "merged",
+      url: "https://github.com/acme/payment/pull/412"
+    };
+    detail.patchsets![0].conversationSummary = {
+      harness: "claude_code",
+      models: ["claude-sonnet-4"],
+      turnCount: 7
+    };
+    api.getChangeset = vi.fn().mockResolvedValue(detail);
+    apiMock.current = api;
+
+    renderChangesetRoute(<ChangesetDetailPage />);
+
+    const bar = await screen.findByTestId("decision-bar");
+    expect(within(bar).getByText("Submitted")).toBeInTheDocument();
+    expect(within(bar).getByText("ship agent-authored fix")).toBeInTheDocument();
+    expect(within(bar).getByText("v3")).toBeInTheDocument();
+    expect(within(bar).getByRole("link", { name: "PR #412" })).toHaveAttribute(
+      "href",
+      "https://github.com/acme/payment/pull/412"
+    );
+    expect(within(bar).getByRole("link", { name: "Open GitHub PR" })).toHaveAttribute(
+      "href",
+      "https://github.com/acme/payment/pull/412"
+    );
+
+    fireEvent.click(within(bar).getByRole("button", { name: /Agent context/i }));
+    expect(routerMock.search).toEqual({ conversation: "ps_conv_3" });
   });
 });

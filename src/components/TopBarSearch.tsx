@@ -1,8 +1,9 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { cn } from "../lib/cn";
 import { validateSearchPageSearch, type SearchPageSearch } from "../lib/searchQuery";
+import { CommandPalette } from "./CommandPalette";
 
 interface ContextualScope {
   slice?: string;
@@ -92,13 +93,16 @@ export function TopBarSearch({ pathname }: { pathname: string }) {
 
   const scope = deriveSearchScope(pathname, currentSearch);
   const [value, setValue] = useState(currentSearch?.q ?? "");
-  const [focused, setFocused] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  const closePalette = useCallback(() => setPaletteOpen(false), []);
 
   // Keep the bar synchronized when navigating to/from /search or editing filters on /search.
   useEffect(() => {
     if (pathname === "/search") {
       setValue(currentSearch?.q ?? "");
     }
+    setPaletteOpen(false);
   }, [pathname, currentSearch?.q]);
 
   const isSearchActive = pathname === "/search";
@@ -107,18 +111,21 @@ export function TopBarSearch({ pathname }: { pathname: string }) {
     ...(!scope.slice && scope.account ? { account: scope.account } : {})
   };
 
-  // Press "/" or Cmd/Ctrl+K outside editable fields to focus code search.
+  // Press Cmd/Ctrl+K anywhere to toggle the command palette, or "/" outside
+  // editable fields to focus inline code search.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.isComposing || event.keyCode === 229) {
         return;
       }
       const isCmdK = (event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k";
-      const isSlash = event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey;
-      if (!isCmdK && !isSlash) {
+      if (isCmdK) {
+        event.preventDefault();
+        setPaletteOpen((prev) => !prev);
         return;
       }
-      if (isSlash && isEditableElement(event.target)) {
+      const isSlash = event.key === "/" && !event.metaKey && !event.ctrlKey && !event.altKey;
+      if (!isSlash || paletteOpen || isEditableElement(event.target)) {
         return;
       }
       const input = inputRef.current;
@@ -132,7 +139,7 @@ export function TopBarSearch({ pathname }: { pathname: string }) {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [navigate, scope.account, scope.slice]);
+  }, [navigate, paletteOpen, scope.account, scope.slice]);
 
   function buildSearchParams(qText: string): SearchPageSearch {
     const trimmed = qText.trim();
@@ -172,7 +179,7 @@ export function TopBarSearch({ pathname }: { pathname: string }) {
       >
         <SearchIcon />
       </Link>
-      <div className="hidden min-w-0 md:block md:w-44 lg:w-56 xl:w-72" role="search">
+      <div className="hidden min-w-0 md:block md:w-48 lg:w-60 xl:w-72" role="search">
         <form
           action="/search"
           className="group relative flex items-center"
@@ -195,29 +202,37 @@ export function TopBarSearch({ pathname }: { pathname: string }) {
             autoCapitalize="none"
             autoComplete="off"
             autoCorrect="off"
-            className="min-h-9 w-full rounded-md border border-slate-200 bg-slate-50/80 py-1.5 pl-8 pr-8 text-base text-zinc-950 placeholder:text-slate-400 transition focus:border-zinc-400 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900/15 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-zinc-600 dark:focus:bg-zinc-900 dark:focus-visible:ring-zinc-100/15 sm:text-sm"
+            className="min-h-8 w-full rounded-md border border-slate-200 bg-slate-50/80 py-1.5 pl-8 pr-12 text-base text-zinc-950 placeholder:text-slate-400 transition focus:border-sky-400 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/20 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-sky-500/70 dark:focus:bg-zinc-900 dark:focus-visible:ring-sky-500/20 sm:text-sm [&::-webkit-search-cancel-button]:hidden"
             enterKeyHint="search"
             id={inputId}
             name="q"
-            onBlur={() => setFocused(false)}
             onChange={(event) => setValue(event.target.value)}
-            onFocus={() => setFocused(true)}
             placeholder={scope.placeholder}
             ref={inputRef}
             spellCheck={false}
             type="search"
             value={value}
           />
-          {!focused && value === "" ? (
-            <kbd
-              aria-hidden="true"
-              className="pointer-events-none absolute right-2 hidden rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[11px] leading-none text-slate-400 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400 md:inline-flex"
-            >
-              /
-            </kbd>
-          ) : null}
+          <button
+            aria-expanded={paletteOpen}
+            aria-haspopup="dialog"
+            aria-label="Open command palette"
+            className="absolute right-1.5 inline-flex items-center rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[11px] font-medium leading-none text-slate-500 shadow-2xs transition hover:border-slate-300 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:border-zinc-600 dark:hover:text-zinc-100"
+            onClick={() => setPaletteOpen(true)}
+            title="Command palette (⌘K)"
+            type="button"
+          >
+            <kbd className="font-mono">⌘K</kbd>
+          </button>
         </form>
       </div>
+      {paletteOpen ? (
+        <CommandPalette
+          onClose={closePalette}
+          open={paletteOpen}
+          scope={{ account: scope.account, slice: scope.slice }}
+        />
+      ) : null}
     </>
   );
 }

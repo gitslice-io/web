@@ -120,10 +120,10 @@ export function HeaderCard({
   const externalPr = changeset.externalPr;
 
   return (
-    <div className="rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm shadow-slate-200/50 dark:shadow-black/50">
-      <div className="px-3 py-3 md:px-5 md:py-4">
+    <div className="rounded-lg border border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="px-3 py-2.5 md:px-4 md:py-3">
         {publishing ? (
-          <div className="mb-2.5 flex items-center gap-2 rounded-md border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-2.5 py-1.5 text-xs font-medium text-amber-900 dark:text-amber-200 md:mb-3 md:px-3 md:py-2 md:text-sm">
+          <div className="mb-2 flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
             <span
               aria-hidden="true"
               className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500"
@@ -131,7 +131,7 @@ export function HeaderCard({
             Submitting changeset…
           </div>
         ) : null}
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between lg:gap-6">
+        <div className="flex flex-col gap-2.5 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
           <div className="min-w-0 flex-1">
             {editing && canEditInfo && onSaveInfo ? (
               <Suspense fallback={null}>
@@ -149,12 +149,12 @@ export function HeaderCard({
             ) : null}
             <div className={cn("flex items-start gap-2", editing && "hidden")}>
               <h1
-                className="min-w-0 flex-1 break-words text-base font-semibold leading-snug tracking-normal text-zinc-950 dark:text-zinc-50 sm:text-lg md:text-xl"
+                className="min-w-0 flex-1 break-words text-base font-semibold leading-snug tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-lg"
                 title={changeset.title || "Untitled changeset"}
               >
                 {changeset.title || "Untitled changeset"}
               </h1>
-              <div className="-mr-1.5 -mt-0.5 shrink-0">
+              <div className="-mr-1 -mt-0.5 shrink-0">
                 <HeaderOptionsMenu
                   baseCommit={baseCommit}
                   changesetId={idLabel}
@@ -163,7 +163,7 @@ export function HeaderCard({
                 />
               </div>
             </div>
-            <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-xs text-slate-500 dark:text-zinc-400">
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-zinc-400">
               <StatusBadge status={changeset.status} />
               {conversationBadge}
               {externalPr && (externalPr.number || externalPr.url) ? (
@@ -241,7 +241,7 @@ export function HeaderCard({
             ) : null}
             {canEditInfo && !changeset.description && !editing ? (
               <button
-                className="mt-3 text-xs font-medium text-slate-500 dark:text-zinc-400 underline-offset-2 hover:underline"
+                className="mt-1.5 text-xs font-medium text-slate-500 underline-offset-2 hover:text-zinc-900 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:text-zinc-100"
                 onClick={() => setEditing(true)}
                 type="button"
               >
@@ -284,18 +284,22 @@ export function HeaderCard({
         </div>
 
         {changeset.submitBlockedReason ? (
-          <div className="mt-2.5 rounded-md border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 md:mt-3 md:text-sm">
-            {displaySubmitBlockedReason(changeset.submitBlockedReason)}
+          <div className="mt-2 flex items-center gap-2 rounded-md border border-amber-200/80 bg-amber-50/80 px-2.5 py-1.5 text-xs font-medium text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+            <span
+              aria-hidden="true"
+              className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500"
+            />
+            <span>{displaySubmitBlockedReason(changeset.submitBlockedReason)}</span>
           </div>
         ) : null}
         {actionError ? (
-          <ErrorBox className="mt-4 md:mt-5" message={actionError} />
+          <ErrorBox className="mt-2.5" message={actionError} />
         ) : null}
       </div>
       {stack}
       {readiness}
       {patchsetCompare ? (
-        <div className="border-t border-slate-100 dark:border-zinc-800 px-3 py-2 md:px-5 md:py-2.5">
+        <div className="border-t border-slate-100 px-3 py-1.5 dark:border-zinc-800 md:px-4 md:py-2">
           {patchsetCompare}
         </div>
       ) : null}

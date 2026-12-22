@@ -89,8 +89,9 @@ export function SlicesList() {
             ) : null}
             {effectiveAccount ? (
               <InfoPopover docHash="core-primitives" docSection="concepts" label="About Slices">
-                Named views, checkouts, access boundaries, and Git mirrors over{" "}
-                <span className="whitespace-nowrap font-mono">//{effectiveAccount}</span>.
+                Slices are focused folder views and permission boundaries over your files in{" "}
+                <span className="whitespace-nowrap font-mono">//{effectiveAccount}</span>—for scoped
+                checkouts, selective sharing, or Git mirrors.
               </InfoPopover>
             ) : null}
           </div>
@@ -124,12 +125,15 @@ export function SlicesList() {
             </SliceNotice>
           ) : slices.length === 0 ? (
             <SliceNotice title="No slices yet">
-              {effectiveAccount} has no slices yet.
+              {effectiveAccount} has no slices yet. Slices are focused folder views and permission
+              boundaries over your files.
             </SliceNotice>
           ) : viewSlices.length === 0 ? (
-            <SliceNotice title="No additional slice views yet">
-              Browse everything in <span className="whitespace-nowrap font-mono">//{effectiveAccount}</span> above, or create a slice view to scope
-              checkouts, share specific folders, or mirror a folder to Git.
+            <SliceNotice title="No scoped slices yet">
+              Browse all files in{" "}
+              <span className="whitespace-nowrap font-mono">//{effectiveAccount}</span> above.
+              Slices are focused folder views and permission boundaries over your files—create one
+              to scope checkouts, share specific folders, or mirror a folder to Git.
             </SliceNotice>
           ) : (
             <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm shadow-slate-200/50 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-black/50">

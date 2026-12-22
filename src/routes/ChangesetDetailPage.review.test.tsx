@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ChangesetDetailPage } from "./ChangesetDetailPage";
@@ -96,7 +96,7 @@ describe("changeset detail dependencies, errors, and review gating", () => {
     renderChangesetRoute(<ChangesetDetailPage />);
 
     expect(
-      await screen.findByText("use parser in payment API")
+      await screen.findByRole("heading", { level: 1, name: "use parser in payment API" })
     ).toBeInTheDocument();
     // Exactly one dependent (cs_grandchild), alongside the base link to cs_root.
     expect(screen.getByText("Base changeset")).toBeInTheDocument();
@@ -132,7 +132,7 @@ describe("changeset detail dependencies, errors, and review gating", () => {
 
     renderChangesetRoute(<ChangesetDetailPage />);
 
-    const submitButton = await screen.findByRole("button", { name: "Submit" });
+    const [submitButton] = await screen.findAllByRole("button", { name: "Submit" });
     fireEvent.click(submitButton);
 
     expect(
@@ -159,7 +159,7 @@ describe("changeset detail dependencies, errors, and review gating", () => {
 
     renderChangesetRoute(<ChangesetDetailPage />);
 
-    const submitButton = await screen.findByRole("button", { name: "Submit" });
+    const [submitButton] = await screen.findAllByRole("button", { name: "Submit" });
     fireEvent.click(submitButton);
 
     expect(
@@ -186,7 +186,7 @@ describe("changeset detail dependencies, errors, and review gating", () => {
     apiMock.current = api;
 
     renderChangesetRoute(<ChangesetDetailPage />);
-    expect(await screen.findByText("alice work")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "alice work" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Submit" })).toBeNull();
     expect(screen.queryByRole("button", { name: "More changeset actions" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Changeset options" }));
@@ -232,13 +232,13 @@ describe("changeset detail dependencies, errors, and review gating", () => {
     apiMock.current = ctrlApi;
 
     renderChangesetRoute(<ChangesetDetailPage />);
-    expect(await screen.findByRole("button", { name: "Submit" })).toBeInTheDocument();
+    expect((await screen.findAllByRole("button", { name: "Submit" })).length).toBeGreaterThan(0);
     expect(screen.getByRole("button", { name: "More changeset actions" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Changeset options" }));
     expect(screen.getByRole("menuitem", { name: /^Edit/ })).toBeInTheDocument();
   });
 
-  it("renders a single ReviewDiscussionPanel without duplicate sibling React keys across re-renders", async () => {
+  it("defaults to Files changed tab and renders a single ReviewDiscussionPanel on Discussion & Reviews tab without duplicate sibling keys", async () => {
     routerMock.params = { id: "cs_child" };
     routerMock.search = {};
 
@@ -249,7 +249,22 @@ describe("changeset detail dependencies, errors, and review gating", () => {
       apiMock.current = api;
 
       renderChangesetRoute(<ChangesetDetailPage />);
-      expect(await screen.findByText("single discussion banner")).toBeInTheDocument();
+      expect(
+        await screen.findByRole("heading", { level: 1, name: "single discussion banner" })
+      ).toBeInTheDocument();
+
+      // Files changed tab is active by default so the diff starts immediately near the top.
+      const filesTab = screen.getByRole("tab", { name: /Files changed/i });
+      const discussionTab = screen.getByRole("tab", { name: /Discussion & Reviews/i });
+      expect(filesTab).toHaveAttribute("aria-selected", "true");
+      expect(discussionTab).toHaveAttribute("aria-selected", "false");
+      expect(screen.getByTestId("diff-viewer")).toBeVisible();
+      expect(screen.queryByRole("button", { name: "Add comment" })).toBeNull();
+
+      // Switch to Discussion & Reviews tab.
+      fireEvent.click(discussionTab);
+      expect(discussionTab).toHaveAttribute("aria-selected", "true");
+      expect(filesTab).toHaveAttribute("aria-selected", "false");
 
       // Trigger multiple re-renders that toggle siblings inside <section>
       // (which previously caused React's keyed reconciliation to orphan
@@ -266,5 +281,70 @@ describe("changeset detail dependencies, errors, and review gating", () => {
     } finally {
       errorSpy.mockRestore();
     }
+  });
+
+  it("shows live unresolved thread count on Discussion tab and surfaces contextual Approve CTA in the sticky decision bar", async () => {
+    routerMock.params = { id: "cs_review" };
+    routerMock.search = {};
+
+    const approveChangeset = vi.fn().mockResolvedValue({});
+    const api = {
+      ...makeChangesetApi(),
+      approveChangeset,
+      listChangesetReviews: vi.fn().mockResolvedValue({
+        reviews: [
+          {
+            id: "rev_1",
+            verdict: "commented",
+            username: "bob",
+            body: "Looks close!"
+          }
+        ]
+      }),
+      listReviewThreads: vi.fn().mockResolvedValue({
+        threads: [
+          {
+            id: "th_1",
+            path: "/acme/payment/parser.go",
+            startLine: 12,
+            status: "open",
+            comments: [{ id: "c_1", body: "Handle empty input", username: "bob" }]
+          }
+        ]
+      })
+    };
+    api.getChangeset = vi.fn().mockResolvedValue({
+      ...changeset("cs_review", "guard empty parser payload", {
+        patchsetId: "ps_review_2",
+        patchsetNumber: "2"
+      }),
+      unresolvedThreadCount: 1
+    });
+    apiMock.current = api;
+
+    renderChangesetRoute(<ChangesetDetailPage />);
+
+    const bar = await screen.findByTestId("decision-bar");
+    expect(within(bar).getByText("v2")).toBeInTheDocument();
+    // Reviewer (nic on alice's changeset) gets dominant Approve CTA in decision bar.
+    const approveBtn = within(bar).getByRole("button", { name: "Approve" });
+    fireEvent.click(approveBtn);
+    await waitFor(() =>
+      expect(approveChangeset).toHaveBeenCalledWith({ changesetId: "cs_review" })
+    );
+
+    // Discussion tab reflects live review + thread count and unresolved badge.
+    const discussionTab = screen.getByRole("tab", { name: /Discussion & Reviews/i });
+    await waitFor(() => expect(discussionTab).toHaveTextContent("2"));
+    expect(discussionTab).toHaveTextContent("1 unresolved");
+
+    // Clicking an unresolved inline thread jump link switches back to Files changed tab.
+    fireEvent.click(discussionTab);
+    const jumpButton = await screen.findByRole("button", { name: /parser\.go:12/i });
+    fireEvent.click(jumpButton);
+    expect(screen.getByRole("tab", { name: /Files changed/i })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
   });
 });

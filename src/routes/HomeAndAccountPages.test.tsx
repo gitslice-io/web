@@ -116,6 +116,145 @@ describe("home, account, and organization route pages", () => {
     await waitFor(() => expect(setActiveAccount).toHaveBeenCalledWith("labs"));
   });
 
+  it("shows the 60-second onboarding card and Connect GitHub header action for brand-new users", async () => {
+    authMock.current = { isLoaded: true, isSignedIn: true };
+    renderSliceRoute(<HomePage />);
+
+    const inbox = await screen.findByRole("region", { name: "Needs your attention" });
+    expect(await within(inbox).findByText("Get started in 60 seconds")).toBeInTheDocument();
+    expect(within(inbox).getByRole("link", { name: /Connect GitHub/ })).toHaveAttribute("href", "/connect/github");
+    expect(within(inbox).getByRole("link", { name: /New slice/ })).toHaveAttribute("href", "/slices/new");
+    expect(within(inbox).getByRole("link", { name: /Explore code intel/ })).toHaveAttribute("href", "/doc/search");
+
+    // Secondary quick action next to Manage account in the PageHeader.
+    const header = screen.getByRole("banner");
+    expect(within(header).getByRole("link", { name: "Connect GitHub" })).toHaveAttribute("href", "/connect/github");
+    expect(within(header).getByRole("link", { name: "Manage account" })).toBeInTheDocument();
+    expectHealthy(consoleError);
+  });
+
+  it("renders the Work Inbox with unread alerts and filterable open changesets across slices", async () => {
+    authMock.current = { isLoaded: true, isSignedIn: true };
+    const api = makeSlicePagesApi();
+    api.listSlices = vi.fn().mockResolvedValue({
+      slices: [
+        {
+          id: "slice_nic_home",
+          ref: { account: "nic", slice: "home" },
+          definition: { includedPaths: ["/nic"], visibility: "private" }
+        },
+        {
+          id: "slice_nic_web",
+          ref: { account: "nic", slice: "web" },
+          definition: { includedPaths: ["/nic/web"], visibility: "public" }
+        }
+      ],
+      nextCursor: ""
+    });
+    api.listChangesets = vi.fn().mockImplementation(async (req: { authoringSlice?: { slice?: string } }) => {
+      if (req.authoringSlice?.slice === "web") {
+        return {
+          changesets: [
+            {
+              id: "cs_failing",
+              handle: "fail111",
+              title: "Fix flaky parser check",
+              status: "open",
+              author: "nic",
+              authoringSlice: { account: "nic", slice: "web" },
+              updatedAt: "2026-12-20T10:00:00Z",
+              checkSummary: { total: 3, passed: 2, failed: 1, running: 0, queued: 0 }
+            },
+            {
+              id: "cs_review",
+              handle: "rev222",
+              title: "Add SCIP symbol index",
+              status: "draft",
+              author: "alice",
+              authoringSlice: { account: "nic", slice: "web" },
+              updatedAt: "2026-12-20T09:00:00Z",
+              approvalStatus: {
+                satisfied: false,
+                requirements: [{ kind: "slice_approvals", satisfied: false, required: 1, current: 0 }]
+              },
+              checkSummary: { total: 2, passed: 2, failed: 0, running: 0, queued: 0 }
+            }
+          ]
+        };
+      }
+      return {
+        changesets: [
+          {
+            id: "cs_ready",
+            handle: "rdy333",
+            title: "Polish keyboard shortcuts",
+            status: "open",
+            author: "nic",
+            authoringSlice: { account: "nic", slice: "home" },
+            updatedAt: "2026-12-20T08:00:00Z",
+            approvalStatus: {
+              satisfied: true,
+              requirements: [{ kind: "slice_approvals", satisfied: true, required: 1, current: 1 }]
+            },
+            checkSummary: { total: 2, passed: 2, failed: 0, running: 0, queued: 0 }
+          }
+        ]
+      };
+    });
+    (api as Record<string, unknown>).listNotifications = vi.fn().mockResolvedValue({
+      notifications: [
+        {
+          id: "notif_1",
+          kind: "changeset.ci_approval_needed",
+          title: "CI approval requested on web",
+          href: "/cs/rev222",
+          read: false,
+          createdAt: "2026-12-20T11:00:00Z"
+        }
+      ],
+      unreadCount: 1,
+      pendingClaims: [],
+      pendingInvitations: [],
+      actionableCount: 1
+    });
+    apiMock.current = api;
+
+    renderSliceRoute(<HomePage />);
+
+    const inbox = await screen.findByRole("region", { name: "Needs your attention" });
+    expect(await within(inbox).findByText("CI approval requested on web")).toBeInTheDocument();
+    expect(await within(inbox).findByText("Fix flaky parser check")).toBeInTheDocument();
+    expect(within(inbox).getByText("Add SCIP symbol index")).toBeInTheDocument();
+    expect(within(inbox).getByText("Polish keyboard shortcuts")).toBeInTheDocument();
+
+    const reviewLinks = within(inbox).getAllByRole("link", { name: "Review →" });
+    expect(reviewLinks.map((el) => el.getAttribute("href"))).toEqual([
+      "/cs/fail111",
+      "/cs/rev222",
+      "/cs/rdy333"
+    ]);
+
+    // Filter to Failing CI.
+    fireEvent.click(within(inbox).getByRole("button", { name: /Failing CI/ }));
+    expect(within(inbox).getByText("Fix flaky parser check")).toBeInTheDocument();
+    expect(within(inbox).queryByText("Add SCIP symbol index")).not.toBeInTheDocument();
+    expect(within(inbox).queryByText("Polish keyboard shortcuts")).not.toBeInTheDocument();
+
+    // Filter to Needs review.
+    fireEvent.click(within(inbox).getByRole("button", { name: /Needs review/ }));
+    expect(within(inbox).getByText("Add SCIP symbol index")).toBeInTheDocument();
+    expect(within(inbox).queryByText("Fix flaky parser check")).not.toBeInTheDocument();
+    expect(within(inbox).queryByText("Polish keyboard shortcuts")).not.toBeInTheDocument();
+
+    // Filter to Ready to land.
+    fireEvent.click(within(inbox).getByRole("button", { name: /Ready to land/ }));
+    expect(within(inbox).getByText("Polish keyboard shortcuts")).toBeInTheDocument();
+    expect(within(inbox).queryByText("Fix flaky parser check")).not.toBeInTheDocument();
+    expect(within(inbox).queryByText("Add SCIP symbol index")).not.toBeInTheDocument();
+
+    expectHealthy(consoleError);
+  });
+
   it("sends Home in an organization's context to its profile page", () => {
     authMock.current = { isLoaded: true, isSignedIn: true };
     const acme = { account: "acme", kind: "organization", role: "writer" };

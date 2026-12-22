@@ -1,25 +1,21 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 
-type TerminalTabId = "github-prs" | "cloud-lazy" | "parallel-mcp";
+import { LandingParallelDiagram } from "./landing/LandingParallelDiagram";
+
+type TerminalTabId = "parallel" | "cli" | "mcp";
 
 const terminalTabs: Array<{
   id: TerminalTabId;
   label: string;
   path: string;
 }> = [
-  { id: "github-prs", label: "Alongside GitHub", path: "./agent-12 · APFS CoW" },
-  { id: "cloud-lazy", label: "Cloud & Warm Cache", path: "/sandbox/work · --lazy --warm-cache" },
-  { id: "parallel-mcp", label: "Agents & MCP", path: "hosted /mcp · gs mcp" }
-];
-
-const workspaceLanes = [
-  { agent: "laptop-cow", detail: "APFS clonefile · 36.5 MiB · flat ./", state: "PR #418 open" },
-  { agent: "sandbox-ci", detail: "203 ms lazy + 25× warmer Rust cache", state: "checks passed" },
-  { agent: "ast-queue", detail: "48-lang AST merge + config.yaml regen", state: "0 retries · landed" }
+  { id: "parallel", label: "Parallel flow", path: "acme/storefront → 2 PRs" },
+  { id: "cli", label: "CLI walkthrough", path: "./ws-checkout · gs push" },
+  { id: "mcp", label: "Agents & MCP", path: "hosted /mcp · gs mcp" }
 ];
 
 export function LandingHeroTerminal() {
-  const [activeTab, setActiveTab] = useState<TerminalTabId>("github-prs");
+  const [activeTab, setActiveTab] = useState<TerminalTabId>("parallel");
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const activeMeta = terminalTabs.find((t) => t.id === activeTab) ?? terminalTabs[0];
 
@@ -101,32 +97,42 @@ export function LandingHeroTerminal() {
 
         <div className="grid grid-cols-1">
           <div
-            aria-labelledby="hero-tab-github-prs"
+            aria-labelledby="hero-tab-parallel"
             className="col-start-1 row-start-1 min-w-0"
-            hidden={activeTab !== "github-prs"}
+            hidden={activeTab !== "parallel"}
             role="tabpanel"
-            tabIndex={activeTab === "github-prs" ? 0 : undefined}
+            tabIndex={activeTab === "parallel" ? 0 : undefined}
+          >
+            <LandingParallelDiagram />
+          </div>
+
+          <div
+            aria-labelledby="hero-tab-cli"
+            className="col-start-1 row-start-1 min-w-0"
+            hidden={activeTab !== "cli"}
+            role="tabpanel"
+            tabIndex={activeTab === "cli" ? 0 : undefined}
           >
             <div className="min-h-[21.5rem] overflow-x-auto p-5 font-mono text-[12px] leading-6 sm:p-6 sm:text-[13px]">
               <p>
                 <span className="text-sky-400">$</span>{" "}
                 <span className="text-zinc-100">
-                  gs slice mirror set acme/app --mode follow --open-prs \
+                  gs slice mirror set acme/storefront --mode follow --open-prs \
                 </span>
               </p>
               <p className="pl-4 text-zinc-100">
-                --url https://github.com/acme/app.git --token-secret GH_TOKEN
+                --url https://github.com/acme/storefront.git --token-secret GH_TOKEN
               </p>
               <p className="text-zinc-400">
-                following github.com/acme/app (LFS + submodules hydrated automatically)
+                following github.com/acme/storefront (main synced continuously)
               </p>
 
               <p className="mt-4">
                 <span className="text-sky-400">$</span>{" "}
-                <span className="text-zinc-100">gs init acme/app ./agent-12</span>
+                <span className="text-zinc-100">gs init acme/checkout ./ws-checkout</span>
               </p>
               <p className="text-zinc-400">
-                cloned 97,390 files flat at ./ via APFS clonefile (36.5 MiB · 98% shared)
+                cloned checkout/ flat at ./ws-checkout via shared CoW cache (98% less disk)
               </p>
 
               <p className="mt-4">
@@ -136,63 +142,25 @@ export function LandingHeroTerminal() {
                 </span>
               </p>
               <p className="text-zinc-400">
-                pushed 8b4ee46085 v1 · synced gitslice/cs-8b4ee46085 (LFS pointers preserved)
+                pushed cs/8b4ee46085 v1 · 0 conflicts with parallel docs/ slice
               </p>
               <p className="text-emerald-400">
-                ✓ opened GitHub PR #418 → acme/app (runs your Actions &amp; merge queue)
+                ✓ opened GitHub PR #418 → acme/storefront (runs your Actions &amp; merge queue)
               </p>
             </div>
           </div>
 
           <div
-            aria-labelledby="hero-tab-cloud-lazy"
+            aria-labelledby="hero-tab-mcp"
             className="col-start-1 row-start-1 min-w-0"
-            hidden={activeTab !== "cloud-lazy"}
+            hidden={activeTab !== "mcp"}
             role="tabpanel"
-            tabIndex={activeTab === "cloud-lazy" ? 0 : undefined}
+            tabIndex={activeTab === "mcp" ? 0 : undefined}
           >
             <div className="min-h-[21.5rem] overflow-x-auto p-5 font-mono text-[12px] leading-6 sm:p-6 sm:text-[13px]">
               <p>
                 <span className="text-sky-400">$</span>{" "}
-                <span className="text-zinc-100">
-                  gs init --lazy --warm-cache orbit/monorepo /sandbox/work
-                </span>
-              </p>
-              <p className="text-zinc-400">
-                mounted 100 GiB repo in 203 ms (NFSv3/FUSE) · hydrated warm target/ via edge read
-              </p>
-
-              <p className="mt-4">
-                <span className="text-sky-400">$</span>{" "}
-                <span className="text-zinc-100">
-                  gs push -m &quot;checkout: retry transient gateway errors&quot;
-                </span>
-              </p>
-              <p className="text-zinc-400">
-                pushed cs_7a4e1c v1 (2 files; 3 checks queued; 0 draft overlaps)
-              </p>
-
-              <p className="mt-4">
-                <span className="text-sky-400">$</span>{" "}
-                <span className="text-zinc-100">gs land --wait</span>
-              </p>
-              <p className="text-emerald-400">
-                ✓ queued #1 → 3/3 checks green → landed on refs/accounts/orbit/main
-              </p>
-            </div>
-          </div>
-
-          <div
-            aria-labelledby="hero-tab-parallel-mcp"
-            className="col-start-1 row-start-1 min-w-0"
-            hidden={activeTab !== "parallel-mcp"}
-            role="tabpanel"
-            tabIndex={activeTab === "parallel-mcp" ? 0 : undefined}
-          >
-            <div className="min-h-[21.5rem] overflow-x-auto p-5 font-mono text-[12px] leading-6 sm:p-6 sm:text-[13px]">
-              <p>
-                <span className="text-sky-400">$</span>{" "}
-                <span className="text-zinc-100">gs mcp --slice orbit/checkout</span>
+                <span className="text-zinc-100">gs mcp --slice acme/checkout</span>
               </p>
               <p className="text-zinc-400">
                 serving MCP on stdio (or connect hosted https://gitslice.io/mcp)
@@ -201,11 +169,11 @@ export function LandingHeroTerminal() {
               <p className="mt-4 text-zinc-400">
                 <span className="text-sky-400">→</span> tool:{" "}
                 <span className="text-zinc-100">
-                  go_to_definition(&#123; path: &quot;auth.go&quot;, line: 42 &#125;)
+                  go_to_definition(&#123; path: &quot;retry.go&quot;, line: 42 &#125;)
                 </span>
               </p>
               <p className="pl-4 text-zinc-400">
-                orbit/checkout/tokens.go:18 · SCIP exact (&lt;5 ms)
+                acme/checkout/backoff.go:18 · SCIP exact (&lt;5 ms)
               </p>
 
               <p className="mt-3 text-zinc-400">
@@ -215,47 +183,29 @@ export function LandingHeroTerminal() {
                 </span>
               </p>
               <p className="pl-4 text-zinc-400">
-                48-lang AST merge clean · config.yaml regenerated pnpm-lock.yaml
+                48-lang AST merge clean · lockfile regenerated automatically
               </p>
               <p className="pl-4 text-emerald-400">
-                ✓ status: &quot;submitted&quot; (0 push retries) · commit: &quot;sha256:3f8d…&quot;
+                ✓ opened PR #418 (0 push retries) · transcript attached
               </p>
             </div>
           </div>
         </div>
 
-        <div className="border-t border-white/10 bg-zinc-900/60 px-4 py-3 sm:px-5">
-          <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
-            <span className="uppercase tracking-[0.14em] text-zinc-400">
-              One source graph · laptop, sandbox &amp; GitHub
-            </span>
-            <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-emerald-300">
-              98% less disk
-            </span>
-          </div>
-          <div className="mt-2.5 grid gap-1.5 font-mono text-[11px]">
-            {workspaceLanes.map((lane) => (
-              <div
-                className="flex items-center justify-between gap-2 rounded-md border border-white/[0.06] bg-zinc-950/80 px-2.5 py-1.5"
-                key={lane.agent}
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
-                  <span className="shrink-0 text-zinc-200">{lane.agent}</span>
-                  <span className="truncate text-zinc-500">{lane.detail}</span>
-                </div>
-                <span className="shrink-0 text-emerald-400">{lane.state}</span>
-              </div>
-            ))}
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-zinc-900/60 px-4 py-2.5 font-mono text-[11px] sm:px-5">
+          <span className="text-zinc-400">
+            One GitHub repo · Scoped slices · Zero branch collisions
+          </span>
+          <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-emerald-300">
+            Review in GitHub
+          </span>
         </div>
       </div>
 
       <figcaption className="sr-only">
-        Interactive Gitslice workflow examples showing follower mode with automatic GitHub PRs and
-        flat APFS copy-on-write workspaces, sub-second lazy mounts with warm build caches and
-        durable parallel landing, and hosted or stdio MCP with SCIP symbol navigation and
-        48-language AST merge.
+        Interactive Gitslice overview showing one GitHub repository (acme/storefront) split into two
+        scoped slices (checkout/ and docs/) with two isolated agent workspaces and two reviewable
+        GitHub pull requests, plus CLI walkthrough and MCP tool examples.
       </figcaption>
     </figure>
   );

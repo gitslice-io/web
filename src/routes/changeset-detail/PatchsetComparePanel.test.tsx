@@ -57,14 +57,16 @@ describe("PatchsetComparePanel and rebase checkpoints", () => {
     );
 
     // Summary bar highlights the active base checkpoint and surfaces the rebase count.
+    expect(screen.getByRole("heading", { name: "Versions" })).toBeInTheDocument();
     expect(screen.getByText("1 rebase")).toBeInTheDocument();
     const trigger = screen.getByRole("button", { name: /Rebase base \(0684177\)\s*→/i });
     expect(trigger).toHaveTextContent("Rebase base (0684177)");
-    expect(trigger).toHaveTextContent("Patchset 3");
+    expect(trigger).toHaveTextContent("Version 3");
 
     // Open popover.
     fireEvent.click(trigger);
     expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Compare versions")).toBeInTheDocument();
 
     // Scrolling the window must not unexpectedly close the popover while picking start/end.
     fireEvent.scroll(window);

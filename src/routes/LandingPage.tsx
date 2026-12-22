@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "@tanstack/react-router";
 
 import { BrandMark } from "../components/BrandMark";
@@ -8,13 +8,11 @@ import { ensureCopyCommandListener } from "../lib/copyCommand";
 import { LandingHeroTerminal } from "./LandingHeroTerminal";
 import {
   LANDING_SOURCE_SLICE,
-  LandingArchitectureSection,
   LandingBenchmarksSection,
+  LandingConceptsStrip,
   LandingCtaSection,
-  LandingFeaturesSection,
   LandingPillarsSection,
-  LandingProductPreviewSection,
-  LandingTrustStrip
+  LandingProductPreviewSection
 } from "./LandingSections";
 import {
   CONTACT_EMAIL,
@@ -31,9 +29,17 @@ const navLinkClass =
 const footerLinkClass =
   "-my-1 inline-block rounded-md py-1 text-sm text-slate-600 outline-none transition hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50 dark:text-zinc-400 dark:hover:text-white dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-zinc-950";
 
+type InstallMode = "agent" | "cli";
+
+const installTabs: Array<{ id: InstallMode; label: string }> = [
+  { id: "agent", label: "Agent prompt" },
+  { id: "cli", label: "Terminal CLI" }
+];
+
 export function LandingPage() {
   const installId = useId();
-  const [installMode, setInstallMode] = useState<"cli" | "agent">("cli");
+  const [installMode, setInstallMode] = useState<InstallMode>("agent");
+  const installTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   useEffect(() => {
     ensureCopyCommandListener();
@@ -43,6 +49,24 @@ export function LandingPage() {
     command: "--copy",
     commandfor: installId
   } as Record<string, string>;
+
+  function handleInstallTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    let nextIndex = -1;
+    if (event.key === "ArrowRight") {
+      nextIndex = (index + 1) % installTabs.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (index - 1 + installTabs.length) % installTabs.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = installTabs.length - 1;
+    }
+    if (nextIndex !== -1) {
+      event.preventDefault();
+      setInstallMode(installTabs[nextIndex].id);
+      installTabRefs.current[nextIndex]?.focus();
+    }
+  }
 
   return (
     <div className="relative min-h-[100dvh] overflow-x-clip bg-slate-50 font-sans text-zinc-900 transition-colors duration-200 dark:bg-zinc-950 dark:text-zinc-100">
@@ -176,43 +200,33 @@ export function LandingPage() {
       </header>
 
       <main className="relative">
-        <section className="mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-12 px-4 pb-16 pt-14 sm:px-6 sm:pb-20 sm:pt-20 lg:grid-cols-[minmax(0,1.02fr)_minmax(26rem,0.98fr)] lg:gap-14 lg:px-8 lg:pb-20 lg:pt-24">
+        <section className="mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-10 px-4 pb-14 pt-12 sm:px-6 sm:pb-16 sm:pt-16 lg:grid-cols-[minmax(0,1.02fr)_minmax(26rem,0.98fr)] lg:gap-12 lg:px-8 lg:pb-20 lg:pt-20">
           <div className="min-w-0">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-slate-200/90 bg-white/90 px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-300">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-slate-200/90 bg-white/90 px-3 py-1.5 text-xs font-medium text-slate-600 shadow-sm dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-300">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 dark:bg-emerald-400" />
-              Git-compatible source infrastructure for coding agents
+              Works with your existing GitHub repo
             </div>
 
             <h1
-              className="max-w-2xl text-balance text-4xl font-semibold leading-[1.03] tracking-[-0.045em] text-zinc-950 outline-none dark:text-white sm:text-5xl md:text-[3.5rem]"
+              className="max-w-2xl text-balance text-4xl font-semibold leading-[1.04] tracking-[-0.045em] text-zinc-950 outline-none dark:text-white sm:text-5xl md:text-[3.4rem]"
               id="main-content"
               tabIndex={-1}
             >
-              Workspaces that scale to 100 agents. Zero migration.
+              Give every coding agent its own workspace.
             </h1>
 
-            <p className="mt-6 max-w-xl text-pretty text-base leading-7 text-slate-600 dark:text-zinc-400 sm:text-lg sm:leading-8">
-              Run fleets of coding agents on your existing GitHub repo using path-scoped{" "}
-              <strong className="font-medium text-zinc-900 dark:text-zinc-100">slices</strong> —
-              with{" "}
-              <strong className="font-medium text-zinc-900 dark:text-zinc-100">
-                98% smaller flat CoW workspaces
-              </strong>{" "}
-              on laptops, ~200&nbsp;ms lazy mounts (NFSv3 on macOS, FUSE on Linux) with warm build
-              caches,{" "}
-              <strong className="font-medium text-zinc-900 dark:text-zinc-100">
-                48-language fail-safe AST merge
-              </strong>
-              , automatic GitHub PRs with LFS &amp; submodules, and durable parallel landing.
+            <p className="mt-5 max-w-xl text-pretty text-base leading-7 text-slate-600 dark:text-zinc-400 sm:text-lg sm:leading-8">
+              Run coding agents side by side on one repository. Give each agent the folders it
+              needs, merge cleanly without branch collisions, and review pull requests right on
+              GitHub.
             </p>
 
-            <div className="mt-8 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
+            <div className="mt-7 flex flex-wrap items-center gap-3">
               <Link
-                className="col-span-2 inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-zinc-950 px-5 py-2.5 text-sm font-semibold text-white outline-none transition hover:bg-zinc-800 active:-translate-y-px focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200 dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-zinc-950"
-                reloadDocument
-                to="/signup"
+                className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full bg-zinc-950 px-5 py-2.5 text-sm font-semibold text-white outline-none transition hover:bg-zinc-800 active:-translate-y-px focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200 dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-zinc-950"
+                to="/connect/github"
               >
-                Start free — keep GitHub
+                Connect GitHub
                 <svg
                   aria-hidden="true"
                   className="ml-2 h-4 w-4"
@@ -229,63 +243,63 @@ export function LandingPage() {
               </Link>
               <Link
                 className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-zinc-800 outline-none transition hover:border-slate-400 hover:bg-slate-50 active:-translate-y-px focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50 dark:border-white/15 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:border-white/25 dark:hover:bg-white/[0.08] dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-zinc-950"
-                to="/doc"
+                params={LANDING_SOURCE_SLICE}
+                to="/slices/$account/$slice"
               >
-                Read the docs
+                Explore live repo
               </Link>
               <Link
-                className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full border border-sky-300/90 bg-sky-50 px-5 py-2.5 text-sm font-semibold text-sky-900 outline-none transition hover:border-sky-400 hover:bg-sky-100 active:-translate-y-px focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200 dark:hover:border-sky-400/50 dark:hover:bg-sky-500/20 dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-zinc-950"
-                hash="agent-skill"
-                params={{ section: "agents" }}
-                to="/doc/$section"
+                className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-full px-3 py-2 text-sm font-medium text-slate-600 underline decoration-slate-300 underline-offset-4 outline-none transition hover:text-zinc-950 hover:decoration-zinc-950 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50 dark:text-zinc-300 dark:decoration-zinc-600 dark:hover:text-white dark:hover:decoration-white dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-zinc-950"
+                to="/doc"
               >
-                For agents
+                Read docs
               </Link>
             </div>
 
             <div className="mt-7 w-full max-w-xl">
-              <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <div
                   aria-label="Install method"
                   className="inline-flex rounded-lg border border-slate-200/90 bg-slate-100/80 p-0.5 text-xs font-medium dark:border-white/10 dark:bg-zinc-900"
                   role="tablist"
                 >
-                  <button
-                    aria-selected={installMode === "cli"}
-                    className={`rounded-md px-2.5 py-1 transition ${
-                      installMode === "cli"
-                        ? "bg-white text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-white"
-                        : "text-slate-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
-                    }`}
-                    onClick={() => setInstallMode("cli")}
-                    role="tab"
-                    type="button"
-                  >
-                    CLI + Skill install
-                  </button>
-                  <button
-                    aria-selected={installMode === "agent"}
-                    className={`rounded-md px-2.5 py-1 transition ${
-                      installMode === "agent"
-                        ? "bg-white text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-white"
-                        : "text-slate-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
-                    }`}
-                    onClick={() => setInstallMode("agent")}
-                    role="tab"
-                    type="button"
-                  >
-                    Agent prompt
-                  </button>
+                  {installTabs.map((tab, index) => {
+                    const selected = installMode === tab.id;
+                    return (
+                      <button
+                        aria-selected={selected}
+                        className={`rounded-md px-2.5 py-1 outline-none transition focus-visible:ring-2 focus-visible:ring-sky-500 ${
+                          selected
+                            ? "bg-white text-zinc-950 shadow-sm dark:bg-zinc-800 dark:text-white"
+                            : "text-slate-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-white"
+                        }`}
+                        key={tab.id}
+                        onClick={() => setInstallMode(tab.id)}
+                        onKeyDown={(e) => handleInstallTabKeyDown(e, index)}
+                        ref={(el) => {
+                          installTabRefs.current[index] = el;
+                        }}
+                        role="tab"
+                        tabIndex={selected ? 0 : -1}
+                        type="button"
+                      >
+                        {tab.label}
+                      </button>
+                    );
+                  })}
                 </div>
-                {installMode === "agent" ? (
-                  <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                    Paste into Claude Code, Codex, Antigravity, or OpenCode
-                  </span>
-                ) : null}
+                <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                  {installMode === "agent"
+                    ? "Paste into Claude Code, Codex, Antigravity, or OpenCode"
+                    : "Installs gs CLI + Agent Skill (SHA-256 verified)"}
+                </span>
               </div>
 
               <div className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200/90 bg-white px-3.5 py-2.5 shadow-sm dark:border-white/10 dark:bg-zinc-900/80">
-                <span aria-hidden="true" className="select-none font-mono text-xs text-sky-600 dark:text-sky-400">
+                <span
+                  aria-hidden="true"
+                  className="select-none font-mono text-xs text-sky-600 dark:text-sky-400"
+                >
                   {installMode === "cli" ? "$" : ">"}
                 </span>
                 <code
@@ -298,7 +312,9 @@ export function LandingPage() {
                 </code>
                 <span className="relative inline-flex shrink-0 items-center">
                   <button
-                    aria-label={installMode === "cli" ? "Copy install command" : "Copy agent install prompt"}
+                    aria-label={
+                      installMode === "cli" ? "Copy install command" : "Copy agent install prompt"
+                    }
                     className="landing-copy-btn group inline-flex min-h-7 min-w-7 items-center justify-center rounded-md border border-slate-200 bg-slate-50 px-1.5 py-1 text-slate-600 transition hover:border-slate-300 hover:bg-slate-100 hover:text-zinc-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 dark:border-white/10 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:border-white/20 dark:hover:text-white"
                     type="button"
                     {...installCopyAttrs}
@@ -336,40 +352,32 @@ export function LandingPage() {
                 </span>
               </div>
 
-              <div className="mt-3.5 flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs text-slate-500 dark:text-zinc-400">
-                <span>
-                  SHA-256 verified:{" "}
-                  <a
-                    className="font-medium text-zinc-800 underline decoration-slate-300 underline-offset-4 hover:decoration-zinc-800 dark:text-zinc-200 dark:decoration-zinc-600 dark:hover:decoration-zinc-200"
-                    href="/install.sh"
-                  >
-                    inspect install.sh
-                  </a>
-                  {" · "}
-                  <a
-                    className="font-medium text-zinc-800 underline decoration-slate-300 underline-offset-4 hover:decoration-zinc-800 dark:text-zinc-200 dark:decoration-zinc-600 dark:hover:decoration-zinc-200"
-                    href={RELEASES_URL}
-                  >
-                    releases
-                  </a>
-                </span>
-                <span aria-hidden="true" className="hidden text-slate-300 dark:text-zinc-700 sm:inline">
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500 dark:text-zinc-400">
+                <a
+                  className="font-medium text-zinc-800 underline decoration-slate-300 underline-offset-4 hover:decoration-zinc-800 dark:text-zinc-200 dark:decoration-zinc-600 dark:hover:decoration-zinc-200"
+                  href="/install.sh"
+                >
+                  inspect install.sh
+                </a>
+                <span aria-hidden="true" className="text-slate-300 dark:text-zinc-700">
                   ·
                 </span>
-                <span>
-                  Agent?{" "}
-                  <code className="rounded bg-slate-200/70 px-1 py-0.5 font-mono text-[11px] text-zinc-800 dark:bg-white/[0.08] dark:text-zinc-200">
-                    gs onboard
-                  </code>{" "}
-                  or{" "}
-                  <a
-                    className="font-medium text-zinc-800 underline decoration-slate-300 underline-offset-4 hover:decoration-zinc-800 dark:text-zinc-200 dark:decoration-zinc-600 dark:hover:decoration-zinc-200"
-                    href="/llms.txt"
-                  >
-                    /llms.txt
-                  </a>
+                <a
+                  className="font-medium text-zinc-800 underline decoration-slate-300 underline-offset-4 hover:decoration-zinc-800 dark:text-zinc-200 dark:decoration-zinc-600 dark:hover:decoration-zinc-200"
+                  href={RELEASES_URL}
+                >
+                  releases
+                </a>
+                <span aria-hidden="true" className="text-slate-300 dark:text-zinc-700">
+                  ·
                 </span>
-                <span aria-hidden="true" className="hidden text-slate-300 dark:text-zinc-700 sm:inline">
+                <a
+                  className="font-medium text-zinc-800 underline decoration-slate-300 underline-offset-4 hover:decoration-zinc-800 dark:text-zinc-200 dark:decoration-zinc-600 dark:hover:decoration-zinc-200"
+                  href="/llms.txt"
+                >
+                  /llms.txt
+                </a>
+                <span aria-hidden="true" className="text-slate-300 dark:text-zinc-700">
                   ·
                 </span>
                 <span>
@@ -397,12 +405,10 @@ export function LandingPage() {
           <LandingHeroTerminal />
         </section>
 
-        <LandingTrustStrip />
+        <LandingConceptsStrip />
         <LandingPillarsSection />
         <LandingProductPreviewSection />
-        <LandingArchitectureSection />
         <LandingBenchmarksSection />
-        <LandingFeaturesSection />
         <LandingCtaSection />
       </main>
 

@@ -1,7 +1,8 @@
-import { useInfiniteQuery } from "@tanstack/react-query";
-import { useNavigate, useSearch } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 
+import type { Slice } from "../api/types";
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { Breadcrumb, type Crumb } from "../components/Breadcrumb";
@@ -10,13 +11,18 @@ import { SliceNavBar } from "../components/slices/SliceNavBar";
 import {
   SliceLoadingBlock,
   SliceNotice,
-  getErrorMessage
+  VisibilityBadge,
+  formatPathPreview,
+  getErrorMessage,
+  sliceDisplayName
 } from "../components/slices/SlicePageParts";
-import { Button } from "../components/ui/Button";
+import { Button, buttonClassName } from "../components/ui/Button";
 import { cn } from "../lib/cn";
 import { useSlicePermissions } from "../lib/permissions";
+import { isHomeSlice } from "../lib/sliceOrder";
 import { sliceBreadcrumbItems } from "../lib/sliceRoutes";
 import { changesetsListQuery } from "../queries/changesets";
+import { slicesListKey } from "../queries/slices";
 import { useSelection } from "../state/selection";
 import {
   ChangesetsTable,
@@ -38,7 +44,7 @@ import { parseSliceSearch } from "./stackPageUtils";
 export function ChangesetsPage() {
   const api = useApi();
   const { isLoaded, isSignedIn } = useAppAuth();
-  const { accounts: viewerAccounts } = useSelection();
+  const { accounts: viewerAccounts, activeAccount, account: personalAccount } = useSelection();
   const canManage = Boolean(isLoaded && isSignedIn);
   const navigate = useNavigate();
   // Validated by the route (searchSchemas): the slice, the status group (open
@@ -55,6 +61,44 @@ export function ChangesetsPage() {
     () => ["changesets", account, slice],
     [account, slice]
   );
+
+  const pickerAccount = (activeAccount || personalAccount || viewerAccounts[0] || "").trim();
+  const canFetchPickerSlices = Boolean(
+    !sliceRef &&
+      isLoaded &&
+      isSignedIn &&
+      pickerAccount &&
+      typeof api.listSlices === "function"
+  );
+  const pickerSlicesQuery = useQuery({
+    enabled: canFetchPickerSlices,
+    queryKey: slicesListKey(pickerAccount),
+    queryFn: async () => {
+      const items: Slice[] = [];
+      let cursor = "";
+      do {
+        const response = await api.listSlices({
+          account: pickerAccount,
+          cursor,
+          pageSize: 100
+        });
+        items.push(...(response.slices ?? []));
+        cursor = response.nextCursor ?? "";
+      } while (cursor);
+      return items;
+    }
+  });
+  const accessibleSlices = useMemo(() => {
+    const raw = (pickerSlicesQuery.data ?? []).filter(
+      (item): item is Slice & { ref: { account: string; slice: string } } =>
+        Boolean(item.ref?.account && item.ref?.slice)
+    );
+    return [...raw].sort((a, b) => {
+      const aHome = isHomeSlice(a) ? 1 : 0;
+      const bHome = isHomeSlice(b) ? 1 : 0;
+      return aHome - bHome;
+    });
+  }, [pickerSlicesQuery.data]);
 
   const changesetsQuery = useInfiniteQuery({
     ...changesetsListQuery(api, { account, slice }, tab, typed),
@@ -214,16 +258,59 @@ export function ChangesetsPage() {
       ) : null}
       {!sliceRef ? (
         <p className="mb-4 text-sm leading-6 text-slate-600 dark:text-zinc-400">
-          Open a slice and use its Changesets tab to see the slice-scoped review queue.
+          {accessibleSlices.length > 0
+            ? "Choose a slice to jump straight into its open changesets, or open a changeset directly by ID."
+            : "Open a slice and use its Changesets tab to see the slice-scoped review queue."}
         </p>
       ) : null}
       <div className="mt-0">
         {!sliceRef ? (
-          <MissingSliceState
-            navigateToChangeset={(id) => {
-              void navigate({ params: { id }, to: "/cs/$id" });
-            }}
-          />
+          canFetchPickerSlices && pickerSlicesQuery.isPending ? (
+            <SliceLoadingBlock />
+          ) : canFetchPickerSlices && accessibleSlices.length > 0 ? (
+            <SlicePickerView
+              account={pickerAccount}
+              navigateToChangeset={(id) => {
+                void navigate({ params: { id }, to: "/cs/$id" });
+              }}
+              slices={accessibleSlices}
+            />
+          ) : (
+            <div className="space-y-4">
+              <MissingSliceState
+                navigateToChangeset={(id) => {
+                  void navigate({ params: { id }, to: "/cs/$id" });
+                }}
+              />
+              {canManage ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3.5 text-sm dark:border-zinc-800 dark:bg-zinc-900">
+                  <div className="min-w-0">
+                    <p className="font-medium text-zinc-950 dark:text-zinc-50">
+                      No slices yet? Connect a GitHub repository
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-400">
+                      Adopt Gitslice in 3 steps — read-only, GitHub PRs, or native sync — or create a new slice.
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <Link
+                      className={buttonClassName({ size: "sm", variant: "primary" })}
+                      to="/connect/github"
+                    >
+                      Connect GitHub
+                    </Link>
+                    <Link
+                      className={buttonClassName({ size: "sm", variant: "secondary" })}
+                      search={pickerAccount ? { account: pickerAccount } : {}}
+                      to="/slices/new"
+                    >
+                      New slice
+                    </Link>
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          )
         ) : (
           <>
             <ChangesetsToolbar
@@ -360,3 +447,178 @@ export function ChangesetsPage() {
     </section>
   );
 }
+
+function SlicePickerView({
+  account,
+  navigateToChangeset,
+  slices
+}: {
+  account: string;
+  navigateToChangeset(id: string): void;
+  slices: Array<Slice & { ref: { account: string; slice: string } }>;
+}) {
+  const [filter, setFilter] = useState("");
+  const [changesetId, setChangesetId] = useState("");
+  const [idError, setIdError] = useState("");
+
+  const filteredSlices = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    if (!q) {
+      return slices;
+    }
+    return slices.filter((item) => {
+      const refStr = `${item.ref.account}/${item.ref.slice}`.toLowerCase();
+      const desc = (item.description ?? "").toLowerCase();
+      return refStr.includes(q) || desc.includes(q);
+    });
+  }, [filter, slices]);
+
+  const handleOpenById = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const id = changesetId.trim();
+    if (!id) {
+      setIdError("Enter a changeset id.");
+      return;
+    }
+    setIdError("");
+    navigateToChangeset(id);
+  };
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <section aria-label="Choose a slice" className="min-w-0">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+              Slices in {account}
+            </h2>
+            <span className="rounded-full bg-slate-100 px-2 py-px text-xs font-medium tabular-nums text-slate-600 dark:bg-zinc-800 dark:text-zinc-400">
+              {slices.length}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            {slices.length > 6 ? (
+              <input
+                aria-label="Filter slices"
+                className="h-8 w-44 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-zinc-950 outline-none transition placeholder:text-slate-400 focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:ring-zinc-700"
+                onChange={(event) => setFilter(event.target.value)}
+                placeholder="Filter slices..."
+                type="search"
+                value={filter}
+              />
+            ) : null}
+            <Link
+              className="text-xs font-medium text-sky-700 underline-offset-4 hover:underline dark:text-sky-400"
+              to="/connect/github"
+            >
+              Connect GitHub →
+            </Link>
+          </div>
+        </div>
+
+        {filteredSlices.length === 0 ? (
+          <SliceNotice title="No slices match your filter">
+            Try another slice name or clear the search box.
+          </SliceNotice>
+        ) : (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {filteredSlices.map((item) => {
+              const refStr = `${item.ref.account}/${item.ref.slice}`;
+              const label = sliceDisplayName(item);
+              const description = (item.description ?? "").trim();
+              const paths = item.definition?.includedPaths ?? [];
+              return (
+                <li key={item.id || refStr}>
+                  <Link
+                    className="group flex h-full flex-col justify-between rounded-lg border border-slate-200 bg-white p-4 shadow-sm shadow-slate-200/50 transition hover:border-sky-300 hover:bg-slate-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-black/50 dark:hover:border-sky-700/80 dark:hover:bg-zinc-900/90 dark:focus-visible:ring-offset-zinc-950"
+                    search={{ slice: refStr }}
+                    to="/changesets"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="truncate font-mono text-sm font-semibold text-zinc-950 group-hover:text-sky-700 dark:text-zinc-50 dark:group-hover:text-sky-300">
+                          {label}
+                        </span>
+                        <VisibilityBadge visibility={item.definition?.visibility} />
+                      </div>
+                      {description ? (
+                        <p className="mt-1.5 line-clamp-2 text-xs leading-5 text-slate-600 dark:text-zinc-400">
+                          {description}
+                        </p>
+                      ) : null}
+                      {paths.length > 0 ? (
+                        <p className="mt-1.5 truncate font-mono text-[11px] text-slate-500 dark:text-zinc-500">
+                          {formatPathPreview(paths)}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs font-medium text-sky-700 dark:border-zinc-800/80 dark:text-sky-400">
+                      <span>View open changesets</span>
+                      <span
+                        aria-hidden="true"
+                        className="transition group-hover:translate-x-0.5"
+                      >
+                        →
+                      </span>
+                    </div>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <div className="space-y-4">
+        <form
+          className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm shadow-slate-200/50 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-black/50"
+          onSubmit={handleOpenById}
+        >
+          <label className="grid gap-2 text-sm font-medium text-zinc-800 dark:text-zinc-200">
+            Open changeset by ID
+            <input
+              className="h-10 rounded-md border border-slate-300 bg-white px-3 text-base text-zinc-950 outline-none transition placeholder:text-slate-400 focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:ring-zinc-700 sm:text-sm"
+              onChange={(event) => {
+                setChangesetId(event.target.value);
+                if (idError) setIdError("");
+              }}
+              placeholder="3f9a2b1c4d"
+              value={changesetId}
+            />
+          </label>
+          {idError ? (
+            <p className="mt-2 text-xs text-rose-700 dark:text-rose-300">{idError}</p>
+          ) : null}
+          <Button className="mt-4" size="md" type="submit" variant="primary">
+            Open
+          </Button>
+        </form>
+
+        <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-900/40">
+          <p className="text-xs font-semibold text-zinc-950 dark:text-zinc-50">
+            Want to add another repository?
+          </p>
+          <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-zinc-400">
+            Mirror a GitHub repo in read-only, GitHub PR, or native sync mode, or create a new slice.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link
+              className={buttonClassName({ size: "xs", variant: "secondary" })}
+              to="/connect/github"
+            >
+              Connect GitHub
+            </Link>
+            <Link
+              className={buttonClassName({ size: "xs", variant: "secondary" })}
+              search={{ account }}
+              to="/slices/new"
+            >
+              New slice
+            </Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+

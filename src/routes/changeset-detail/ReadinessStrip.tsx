@@ -21,10 +21,109 @@ const LazyAutomationsChecksPanel = lazy(() =>
 
 const POLL_MS = 3500;
 
-interface ChecksSummary {
+export interface ChecksSummary {
   label: string;
   tone: "passed" | "running" | "failed" | "muted";
   live: boolean;
+}
+
+export function useChangesetChecksSummary({
+  changesetId,
+  ciApprovalStatus,
+  patchsetId,
+  signedOut = false,
+  terminal = false
+}: {
+  changesetId: string;
+  ciApprovalStatus?: PatchsetCIApprovalStatus;
+  patchsetId: string;
+  signedOut?: boolean;
+  terminal?: boolean;
+}) {
+  const api = useApi();
+
+  const checkQueryOpts = useMemo(
+    () => checkRunsQuery(api, changesetId, patchsetId),
+    [api, changesetId, patchsetId]
+  );
+  const automationQueryOpts = useMemo(
+    () => automationRunsQuery(api, changesetId),
+    [api, changesetId]
+  );
+
+  const checksQuery = useQuery({
+    ...checkQueryOpts,
+    enabled:
+      Boolean(changesetId && patchsetId) &&
+      !signedOut &&
+      typeof api.listCheckRuns === "function",
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[1] === changesetId ? previousData : undefined,
+    retry: (failures, error) => !isUnauthenticatedError(error) && failures < 3,
+    refetchInterval: (query) =>
+      query.state.data?.some((run) => !isTerminalCheckStatus(run.status)) ? POLL_MS : false
+  });
+
+  const automationsQuery = useQuery({
+    ...automationQueryOpts,
+    enabled:
+      Boolean(changesetId) &&
+      !signedOut &&
+      typeof api.listAutomationRuns === "function",
+    retry: (failures, error) =>
+      !isDefiniteClientError(error) &&
+      !isUnauthenticatedError(error) &&
+      !(error instanceof RpcError && error.status === 503) &&
+      failures < 3,
+    refetchInterval: (query) =>
+      query.state.data?.some((run) => !isFinalAutomationStatus(run.status)) ? POLL_MS : false
+  });
+
+  const checkRuns = checksQuery.data ?? [];
+  const automationRuns = automationsQuery.isError ? [] : (automationsQuery.data ?? []);
+  const grouped = useMemo(
+    () => groupAutomationsAndChecks(automationRuns, checkRuns, patchsetId),
+    [automationRuns, checkRuns, patchsetId]
+  );
+
+  const patchsetMatchesStatus = Boolean(
+    !ciApprovalStatus?.patchsetId || ciApprovalStatus.patchsetId === patchsetId
+  );
+  const ciApprovalApplies = Boolean(ciApprovalStatus?.required && patchsetMatchesStatus);
+  const ciApprovalPending = Boolean(!terminal && ciApprovalApplies && !ciApprovalStatus?.approved);
+  const secretsApprovalApplies = Boolean(
+    ciApprovalStatus?.secretsApprovalRequired && patchsetMatchesStatus
+  );
+  const secretsApprovalPending = Boolean(
+    !terminal && !ciApprovalPending && secretsApprovalApplies && !ciApprovalStatus?.secretsApproved
+  );
+
+  const checksSignedOut =
+    signedOut || (checksQuery.isError && isUnauthenticatedError(checksQuery.error));
+  const rawChecksSummary = summarizeChecksAndAutomations(
+    grouped.activeCheckRuns,
+    grouped.primaryAutomations,
+    checksSignedOut
+  );
+  const checksSummary: ChecksSummary | null =
+    rawChecksSummary ??
+    (ciApprovalPending
+      ? { label: "CI awaiting approval", tone: "running", live: false }
+      : secretsApprovalPending
+        ? { label: "CI ran without secrets", tone: "running", live: false }
+        : null);
+
+  return {
+    checkRuns,
+    checksQuery,
+    checksSignedOut,
+    checksSummary,
+    ciApprovalApplies,
+    ciApprovalPending,
+    grouped,
+    secretsApprovalApplies,
+    secretsApprovalPending
+  };
 }
 
 export function summarizeChecksAndAutomations(
@@ -154,79 +253,30 @@ export function ReadinessStrip({
   terminal?: boolean;
   unresolvedThreadCount?: number;
 }) {
-  const api = useApi();
-
-  const checkQueryOpts = useMemo(
-    () => checkRunsQuery(api, changesetId, patchsetId),
-    [api, changesetId, patchsetId]
-  );
-  const automationQueryOpts = useMemo(
-    () => automationRunsQuery(api, changesetId),
-    [api, changesetId]
-  );
-
-  const checksQuery = useQuery({
-    ...checkQueryOpts,
-    enabled: Boolean(changesetId && patchsetId) && !signedOut,
-    placeholderData: (previousData, previousQuery) =>
-      previousQuery?.queryKey[1] === changesetId ? previousData : undefined,
-    retry: (failures, error) => !isUnauthenticatedError(error) && failures < 3,
-    refetchInterval: (query) =>
-      query.state.data?.some((run) => !isTerminalCheckStatus(run.status)) ? POLL_MS : false
+  const {
+    checkRuns,
+    checksQuery,
+    checksSignedOut,
+    checksSummary,
+    ciApprovalApplies,
+    ciApprovalPending,
+    grouped,
+    secretsApprovalApplies,
+    secretsApprovalPending
+  } = useChangesetChecksSummary({
+    changesetId,
+    ciApprovalStatus,
+    patchsetId,
+    signedOut,
+    terminal
   });
 
-  const automationsQuery = useQuery({
-    ...automationQueryOpts,
-    enabled: Boolean(changesetId) && !signedOut,
-    retry: (failures, error) =>
-      !isDefiniteClientError(error) &&
-      !isUnauthenticatedError(error) &&
-      !(error instanceof RpcError && error.status === 503) &&
-      failures < 3,
-    refetchInterval: (query) =>
-      query.state.data?.some((run) => !isFinalAutomationStatus(run.status)) ? POLL_MS : false
-  });
-
-  const checkRuns = checksQuery.data ?? [];
-  const automationRuns = automationsQuery.isError ? [] : (automationsQuery.data ?? []);
-  const grouped = useMemo(
-    () => groupAutomationsAndChecks(automationRuns, checkRuns, patchsetId),
-    [automationRuns, checkRuns, patchsetId]
-  );
-
-  const patchsetMatchesStatus = Boolean(
-    !ciApprovalStatus?.patchsetId || ciApprovalStatus.patchsetId === patchsetId
-  );
-  const ciApprovalApplies = Boolean(ciApprovalStatus?.required && patchsetMatchesStatus);
-  const ciApprovalPending = Boolean(!terminal && ciApprovalApplies && !ciApprovalStatus?.approved);
-  const secretsApprovalApplies = Boolean(
-    ciApprovalStatus?.secretsApprovalRequired && patchsetMatchesStatus
-  );
-  const secretsApprovalPending = Boolean(
-    !terminal && !ciApprovalPending && secretsApprovalApplies && !ciApprovalStatus?.secretsApproved
-  );
   const [expanded, setExpanded] = useState(ciApprovalPending || secretsApprovalPending);
   useEffect(() => {
     if (ciApprovalPending || secretsApprovalPending) {
       setExpanded(true);
     }
   }, [ciApprovalPending, secretsApprovalPending]);
-
-  const checksSignedOut =
-    signedOut || (checksQuery.isError && isUnauthenticatedError(checksQuery.error));
-  const rawChecksSummary = summarizeChecksAndAutomations(
-    grouped.activeCheckRuns,
-    grouped.primaryAutomations,
-    checksSignedOut
-  );
-  const checksSummary: ChecksSummary | null =
-    rawChecksSummary ??
-    (ciApprovalPending
-      ? { label: "CI awaiting approval", tone: "running", live: false }
-      : secretsApprovalPending
-        ? { label: "CI ran without secrets", tone: "running", live: false }
-        : null);
-
   const showApprovals =
     !terminal &&
     (approvalSummary.hasRequirements || approvalSummary.currentApprovals.length > 0);
@@ -245,6 +295,18 @@ export function ReadinessStrip({
   if (!showApprovals && !showChecks && !showReviewFeedback) {
     return null;
   }
+
+  const hasRedBlocker =
+    !terminal && (checksSummary?.tone === "failed" || changesRequestedCount > 0);
+  const hasAmberAttention =
+    !terminal &&
+    !hasRedBlocker &&
+    (ciApprovalPending || approvalSummary.badgeTone === "needed" || unresolvedThreadCount > 0);
+  const stripToneClass = hasRedBlocker
+    ? "bg-rose-50/45 dark:bg-rose-950/20"
+    : hasAmberAttention
+      ? "bg-amber-50/35 dark:bg-amber-950/15"
+      : undefined;
 
   const hasExpandableDetails = showApprovals || showChecks;
   const summaryBadges = (
@@ -350,7 +412,12 @@ export function ReadinessStrip({
 
   if (!hasExpandableDetails) {
     return (
-      <div className="border-t border-slate-100 px-3 py-2 text-xs dark:border-zinc-800 md:px-5">
+      <div
+        className={cn(
+          "border-t border-slate-100 px-3 py-1.5 text-xs dark:border-zinc-800 md:px-4 md:py-2",
+          stripToneClass
+        )}
+      >
         {summaryBadges}
       </div>
     );
@@ -362,13 +429,19 @@ export function ReadinessStrip({
       open={expanded}
     >
       <summary
-        className="flex cursor-pointer select-none items-center justify-between gap-2 px-3 py-2 text-xs transition hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 md:px-5"
+        className={cn(
+          "flex cursor-pointer select-none items-center justify-between gap-2 px-3 py-1.5 text-xs transition hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 md:px-4 md:py-2",
+          stripToneClass
+        )}
         onClick={(event) => {
           event.preventDefault();
           setExpanded((current) => !current);
         }}
       >
         {summaryBadges}
+        <span className="shrink-0 text-[11px] font-medium text-slate-400 dark:text-zinc-500 max-sm:hidden">
+          {expanded ? "Hide" : "Details"}
+        </span>
       </summary>
 
       {expanded ? (

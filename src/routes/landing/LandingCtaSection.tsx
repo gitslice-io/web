@@ -18,55 +18,63 @@ export function LandingCtaSection() {
   return (
     <section
       aria-labelledby="cta-heading"
-      className="mx-auto w-full max-w-7xl px-4 pb-20 sm:px-6 sm:pb-28 lg:px-8"
+      className="mx-auto w-full max-w-7xl px-4 pb-16 sm:px-6 sm:pb-24 lg:px-8"
     >
       <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white dark:border-white/10 dark:bg-zinc-900/60">
         <div className="grid grid-cols-1 divide-y divide-slate-200/90 dark:divide-white/10 lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-          <div className="min-w-0 p-7 sm:p-10">
+          <div className="min-w-0 p-6 sm:p-9">
             <p className="font-mono text-xs font-medium uppercase tracking-[0.18em] text-sky-600 dark:text-sky-400">
-              For teams &amp; engineers
+              Get started
             </p>
             <h2
-              className="mt-3 text-balance text-2xl font-semibold tracking-[-0.03em] text-zinc-950 dark:text-white sm:text-3xl"
+              className="mt-2.5 text-balance text-2xl font-semibold tracking-[-0.03em] text-zinc-950 dark:text-white sm:text-3xl"
               id="cta-heading"
             >
-              Try Gitslice alongside GitHub in minutes.
+              Start with one GitHub repository.
             </h2>
-            <p className="mt-3 max-w-lg text-pretty text-sm leading-6 text-slate-600 dark:text-zinc-400">
-              Follow an existing GitHub repo with{" "}
-              <code className="font-mono text-xs">--mode follow --open-prs</code>, run 98% smaller
-              flat CoW workspaces with warm build caches and 48-language AST merge, and keep your
-              existing PR review and merge queue.
+            <p className="mt-2.5 max-w-lg text-pretty text-sm leading-6 text-slate-600 dark:text-zinc-400">
+              Keep GitHub as your source of truth, scope folders per agent, and review every pull
+              request through your existing checks and merge queue.
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <Link
-                className="inline-flex min-h-11 items-center justify-center rounded-full bg-zinc-950 px-5 py-2.5 text-sm font-semibold text-white outline-none transition hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200 dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-zinc-900"
-                reloadDocument
-                to="/signup"
+                className="inline-flex min-h-10 items-center justify-center rounded-full bg-zinc-950 px-5 py-2 text-sm font-semibold text-white outline-none transition hover:bg-zinc-800 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200 dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-zinc-900"
+                to="/connect/github"
               >
-                Start free — keep GitHub
+                Connect GitHub
               </Link>
               <Link
-                className="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-zinc-800 outline-none transition hover:border-slate-400 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:border-white/15 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:border-white/25 dark:hover:bg-white/[0.08] dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-zinc-900"
+                className="inline-flex min-h-10 items-center justify-center rounded-full border border-slate-300 bg-white px-5 py-2 text-sm font-semibold text-zinc-800 outline-none transition hover:border-slate-400 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:border-white/15 dark:bg-white/[0.04] dark:text-zinc-200 dark:hover:border-white/25 dark:hover:bg-white/[0.08] dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-zinc-900"
                 to="/doc"
               >
-                Start Here guide
+                Read docs
+              </Link>
+            </div>
+            <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-zinc-400">
+              <span>Apache 2.0</span>
+              <span aria-hidden="true">·</span>
+              <span>Self-hostable</span>
+              <span aria-hidden="true">·</span>
+              <Link
+                className="font-medium text-zinc-800 underline decoration-slate-300 underline-offset-4 hover:decoration-zinc-800 dark:text-zinc-200 dark:decoration-zinc-600"
+                to="/security"
+              >
+                Sealed secrets &amp; security
               </Link>
             </div>
           </div>
 
-          <div className="min-w-0 bg-slate-50/70 p-7 dark:bg-zinc-950/60 sm:p-10">
+          <div className="min-w-0 bg-slate-50/70 p-6 dark:bg-zinc-950/60 sm:p-9">
             <p className="font-mono text-xs font-medium uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400">
               For coding agents
             </p>
-            <h3 className="mt-3 text-balance text-2xl font-semibold tracking-[-0.03em] text-zinc-950 dark:text-white sm:text-3xl">
+            <h3 className="mt-2.5 text-balance text-2xl font-semibold tracking-[-0.03em] text-zinc-950 dark:text-white sm:text-3xl">
               Hand your agent one prompt.
             </h3>
-            <p className="mt-3 max-w-lg text-pretty text-sm leading-6 text-slate-600 dark:text-zinc-400">
-              No browser needed. Your agent installs <code className="font-mono text-xs">gs</code>{" "}
-              and its Agent Skill, runs idempotent{" "}
-              <code className="font-mono text-xs">gs onboard</code> under your email, and sends you
-              one claim link to approve co-ownership and slice access.
+            <p className="mt-2.5 max-w-lg text-pretty text-sm leading-6 text-slate-600 dark:text-zinc-400">
+              Your agent installs <code className="font-mono text-xs">gs</code> and its Agent Skill,
+              runs <code className="font-mono text-xs">gs onboard</code> under your email, and sends
+              one claim link to approve slice access.
             </p>
             <div className="mt-5 flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 dark:border-white/10 dark:bg-zinc-900">
               <code
@@ -127,6 +135,12 @@ export function LandingCtaSection() {
                 to="/doc/$section"
               >
                 Agents &amp; MCP guide
+              </Link>
+              <Link
+                className="text-zinc-800 underline decoration-slate-300 underline-offset-4 hover:decoration-zinc-800 dark:text-zinc-200 dark:decoration-zinc-600 dark:hover:decoration-zinc-200"
+                to="/blogs"
+              >
+                Engineering blog
               </Link>
             </div>
           </div>

@@ -42,7 +42,52 @@ afterEach(() => {
 });
 
 describe("LandingPage", () => {
-  it("links to the source, live changesets, GitHub mirror, trust pages, and contact email", () => {
+  it("leads with clear positioning, GitHub and live repo CTAs, and the 3-concept mental model", () => {
+    const { container } = render(<LandingPage />);
+    const heroSection = container.querySelector("main > section") as HTMLElement;
+    const hero = within(heroSection);
+
+    expect(hero.getByText("Works with your existing GitHub repo")).toBeInTheDocument();
+    expect(
+      hero.getByRole("heading", {
+        level: 1,
+        name: "Give every coding agent its own workspace."
+      })
+    ).toBeInTheDocument();
+    expect(
+      hero.getByText(
+        /Run coding agents side by side on one repository\. Give each agent the folders it needs, merge cleanly without branch collisions, and review pull requests right on GitHub\./
+      )
+    ).toBeInTheDocument();
+
+    expect(hero.getByRole("link", { name: "Connect GitHub" })).toHaveAttribute(
+      "href",
+      "/connect/github"
+    );
+    expect(hero.getByRole("link", { name: "Explore live repo" })).toHaveAttribute(
+      "href",
+      "/slices/gitslice/gitslice"
+    );
+    expect(hero.getByRole("link", { name: "Read docs" })).toHaveAttribute("href", "/doc");
+
+    const concepts = within(
+      screen.getByRole("region", { name: "Three concepts to run agents in parallel." })
+    );
+    expect(concepts.getByText("01 · Slice")).toBeInTheDocument();
+    expect(concepts.getByRole("heading", { name: "Which files you work on" })).toBeInTheDocument();
+    expect(concepts.getByText("02 · Workspace")).toBeInTheDocument();
+    expect(concepts.getByRole("heading", { name: "Where changes happen" })).toBeInTheDocument();
+    expect(concepts.getByText("03 · Changeset")).toBeInTheDocument();
+    expect(
+      concepts.getByRole("heading", { name: "What gets reviewed & merged" })
+    ).toBeInTheDocument();
+    expect(concepts.getByRole("link", { name: /Read core concepts/ })).toHaveAttribute(
+      "href",
+      "/doc/concepts"
+    );
+  });
+
+  it("links to the source, live changesets, GitHub mirror, docs deep dives, trust pages, and contact email", () => {
     render(<LandingPage />);
     expect(screen.getByRole("link", { name: "gitslice/gitslice" })).toHaveAttribute(
       "href",
@@ -56,8 +101,15 @@ describe("LandingPage", () => {
       "href",
       "/doc/vs-worktrees"
     );
+    expect(screen.getByRole("link", { name: /Search & SCIP navigation/ })).toHaveAttribute(
+      "href",
+      "/doc/search"
+    );
     const footer = within(screen.getByRole("navigation", { name: "Footer" }));
-    expect(footer.getByRole("link", { name: "Source" })).toHaveAttribute("href", "/slices/gitslice/gitslice");
+    expect(footer.getByRole("link", { name: "Source" })).toHaveAttribute(
+      "href",
+      "/slices/gitslice/gitslice"
+    );
     expect(footer.getByRole("link", { name: "GitHub Mirror" })).toHaveAttribute(
       "href",
       "https://github.com/gitslice-io/gitslice"
@@ -101,36 +153,24 @@ describe("LandingPage", () => {
     expect(screen.getByRole("tabpanel", { name: "Zero-Lock-In Git Mirror" })).toBeVisible();
   });
 
-  it("leads with 100-agent workspaces, zero migration, and all four core pillars", () => {
+  it("renders the four engineering pillars with links to benchmarks and docs", () => {
     render(<LandingPage />);
-    expect(
-      screen.getByRole("heading", {
-        level: 1,
-        name: "Workspaces that scale to 100 agents. Zero migration."
-      })
-    ).toBeInTheDocument();
-    const pillars = within(screen.getByRole("region", { name: /Built for how coding agents/ }));
+    const pillars = within(screen.getByRole("region", { name: "Built for parallel coding agents." }));
     for (const title of [
-      "100 workspaces on one laptop",
-      "Sub-second sandboxes & warm builds",
-      "Adopt alongside GitHub today",
-      "48-language AST merge & parallel landing"
+      "Lightweight laptop workspaces",
+      "Fast sandboxes & warm caches",
+      "Works alongside GitHub today",
+      "Clean merges & code intelligence"
     ]) {
       expect(pillars.getByRole("heading", { name: title })).toBeInTheDocument();
     }
-    expect(screen.getByRole("heading", { name: "Slices & harness governance" })).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "Unified config.yaml, CI & BYOA automations" })
-    ).toBeInTheDocument();
   });
 
   it("shows real-repo workspace benchmarks by default and switches to parallel landing benchmarks", () => {
     render(<LandingPage />);
 
     // Tab 1 (default): Real-repository workspace benchmarks (Linux kernel APFS/XFS CoW + 100 GiB lazy mount).
-    const wsTable = within(
-      screen.getByRole("table", { name: /Linux kernel CoW workspaces/ })
-    );
+    const wsTable = within(screen.getByRole("table", { name: /Linux kernel CoW workspaces/ }));
     const apfsRow = within(wsTable.getByRole("row", { name: /APFS clonefile CoW/ }));
     expect(apfsRow.getByText("36.5 MiB")).toBeInTheDocument();
     expect(apfsRow.getByText("39.7 s")).toBeInTheDocument();
@@ -180,27 +220,34 @@ describe("LandingPage", () => {
     expect(container.textContent).not.toMatch(/refs\/global\/main/i);
   });
 
-  it("switches hero workflow tabs with pointer and keyboard navigation", () => {
+  it("shows the 5-second parallel flow diagram by default and switches hero workflow tabs", () => {
     render(<LandingPage />);
     const tablist = screen.getByRole("tablist", { name: "Gitslice workflow examples" });
-    const ghTab = within(tablist).getByRole("tab", { name: "Alongside GitHub" });
-    const lazyTab = within(tablist).getByRole("tab", { name: "Cloud & Warm Cache" });
+    const parallelTab = within(tablist).getByRole("tab", { name: "Parallel flow" });
+    const cliTab = within(tablist).getByRole("tab", { name: "CLI walkthrough" });
     const mcpTab = within(tablist).getByRole("tab", { name: "Agents & MCP" });
 
-    expect(ghTab).toHaveAttribute("aria-selected", "true");
-    expect(lazyTab).toHaveAttribute("aria-selected", "false");
-    expect(screen.getByRole("tabpanel", { name: "Alongside GitHub" })).toBeVisible();
+    expect(parallelTab).toHaveAttribute("aria-selected", "true");
+    expect(cliTab).toHaveAttribute("aria-selected", "false");
 
-    fireEvent.keyDown(ghTab, { key: "ArrowRight" });
-    expect(lazyTab).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("tabpanel", { name: "Cloud & Warm Cache" })).toBeVisible();
+    const parallelPanel = screen.getByRole("tabpanel", { name: "Parallel flow" });
+    expect(parallelPanel).toBeVisible();
+    expect(within(parallelPanel).getByText("acme/storefront")).toBeInTheDocument();
+    expect(within(parallelPanel).getByText("checkout/")).toBeInTheDocument();
+    expect(within(parallelPanel).getByText("docs/")).toBeInTheDocument();
+    expect(within(parallelPanel).getByText("GitHub PR #418")).toBeInTheDocument();
+    expect(within(parallelPanel).getByText("GitHub PR #419")).toBeInTheDocument();
+
+    fireEvent.keyDown(parallelTab, { key: "ArrowRight" });
+    expect(cliTab).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: "CLI walkthrough" })).toBeVisible();
 
     fireEvent.click(mcpTab);
     expect(mcpTab).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tabpanel", { name: "Agents & MCP" })).toBeVisible();
   });
 
-  it("copies the install command and agent prompt via accessible copy buttons", async () => {
+  it("toggles between Agent prompt and Terminal CLI and copies both commands", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
@@ -208,6 +255,25 @@ describe("LandingPage", () => {
     });
 
     render(<LandingPage />);
+    const installTablist = screen.getByRole("tablist", { name: "Install method" });
+    const agentTab = within(installTablist).getByRole("tab", { name: "Agent prompt" });
+    const cliTab = within(installTablist).getByRole("tab", { name: "Terminal CLI" });
+
+    expect(agentTab).toHaveAttribute("aria-selected", "true");
+    expect(cliTab).toHaveAttribute("aria-selected", "false");
+
+    const heroPromptBtn = screen.getByRole("button", { name: "Copy agent install prompt" });
+    fireEvent.click(heroPromptBtn);
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith(
+        "Read https://gitslice.io/llms.txt, install gs with GS_INSTALL_SKILL=1, and run gs onboard under my email."
+      );
+    });
+
+    fireEvent.click(cliTab);
+    expect(cliTab).toHaveAttribute("aria-selected", "true");
+
     const installBtn = screen.getByRole("button", { name: "Copy install command" });
     fireEvent.click(installBtn);
 
@@ -217,11 +283,11 @@ describe("LandingPage", () => {
       );
     });
 
-    const promptBtn = screen.getByRole("button", { name: "Copy agent prompt" });
-    fireEvent.click(promptBtn);
+    const ctaPromptBtn = screen.getByRole("button", { name: "Copy agent prompt" });
+    fireEvent.click(ctaPromptBtn);
 
     await waitFor(() => {
-      expect(writeText).toHaveBeenCalledWith(
+      expect(writeText).toHaveBeenLastCalledWith(
         "Read https://gitslice.io/llms.txt, install gs with GS_INSTALL_SKILL=1, and run gs onboard under my email."
       );
     });
