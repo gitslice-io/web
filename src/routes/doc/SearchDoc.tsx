@@ -228,7 +228,8 @@ export function SearchDoc() {
           with <span className="font-semibold text-zinc-950 dark:text-zinc-50">zero setup</span>.
           Gitslice serves commit-exact queries over stateless trigram shards (
           <InlineCode>searchshard</InlineCode>) overlaid with live commit deltas, so results always
-          reflect the exact commit at <InlineCode>refs/global/main</InlineCode> (or any commit you
+          reflect the exact commit at{" "}
+          <InlineCode>refs/accounts/&lt;account&gt;/main</InlineCode> (or any commit you
           pin with <InlineCode>--commit</InlineCode>).
         </p>
         <ul className="space-y-2.5">

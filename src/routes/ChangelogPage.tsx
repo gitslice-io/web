@@ -90,6 +90,58 @@ interface ChangelogEntry {
 
 const entries: ChangelogEntry[] = [
   {
+    date: "2026-12-23",
+    category: "Web & Workflows",
+    title: "Cross-account /changesets inbox, home-slice aggregation, linked issues & bulk agent claiming",
+    summary:
+      "Added a unified cross-account changesets inbox, account-wide home slice aggregation for changesets and issues, linked issues on changeset headers, and streamlined /claims onboarding.",
+    items: [
+      "Upgraded /changesets into a cross-account personal inbox (ListChangesets all_accessible) and aggregated changesets and issues across all readable slices on <account>/home (with ?exact=1 for home-only).",
+      "Exposed linked issues (#N and Fixes #N) on Changeset RPCs and rendered an accessible Linked issues strip in the changeset header card.",
+      "Added signed-out /claims onboarding with post-signup returnTo routing and Select all / Claim selected bulk agent claiming."
+    ],
+    docSection: "agents"
+  },
+  {
+    date: "2026-12-21",
+    category: "Web & Governance",
+    title: "Work Inbox, guided GitHub setup, slice Access/Automations tabs & decoupled CI secrets",
+    summary:
+      "Simplified the homepage, review flow, and slice navigation while hardening CI secret isolation and least-privilege sharing defaults across web and CLI.",
+    items: [
+      "Launched the signed-in Work Inbox ('Needs your attention'), decision-first changeset review bar, Cmd+K Command + SCIP Symbol Palette, and guided 3-mode /connect/github setup.",
+      "Added dedicated slice Access and Automations tabs with scoped workflow browsing, folder secret scope previews, and unified zero-shift tab headers.",
+      "Decoupled code review approval from CI secret eligibility (requiring explicit gs auto allow / Allow secrets & rerun CI) and switched CLI defaults to least-privilege (reader for gs account invite; contributor for gs slice share and gs auth register-agent)."
+    ],
+    docSection: "secrets"
+  },
+  {
+    date: "2026-12-21",
+    category: "Code Intelligence",
+    title: "CodeIntel v3 precise symbol search & zero-token SCIP templates for 5 ecosystems",
+    summary:
+      "Upgraded symbol search across /search, CLI, and MCP to query compiler-precise SCIP catalogs first, and shipped zero-token reusable SCIP templates for Rust, JVM/Android, and Swift/Xcode.",
+    items: [
+      "Added CodeIntelService.SearchSymbols backed by CAS Zstd SymbolCatalogs, wired into web /search (sym:, kind:), gs search --symbols, gs codeintel search, and MCP find_symbols/find_references.",
+      "Published first-party zero-token SCIP templates (@v2.5.0) for Go, TypeScript/JS, Rust/Cargo, Java/Kotlin/Android, and SwiftPM/Xcode on macOS runners alongside Kotlin and Swift Tier-1 heuristics.",
+      "Launched the dedicated /doc/search ('Search & Code Intel') documentation guide."
+    ],
+    docSection: "search"
+  },
+  {
+    date: "2026-12-19",
+    category: "Runners & CLI",
+    title: "Content-addressed runner checkouts, RunMetrics telemetry & eager gs restore",
+    summary:
+      "Lifted the 256 MiB / 20k-file runner checkout ceiling for large monorepos, added timing and cache hit telemetry, and expanded local CLI ergonomics.",
+    items: [
+      "Added content-addressed runner checkouts (up to 250k files via local runner ObjectCache and CoW reflinks), doublestar exclude: globs, and split .gitslice/automations/*.yaml inheritance of defaults: and services:.",
+      "Added RunMetrics queue/setup/exec timing and cache hit telemetry across gs auto show and changeset detail panels, plus gs runner list/restart/stop and gs auto watch --inbox --changeset --kind filtering.",
+      "Implemented eager workspace support for gs restore <path>... | --all and incremental gs import sync."
+    ],
+    docSection: "runners"
+  },
+  {
     date: "2026-12-16",
     category: "Workflows & CLI",
     title: "Unified .gitslice/config.yaml, flat ./ checkouts & gs push / gs land",

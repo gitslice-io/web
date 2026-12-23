@@ -186,8 +186,10 @@ export function CheckActionsSection() {
           <InlineCode>build</InlineCode>, <InlineCode>setup</InlineCode>,{" "}
           <InlineCode>env</InlineCode>, <InlineCode>network</InlineCode>,{" "}
           <InlineCode>timeout</InlineCode>, <InlineCode>cache</InlineCode>,{" "}
-          <InlineCode>memory</InlineCode>, and <InlineCode>cpus</InlineCode> can be shared under{" "}
-          <InlineCode>defaults:</InlineCode> or overridden per automation (explicit{" "}
+          <InlineCode>exclude</InlineCode>, <InlineCode>memory</InlineCode>, and{" "}
+          <InlineCode>cpus</InlineCode> can be shared under <InlineCode>defaults:</InlineCode>{" "}
+          (also inherited by sibling <InlineCode>.gitslice/automations/*.yaml</InlineCode> split
+          files alongside <InlineCode>services:</InlineCode>) or overridden per automation (explicit{" "}
           <InlineCode>runs_on</InlineCode> jobs do not inherit container{" "}
           <InlineCode>defaults</InlineCode>). <InlineCode>paths</InlineCode>,{" "}
           <InlineCode>working_dir</InlineCode>, <InlineCode>include</InlineCode>, and{" "}
@@ -204,9 +206,14 @@ export function CheckActionsSection() {
           <InlineCode>ready</InlineCode> probe before the check begins.
         </BulletPoint>
         <BulletPoint label="Secretless contributor runs & self-hosted runners:">
-          Contributor checks start without secrets. A qualifying review or{" "}
-          <InlineCode>gs auto allow [changeset]</InlineCode> can authorize secrets for one revision.
-          Sensitive CI edits require an account admin or owner. Containerized checks run on your
+          Contributor checks start without secrets. Explicit{" "}
+          <InlineCode>gs auto allow [changeset]</InlineCode> (or{" "}
+          <span className="font-semibold text-zinc-950 dark:text-zinc-50">
+            Allow secrets &amp; rerun CI
+          </span>{" "}
+          in the web UI) is required to authorize secrets for one revision—code review approval does
+          not implicitly unlock CI secrets. Sensitive CI edits require an account admin or owner.
+          Containerized checks run on your
           account or slice&apos;s{" "}
           <DocLink hash="install-runner" section="runners">
             self-hosted runners

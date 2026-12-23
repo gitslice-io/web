@@ -48,6 +48,7 @@ describe("Institutional trust & legal pages", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Security at Gitslice" })).toBeInTheDocument();
     expect(screen.getByText(/protect_agent_harness: true/)).toBeInTheDocument();
     expect(screen.getByText(/gs auto approve-ci/)).toBeInTheDocument();
+    expect(screen.getByText(/gs auto allow/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "security@gitslice.io" })).toHaveAttribute(
       "href",
       "mailto:security@gitslice.io"

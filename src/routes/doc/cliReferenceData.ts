@@ -172,7 +172,7 @@ export const commandGroups: CommandGroup[] = [
         "List all lazy workspaces on this machine (gs mount status inspects backend/fetches/errors; gs mount discard <dir> --yes removes an unmounted one)."
       ],
       ["gs fetch [path...]", "Download a lazy workspace's files in parallel batches for full builds or offline work."],
-      ["gs restore <path>... | --all", "Drop local edits in a lazy workspace so base content shows again."]
+      ["gs restore <path>... | --all", "Drop local edits in an eager or lazy workspace so base content shows again."]
     ]
   },
   {
@@ -308,6 +308,7 @@ export const commandGroups: CommandGroup[] = [
       ["gs show <commit|changeset>", "Inspect an accepted native commit or a changeset by ID or handle."],
       ["gs browse [--print] [path|slice]", "Open or print a verified web URL for a slice or file (warns if private)."],
       ["gs import <source> --mount <path>", "Import an existing Git repository into Gitslice (--mode shallow|deep)."],
+      ["gs import sync <slice|mount> [--dry-run] [--source <url>] [--follow]", "Incrementally sync an existing Git import without re-specifying source or mount."],
       ["gs migrate github <owner/repo>", "Guided migration wizard to import or follow a GitHub repository in Gitslice and generate unified .gitslice/config.yaml."],
       ["gs tag create <name> | list", "Create or list immutable slice tags (also used for Go module releases)."],
       ["gs shell", "Open the interactive server-backed file shell."],
@@ -388,7 +389,7 @@ export const commandGroups: CommandGroup[] = [
       ["gs auto ls [folder]", "List checks and automations that apply at a folder (its own and ancestor folders)."],
       ["gs auto validate [file|dir] [--local | --offline]", "Validate .gitslice/config.yaml and .gitslice/automations/*.yaml syntax, expressions, script and build.dockerfile paths, and runtime policies before uploading."],
       ["gs auto inspect <uses-ref>", "Inspect a reusable automation template's inputs, secret slots, network hosts, commit, and available tags."],
-      ["gs auto runs --changeset <id> [--event push] [--limit 1..200]", "List automation runs for a changeset (or --automation, --account, --event), newest first."],
+      ["gs auto runs --changeset <id> [--event push] [--watch] [--limit 1..200]", "List (or live-watch with --watch) automation runs for a changeset (or --automation, --account, --event), newest first."],
       ["gs auto show <run-id>", "Inspect status, actor attribution, inputs, template provenance, queue/setup/exec metrics, cache hits, outputs, and pipeline steps for a run."],
       [
         "gs auto logs <run-id> | --changeset <id> [automation] [--follow] [--tail <n>] [--failures] [--grep <pat>] [--context <n>]",
@@ -457,7 +458,7 @@ export const commandGroups: CommandGroup[] = [
         "gs runner poll [--account <account>]... [--daemon-id <id>] [--label <label>] [--agent-harness <list>] [--agent-sandbox host|container] [--agent-runtime auto|container|docker|podman] [--agent-image <ref>] [--agent-pass-env <KEY>] [--agent-egress-allow <host>] [--agent-proxy] [--agent-memory 4g] [--agent-cpus 2] [--agent-cmd <tpl>] [--poll-interval 5s] [--once]",
         "Run the lightweight HTTP-only poller for action.bash and action.agent runs_on jobs on minimal deploy or agent VMs (supports repeatable/comma-separated --account and all --agent-sandbox container, runtime, image, env, egress, proxy, memory, and CPU flags)."
       ],
-      ["gs runner status [--account <account>] [--slice <slice>]", "List your runners, owned agents' runners, and (with --account or --slice) cross-account shared runners, status, 24h throughput, labels, CI pools, and exposures."],
+      ["gs runner status [--account <account>] [--slice <slice>]", "List your runners, owned agents' runners, and (with --account or --slice) cross-account shared runners, status, 24h throughput, labels, CI pools, and exposures (alias: gs runner list)."],
       ["gs runner stats [runner] [--window 24h|7d|30d]", "Inspect run counts, pass/error rates, queue & execution latency percentiles (p50/p95), and per-check breakdown for a runner."],
       [
         "gs runner expose <runner> <account|account/slice> [--label <label>...]",
@@ -465,7 +466,8 @@ export const commandGroups: CommandGroup[] = [
       ],
       ["gs runner rename <runner> <name>", "Set a friendly name shown in the web UI, slice settings, and check runs (--clear removes it)."],
       ["gs runner label <runner> <label>... [--add|--remove|--clear]", "Set, add, remove, or clear server-managed purpose labels on a runner."],
-      ["gs runner stop", "Show how to stop a running local runner."]
+      ["gs runner stop [name]", "Stop an installed runner service (or show foreground Ctrl-C guidance)."],
+      ["gs runner restart [name]", "Restart an installed runner service."]
     ]
   },
   {

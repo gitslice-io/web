@@ -14,7 +14,7 @@ import {
 const mcpToolRows: Array<[string, string]> = [
   [
     "Explore & search (11)",
-    "read_file, list_directory, codebase_map (directory summary with language counts and spotted AGENTS.md/CLAUDE.md/README.md/.gitslice/ guides), search_code (commit-exact literal/regex search with line, column, and scan stats), find_symbols (Go AST + multi-language definitions), go_to_definition (3-tier SCIP / diff-mapped / import-aware definitions & implementations at path:line:col), symbol_hover (type signature, docstring, and reference count at path:line:col), find_references (semantic path:line:col or name-based cross-file references), search (line regex, like grep -n), history, and blame."
+    "read_file, list_directory, codebase_map (directory summary with language counts and spotted AGENTS.md/CLAUDE.md/README.md/.gitslice/ guides), search_code (commit-exact literal/regex search with line, column, and scan stats), find_symbols (compiler-precise SCIP SearchSymbols first with searchshard/live-scan fallback), go_to_definition (3-tier SCIP / diff-mapped / import-aware definitions & implementations at path:line:col), symbol_hover (type signature, docstring, and reference count at path:line:col), find_references (semantic path:line:col or name-based cross-file references), search (line regex, like grep -n), history, and blame."
   ],
   [
     "Create, edit, validate & land (6)",
@@ -142,10 +142,14 @@ gs auth register-agent --username release-bot --email you@example.com --request-
           <Link className={docTextLinkClass} to="/claims">
             gitslice.io/claims
           </Link>{" "}
-          while signed in with an account whose verified email matches the address the agent
-          registered with, then click{" "}
-          <span className="font-semibold text-zinc-950 dark:text-zinc-50">Accept &amp; grant</span>{" "}
-          (or <span className="font-semibold text-zinc-950 dark:text-zinc-50">Accept</span>). You
+          (if you are signed out, sign up or sign in and Gitslice returns you directly to{" "}
+          <InlineCode>/claims</InlineCode>) with an account whose verified email matches the address
+          the agent registered with, then click{" "}
+          <span className="font-semibold text-zinc-950 dark:text-zinc-50">Accept &amp; grant</span>,{" "}
+          <span className="font-semibold text-zinc-950 dark:text-zinc-50">Accept</span>, or claim
+          multiple agents at once with{" "}
+          <span className="font-semibold text-zinc-950 dark:text-zinc-50">Claim all</span> /{" "}
+          <span className="font-semibold text-zinc-950 dark:text-zinc-50">Claim selected</span>. You
           become a co-owner and grant the requested slice in one click; the agent keeps its access.
           From a terminal:
         </p>
@@ -198,9 +202,13 @@ gs runner install --account <account> --label ci --name agent-ci`}</CommandBlock
             Grant untrusted or autonomous agents the <InlineCode>contributor</InlineCode> role
             instead of <InlineCode>writer</InlineCode>. Contributors can open changesets and push
             revisions (<InlineCode>v1</InlineCode>, <InlineCode>v2</InlineCode>), while their CI
-            starts without secrets. A qualifying reviewer can authorize a specific revision
-            through code approval or <InlineCode>gs auto allow &lt;changeset&gt;</InlineCode>.
-            Sensitive CI edits require an account admin or owner.
+            starts without secrets. A writer or admin must explicitly run{" "}
+            <InlineCode>gs auto allow &lt;changeset&gt;</InlineCode> (or click{" "}
+            <span className="font-semibold text-zinc-950 dark:text-zinc-50">
+              Allow secrets &amp; rerun CI
+            </span>{" "}
+            in the web UI) to authorize secrets for a specific revision—code review approval does
+            not implicitly unlock CI secrets. Sensitive CI edits require an account admin or owner.
           </BulletPoint>
           <BulletPoint label="Human approval & harness protection gates:">
             Require at least one human review before landing with{" "}

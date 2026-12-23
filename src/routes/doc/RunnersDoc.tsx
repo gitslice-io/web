@@ -488,9 +488,10 @@ gs runner poll --account <account> --label coding-agent \\
           <InlineCode>GS_RUNNER_AUTO_UPGRADE=0</InlineCode> (or{" "}
           <InlineCode>GS_DISABLE_SELF_UPDATE=1</InlineCode>) to disable; local{" "}
           <InlineCode>dev</InlineCode> builds skip auto-upgrade by default. Stop a foreground runner
-          with <InlineCode>Ctrl-C</InlineCode>, or remove a background service with{" "}
-          <InlineCode>gs runner uninstall &lt;name&gt;</InlineCode> (
-          <InlineCode>gs runner stop</InlineCode> prints a reminder).
+          with <InlineCode>Ctrl-C</InlineCode>, stop or restart an installed background service with{" "}
+          <InlineCode>gs runner stop [name]</InlineCode> /{" "}
+          <InlineCode>gs runner restart [name]</InlineCode>, or remove it with{" "}
+          <InlineCode>gs runner uninstall &lt;name&gt;</InlineCode>.
         </p>
         <div className="mt-4">
           <NextDocCard

@@ -70,7 +70,7 @@ gs runner install --events-only --name agent-events
 When `gs cs status <id>`, `gs land`, or `gs submit` reports an approval blocker (missing Path owners / Config owner approval, or `external/contributor patchset waiting for maintainer CI approval`), Gitslice immediately pushes inbox events (`changeset.approved`, `changeset.ci_approved`, `changeset.changes_requested`, `changeset.submitted`) through the connected local runner (`~/.gitslice/runner-events.sock`, falling back automatically to direct `WatchEvents` if no runner is running):
 
 1. Ensure the local event runner is running (`gs runner start --events-only` as a background daemon if `~/.gitslice/runner-events.sock` is not active).
-2. Share the changeset link and exact `fix:` command(s) from `gs cs status <id>` (`gs cs approve <id>` / `gs auto approve-ci <id>`) with the user.
+2. Share the changeset link and exact `fix:` command(s) from `gs cs status <id>` (`gs cs approve <id>` / `gs auto approve-ci <id>` / `gs auto allow <id>`) with the user.
 3. **Wait via push events instead of polling or waiting for the user to reply "Approved":** start a filtered inbox watch (as a background task if your harness supports async task wakeups, or inline when blocking):
    ```sh
    gs auto watch --inbox --changeset <id> \
@@ -229,16 +229,18 @@ Available MCP tools: `read_file`, `list_directory`, `codebase_map`, `search_code
 `history`, `blame`, `create_changeset`, `update_changeset`, `validate_changeset`,
 `get_changeset`, `land_changeset`, `submit_changeset`, `get_stack`, `restack`, `submit_stack`.
 
-- **Semantic code intelligence (3-tier: exact SCIP, ancestor diff-mapped SCIP for drafts, zero-config import-aware fallback):**
-  - **MCP tools:** `go_to_definition` (`path`, `line`, `col`; optional `slice`, `commit`, `symbol_hint`, `changeset_id`, `patchset_id` -> `precision`, `indexed_commit_id`, `symbol`, `display_name`, `kind`, `hover_markdown`, `definitions[]`, `implementations[]`), `symbol_hover` (returns type signature, docstring, `definitions[]`, and `total_references`), and `find_references` (supports both `(path, line, col)` semantic lookup with optional `changeset_id`/`patchset_id`/`symbol_hint` and legacy name-based `symbol` lookup).
-  - **Zero-token reusable SCIP automations (no `secrets:` or `GS_CODEINTEL_TOKEN`):** add `uses: //gitslice/automations/codeintel-scip@v2.1.0` (Go default; supports `indexer: go|typescript|python|rust|custom`, `network: [proxy.golang.org, sum.golang.org]`) or `uses: //gitslice/automations/codeintel-scip-ts@v2.1.0` (Node.js 22 runtime; `network: [registry.npmjs.org]`, optional `install_command`, `workdir`, `path_prefix`, `slice`) in `.gitslice/config.yaml`. Uploads authenticate automatically with a per-run scoped credential bound to the run's folder/slice and commit.
-  - **CLI (`gs codeintel`) — external CI (`GS_TOKEN`) & local queries:**
+- **Semantic code intelligence & precise symbol search (3-tier: exact SCIP, ancestor diff-mapped SCIP for drafts, zero-config fallback):**
+  - **MCP tools:** `find_symbols` (queries `CodeIntelService/SearchSymbols` SCIP catalogs first with `index_source: "codeintel"`, `precision`, `symbol`, `signature`, `total_references`, `indexer_name`, falling back to `searchshard`/live scan), `go_to_definition` (`path`, `line`, `col`; optional `slice`, `commit`, `symbol_hint`, `changeset_id`, `patchset_id`), `symbol_hover` (type signature, docstring, `definitions[]`, `total_references`), and `find_references` (supports both `(path, line, col)` semantic lookup and name-only `symbol`, which resolves unambiguous exact SCIP matches via `SearchSymbols` -> `ResolveSymbol`).
+  - **Zero-token reusable SCIP automations (no `secrets:` or `GS_CODEINTEL_TOKEN`):** add `uses: //gitslice/automations/codeintel-scip@v2.5.0` (Go), `//gitslice/automations/codeintel-scip-ts@v2.5.0` (TypeScript/JS), `//gitslice/automations/codeintel-scip-rust@v2.5.0` (Rust/Cargo), `//gitslice/automations/codeintel-scip-jvm@v2.5.0` (Java/Kotlin/Android), or `//gitslice/automations/codeintel-scip-swift@v2.5.0` (SwiftPM/Xcode on a macOS host runner with `runs_on: [macos]`) in `.gitslice/config.yaml` (with `workdir` + `path_prefix` for polyglot monorepos). Uploads authenticate automatically with a per-run scoped credential bound to the run's folder/slice and commit.
+  - **CLI (`gs search` & `gs codeintel`) — external CI (`GS_TOKEN`) & local queries:**
 
 ```sh
+gs search --slice <account/slice> "sym:<query> kind:<kind>"        # or: gs search --symbols --kind <kind> <query>
+gs codeintel search <query> [--slice <account/slice>] [--kind <kind>] [--path <prefix>] [--commit <id>] [--limit <n>]
+gs codeintel resolve <path>:<line>:<col> [--slice <account/slice>] [--commit <id>] [--changeset <id>] [--patchset <id>] [--symbol-hint <name>] [--limit <n>]
 gs codeintel upload <file.scip> [--slice <account/slice>] [--commit <id>] [--indexer <name>] [--indexer-version <ver>] [--path-prefix <prefix>] [--no-compress]
 gs codeintel list [--slice <account/slice>] [--commit <id>] [--limit <n>]
 gs codeintel delete <index-id>
-gs codeintel resolve <path>:<line>:<col> [--slice <account/slice>] [--commit <id>] [--changeset <id>] [--patchset <id>] [--symbol-hint <name>] [--limit <n>]
 ```
 
 - **Partial edits (`op: "patch"`):** Both `create_changeset` and `update_changeset` accept

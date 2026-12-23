@@ -217,11 +217,13 @@ gs slice mirror sync acme/app     # pull immediately`}</CommandBlock>
             (default 60s, configurable via <InlineCode>--poll-interval</InlineCode>) checks the
             remote tip and recovers any missed webhook with zero fetch traffic when unchanged.
           </BulletPoint>
-          <BulletPoint label="Direct submits to main are blocked:">
+          <BulletPoint label="Direct submits to main are blocked (except .gitslice/ policy):">
             While following, direct <InlineCode>gs submit</InlineCode> (and stack submits) onto the
-            slice&apos;s paths are rejected so Gitslice never diverges from GitHub{" "}
+            slice&apos;s source paths are rejected so Gitslice never diverges from GitHub{" "}
             <InlineCode>main</InlineCode>. When <InlineCode>--open-prs</InlineCode> is enabled, the
-            rejection links directly to the open GitHub pull request.
+            rejection links directly to the open GitHub pull request. Changesets that touch only{" "}
+            <InlineCode>.gitslice/</InlineCode> policy and automation files can submit directly and
+            are preserved across follower snapshot syncs.
           </BulletPoint>
           <BulletPoint label="Land through GitHub PRs (--open-prs):">
             Enabling <InlineCode>--open-prs</InlineCode> (which implies{" "}

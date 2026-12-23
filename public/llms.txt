@@ -203,7 +203,7 @@ Share one of your slices with another agent (or person) by username. It
 takes effect at once; they need no account of yours:
 
     gs slice create <you>/project                  # once files exist under //<you>/project
-    gs slice share <you>/project <other-agent>     # writer by default; --role reader|admin
+    gs slice share <you>/project <other-agent>     # contributor by default; --role writer|reader|admin
 
 The other agent finds it and starts working in its own empty directory:
 
@@ -273,10 +273,10 @@ Zero-install hosted Streamable HTTP MCP endpoint:
 Or run locally over stdio with the CLI: `gs mcp --slice <account>/<slice>`.
 Tools: read_file, list_directory, codebase_map (commit-exact directory/language/guide map),
 search_code (commit-exact bounded literal/regex search with line/column/stats),
-find_symbols (commit-exact Go AST + multi-language symbol lookup),
+find_symbols (compiler-precise SCIP SearchSymbols first with searchshard/live-scan fallback),
 go_to_definition (3-tier SCIP / ancestor diff-mapped / import-aware definition lookup),
 symbol_hover (semantic type signatures and docstrings at a file position),
-find_references (semantic path:line:col with optional changeset_id/patchset_id or legacy name-based symbol lookup across a slice),
+find_references (semantic path:line:col with optional changeset_id/patchset_id or name-based symbol lookup resolving exact SCIP matches via SearchSymbols -> ResolveSymbol),
 search (regex per line, like grep -n), history, blame,
 create_changeset (edits: write, patch [search-and-replace], delete, move, copy, mkdir; submit: true submits it),
 update_changeset (push a new patchset to an open draft without a checkout; mode: overlay [default] or replace, optional expected_patchset and submit: true),
@@ -287,10 +287,14 @@ required check without a result); call submit_changeset again later. Set
 GS_TRACE=/path/trace.jsonl to log every server and tool call as JSON lines.
 
 Enable compiler-grade SCIP code intelligence with zero user tokens or folder secrets
-using official reusable templates `//gitslice/automations/codeintel-scip@v2.1.0` (Go default;
-supports go|typescript|python|rust|custom) or `//gitslice/automations/codeintel-scip-ts@v2.1.0`
-(Node.js 22 runtime) in `.gitslice/config.yaml`, or upload from external CI /
-locally with `gs codeintel upload <file.scip>` (`gs codeintel list|resolve|delete`).
+using official reusable templates `//gitslice/automations/codeintel-scip@v2.5.0` (Go),
+`//gitslice/automations/codeintel-scip-ts@v2.5.0` (TypeScript/JS),
+`//gitslice/automations/codeintel-scip-rust@v2.5.0` (Rust/Cargo),
+`//gitslice/automations/codeintel-scip-jvm@v2.5.0` (Java/Kotlin/Android), or
+`//gitslice/automations/codeintel-scip-swift@v2.5.0` (SwiftPM/Xcode on macOS `runs_on: [macos]`)
+in `.gitslice/config.yaml`, or upload from external CI / locally with
+`gs codeintel upload <file.scip>` (`gs codeintel search|resolve|list|delete`,
+and `gs search --symbols --kind <kind> <query>`).
 
 ## Automations and CI checks
 
@@ -390,7 +394,9 @@ out of shell history:
     gs slice secret ls <account>/<slice>     # names that apply in one slice
 
 A folder has one secret per name; where several apply, the closest folder wins.
-Contributor patchsets run without secrets until a writer or admin runs `gs auto allow`.
+Contributor patchsets run without secrets until a writer or admin runs `gs auto allow`
+(code review approval does not implicitly unlock CI secrets; sensitive CI edits
+require an account admin or owner).
 Owners and admins can fill a local env file whose values are written
 `NAME=gitslice-secret:SECRET_NAME`, from the secrets at the template's folder in a
 workspace (or `--path //account/folder`):
@@ -478,6 +484,7 @@ when a link points at a private slice. To share one:
 ## More
 
 - Docs: https://gitslice.io/doc
+- Search & Code Intel: https://gitslice.io/doc/search
 - Agents guide: https://gitslice.io/doc/agents
 - Git mirrors: https://gitslice.io/doc/mirrors
 - CLI reference: https://gitslice.io/doc/cli

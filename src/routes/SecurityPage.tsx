@@ -23,7 +23,7 @@ const securityControls: Array<{ title: string; body: string }> = [
   },
   {
     title: "Contributor & agent isolation",
-    body: "Draft patchsets from untrusted contributors require explicit maintainer approval (gs auto approve-ci) before running secret-bearing CI checks. Coding agents authenticate with scoped, revocable API keys and dedicated agent identities, can be restricted from human-only gates and manual runbooks, and run BYOA automations inside isolated runner sandboxes."
+    body: "Draft patchsets from untrusted contributors require explicit maintainer approval (gs auto approve-ci) before running secretless external CI, and explicit secret authorization (gs auto allow) before injecting folder secrets—code review approval never silently unlocks CI secrets. Coding agents authenticate with scoped, revocable API keys and dedicated agent identities, can be restricted from human-only gates and manual runbooks, and run BYOA automations inside isolated runner sandboxes."
   },
   {
     title: "Caller-bounded template ceilings",
@@ -42,7 +42,7 @@ export function SecurityPage() {
         description="How Gitslice protects your source code, encrypted folder secrets, CI runners, and agent workflows — and how to report a vulnerability."
         eyebrow="Trust & Security"
         title="Security at Gitslice"
-        updated="2026-12-17"
+        updated="2026-12-23"
       />
 
       <section className="border-b border-slate-200/80 py-8 dark:border-zinc-800/80">
