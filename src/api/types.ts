@@ -129,6 +129,7 @@ export type ApprovalRequirement = NormalizedMessage<ChangesetProto.ApprovalRequi
 export type ApprovalStatus = NormalizedMessage<ChangesetProto.ApprovalStatus>;
 export type PatchsetCIApprovalStatus = NormalizedMessage<ChangesetProto.PatchsetCIApprovalStatus>;
 export type ChangesetCheckSummary = NormalizedMessage<ChangesetProto.ChangesetCheckSummary>;
+export type ChangesetLinkedIssue = NormalizedMessage<ChangesetProto.ChangesetLinkedIssue>;
 export type ReviewComment = NormalizedMessage<ChangesetProto.ReviewComment>;
 export type ReviewThread = NormalizedMessage<ChangesetProto.ReviewThread>;
 export type ChangesetReview = NormalizedMessage<ChangesetProto.ChangesetReview>;

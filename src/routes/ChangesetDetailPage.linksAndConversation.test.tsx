@@ -184,4 +184,31 @@ describe("changeset detail links and errors", () => {
     fireEvent.click(within(bar).getByRole("button", { name: /Agent context/i }));
     expect(routerMock.search).toEqual({ conversation: "ps_conv_3" });
   });
+
+  it("displays linked issues in the changeset header", async () => {
+    routerMock.params = { id: "cs_issues" };
+    const api = makeChangesetApi();
+    api.diffChangeset = vi.fn().mockResolvedValue({ changedPaths: [], diff: "" });
+    const detail = changeset("cs_issues", "fix payment retries");
+    detail.linkedIssues = [
+      {
+        issueId: "iss_9",
+        number: "9",
+        relation: "fixes",
+        slice: { account: "acme", slice: "payment" },
+        status: "open",
+        title: "Retry idempotency bug"
+      }
+    ];
+    api.getChangeset = vi.fn().mockResolvedValue(detail);
+    apiMock.current = api;
+
+    renderChangesetRoute(<ChangesetDetailPage />);
+
+    const list = await screen.findByRole("list", { name: "Linked issues" });
+    expect(within(list).getByText("Fixes")).toBeInTheDocument();
+    expect(within(list).getByText("#9")).toBeInTheDocument();
+    expect(within(list).getByText("Retry idempotency bug")).toBeInTheDocument();
+    expect(within(list).getByText("open")).toBeInTheDocument();
+  });
 });

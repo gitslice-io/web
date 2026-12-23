@@ -129,4 +129,66 @@ describe("HeaderCard title and description", () => {
     openOptions();
     expect(screen.getByRole("menuitem", { name: /^Copy base commit c9828db24968/ })).toBeInTheDocument();
   });
+
+  it("omits the linked issues strip when no issues are linked", () => {
+    renderCard();
+    expect(screen.queryByText("Linked issues")).toBeNull();
+  });
+
+  it("renders linked issues with relation, status, and slice issue links", () => {
+    renderCard({
+      changeset: {
+        authoringSlice: { account: "acme", slice: "payment" },
+        id: "cs_1",
+        linkedIssues: [
+          {
+            issueId: "iss_1",
+            number: "4",
+            relation: "fixes",
+            slice: { account: "acme", slice: "payment" },
+            status: "closed",
+            title: "Fix public slice auto-compute"
+          },
+          {
+            issueId: "iss_2",
+            number: "12",
+            relation: "mentions",
+            slice: { account: "acme", slice: "payment" },
+            status: "open",
+            title: "Add telemetry hooks"
+          },
+          {
+            issueId: "iss_3",
+            number: "7",
+            relation: "mentions",
+            slice: { account: "acme", slice: "web" },
+            status: "open",
+            title: "Surface linked issues in UI"
+          }
+        ],
+        status: "submitted",
+        title: "Fix public slice auto-compute"
+      },
+      terminal: true
+    });
+
+    const list = screen.getByRole("list", { name: "Linked issues" });
+    const links = list.querySelectorAll("a");
+    expect(links).toHaveLength(3);
+
+    expect(links[0]).toHaveAttribute("href", "/slices/acme/payment/issues/4");
+    expect(links[0]).toHaveTextContent("Fixes");
+    expect(links[0]).toHaveTextContent("#4");
+    expect(links[0]).toHaveTextContent("Fix public slice auto-compute");
+    expect(links[0]).toHaveTextContent("closed");
+
+    expect(links[1]).toHaveAttribute("href", "/slices/acme/payment/issues/12");
+    expect(links[1]).not.toHaveTextContent("Fixes");
+    expect(links[1]).toHaveTextContent("#12");
+    expect(links[1]).toHaveTextContent("Add telemetry hooks");
+    expect(links[1]).toHaveTextContent("open");
+
+    expect(links[2]).toHaveAttribute("href", "/slices/acme/web/issues/7");
+    expect(links[2]).toHaveTextContent("acme/web#7");
+  });
 });

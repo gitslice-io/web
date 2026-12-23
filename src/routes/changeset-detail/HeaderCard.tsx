@@ -1,7 +1,7 @@
-import { Suspense, lazy, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useId, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 
-import type { Changeset } from "../../api/types";
+import type { Changeset, ChangesetLinkedIssue } from "../../api/types";
 import { safeDetailsUrl } from "../../lib/checkStatus";
 import { cn } from "../../lib/cn";
 import { shortChangesetId, shortHash } from "../../lib/objectId";
@@ -283,6 +283,13 @@ export function HeaderCard({
           ) : null}
         </div>
 
+        {changeset.linkedIssues && changeset.linkedIssues.length > 0 ? (
+          <LinkedIssuesStrip
+            authoringSlice={changeset.authoringSlice}
+            issues={changeset.linkedIssues}
+          />
+        ) : null}
+
         {changeset.submitBlockedReason ? (
           <div className="mt-2 flex items-center gap-2 rounded-md border border-amber-200/80 bg-amber-50/80 px-2.5 py-1.5 text-xs font-medium text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
             <span
@@ -303,6 +310,111 @@ export function HeaderCard({
           {patchsetCompare}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+function LinkedIssuesStrip({
+  authoringSlice,
+  issues
+}: {
+  authoringSlice?: Changeset["authoringSlice"];
+  issues: ChangesetLinkedIssue[];
+}) {
+  const headingId = useId();
+  return (
+    <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2 dark:border-zinc-800/80">
+      <span
+        className="text-xs font-medium text-slate-500 dark:text-zinc-400"
+        id={headingId}
+      >
+        Linked issues
+      </span>
+      <ul
+        aria-labelledby={headingId}
+        className="flex flex-wrap items-center gap-1.5"
+        role="list"
+      >
+        {issues.map((issue, index) => {
+          const account = issue.slice?.account || authoringSlice?.account || "";
+          const slice = issue.slice?.slice || authoringSlice?.slice || "";
+          const number = issue.number ? String(issue.number) : "";
+          const sameSlice =
+            !authoringSlice?.account ||
+            !authoringSlice?.slice ||
+            (account === authoringSlice.account && slice === authoringSlice.slice);
+          const refLabel = sameSlice
+            ? `#${number}`
+            : `${account}/${slice}#${number}`;
+          const isClosed = (issue.status || "").toLowerCase() === "closed";
+          const statusLabel = isClosed ? "closed" : "open";
+          const isFixes = (issue.relation || "").toLowerCase() === "fixes";
+          const title = issue.title || "";
+          const tooltip = [
+            isFixes ? "Fixes" : "",
+            refLabel,
+            title ? `— ${title}` : "",
+            `(${statusLabel})`
+          ]
+            .filter(Boolean)
+            .join(" ");
+          const chipClass =
+            "inline-flex min-h-6 max-w-full items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50/70 px-2 py-0.5 text-xs text-zinc-700 transition hover:border-slate-300 hover:bg-white hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-1 dark:border-zinc-800 dark:bg-zinc-950/50 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:bg-zinc-900 dark:hover:text-zinc-50 dark:focus-visible:ring-offset-zinc-900";
+          const content = (
+            <>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "inline-block size-1.5 shrink-0 rounded-full",
+                  isClosed ? "bg-violet-500" : "bg-emerald-500"
+                )}
+              />
+              {isFixes ? (
+                <span
+                  className={cn(
+                    "shrink-0 rounded px-1 py-px text-[10px] font-semibold uppercase tracking-wide",
+                    isClosed
+                      ? "bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-300"
+                      : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                  )}
+                >
+                  Fixes
+                </span>
+              ) : null}
+              <span className="shrink-0 font-mono font-semibold text-zinc-900 dark:text-zinc-100">
+                {refLabel}
+              </span>
+              {title ? (
+                <span className="max-w-[13rem] truncate sm:max-w-[20rem]">
+                  {title}
+                </span>
+              ) : null}
+              <span className="shrink-0 text-[11px] text-slate-500 dark:text-zinc-400">
+                {statusLabel}
+              </span>
+            </>
+          );
+          const key = issue.issueId || `${account}/${slice}#${number}-${index}`;
+          return (
+            <li className="min-w-0 max-w-full" key={key}>
+              {account && slice && number ? (
+                <Link
+                  className={chipClass}
+                  params={{ account, number, slice }}
+                  title={tooltip}
+                  to="/slices/$account/$slice/issues/$number"
+                >
+                  {content}
+                </Link>
+              ) : (
+                <span className={chipClass} title={tooltip}>
+                  {content}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
