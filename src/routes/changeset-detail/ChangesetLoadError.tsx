@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
 
+import { currentPath, rememberReturnTo } from "../../auth/returnTo";
 import { PageMessage } from "./";
 import { errorMessage } from "./status";
 
 const messageLinkClass =
-  "rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-zinc-300 transition hover:bg-slate-50 dark:hover:bg-zinc-950";
+  "rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-1.5 text-sm font-semibold text-slate-700 dark:text-zinc-300 transition hover:bg-slate-50 dark:hover:bg-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500";
 
 // Why a changeset did not load, in terms of what the viewer can do: a wrong
 // id, a private slice to sign in to, or a slice they are not a member of.
@@ -29,10 +30,15 @@ export function ChangesetLoadError({
   if (status === 401 || (status === 403 && !signedIn)) {
     return (
       <PageMessage
-        message="This changeset is in a private slice. Sign in to see it if you are a member."
+        message="This changeset is in a private slice. Sign in to view it if you are a member, or to claim an agent that created it."
         title="Sign in to see this changeset"
       >
-        <Link className={messageLinkClass} reloadDocument to="/login">
+        <Link
+          className={messageLinkClass}
+          onClick={() => rememberReturnTo(currentPath())}
+          reloadDocument
+          to="/login"
+        >
           Sign in
         </Link>
       </PageMessage>

@@ -192,4 +192,119 @@ describe("PendingClaims", () => {
     );
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("bulk-claims selected agents and keeps requested slice grants opt-in", async () => {
+    const listPendingClaims = vi
+      .fn()
+      .mockResolvedValueOnce({
+        claims: [
+          {
+            agentSubjectId: "agent_1",
+            agentDisplayName: "Agent Alpha",
+            account: "agent-alpha",
+            ownerEmail: "me@example.com",
+            createdAt: "2026-09-30T00:00:00Z"
+          },
+          {
+            agentSubjectId: "agent_2",
+            agentDisplayName: "Agent Beta",
+            account: "agent-beta",
+            ownerEmail: "me@example.com",
+            createdAt: "2026-09-30T00:00:00Z",
+            requestedSlice: { account: "acme", slice: "docs" },
+            requestedRole: "writer"
+          },
+          {
+            agentSubjectId: "agent_3",
+            agentDisplayName: "Agent Gamma",
+            account: "agent-gamma",
+            ownerEmail: "me@example.com",
+            createdAt: "2026-09-30T00:00:00Z"
+          }
+        ]
+      })
+      .mockResolvedValue({
+        claims: [
+          {
+            agentSubjectId: "agent_3",
+            agentDisplayName: "Agent Gamma",
+            account: "agent-gamma",
+            ownerEmail: "me@example.com",
+            createdAt: "2026-09-30T00:00:00Z"
+          }
+        ]
+      });
+    const acceptClaim = vi
+      .fn()
+      .mockResolvedValueOnce({ account: "agent-alpha" })
+      .mockResolvedValueOnce({ account: "agent-beta" });
+    apiMock.current = { listPendingClaims, acceptClaim };
+
+    renderClaims();
+    expect(await screen.findByText("3 agent accounts are waiting for you")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Claim all (3)" })).toBeInTheDocument();
+    expect(screen.getByText(/Bulk claim grants co-ownership only/)).toBeInTheDocument();
+
+    const selectAll = screen.getByLabelText("All 3 selected") as HTMLInputElement;
+    expect(selectAll.checked).toBe(true);
+    expect(selectAll.indeterminate).toBe(false);
+
+    fireEvent.click(screen.getByLabelText("Select Agent Gamma"));
+    expect(screen.getByRole("button", { name: "Claim selected (2)" })).toBeInTheDocument();
+    expect(selectAll.indeterminate).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Claim selected (2)" }));
+    await waitFor(() => expect(acceptClaim).toHaveBeenCalledTimes(2));
+    expect(acceptClaim).toHaveBeenNthCalledWith(1, { agentSubjectId: "agent_1" });
+    expect(acceptClaim).toHaveBeenNthCalledWith(2, {
+      agentSubjectId: "agent_2",
+      grantRequestedSlice: false
+    });
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "You now co-own 2 agent accounts: agent-alpha, agent-beta."
+    );
+  });
+
+  it("reports both successes and failures when a bulk claim partially fails", async () => {
+    const listPendingClaims = vi
+      .fn()
+      .mockResolvedValueOnce({
+        claims: [
+          {
+            agentSubjectId: "agent_1",
+            agentDisplayName: "Agent One",
+            account: "agent-one",
+            ownerEmail: "me@example.com"
+          },
+          {
+            agentSubjectId: "agent_2",
+            agentDisplayName: "Agent Two",
+            account: "agent-two",
+            ownerEmail: "me@example.com"
+          }
+        ]
+      })
+      .mockResolvedValue({
+        claims: [
+          {
+            agentSubjectId: "agent_2",
+            agentDisplayName: "Agent Two",
+            account: "agent-two",
+            ownerEmail: "me@example.com"
+          }
+        ]
+      });
+    const acceptClaim = vi
+      .fn()
+      .mockResolvedValueOnce({ account: "agent-one" })
+      .mockRejectedValueOnce(new Error("already claimed"));
+    apiMock.current = { listPendingClaims, acceptClaim };
+
+    renderClaims();
+    fireEvent.click(await screen.findByRole("button", { name: "Claim all (2)" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("You now co-own agent-one.");
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Could not claim Agent Two (already claimed)."
+    );
+  });
 });

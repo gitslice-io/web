@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
@@ -18,6 +18,11 @@ import { slicesKeyPrefix } from "../../queries/slices";
 import { Button } from "../ui/Button";
 import { getErrorMessage } from "./SlicePageParts";
 
+interface BulkClaimResult {
+  accounts: string[];
+  failed: { label: string; error: string }[];
+}
+
 // PendingClaims lists agents that registered with one of the signed-in user's
 // verified emails and lets them accept co-ownership. It renders nothing when
 // there is nothing to claim or the lookup fails, so it never blocks the page.
@@ -26,6 +31,8 @@ export function PendingClaims({ showEmpty = false }: { showEmpty?: boolean }) {
   const queryClient = useQueryClient();
   const { authKind, isLoaded, isSignedIn } = useAppAuth();
   const enabled = Boolean(isLoaded && isSignedIn && authKind === "clerk");
+  const [deselectedIds, setDeselectedIds] = useState<Set<string>>(() => new Set());
+  const selectAllRef = useRef<HTMLInputElement>(null);
 
   // One request answers both: the claims, and the verified emails they were
   // matched against, which explain an empty list. The top bar's pill shares it.
@@ -33,6 +40,16 @@ export function PendingClaims({ showEmpty = false }: { showEmpty?: boolean }) {
     ...pendingClaimsQuery(api),
     enabled
   });
+
+  const invalidateClaims = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: pendingClaimsKey }),
+      queryClient.invalidateQueries({ queryKey: notificationsKeyPrefix }),
+      queryClient.invalidateQueries({ queryKey: authStatusKey }),
+      queryClient.invalidateQueries({ queryKey: ownedAgentsKey }),
+      queryClient.invalidateQueries({ queryKey: slicesKeyPrefix }),
+      queryClient.invalidateQueries({ queryKey: accountSlicesKeyPrefix })
+    ]);
 
   const acceptMutation = useMutation({
     mutationFn: ({
@@ -45,23 +62,81 @@ export function PendingClaims({ showEmpty = false }: { showEmpty?: boolean }) {
       grantRequestedSlice === undefined
         ? api.acceptClaim({ agentSubjectId })
         : api.acceptClaim({ agentSubjectId, grantRequestedSlice }),
+    onSuccess: invalidateClaims
+  });
+
+  const bulkAcceptMutation = useMutation({
+    mutationFn: async (targets: PendingClaim[]): Promise<BulkClaimResult> => {
+      const accounts: string[] = [];
+      const failed: { label: string; error: string }[] = [];
+      for (const claim of targets) {
+        if (!claim.agentSubjectId) {
+          continue;
+        }
+        const hasRequestedSlice = Boolean(
+          claim.requestedSlice?.account && claim.requestedSlice?.slice
+        );
+        try {
+          // Bulk claim intentionally grants co-ownership only; extra slice
+          // permissions stay explicit and opt-in per agent.
+          const res = hasRequestedSlice
+            ? await api.acceptClaim({
+                agentSubjectId: claim.agentSubjectId,
+                grantRequestedSlice: false
+              })
+            : await api.acceptClaim({ agentSubjectId: claim.agentSubjectId });
+          accounts.push(res.account || claim.account || claim.agentSubjectId);
+        } catch (error) {
+          failed.push({
+            label: claim.agentDisplayName || claim.account || claim.agentSubjectId,
+            error: getErrorMessage(error)
+          });
+        }
+      }
+      return { accounts, failed };
+    },
     onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: pendingClaimsKey }),
-        queryClient.invalidateQueries({ queryKey: notificationsKeyPrefix }),
-        queryClient.invalidateQueries({ queryKey: authStatusKey }),
-        queryClient.invalidateQueries({ queryKey: ownedAgentsKey }),
-        queryClient.invalidateQueries({ queryKey: slicesKeyPrefix }),
-        queryClient.invalidateQueries({ queryKey: accountSlicesKeyPrefix })
-      ]);
+      setDeselectedIds(new Set());
+      await invalidateClaims();
     }
   });
 
   const claims = claimsQuery.data?.claims ?? [];
+  const selectableClaims = useMemo(
+    () => claims.filter((claim) => Boolean(claim.agentSubjectId)),
+    [claims]
+  );
+  const selectedClaims = useMemo(
+    () =>
+      selectableClaims.filter(
+        (claim) => !deselectedIds.has(claim.agentSubjectId!)
+      ),
+    [deselectedIds, selectableClaims]
+  );
+  const showBulkControls = selectableClaims.length > 1;
+  const allSelected =
+    selectableClaims.length > 0 && selectedClaims.length === selectableClaims.length;
+  const someSelected =
+    selectedClaims.length > 0 && selectedClaims.length < selectableClaims.length;
+  const selectedHasRequestedSlice = selectedClaims.some(
+    (claim) => Boolean(claim.requestedSlice?.account && claim.requestedSlice?.slice)
+  );
+  const isBusy = acceptMutation.isPending || bulkAcceptMutation.isPending;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someSelected;
+    }
+  }, [someSelected]);
+
   const accepted = acceptMutation.isSuccess ? acceptMutation.data.account : "";
   const grantedSlice = acceptMutation.isSuccess ? acceptMutation.data.grantedSlice : undefined;
   const grantedRole = acceptMutation.isSuccess ? acceptMutation.data.grantedRole : "";
-  if (!enabled || (claims.length === 0 && !accepted)) {
+  const bulkAccounts = bulkAcceptMutation.isSuccess ? bulkAcceptMutation.data.accounts : [];
+  const bulkFailures = bulkAcceptMutation.isSuccess ? bulkAcceptMutation.data.failed : [];
+  const hasSuccessBanner = Boolean(accepted) || bulkAccounts.length > 0;
+
+  if (!enabled || (claims.length === 0 && !hasSuccessBanner)) {
     if (showEmpty && isLoaded && isSignedIn && authKind === "agent") {
       return (
         <div className="rounded-md border border-dashed border-slate-300 p-4 text-sm leading-6 text-slate-600 dark:border-zinc-700 dark:text-zinc-400">
@@ -95,6 +170,26 @@ export function PendingClaims({ showEmpty = false }: { showEmpty?: boolean }) {
     return null;
   }
 
+  const toggleAll = () => {
+    if (allSelected) {
+      setDeselectedIds(new Set(selectableClaims.map((claim) => claim.agentSubjectId!)));
+    } else {
+      setDeselectedIds(new Set());
+    }
+  };
+
+  const toggleOne = (agentSubjectId: string) => {
+    setDeselectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(agentSubjectId)) {
+        next.delete(agentSubjectId);
+      } else {
+        next.add(agentSubjectId);
+      }
+      return next;
+    });
+  };
+
   return (
     <section
       aria-labelledby="pending-claims-heading"
@@ -108,7 +203,9 @@ export function PendingClaims({ showEmpty = false }: { showEmpty?: boolean }) {
           ? "An agent account is waiting for you"
           : claims.length > 1
             ? `${claims.length} agent accounts are waiting for you`
-            : "Agent account claimed"}
+            : bulkAccounts.length > 1
+              ? `${bulkAccounts.length} agent accounts claimed`
+              : "Agent account claimed"}
       </h2>
       <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">
         These agents registered with your verified email. Accepting makes you a
@@ -142,32 +239,132 @@ export function PendingClaims({ showEmpty = false }: { showEmpty?: boolean }) {
         </p>
       ) : null}
 
+      {bulkAccounts.length > 0 ? (
+        <p className="mt-3 text-sm text-emerald-800 dark:text-emerald-300" role="status">
+          {bulkAccounts.length === 1 ? (
+            <>
+              You now co-own{" "}
+              <Link
+                className="font-semibold underline underline-offset-2"
+                params={{ account: bulkAccounts[0], slice: "home" }}
+                to="/slices/$account/$slice"
+              >
+                {bulkAccounts[0]}
+              </Link>
+              .
+            </>
+          ) : (
+            <>
+              You now co-own {bulkAccounts.length} agent accounts:{" "}
+              {bulkAccounts.slice(0, 3).map((account, idx) => (
+                <span key={account}>
+                  {idx > 0 ? ", " : ""}
+                  <Link
+                    className="font-semibold underline underline-offset-2"
+                    params={{ account, slice: "home" }}
+                    to="/slices/$account/$slice"
+                  >
+                    {account}
+                  </Link>
+                </span>
+              ))}
+              {bulkAccounts.length > 3 ? ` and ${bulkAccounts.length - 3} more` : ""}.
+            </>
+          )}
+        </p>
+      ) : null}
+
       {acceptMutation.isError ? (
         <p className="mt-3 text-sm text-rose-800 dark:text-rose-300" role="alert">
           {getErrorMessage(acceptMutation.error)}
         </p>
       ) : null}
 
+      {bulkFailures.length > 0 ? (
+        <p className="mt-3 text-sm text-rose-800 dark:text-rose-300" role="alert">
+          Could not claim{" "}
+          {bulkFailures.map((item) => `${item.label} (${item.error})`).join(", ")}.
+        </p>
+      ) : null}
+
+      {showBulkControls ? (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5 rounded-md border border-amber-200/80 bg-white/80 px-3.5 py-2 dark:border-amber-900/50 dark:bg-zinc-900/80">
+          <div className="min-w-0 space-y-0.5">
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-800 dark:text-zinc-200">
+              <input
+                checked={allSelected}
+                className="h-4 w-4 rounded border-slate-300 accent-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-zinc-600 dark:bg-zinc-800 dark:accent-zinc-100"
+                disabled={isBusy}
+                onChange={toggleAll}
+                ref={selectAllRef}
+                type="checkbox"
+              />
+              <span>
+                {selectedClaims.length === selectableClaims.length
+                  ? `All ${selectableClaims.length} selected`
+                  : `${selectedClaims.length} of ${selectableClaims.length} selected`}
+              </span>
+            </label>
+            {selectedHasRequestedSlice ? (
+              <p className="text-[11px] text-slate-600 dark:text-zinc-400">
+                Bulk claim grants co-ownership only. Use &ldquo;Accept &amp; grant&rdquo; on an
+                individual row to also grant requested slice access.
+              </p>
+            ) : null}
+          </div>
+          <Button
+            className="shrink-0"
+            disabled={selectedClaims.length === 0 || isBusy}
+            onClick={() => {
+              acceptMutation.reset();
+              bulkAcceptMutation.mutate(selectedClaims);
+            }}
+            size="sm"
+            variant="primary"
+          >
+            {bulkAcceptMutation.isPending
+              ? `Claiming ${selectedClaims.length}...`
+              : allSelected
+                ? `Claim all (${selectedClaims.length})`
+                : `Claim selected (${selectedClaims.length})`}
+          </Button>
+        </div>
+      ) : null}
+
       {claims.length > 0 ? (
-        <ul className="mt-3 divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
-          {claims.map((claim) => (
-            <PendingClaimRow
-              claim={claim}
-              isAccepting={
-                acceptMutation.isPending &&
-                acceptMutation.variables?.agentSubjectId === claim.agentSubjectId
-              }
-              key={claim.agentSubjectId}
-              onAccept={(grantRequestedSlice) => {
-                if (claim.agentSubjectId) {
-                  acceptMutation.mutate({
-                    agentSubjectId: claim.agentSubjectId,
-                    grantRequestedSlice
-                  });
+        <ul
+          className="mt-3 divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900"
+          role="list"
+        >
+          {claims.map((claim) => {
+            const subjectId = claim.agentSubjectId ?? "";
+            return (
+              <PendingClaimRow
+                claim={claim}
+                disabled={isBusy}
+                isAccepting={
+                  acceptMutation.isPending &&
+                  acceptMutation.variables?.agentSubjectId === subjectId
                 }
-              }}
-            />
-          ))}
+                key={subjectId || claim.account}
+                onAccept={(grantRequestedSlice) => {
+                  if (subjectId) {
+                    bulkAcceptMutation.reset();
+                    acceptMutation.mutate({
+                      agentSubjectId: subjectId,
+                      grantRequestedSlice
+                    });
+                  }
+                }}
+                onToggleSelect={
+                  showBulkControls && subjectId
+                    ? () => toggleOne(subjectId)
+                    : undefined
+                }
+                selected={Boolean(subjectId) && !deselectedIds.has(subjectId)}
+              />
+            );
+          })}
         </ul>
       ) : null}
     </section>
@@ -176,12 +373,18 @@ export function PendingClaims({ showEmpty = false }: { showEmpty?: boolean }) {
 
 function PendingClaimRow({
   claim,
+  disabled,
   isAccepting,
-  onAccept
+  onAccept,
+  onToggleSelect,
+  selected
 }: {
   claim: PendingClaim;
+  disabled: boolean;
   isAccepting: boolean;
   onAccept: (grantRequestedSlice?: boolean) => void;
+  onToggleSelect?: () => void;
+  selected: boolean;
 }) {
   const hasRequestedSlice = Boolean(
     claim.requestedSlice?.account && claim.requestedSlice?.slice
@@ -192,45 +395,59 @@ function PendingClaimRow({
     ? `${claim.requestedSlice?.account}/${claim.requestedSlice?.slice}`
     : "";
   const requestedRole = claim.requestedRole || "writer";
+  const displayName = claim.agentDisplayName || claim.account || "agent";
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5">
-      <div className="min-w-0 space-y-1">
-        <p className="truncate text-sm font-medium text-zinc-950 dark:text-zinc-50">
-          {claim.agentDisplayName || claim.account}
-        </p>
-        <p className="truncate text-xs text-slate-500 dark:text-zinc-400">
-          Account {claim.account}
-          {created && !Number.isNaN(created.getTime())
-            ? ` · registered ${formatDate(created)}`
-            : ""}
-        </p>
-        {hasRequestedSlice ? (
-          <label className="flex items-center gap-2 pt-0.5 text-xs text-slate-700 dark:text-zinc-300">
-            <input
-              checked={grantSlice}
-              className="h-3.5 w-3.5 rounded border-slate-300 text-zinc-900 focus:ring-zinc-500 dark:border-zinc-600 dark:bg-zinc-800"
-              onChange={(e) => setGrantSlice(e.target.checked)}
-              type="checkbox"
-            />
-            <span>
-              Also grant{" "}
-              <span className="font-medium text-zinc-950 dark:text-zinc-100">
-                {requestedRole}
-              </span>{" "}
-              access to{" "}
-              <code className="font-mono text-[11px] font-medium text-zinc-950 dark:text-zinc-100">
-                {requestedLabel}
-              </code>
-            </span>
-          </label>
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+        {onToggleSelect ? (
+          <input
+            aria-label={`Select ${displayName}`}
+            checked={selected}
+            className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 accent-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-zinc-600 dark:bg-zinc-800 dark:accent-zinc-100"
+            disabled={disabled}
+            onChange={onToggleSelect}
+            type="checkbox"
+          />
         ) : null}
+        <div className="min-w-0 space-y-1">
+          <p className="truncate text-sm font-medium text-zinc-950 dark:text-zinc-50">
+            {displayName}
+          </p>
+          <p className="truncate text-xs text-slate-500 dark:text-zinc-400">
+            Account {claim.account}
+            {created && !Number.isNaN(created.getTime())
+              ? ` · registered ${formatDate(created)}`
+              : ""}
+          </p>
+          {hasRequestedSlice ? (
+            <label className="flex items-center gap-2 pt-0.5 text-xs text-slate-700 dark:text-zinc-300">
+              <input
+                checked={grantSlice}
+                className="h-3.5 w-3.5 rounded border-slate-300 accent-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-zinc-600 dark:bg-zinc-800 dark:accent-zinc-100"
+                disabled={disabled}
+                onChange={(e) => setGrantSlice(e.target.checked)}
+                type="checkbox"
+              />
+              <span>
+                Also grant{" "}
+                <span className="font-medium text-zinc-950 dark:text-zinc-100">
+                  {requestedRole}
+                </span>{" "}
+                access to{" "}
+                <code className="font-mono text-[11px] font-medium text-zinc-950 dark:text-zinc-100">
+                  {requestedLabel}
+                </code>
+              </span>
+            </label>
+          ) : null}
+        </div>
       </div>
       <Button
         className="shrink-0"
-        disabled={isAccepting}
+        disabled={disabled}
         onClick={() => onAccept(hasRequestedSlice ? grantSlice : undefined)}
-        variant="primary"
+        variant={onToggleSelect ? "secondary" : "primary"}
       >
         {isAccepting
           ? "Accepting..."

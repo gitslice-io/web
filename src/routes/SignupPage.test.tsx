@@ -26,9 +26,14 @@ vi.mock("../components/AuthFrame", () => ({
   )
 }));
 
+import { clearReturnTo, peekReturnTo, rememberReturnTo } from "../auth/returnTo";
 import { SignupPage } from "./SignupPage";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  clearReturnTo();
+  vi.restoreAllMocks();
+});
 
 describe("SignupPage", () => {
   it("shows Clerk's sign-up at /signup, linking back to sign-in", () => {
@@ -43,5 +48,18 @@ describe("SignupPage", () => {
     auth.current = { isLoaded: true, isSignedIn: true };
     render(<SignupPage />);
     expect(screen.getByText("redirect to /")).toBeInTheDocument();
+  });
+
+  it("returns someone who signed up from /claims back to /claims", () => {
+    rememberReturnTo("/claims");
+    const replace = vi.fn();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, replace }
+    });
+    auth.current = { isLoaded: true, isSignedIn: true };
+    render(<SignupPage />);
+    expect(replace).toHaveBeenCalledWith("/claims");
+    expect(peekReturnTo()).toBeNull();
   });
 });

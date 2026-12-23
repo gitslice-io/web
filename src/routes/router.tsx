@@ -224,7 +224,7 @@ const indexRoute = createRoute({
   component: lazyPages.IndexPage
 });
 
-const claimsRoute = createRoute({ getParentRoute: () => appRoute, path: "claims", head: () => noIndexHead("Claims"), component: lazyPages.ClaimsPage });
+const claimsRoute = createRoute({ getParentRoute: () => publicAppRoute, path: "claims", head: () => noIndexHead("Agent claims"), component: lazyPages.ClaimsPage });
 const invitationsRoute = createRoute({ getParentRoute: () => appRoute, path: "invitations", head: () => noIndexHead("Invitations"), component: lazyPages.InvitationsPage });
 const notificationsRoute = createRoute({ getParentRoute: () => appRoute, path: "notifications", head: () => noIndexHead("Notifications"), component: lazyPages.NotificationsPage });
 
@@ -831,9 +831,9 @@ const connectGitHubRoute = createRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute, loginRoute, loginFlowRoute, agentLoginRoute, signupRoute, signupFlowRoute, cliLoginRoute,
   readSliceRoute, readSlicePathRoute,
-  appRoute.addChildren([claimsRoute, invitationsRoute, notificationsRoute, slicesRoute, sliceCreateRoute, organizationCreateRoute, sliceSettingsRoute, accountSecretsRoute, runnerStatsRoute]),
+  appRoute.addChildren([invitationsRoute, notificationsRoute, slicesRoute, sliceCreateRoute, organizationCreateRoute, sliceSettingsRoute, accountSecretsRoute, runnerStatsRoute]),
   publicAppRoute.addChildren([
-    docRoute.addChildren([docIndexRoute, docSectionRoute]), blogsRoute, blogPostRoute,
+    claimsRoute, docRoute.addChildren([docIndexRoute, docSectionRoute]), blogsRoute, blogPostRoute,
     securityRoute, pricingRoute, changelogRoute, statusRoute, aboutRoute, privacyRoute, termsRoute,
     connectGitHubRoute,
     accountRoute, sliceDetailRoute, sliceIssuesRoute, sliceIssueDetailRoute, sliceReleasesRoute, changesetsRoute, changesetShortRoute, searchRoute

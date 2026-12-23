@@ -3,6 +3,7 @@ import { Navigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { useAppAuth } from "../auth/AppAuthProvider";
+import { clearReturnTo, peekReturnTo } from "../auth/returnTo";
 import { AuthFrame } from "../components/AuthFrame";
 import { clerkUiInDocument, reloadForClerkUi } from "../lib/clerkUi";
 
@@ -12,6 +13,21 @@ import { clerkUiInDocument, reloadForClerkUi } from "../lib/clerkUi";
  */
 export function SignupPage() {
   const { authProvider, isLoaded, isSignedIn } = useAppAuth();
+  const [returnTo, setReturnTo] = useState<string | null>(null);
+  const [clientStateReady, setClientStateReady] = useState(false);
+
+  useEffect(() => {
+    setReturnTo(peekReturnTo());
+    setClientStateReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn || !returnTo) {
+      return;
+    }
+    clearReturnTo();
+    window.location.replace(returnTo);
+  }, [isLoaded, isSignedIn, returnTo]);
 
   // Reached from a page that did not load Clerk's UI: load this one from the
   // server, which includes it (lib/clerkUi). OIDC JIT-provisions accounts on /login.
@@ -30,6 +46,14 @@ export function SignupPage() {
     return (
       <AuthFrame reserve="sign-up" title="Sign up">
         <p className="text-sm text-slate-600 dark:text-zinc-400">Loading session...</p>
+      </AuthFrame>
+    );
+  }
+
+  if (isSignedIn && (returnTo || !clientStateReady)) {
+    return (
+      <AuthFrame title="Signed in">
+        <p className="text-sm text-slate-600 dark:text-zinc-400">Returning to your page...</p>
       </AuthFrame>
     );
   }
