@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
@@ -8,8 +8,12 @@ import { summarizeApprovals } from "../../lib/approvalSummary";
 import { isMergeableStatus } from "../../lib/changesetStatus";
 import { cn } from "../../lib/cn";
 import { useSharedSlices } from "../../lib/permissions";
-import { isHomeSlice, sortSlices } from "../../lib/sliceOrder";
-import { accountSlicesListQuery, reviewSlices, workInboxChangesetsQuery } from "../../queries/inbox";
+import { isHomeSlice } from "../../lib/sliceOrder";
+import {
+  accountSlicesListQuery,
+  dedupeInboxChangesets,
+  workInboxChangesetsQuery
+} from "../../queries/inbox";
 import { notificationsQuery } from "../../queries/notifications";
 import { useSelection } from "../../state/selection";
 import { ChangesetMetaLine } from "../changesets/ChangesetMetaLine";
@@ -272,27 +276,24 @@ function OnboardingQuickStartCard({ account }: { account: string }) {
   );
 }
 
+const DEFAULT_VISIBLE_CHANGESETS = 8;
+
 export function WorkInboxPanel() {
   const api = useApi();
   const selection = useSelection();
   const effectiveAccount = (selection.activeAccount || selection.account || "").trim();
   const [filter, setFilter] = useState<InboxFilter>("all");
+  const [expanded, setExpanded] = useState(false);
 
   const slicesQuery = useQuery({
     ...accountSlicesListQuery(api, effectiveAccount),
     enabled: Boolean(effectiveAccount)
   });
   const shared = useSharedSlices(Boolean(effectiveAccount));
-  const [expanded, setExpanded] = useState(false);
-  const slices = useMemo(
-    () => sortSlices(reviewSlices(slicesQuery.data, shared.data).filter((slice) => !slice.archived), "active"),
-    [slicesQuery.data, shared.data]
-  );
-  const fetchingSlices = slicesQuery.isLoading || shared.isLoading;
 
-  const changesetsQuery = useQuery({
-    ...workInboxChangesetsQuery(api, slices),
-    enabled: Boolean(effectiveAccount && !fetchingSlices && slices.length > 0)
+  const changesetsQuery = useInfiniteQuery({
+    ...workInboxChangesetsQuery(api, effectiveAccount),
+    enabled: Boolean(effectiveAccount)
   });
 
   const inboxNotificationsQuery = useQuery({
@@ -309,12 +310,17 @@ export function WorkInboxPanel() {
     [inboxNotificationsQuery.data?.notifications]
   );
 
+  const loadedChangesets = useMemo(
+    () => dedupeInboxChangesets(changesetsQuery.data?.pages),
+    [changesetsQuery.data?.pages]
+  );
+
   const classified = useMemo(
     () =>
-      (changesetsQuery.data?.changesets ?? []).map((cs) =>
+      loadedChangesets.map((cs) =>
         classifyChangeset(cs, { account: selection.account, subjectId: selection.subjectId })
       ),
-    [changesetsQuery.data, selection.account, selection.subjectId]
+    [loadedChangesets, selection.account, selection.subjectId]
   );
 
   const counts = useMemo(() => {
@@ -352,16 +358,25 @@ export function WorkInboxPanel() {
     return null;
   }
 
-  const isLoading = fetchingSlices || changesetsQuery.isLoading;
-  const incomplete = slicesQuery.isError || shared.isError || changesetsQuery.isError || changesetsQuery.data?.incomplete;
+  const hasChangesetsError = changesetsQuery.isError && loadedChangesets.length === 0;
+  const hasMore = Boolean(changesetsQuery.hasNextPage);
+  const fetchingOnboardingSignals = slicesQuery.isLoading || shared.isLoading;
+  const isLoading =
+    changesetsQuery.isLoading ||
+    (!hasChangesetsError && classified.length === 0 && fetchingOnboardingSignals);
+  const slicesErrored = slicesQuery.isError || shared.isError;
   const isBrandNewUser =
-    !incomplete &&
+    !hasChangesetsError &&
+    !slicesErrored &&
     !inboxNotificationsQuery.isLoading &&
     !unreadNotifications.length &&
     !shared.data?.length &&
     !(slicesQuery.data ?? []).some((slice) => !isHomeSlice(slice)) &&
     classified.length === 0;
-  const checked = changesetsQuery.data?.checked ?? 0;
+  const visibleChangesets = expanded
+    ? filteredChangesets
+    : filteredChangesets.slice(0, DEFAULT_VISIBLE_CHANGESETS);
+  const hiddenLoadedCount = Math.max(0, filteredChangesets.length - visibleChangesets.length);
 
   return (
     <section
@@ -379,18 +394,12 @@ export function WorkInboxPanel() {
             className="font-medium text-slate-600 transition hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:text-zinc-100"
             to="/changesets"
           >
-            Browse by slice →
+            View all →
           </Link>
         </div>
       </div>
 
       <NotificationStrip notifications={unreadNotifications} unreadCount={inboxNotificationsQuery.data?.unreadCount} />
-      {incomplete || (checked > 0 && checked < slices.length) ? (
-        <p className="px-4 pt-3 text-xs text-slate-600 dark:text-zinc-400" role="status">
-          {incomplete ? "Some slices could not be loaded." : `Showing recent work from ${checked} of ${slices.length} slices.`}{" "}
-          <Link className="underline" to="/changesets">Browse all slices</Link>
-        </p>
-      ) : null}
 
       {isLoading ? (
         <div className="space-y-2.5 p-4" data-testid="work-inbox-loading">
@@ -398,11 +407,30 @@ export function WorkInboxPanel() {
           <div className="h-12 w-full animate-pulse rounded-lg bg-slate-100 dark:bg-zinc-800/60" />
           <div className="h-12 w-full animate-pulse rounded-lg bg-slate-100 dark:bg-zinc-800/60" />
         </div>
+      ) : hasChangesetsError ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 text-sm text-slate-600 dark:text-zinc-400" role="alert">
+          <span>Could not load open changesets across your slices.</span>
+          <div className="flex items-center gap-3 text-xs">
+            <button
+              className="font-medium text-sky-700 transition hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-sky-400"
+              onClick={() => { void changesetsQuery.refetch(); }}
+              type="button"
+            >
+              Try again
+            </button>
+            <Link
+              className="font-medium text-slate-600 underline hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
+              to="/changesets"
+            >
+              Browse changesets
+            </Link>
+          </div>
+        </div>
       ) : isBrandNewUser ? (
         <OnboardingQuickStartCard account={effectiveAccount} />
       ) : classified.length === 0 ? (
         <p className="px-4 py-4 text-sm text-slate-600 dark:text-zinc-400">
-          {incomplete ? "No changesets to show yet." : "No open changesets in the slices checked."}
+          All caught up — no open changesets across your slices.
         </p>
       ) : (
         <div>
@@ -414,6 +442,7 @@ export function WorkInboxPanel() {
             {FILTER_OPTIONS.map((option) => {
               const active = filter === option.id;
               const count = counts[option.id];
+              const countLabel = hasMore && option.id === "all" ? `${count}+` : String(count);
               return (
                 <button
                   aria-pressed={active}
@@ -429,27 +458,52 @@ export function WorkInboxPanel() {
                 >
                   <span>{option.label}</span>
                   <span className="text-[11px] tabular-nums text-slate-500 dark:text-zinc-400">
-                    {count}
+                    {countLabel}
                   </span>
                 </button>
               );
             })}
           </div>
 
+          {hasMore ? (
+            <p className="border-b border-slate-200/70 bg-slate-50/50 px-4 py-2 text-xs text-slate-600 dark:border-zinc-800 dark:bg-zinc-950/30 dark:text-zinc-400" role="status">
+              Showing the {classified.length} most recently updated open changesets across all your slices.{" "}
+              <Link className="underline hover:text-zinc-950 dark:hover:text-zinc-200" to="/changesets">
+                View all
+              </Link>
+            </p>
+          ) : null}
+
           {filteredChangesets.length === 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-slate-500 dark:text-zinc-400">
-              <span>No open changesets match this filter.</span>
-              <button
-                className="font-medium text-sky-700 transition hover:underline dark:text-sky-400"
-                onClick={() => setFilter("all")}
-                type="button"
-              >
-                Show all open ({counts.all})
-              </button>
+              <span>
+                {hasMore
+                  ? `No matches in the ${classified.length} most recent open changesets.`
+                  : "No open changesets match this filter."}
+              </span>
+              <div className="flex items-center gap-3">
+                {hasMore ? (
+                  <button
+                    className="font-medium text-sky-700 transition hover:underline disabled:opacity-60 dark:text-sky-400"
+                    disabled={changesetsQuery.isFetchingNextPage}
+                    onClick={() => { void changesetsQuery.fetchNextPage(); }}
+                    type="button"
+                  >
+                    {changesetsQuery.isFetchingNextPage ? "Loading…" : "Load more"}
+                  </button>
+                ) : null}
+                <button
+                  className="font-medium text-sky-700 transition hover:underline dark:text-sky-400"
+                  onClick={() => setFilter("all")}
+                  type="button"
+                >
+                  Show all open ({hasMore ? `${counts.all}+` : counts.all})
+                </button>
+              </div>
             </div>
           ) : (
             <ul className="divide-y divide-slate-200/80 dark:divide-zinc-800">
-              {filteredChangesets.slice(0, expanded ? undefined : 8).map((entry) => {
+              {visibleChangesets.map((entry) => {
                 const cs = entry.changeset;
                 const csRouteId = cs.handle || cs.id || "";
                 const sliceLabel =
@@ -507,14 +561,49 @@ export function WorkInboxPanel() {
               })}
             </ul>
           )}
-          {filteredChangesets.length > 8 ? (
+
+          {changesetsQuery.isFetchNextPageError ? (
+            <div className="flex items-center justify-between gap-2 border-t border-slate-200 px-4 py-2.5 text-xs text-rose-700 dark:border-zinc-800 dark:text-rose-300" role="alert">
+              <span>Could not load more changesets.</span>
+              <button
+                className="font-medium underline"
+                onClick={() => { void changesetsQuery.fetchNextPage(); }}
+                type="button"
+              >
+                Try again
+              </button>
+            </div>
+          ) : null}
+
+          {hiddenLoadedCount > 0 ? (
             <button
-              aria-expanded={expanded}
+              aria-expanded={false}
               className="w-full border-t border-slate-200 px-4 py-3 text-xs font-medium text-sky-700 hover:underline dark:border-zinc-800 dark:text-sky-300"
-              onClick={() => setExpanded(!expanded)}
+              onClick={() => setExpanded(true)}
               type="button"
             >
-              {expanded ? "Show fewer" : `Show ${filteredChangesets.length - 8} more changesets`}
+              Show {hiddenLoadedCount} more changeset{hiddenLoadedCount === 1 ? "" : "s"}
+            </button>
+          ) : hasMore && filteredChangesets.length > 0 ? (
+            <button
+              className="w-full border-t border-slate-200 px-4 py-3 text-xs font-medium text-sky-700 hover:underline disabled:opacity-60 dark:border-zinc-800 dark:text-sky-300"
+              disabled={changesetsQuery.isFetchingNextPage}
+              onClick={() => {
+                setExpanded(true);
+                void changesetsQuery.fetchNextPage();
+              }}
+              type="button"
+            >
+              {changesetsQuery.isFetchingNextPage ? "Loading more changesets…" : "Load more changesets"}
+            </button>
+          ) : expanded && filteredChangesets.length > DEFAULT_VISIBLE_CHANGESETS ? (
+            <button
+              aria-expanded={true}
+              className="w-full border-t border-slate-200 px-4 py-3 text-xs font-medium text-sky-700 hover:underline dark:border-zinc-800 dark:text-sky-300"
+              onClick={() => setExpanded(false)}
+              type="button"
+            >
+              Show fewer
             </button>
           ) : null}
         </div>

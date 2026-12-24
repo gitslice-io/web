@@ -139,11 +139,10 @@ describe("home, account, and organization route pages", () => {
     const ref = { account: "team", slice: "web" };
     api.listSlices.mockResolvedValue({ slices: [{ ref: { account: "nic", slice: "home" } }] });
     api.listSharedSlices.mockResolvedValue({ slices: [{ role: "writer", slice: { ref } }] });
-    api.listChangesets.mockImplementation(async ({ authoringSlice }) => ({
-      changesets: authoringSlice?.account === "team"
-        ? [{ id: "cs_shared", title: "Review navigation", authoringSlice, status: "draft" }]
-        : []
-    }));
+    api.listChangesets.mockResolvedValue({
+      changesets: [{ id: "cs_shared", title: "Review navigation", authoringSlice: ref, status: "draft" }],
+      nextPageToken: ""
+    });
     Object.assign(api, {
       listNotifications: vi.fn().mockResolvedValue({
         notifications: [{ id: "notice", title: "Review requested", read: false }],
@@ -156,16 +155,103 @@ describe("home, account, and organization route pages", () => {
     expect(await within(inbox).findByText("Review navigation")).toBeInTheDocument();
     expect(within(inbox).getByText("33")).toBeInTheDocument();
     expect(within(inbox).queryByText("Get started in 60 seconds")).toBeNull();
+    expect(api.listChangesets).toHaveBeenCalledTimes(1);
+    expect(api.listChangesets).toHaveBeenCalledWith({
+      allAccessible: true,
+      statuses: ["draft", "open", "published", "pending_publish"],
+      summary: true,
+      limit: 50
+    });
   });
 
-  it("does not report an empty inbox as caught up after a failed changeset request", async () => {
+  it("surfaces an explicit error and retry button after a failed changeset request", async () => {
     authMock.current = { isLoaded: true, isSignedIn: true };
     const api = makeSlicePagesApi();
-    api.listChangesets.mockRejectedValue(new Error("unavailable"));
+    api.listChangesets
+      .mockRejectedValueOnce(new Error("unavailable"))
+      .mockResolvedValueOnce({
+        changesets: [
+          { id: "cs_recovered", handle: "rec123", title: "Recovered draft", status: "draft", authoringSlice: { account: "nic", slice: "web" } }
+        ],
+        nextPageToken: ""
+      });
     apiMock.current = api;
     renderSliceRoute(<HomePage />);
-    expect(await screen.findByText(/Some slices could not be loaded/)).toBeInTheDocument();
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByText(/Could not load open changesets/)).toBeInTheDocument();
     expect(screen.queryByText(/All caught up/)).toBeNull();
+    expect(screen.queryByText("Get started in 60 seconds")).toBeNull();
+
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Recovered draft")).toBeInTheDocument();
+  });
+
+  it("fetches open changesets across all slices in a single paginated RPC without a slice cap", async () => {
+    authMock.current = { isLoaded: true, isSignedIn: true };
+    const api = makeSlicePagesApi();
+    api.listSlices = vi.fn().mockResolvedValue({
+      slices: Array.from({ length: 25 }, (_, i) => ({
+        id: `slice_${i}`,
+        ref: { account: "nic", slice: i === 0 ? "home" : `svc-${i}` },
+        definition: { includedPaths: [`/nic/svc-${i}`], visibility: "private" }
+      })),
+      nextCursor: ""
+    });
+    api.listChangesets = vi
+      .fn()
+      .mockResolvedValueOnce({
+        changesets: [
+          {
+            id: "cs_slice24",
+            handle: "s24aaa",
+            title: "Open work on slice 24",
+            status: "draft",
+            author: "o8pen-agent",
+            authoringSlice: { account: "nic", slice: "svc-24" },
+            updatedAt: "2026-12-20T10:00:00Z"
+          }
+        ],
+        nextPageToken: "page_2_tok"
+      })
+      .mockResolvedValueOnce({
+        changesets: [
+          {
+            id: "cs_slice23",
+            handle: "s23bbb",
+            title: "Older work on slice 23",
+            status: "open",
+            author: "nic",
+            authoringSlice: { account: "nic", slice: "svc-23" },
+            updatedAt: "2026-12-19T10:00:00Z"
+          }
+        ],
+        nextPageToken: ""
+      });
+    apiMock.current = api;
+
+    renderSliceRoute(<HomePage />);
+    const inbox = await screen.findByRole("region", { name: "Needs your attention" });
+    expect(await within(inbox).findByText("Open work on slice 24")).toBeInTheDocument();
+    expect(api.listChangesets).toHaveBeenCalledTimes(1);
+    expect(api.listChangesets).toHaveBeenCalledWith({
+      allAccessible: true,
+      statuses: ["draft", "open", "published", "pending_publish"],
+      summary: true,
+      limit: 50
+    });
+    expect(within(inbox).getByText("1+")).toBeInTheDocument();
+
+    fireEvent.click(within(inbox).getByRole("button", { name: "Load more changesets" }));
+    expect(await within(inbox).findByText("Older work on slice 23")).toBeInTheDocument();
+    expect(api.listChangesets).toHaveBeenLastCalledWith({
+      allAccessible: true,
+      statuses: ["draft", "open", "published", "pending_publish"],
+      summary: true,
+      limit: 50,
+      pageToken: "page_2_tok"
+    });
+    expect(within(inbox).queryByRole("button", { name: "Load more changesets" })).toBeNull();
+    expectHealthy(consoleError);
   });
 
   it("renders the Work Inbox with unread alerts and filterable open changesets across slices", async () => {
@@ -186,55 +272,48 @@ describe("home, account, and organization route pages", () => {
       ],
       nextCursor: ""
     });
-    api.listChangesets = vi.fn().mockImplementation(async (req: { authoringSlice?: { slice?: string } }) => {
-      if (req.authoringSlice?.slice === "web") {
-        return {
-          changesets: [
-            {
-              id: "cs_failing",
-              handle: "fail111",
-              title: "Fix flaky parser check",
-              status: "open",
-              author: "nic",
-              authoringSlice: { account: "nic", slice: "web" },
-              updatedAt: "2026-12-20T10:00:00Z",
-              checkSummary: { total: 3, passed: 2, failed: 1, running: 0, queued: 0 }
-            },
-            {
-              id: "cs_review",
-              handle: "rev222",
-              title: "Add SCIP symbol index",
-              status: "draft",
-              author: "alice",
-              authoringSlice: { account: "nic", slice: "web" },
-              updatedAt: "2026-12-20T09:00:00Z",
-              approvalStatus: {
-                satisfied: false,
-                requirements: [{ kind: "slice_approvals", satisfied: false, required: 1, current: 0 }]
-              },
-              checkSummary: { total: 2, passed: 2, failed: 0, running: 0, queued: 0 }
-            }
-          ]
-        };
-      }
-      return {
-        changesets: [
-          {
-            id: "cs_ready",
-            handle: "rdy333",
-            title: "Polish keyboard shortcuts",
-            status: "open",
-            author: "nic",
-            authoringSlice: { account: "nic", slice: "home" },
-            updatedAt: "2026-12-20T08:00:00Z",
-            approvalStatus: {
-              satisfied: true,
-              requirements: [{ kind: "slice_approvals", satisfied: true, required: 1, current: 1 }]
-            },
-            checkSummary: { total: 2, passed: 2, failed: 0, running: 0, queued: 0 }
-          }
-        ]
-      };
+    api.listChangesets = vi.fn().mockResolvedValue({
+      changesets: [
+        {
+          id: "cs_failing",
+          handle: "fail111",
+          title: "Fix flaky parser check",
+          status: "open",
+          author: "nic",
+          authoringSlice: { account: "nic", slice: "web" },
+          updatedAt: "2026-12-20T10:00:00Z",
+          checkSummary: { total: 3, passed: 2, failed: 1, running: 0, queued: 0 }
+        },
+        {
+          id: "cs_review",
+          handle: "rev222",
+          title: "Add SCIP symbol index",
+          status: "draft",
+          author: "alice",
+          authoringSlice: { account: "nic", slice: "web" },
+          updatedAt: "2026-12-20T09:00:00Z",
+          approvalStatus: {
+            satisfied: false,
+            requirements: [{ kind: "slice_approvals", satisfied: false, required: 1, current: 0 }]
+          },
+          checkSummary: { total: 2, passed: 2, failed: 0, running: 0, queued: 0 }
+        },
+        {
+          id: "cs_ready",
+          handle: "rdy333",
+          title: "Polish keyboard shortcuts",
+          status: "open",
+          author: "nic",
+          authoringSlice: { account: "nic", slice: "home" },
+          updatedAt: "2026-12-20T08:00:00Z",
+          approvalStatus: {
+            satisfied: true,
+            requirements: [{ kind: "slice_approvals", satisfied: true, required: 1, current: 1 }]
+          },
+          checkSummary: { total: 2, passed: 2, failed: 0, running: 0, queued: 0 }
+        }
+      ],
+      nextPageToken: ""
     });
     (api as Record<string, unknown>).listNotifications = vi.fn().mockResolvedValue({
       notifications: [
