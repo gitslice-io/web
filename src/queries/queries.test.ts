@@ -34,7 +34,6 @@ import {
 } from "./secrets";
 import {
   accountTargetRefQuery,
-  globalRefQuery,
   sliceBlameQuery,
   sliceGitMirrorKey,
   sliceGitMirrorQuery,
@@ -153,9 +152,10 @@ describe("query options", () => {
     await expect(run(sliceGitMirrorQuery(api, { account: "acme", slice: "shop" }))).resolves.toBeNull();
   });
 
-  it("refuses a global ref without a commit, and a cache write goes through the typed key", async () => {
-    const api = { getRef: vi.fn().mockResolvedValue({ name: "refs/global/main" }) } as unknown as ApiClient;
-    await expect(run(globalRefQuery(api))).rejects.toThrow(/commit id/);
+  it("refuses a target ref without a commit, and a cache write goes through the typed key", async () => {
+    const api = { getRef: vi.fn().mockResolvedValue({ name: "refs/accounts/acme/main" }) } as unknown as ApiClient;
+    await expect(run(sliceTargetRefQuery(api, { account: "acme", slice: "shop" }))).rejects.toThrow(/commit id/);
+    await expect(run(accountTargetRefQuery(api, "acme"))).rejects.toThrow(/commit id/);
 
     const client = new QueryClient();
     const options = sliceRunnersQuery({} as ApiClient, { account: "acme", slice: "shop" });

@@ -18,14 +18,14 @@ export const slicesListKey = (account: string) => [...slicesKeyPrefix, account] 
 export const sliceRefKeyPrefix = ["sliceRef"] as const;
 export const sliceRefKey = (account: string, slice: string) => [...sliceRefKeyPrefix, account, slice] as const;
 export const targetRefKeyPrefix = ["targetRef"] as const;
-export const globalRefKey = [...targetRefKeyPrefix, "ref", GLOBAL_REF_NAME] as const;
+const fallbackGlobalRefKey = [...targetRefKeyPrefix, "ref", GLOBAL_REF_NAME] as const;
 export const sliceTargetRefKey = (slice: SliceRef | undefined) =>
   slice?.account && slice?.slice
     ? ([...targetRefKeyPrefix, "slice", slice.account, slice.slice] as const)
-    : globalRefKey;
+    : fallbackGlobalRefKey;
 export const accountTargetRefKey = (account: string | undefined) => {
   const clean = account?.trim() ?? "";
-  return clean ? ([...targetRefKeyPrefix, "account", clean] as const) : globalRefKey;
+  return clean ? ([...targetRefKeyPrefix, "account", clean] as const) : fallbackGlobalRefKey;
 };
 export const sliceGitMirrorKey = (ref: SliceRef) => ["sliceGitMirror", ...refParts(ref)] as const;
 
@@ -116,20 +116,6 @@ export function accountTargetRefQuery(
       const ref = await api.getRef(clean ? { account: clean } : { refName: GLOBAL_REF_NAME });
       if (!ref.commitId) {
         throw new Error("Latest repository state did not return a commit id.");
-      }
-      return ref;
-    }
-  });
-}
-
-// The latest global state, kept for callers explicitly targeting refs/global/main.
-export function globalRefQuery(api: Pick<ApiClient, "getRef">) {
-  return queryOptions({
-    queryKey: globalRefKey,
-    queryFn: async () => {
-      const ref = await api.getRef({ refName: GLOBAL_REF_NAME });
-      if (!ref.commitId) {
-        throw new Error("Latest global state did not return a commit id.");
       }
       return ref;
     }
