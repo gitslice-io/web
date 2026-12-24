@@ -14,13 +14,14 @@ import {
 } from "../../components/source/sourceUtils";
 import { toSliceRouteParams } from "../../lib/sliceRoutes";
 import {
-  globalRefKey,
-  globalRefQuery,
   sliceDirectoryQuery,
   sliceFileQuery,
   slicePathQuery,
+  sliceRefKeyPrefix,
   sliceRefQuery,
-  sliceRenderedFileQuery
+  sliceRenderedFileQuery,
+  sliceTargetRefQuery,
+  targetRefKeyPrefix
 } from "../../queries/slices";
 import type { LandedPathOperation } from "./CopyMove";
 import { useFolderReadme } from "./nestedReadme";
@@ -75,7 +76,7 @@ export function useSlicePathExplorer({
   });
 
   const latestQuery = useQuery({
-    ...globalRefQuery(api),
+    ...sliceTargetRefQuery(api, routeSliceRef),
     enabled: Boolean(isLoaded && routeSliceRef && !at && !sliceQuery.isError)
   });
   // Every navigation within the page keeps the pinned commit, so browsing
@@ -90,7 +91,7 @@ export function useSlicePathExplorer({
     ? `${sliceRouteParams.account}/${sliceRouteParams.slice}`
     : `${routeAccount}/${routeSlice}`;
   const sliceLabel = sliceDisplayName(slice);
-  const commitId = at || (latestQuery.data?.commitId ?? "");
+  const commitId = at || latestQuery.data?.commitId || slice?.headCommitId || "";
   const canFindFiles = Boolean(commitId && slice);
 
   // 't' opens the file finder when focus isn't inside an editable field.
@@ -397,7 +398,10 @@ export function useSlicePathExplorer({
 
   const openLandedPath = useCallback(
     async (landed: LandedPathOperation) => {
-      await queryClient.invalidateQueries({ queryKey: globalRefKey });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: targetRefKeyPrefix }),
+        queryClient.invalidateQueries({ queryKey: sliceRefKeyPrefix })
+      ]);
       const params = toSliceRouteParams(landed.slice);
       if (!params) {
         return;

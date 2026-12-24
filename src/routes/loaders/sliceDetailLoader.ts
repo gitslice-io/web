@@ -18,14 +18,14 @@ import { initialTreeExpansion } from "../../lib/sourceTree";
 import { authStatusQuery } from "../../queries/auth";
 import { nestedReadmeQueryKey } from "../../queries/repository";
 import {
-  globalRefQuery,
   sliceDirectoryQuery,
   sliceFileQuery,
   slicePathQuery,
   sliceRefKey,
   sliceRefQuery,
   sliceRenderedFileQuery,
-  sliceRenderedFileQueryKey
+  sliceRenderedFileQueryKey,
+  sliceTargetRefQuery
 } from "../../queries/slices";
 import { lookupOrNotFound } from "../layouts";
 import {
@@ -101,7 +101,7 @@ export async function prefetchSliceDetailSSR({
   // bounded budget so a slow upstream never hangs the SSR document.
   const initialWork = Promise.all([
     lookup(() => queryClient.ensureQueryData(sliceRefQuery(api, account, sliceName))),
-    at ? Promise.resolve(undefined) : queryClient.ensureQueryData(globalRefQuery(api)),
+    at ? Promise.resolve(undefined) : queryClient.ensureQueryData(sliceTargetRefQuery(api, ref)),
     memberships.catch(() => undefined)
   ]);
   const initial = await raceWithBudget(initialWork, initialBudgetMs);
@@ -113,7 +113,7 @@ export async function prefetchSliceDetailSSR({
   const [slice, latest] = initial;
 
   const social = sliceSocial(slice, { account, slice: sliceName }, selectedPath, origin);
-  const commitId = at || (latest?.commitId ?? "");
+  const commitId = at || latest?.commitId || slice.headCommitId || "";
   const sliceRef = slice.ref ?? ref;
   const includedPaths = slice.definition?.includedPaths ?? [];
 
@@ -242,12 +242,13 @@ export async function prefetchSliceDetailClient({
   at = ""
 }: PrefetchSliceDetailClientOptions): Promise<void> {
   try {
+    const ref = { account, slice: sliceName };
     const [slice, latest] = await Promise.all([
       queryClient.ensureQueryData(sliceRefQuery(api, account, sliceName)),
-      at ? Promise.resolve(undefined) : queryClient.ensureQueryData(globalRefQuery(api))
+      at ? Promise.resolve(undefined) : queryClient.ensureQueryData(sliceTargetRefQuery(api, ref))
     ]);
-    const commitId = at || (latest?.commitId ?? "");
-    const sliceRef = slice.ref ?? { account, slice: sliceName };
+    const commitId = at || latest?.commitId || slice.headCommitId || "";
+    const sliceRef = slice.ref ?? ref;
     const includedPaths = slice.definition?.includedPaths ?? [];
     if (!commitId) {
       return;

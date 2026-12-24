@@ -5,7 +5,7 @@ import { isPathNotFoundError } from "../../../api/rpcError";
 import { useApi } from "../../../api/useApi";
 import { formatDepotPath, normalizeDepotPathInput } from "../../../lib/repoPaths";
 import { pathExistsKey, pathSuggestKey } from "../../../queries/repository";
-import { globalRefQuery } from "../../../queries/slices";
+import { accountTargetRefQuery } from "../../../queries/slices";
 import {
   filterAndSortPathSuggestions,
   isCheckableNewDirPath,
@@ -13,10 +13,12 @@ import {
 } from "./pathValidation";
 
 export function useSlicePathInspector({
+  account,
   allowNewDirs,
   includedPaths,
   pathDraft
 }: {
+  account?: string;
   allowNewDirs: boolean;
   includedPaths: readonly string[];
   pathDraft: string;
@@ -24,8 +26,8 @@ export function useSlicePathInspector({
   const api = useApi();
   const trimmedPathDraft = pathDraft.trim();
 
-  const latestGlobalRefQuery = useQuery(globalRefQuery(api));
-  const commitId = latestGlobalRefQuery.data?.commitId ?? "";
+  const latestRefQuery = useQuery(accountTargetRefQuery(api, account));
+  const commitId = latestRefQuery.data?.commitId ?? "";
   const lastSlash = pathDraft.lastIndexOf("/");
   const partial = lastSlash >= 0 ? pathDraft.slice(lastSlash + 1) : pathDraft;
   const draftDirPath = lastSlash >= 0 ? pathDraft.slice(0, lastSlash) : "";

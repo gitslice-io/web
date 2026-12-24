@@ -46,7 +46,7 @@ export function sliceCommitsInfiniteQuery(
     queryFn: ({ pageParam, signal }): Promise<ListCommitsResponse> =>
       api.listCommits(
         {
-          refName: GLOBAL_REF_NAME,
+          ...(sliceRef ? {} : { refName: GLOBAL_REF_NAME }),
           slice: sliceRef,
           path: selectedPath || undefined,
           limit,

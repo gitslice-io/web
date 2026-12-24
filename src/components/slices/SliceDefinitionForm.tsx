@@ -63,6 +63,7 @@ export function SliceDefinitionForm({
 
   const { dirPath, draftIsNewDir, newDirPaths, pathStatusByPath, pathSuggestions } =
     useSlicePathInspector({
+      account: cleanAccount,
       allowNewDirs,
       includedPaths,
       pathDraft

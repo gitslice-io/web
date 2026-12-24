@@ -40,12 +40,12 @@ import {
 import { projectRoot } from "../lib/repoLinks";
 import { toSliceRouteParams } from "../lib/sliceRoutes";
 import {
-  globalRefQuery,
   sliceDirectoryQuery,
   sliceFileQuery,
   slicePathQuery,
   sliceRefQuery,
-  sliceRenderedFileQuery
+  sliceRenderedFileQuery,
+  sliceTargetRefQuery
 } from "../queries/slices";
 import { useFolderReadme } from "./slice-detail/nestedReadme";
 import {
@@ -92,14 +92,14 @@ export function ReaderPage() {
   });
 
   const latestQuery = useQuery({
-    ...globalRefQuery(api),
+    ...sliceTargetRefQuery(api, routeSliceRef),
     enabled: Boolean(isLoaded && routeSliceRef && !at && !sliceQuery.isError)
   });
 
   const slice = sliceQuery.data;
   const sliceRef = slice?.ref ?? routeSliceRef;
   const sliceRouteParams = toSliceRouteParams(sliceRef);
-  const commitId = at || (latestQuery.data?.commitId ?? "");
+  const commitId = at || latestQuery.data?.commitId || slice?.headCommitId || "";
   const includedPaths = slice?.definition?.includedPaths ?? [];
 
   // Redirect old slice name to canonical slice name after a rename.

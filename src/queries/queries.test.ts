@@ -33,12 +33,14 @@ import {
   sliceSecretsQuery
 } from "./secrets";
 import {
+  accountTargetRefQuery,
   globalRefQuery,
   sliceBlameQuery,
   sliceGitMirrorKey,
   sliceGitMirrorQuery,
   sliceRefQuery,
-  sliceRenderedFileQueryKey
+  sliceRenderedFileQueryKey,
+  sliceTargetRefQuery
 } from "./slices";
 
 // The query modules own each key and the shape cached under it; these pin the
@@ -159,5 +161,24 @@ describe("query options", () => {
     const options = sliceRunnersQuery({} as ApiClient, { account: "acme", slice: "shop" });
     client.setQueryData(options.queryKey, [{ id: "d1" }]);
     expect(client.getQueryData(options.queryKey)).toEqual([{ id: "d1" }]);
+  });
+
+  it("resolves slice and account target refs through getRef without hardcoding refs/global/main", async () => {
+    const getRef = vi.fn().mockResolvedValue({
+      name: "refs/accounts/arvoredo/main",
+      commitId: "commit_arv_1"
+    });
+    const api = { getRef } as unknown as ApiClient;
+
+    await expect(
+      run(sliceTargetRefQuery(api, { account: "arvoredo", slice: "home" }))
+    ).resolves.toEqual({ name: "refs/accounts/arvoredo/main", commitId: "commit_arv_1" });
+    expect(getRef).toHaveBeenCalledWith({ slice: { account: "arvoredo", slice: "home" } });
+
+    await expect(run(accountTargetRefQuery(api, "arvoredo"))).resolves.toEqual({
+      name: "refs/accounts/arvoredo/main",
+      commitId: "commit_arv_1"
+    });
+    expect(getRef).toHaveBeenCalledWith({ account: "arvoredo" });
   });
 });

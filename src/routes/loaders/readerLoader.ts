@@ -23,14 +23,14 @@ import type { ReaderSocial } from "../../lib/socialMeta";
 import { initialTreeExpansion } from "../../lib/sourceTree";
 import { nestedReadmeQueryKey } from "../../queries/repository";
 import {
-  globalRefQuery,
   sliceDirectoryQuery,
   sliceFileQuery,
   slicePathQuery,
   sliceRefKey,
   sliceRefQuery,
   sliceRenderedFileQuery,
-  sliceRenderedFileQueryKey
+  sliceRenderedFileQueryKey,
+  sliceTargetRefQuery
 } from "../../queries/slices";
 import { lookupOrNotFound } from "../layouts";
 import {
@@ -86,7 +86,7 @@ export async function prefetchReaderSSR({
   const ref = { account, slice: sliceName };
   const initialWork = Promise.all([
     lookup(() => queryClient.ensureQueryData(sliceRefQuery(api, account, sliceName))),
-    at ? Promise.resolve(undefined) : queryClient.ensureQueryData(globalRefQuery(api))
+    at ? Promise.resolve(undefined) : queryClient.ensureQueryData(sliceTargetRefQuery(api, ref))
   ]);
   const initial = await raceWithBudget(initialWork, initialBudgetMs);
   if (!initial) {
@@ -98,7 +98,7 @@ export async function prefetchReaderSSR({
   let documentTitle = "";
   let documentSummary = "";
 
-  const commitId = at || (latest?.commitId ?? "");
+  const commitId = at || latest?.commitId || slice.headCommitId || "";
   const sliceRef = slice.ref ?? ref;
   const includedPaths = slice.definition?.includedPaths ?? [];
 
@@ -266,12 +266,13 @@ async function prefetchReaderClient({
   at?: string;
 }): Promise<void> {
   try {
+    const ref = { account, slice: sliceName };
     const [slice, latest] = await Promise.all([
       queryClient.ensureQueryData(sliceRefQuery(api, account, sliceName)),
-      at ? Promise.resolve(undefined) : queryClient.ensureQueryData(globalRefQuery(api))
+      at ? Promise.resolve(undefined) : queryClient.ensureQueryData(sliceTargetRefQuery(api, ref))
     ]);
-    const commitId = at || (latest?.commitId ?? "");
-    const sliceRef = slice.ref ?? { account, slice: sliceName };
+    const commitId = at || latest?.commitId || slice.headCommitId || "";
+    const sliceRef = slice.ref ?? ref;
     const includedPaths = slice.definition?.includedPaths ?? [];
     if (!commitId) {
       return;
