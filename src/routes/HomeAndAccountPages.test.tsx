@@ -264,7 +264,8 @@ describe("home, account, and organization route pages", () => {
             status: "open",
             author: "nic",
             authoringSlice: { account: "nic", slice: "svc-23" },
-            updatedAt: "2026-12-19T10:00:00Z"
+            updatedAt: "2026-12-19T10:00:00Z",
+            checkSummary: { total: 2, passed: 1, failed: 1, running: 0, queued: 0 }
           }
         ],
         nextPageToken: ""
@@ -281,7 +282,9 @@ describe("home, account, and organization route pages", () => {
       summary: true,
       limit: 50
     });
-    expect(within(inbox).getByText("1+")).toBeInTheDocument();
+    // While more pages remain unloaded, both All and filtered tabs mark counts as lower bounds.
+    expect(within(inbox).getByRole("button", { name: /All\s*1\+/ })).toBeInTheDocument();
+    expect(within(inbox).getByRole("button", { name: /Failing CI\s*0\+/ })).toBeInTheDocument();
 
     fireEvent.click(within(inbox).getByRole("button", { name: "Load more changesets" }));
     expect(await within(inbox).findByText("Older work on slice 23")).toBeInTheDocument();
@@ -292,6 +295,8 @@ describe("home, account, and organization route pages", () => {
       limit: 50,
       pageToken: "page_2_tok"
     });
+    expect(within(inbox).getByRole("button", { name: /All\s*2$/ })).toBeInTheDocument();
+    expect(within(inbox).getByRole("button", { name: /Failing CI\s*1$/ })).toBeInTheDocument();
     expect(within(inbox).queryByRole("button", { name: "Load more changesets" })).toBeNull();
     expectHealthy(consoleError);
   });

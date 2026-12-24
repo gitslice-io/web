@@ -442,7 +442,7 @@ export function WorkInboxPanel() {
             {FILTER_OPTIONS.map((option) => {
               const active = filter === option.id;
               const count = counts[option.id];
-              const countLabel = hasMore && option.id === "all" ? `${count}+` : String(count);
+              const countLabel = hasMore ? `${count}+` : String(count);
               return (
                 <button
                   aria-pressed={active}
@@ -457,7 +457,10 @@ export function WorkInboxPanel() {
                   type="button"
                 >
                   <span>{option.label}</span>
-                  <span className="text-[11px] tabular-nums text-slate-500 dark:text-zinc-400">
+                  <span
+                    className="text-[11px] tabular-nums text-slate-500 dark:text-zinc-400"
+                    title={hasMore ? `At least ${count} in the ${classified.length} loaded open changesets` : undefined}
+                  >
                     {countLabel}
                   </span>
                 </button>
@@ -483,7 +486,7 @@ export function WorkInboxPanel() {
 
           {hasMore ? (
             <p className="border-b border-slate-200/70 bg-slate-50/50 px-4 py-2 text-xs text-slate-600 dark:border-zinc-800 dark:bg-zinc-950/30 dark:text-zinc-400" role="status">
-              Showing the {classified.length} most recently updated open changesets across all your slices.{" "}
+              Showing the {classified.length} most recently updated open changesets across all your slices — filter counts reflect loaded items.{" "}
               <Link className="underline hover:text-zinc-950 dark:hover:text-zinc-200" to="/changesets">
                 View all
               </Link>
