@@ -465,6 +465,22 @@ export function WorkInboxPanel() {
             })}
           </div>
 
+          {changesetsQuery.isError && loadedChangesets.length > 0 && !changesetsQuery.isFetchNextPageError ? (
+            <div
+              className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200/80 bg-amber-50/70 px-4 py-2 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"
+              role="alert"
+            >
+              <span>Could not refresh open changesets — showing cached results.</span>
+              <button
+                className="font-medium underline hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                onClick={() => { void changesetsQuery.refetch(); }}
+                type="button"
+              >
+                Try again
+              </button>
+            </div>
+          ) : null}
+
           {hasMore ? (
             <p className="border-b border-slate-200/70 bg-slate-50/50 px-4 py-2 text-xs text-slate-600 dark:border-zinc-800 dark:bg-zinc-950/30 dark:text-zinc-400" role="status">
               Showing the {classified.length} most recently updated open changesets across all your slices.{" "}

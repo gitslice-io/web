@@ -101,7 +101,9 @@ export async function prefetchSliceDetailSSR({
   // bounded budget so a slow upstream never hangs the SSR document.
   const initialWork = Promise.all([
     lookup(() => queryClient.ensureQueryData(sliceRefQuery(api, account, sliceName))),
-    at ? Promise.resolve(undefined) : queryClient.ensureQueryData(sliceTargetRefQuery(api, ref)),
+    at
+      ? Promise.resolve(undefined)
+      : queryClient.ensureQueryData(sliceTargetRefQuery(api, ref)).catch(() => undefined),
     memberships.catch(() => undefined)
   ]);
   const initial = await raceWithBudget(initialWork, initialBudgetMs);
@@ -245,7 +247,9 @@ export async function prefetchSliceDetailClient({
     const ref = { account, slice: sliceName };
     const [slice, latest] = await Promise.all([
       queryClient.ensureQueryData(sliceRefQuery(api, account, sliceName)),
-      at ? Promise.resolve(undefined) : queryClient.ensureQueryData(sliceTargetRefQuery(api, ref))
+      at
+        ? Promise.resolve(undefined)
+        : queryClient.ensureQueryData(sliceTargetRefQuery(api, ref)).catch(() => undefined)
     ]);
     const commitId = at || latest?.commitId || slice.headCommitId || "";
     const sliceRef = slice.ref ?? ref;

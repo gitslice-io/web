@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RpcError } from "../api/rpcError";
@@ -184,6 +185,47 @@ describe("home, account, and organization route pages", () => {
 
     fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Recovered draft")).toBeInTheDocument();
+  });
+
+  it("preserves cached inbox results and shows a retry warning when a refetch fails", async () => {
+    authMock.current = { isLoaded: true, isSignedIn: true };
+    const api = makeSlicePagesApi();
+    api.listChangesets
+      .mockResolvedValueOnce({
+        changesets: [
+          { id: "cs_cached", handle: "cac111", title: "Cached open draft", status: "draft", authoringSlice: { account: "nic", slice: "web" } }
+        ],
+        nextPageToken: ""
+      })
+      .mockRejectedValueOnce(new Error("temporary outage"))
+      .mockResolvedValueOnce({
+        changesets: [
+          { id: "cs_fresh", handle: "frs222", title: "Freshly refreshed draft", status: "open", authoringSlice: { account: "nic", slice: "web" } }
+        ],
+        nextPageToken: ""
+      });
+    apiMock.current = api;
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } }
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <HomePage />
+      </QueryClientProvider>
+    );
+
+    expect(await screen.findByText("Cached open draft")).toBeInTheDocument();
+
+    // Trigger a refetch that fails; cached results stay visible with an inline warning + retry.
+    await queryClient.refetchQueries({ queryKey: ["workInbox"] });
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByText(/Could not refresh open changesets — showing cached results\./)).toBeInTheDocument();
+    expect(screen.getByText("Cached open draft")).toBeInTheDocument();
+
+    fireEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Freshly refreshed draft")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("fetches open changesets across all slices in a single paginated RPC without a slice cap", async () => {

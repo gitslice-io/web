@@ -532,6 +532,21 @@ export function ChangesetsPage() {
               tab={tab}
               typed={typed}
             />
+            {changesetsQuery.isError && changesetsQuery.data && !changesetsQuery.isFetchNextPageError ? (
+              <div
+                className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200/80 bg-amber-50/70 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"
+                role="alert"
+              >
+                <span>Could not refresh changesets — showing cached results.</span>
+                <button
+                  className="font-medium underline hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                  onClick={() => { void changesetsQuery.refetch(); }}
+                  type="button"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : null}
             {(!isLoaded && !changesetsQuery.data) || changesetsQuery.isPending ? (
               <SliceLoadingBlock />
             ) : changesetsQuery.isError && !changesetsQuery.data ? (

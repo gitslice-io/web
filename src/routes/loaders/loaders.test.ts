@@ -731,4 +731,90 @@ describe("per-account ref resolution regression", () => {
       )
     ).toEqual({ html: "<h1>Arvoredo Showcase</h1><p>Public files.</p>" });
   });
+
+  it("falls back to slice.headCommitId in SSR and client loaders when getRef fails transiently", async () => {
+    const ref = { account: "arvoredo", slice: "showcase" };
+    const makeFailingGetRefApi = () =>
+      ({
+        resolveSlice: vi.fn().mockResolvedValue({
+          id: "sl_arvoredo",
+          ref,
+          targetRef: "refs/accounts/arvoredo/main",
+          headCommitId: "commit_head_fallback",
+          definition: { includedPaths: ["/arvoredo/showcase"], visibility: "public" }
+        }),
+        getRef: vi.fn().mockRejectedValue(new Error("temporary service failure")),
+        listDirectory: vi.fn().mockImplementation(async ({ commitId, path }: { commitId: string; path: string }) => {
+          if (commitId !== "commit_head_fallback") {
+            return { entries: [], nextPageToken: "" };
+          }
+          if (path === "" || path === "/") {
+            return { entries: [{ kind: "ENTRY_KIND_DIRECTORY", name: "arvoredo", path: "/arvoredo" }], nextPageToken: "" };
+          }
+          if (path === "/arvoredo") {
+            return { entries: [{ kind: "ENTRY_KIND_DIRECTORY", name: "showcase", path: "/arvoredo/showcase" }], nextPageToken: "" };
+          }
+          if (path === "/arvoredo/showcase") {
+            return {
+              entries: [{ kind: "ENTRY_KIND_FILE", name: "README.md", path: "/arvoredo/showcase/README.md", size: "64" }],
+              nextPageToken: ""
+            };
+          }
+          return { entries: [], nextPageToken: "" };
+        }),
+        renderFile: vi.fn().mockResolvedValue({
+          html: "<h1>Fallback Title</h1><p>Prefetched via headCommitId.</p>"
+        })
+      }) as unknown as ApiClient;
+
+    const ssrSliceQC = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const ssrSliceSocial = await prefetchSliceDetailSSR({
+      queryClient: ssrSliceQC,
+      api: makeFailingGetRefApi(),
+      signedIn: false,
+      account: "arvoredo",
+      slice: "showcase",
+      selectedPath: "",
+      origin: "https://gitslice.io",
+      lookup: async (fn) => fn(),
+      budgetMs: 500
+    });
+    expect(ssrSliceSocial?.slice).toBe("showcase");
+    expect(
+      ssrSliceQC.getQueryData(
+        sliceRenderedFileQueryKey(ref, "commit_head_fallback", "/arvoredo/showcase/README.md")
+      )
+    ).toEqual({ html: "<h1>Fallback Title</h1><p>Prefetched via headCommitId.</p>" });
+
+    const clientSliceQC = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const clientApi = makeFailingGetRefApi();
+    await prefetchSliceDetailClient({
+      queryClient: clientSliceQC,
+      api: clientApi,
+      account: "arvoredo",
+      slice: "showcase",
+      selectedPath: ""
+    });
+    expect(clientApi.listDirectory).toHaveBeenCalledWith(
+      expect.objectContaining({ commitId: "commit_head_fallback", path: "/arvoredo/showcase" })
+    );
+
+    const ssrReaderQC = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const readerMeta = await prefetchReaderSSR({
+      queryClient: ssrReaderQC,
+      api: makeFailingGetRefApi(),
+      account: "arvoredo",
+      slice: "showcase",
+      selectedPath: "",
+      origin: "https://gitslice.io",
+      lookup: async (fn) => fn(),
+      budgetMs: 500
+    });
+    expect(readerMeta?.documentTitle).toBe("Fallback Title");
+    expect(
+      ssrReaderQC.getQueryData(
+        sliceRenderedFileQueryKey(ref, "commit_head_fallback", "/arvoredo/showcase/README.md")
+      )
+    ).toEqual({ html: "<h1>Fallback Title</h1><p>Prefetched via headCommitId.</p>" });
+  });
 });

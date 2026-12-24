@@ -113,7 +113,7 @@ export function SliceSourceWorkspace({
     return skeleton;
   }
 
-  if (commitError) {
+  if (!commitId && commitError) {
     return (
       <SliceNotice title="Could not resolve latest source" tone="error">
         {commitError.message}

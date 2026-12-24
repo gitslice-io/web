@@ -290,9 +290,9 @@ export function ReaderPage() {
         No slice was returned for {routeAccount}/{routeSlice}.
       </SliceNotice>
     );
-  } else if ((!at && latestQuery.isPending) || pathQuery.isLoading) {
+  } else if ((!at && !commitId && latestQuery.isPending) || pathQuery.isLoading) {
     content = <ReaderSkeleton />;
-  } else if (!at && latestQuery.error) {
+  } else if (!at && !commitId && latestQuery.error) {
     content = (
       <SliceNotice title="Could not resolve latest source" tone="error">
         {latestQuery.error.message}

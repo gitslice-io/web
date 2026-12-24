@@ -317,4 +317,45 @@ describe("ReaderPage", () => {
     expect(apiMock.current.getRef).not.toHaveBeenCalledWith({ refName: "refs/global/main" });
     expectHealthy(consoleError);
   });
+
+  it("falls back to slice.headCommitId when getRef fails transiently", async () => {
+    routerMock.params = { account: "arvoredo", slice: "showcase" };
+    apiMock.current.resolveSlice = vi.fn().mockResolvedValue({
+      id: "sl_arvoredo",
+      ref: { account: "arvoredo", slice: "showcase" },
+      targetRef: "refs/accounts/arvoredo/main",
+      headCommitId: "commit_fallback_head",
+      definition: { includedPaths: ["/arvoredo/showcase"], visibility: "public" }
+    });
+    apiMock.current.getRef = vi.fn().mockRejectedValue(new Error("temporary service failure"));
+    apiMock.current.listDirectory = vi
+      .fn()
+      .mockImplementation(async ({ commitId, path }: { commitId: string; path: string }) => {
+        if (commitId !== "commit_fallback_head") {
+          return { entries: [], nextPageToken: "" };
+        }
+        if (path === "" || path === "/") {
+          return { entries: [{ kind: "ENTRY_KIND_DIRECTORY", name: "arvoredo", path: "/arvoredo" }], nextPageToken: "" };
+        }
+        if (path === "/arvoredo") {
+          return { entries: [{ kind: "ENTRY_KIND_DIRECTORY", name: "showcase", path: "/arvoredo/showcase" }], nextPageToken: "" };
+        }
+        if (path === "/arvoredo/showcase") {
+          return {
+            entries: [{ kind: "ENTRY_KIND_FILE", name: "README.md", path: "/arvoredo/showcase/README.md", size: "64" }],
+            nextPageToken: ""
+          };
+        }
+        return { entries: [], nextPageToken: "" };
+      });
+    apiMock.current.renderFile = vi.fn().mockResolvedValue({
+      html: "<h1>Reader Fallback</h1><p>Rendered via headCommitId.</p>"
+    });
+
+    renderSliceRoute(<ReaderPage />);
+
+    expect(await screen.findByText("Rendered via headCommitId.")).toBeInTheDocument();
+    expect(screen.queryByText("Could not resolve latest source")).toBeNull();
+    expectHealthy(consoleError);
+  });
 });

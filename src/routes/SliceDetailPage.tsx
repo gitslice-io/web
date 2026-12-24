@@ -296,7 +296,7 @@ function SliceCodePage() {
     <SliceSourceWorkspace
       at={at}
       blame={at ? undefined : { at: blameAt, on: blameOn, onChange: setBlame }}
-      commitError={latestQuery.error}
+      commitError={!at && !commitId ? latestQuery.error : null}
       commitId={commitId}
       createDirectory={createDirectory}
       directoryEntries={currentEntries}
@@ -309,7 +309,7 @@ function SliceCodePage() {
       includedPaths={includedPaths}
       isDirectoryLoading={directoryQuery.isPending}
       isFileLoading={fileQuery.isPending}
-      isLatestLoading={!at && latestQuery.isPending}
+      isLatestLoading={!at && !commitId && latestQuery.isPending}
       isPathLoading={pathQuery.isLoading}
       onOpenHistory={openHistory}
       onOpenPolicy={openPolicy}
@@ -454,7 +454,7 @@ function SliceCodePage() {
                 api={api}
                 commitId={commitId}
                 includedPaths={includedPaths}
-                isLatestLoading={latestQuery.isPending}
+                isLatestLoading={!at && !commitId && latestQuery.isPending}
                 isSelectedDirectory={isDirectory}
                 key={sliceRouteKey}
                 onCollapse={() => setTreeChoice(false)}

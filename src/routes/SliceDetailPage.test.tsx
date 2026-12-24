@@ -817,4 +817,85 @@ describe("slice detail route page", () => {
     expect(api.getRef).not.toHaveBeenCalledWith({ refName: "refs/global/main" });
     expectHealthy(consoleError);
   });
+
+  it("renders the file tree sidebar on a pinned revision (?at=) without hanging in loading state", async () => {
+    routerMock.params = { account: "nic", slice: "web" };
+    routerMock.search = { at: "sha256:pinned123456" };
+    const api = makeSlicePagesApi();
+    api.resolveSlice = vi.fn().mockResolvedValue({
+      id: "sl_nic_web",
+      ref: { account: "nic", slice: "web" },
+      definition: { includedPaths: ["/nic/web"], visibility: "public" }
+    });
+    api.getRef = vi.fn();
+    api.listDirectory = vi.fn().mockImplementation(async ({ path }: { path: string }) => {
+      if (path === "" || path === "/") {
+        return { entries: [{ name: "nic", path: "/nic", kind: "ENTRY_KIND_DIRECTORY" }], nextPageToken: "" };
+      }
+      if (path === "/nic") {
+        return { entries: [{ name: "web", path: "/nic/web", kind: "ENTRY_KIND_DIRECTORY" }], nextPageToken: "" };
+      }
+      if (path === "/nic/web") {
+        return {
+          entries: [
+            { name: "README.md", path: "/nic/web/README.md", kind: "ENTRY_KIND_FILE", size: "40" },
+            { name: "index.ts", path: "/nic/web/index.ts", kind: "ENTRY_KIND_FILE", size: "24" }
+          ],
+          nextPageToken: ""
+        };
+      }
+      return { entries: [], nextPageToken: "" };
+    });
+    api.renderFile = vi.fn().mockResolvedValue({ html: "<h1>Pinned Web</h1><p>Pinned README.</p>" });
+    apiMock.current = api;
+
+    renderSliceRoute(<SliceDetailPage />);
+
+    expect(await screen.findByText("Pinned README.")).toBeInTheDocument();
+    const sidebar = document.getElementById("slice-file-tree-panel");
+    expect(sidebar).not.toBeNull();
+    expect(await within(sidebar!).findByText("index.ts")).toBeInTheDocument();
+    expect(within(sidebar!).queryByText(/Loading/i)).toBeNull();
+    expect(api.getRef).not.toHaveBeenCalled();
+    expectHealthy(consoleError);
+  });
+
+  it("falls back to slice.headCommitId when getRef fails transiently", async () => {
+    routerMock.params = { account: "arvoredo", slice: "showcase" };
+    const api = makeSlicePagesApi();
+    api.resolveSlice = vi.fn().mockResolvedValue({
+      id: "sl_arvoredo",
+      ref: { account: "arvoredo", slice: "showcase" },
+      targetRef: "refs/accounts/arvoredo/main",
+      headCommitId: "commit_fallback_head",
+      definition: { includedPaths: ["/arvoredo/showcase"], visibility: "public" }
+    });
+    api.getRef = vi.fn().mockRejectedValue(new Error("temporary service failure"));
+    api.listDirectory = vi.fn().mockImplementation(async ({ commitId, path }: { commitId: string; path: string }) => {
+      if (commitId !== "commit_fallback_head") {
+        return { entries: [], nextPageToken: "" };
+      }
+      if (path === "" || path === "/") {
+        return { entries: [{ name: "arvoredo", path: "/arvoredo", kind: "ENTRY_KIND_DIRECTORY" }], nextPageToken: "" };
+      }
+      if (path === "/arvoredo") {
+        return { entries: [{ name: "showcase", path: "/arvoredo/showcase", kind: "ENTRY_KIND_DIRECTORY" }], nextPageToken: "" };
+      }
+      if (path === "/arvoredo/showcase") {
+        return {
+          entries: [{ name: "README.md", path: "/arvoredo/showcase/README.md", kind: "ENTRY_KIND_FILE", size: "60" }],
+          nextPageToken: ""
+        };
+      }
+      return { entries: [], nextPageToken: "" };
+    });
+    api.renderFile = vi.fn().mockResolvedValue({ html: "<h1>Fallback OK</h1><p>Loaded from headCommitId.</p>" });
+    apiMock.current = api;
+
+    renderSliceRoute(<SliceDetailPage />);
+
+    expect(await screen.findByText("Loaded from headCommitId.")).toBeInTheDocument();
+    expect(screen.queryByText("Could not resolve latest source")).toBeNull();
+    expectHealthy(consoleError);
+  });
 });
