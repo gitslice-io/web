@@ -249,6 +249,8 @@ describe("slice creation and settings route pages", () => {
         to: "/slices/$account/$slice"
       })
     );
+    expect(api.getRef).toHaveBeenCalledWith({ account: "gitslice" });
+    expect(api.getRef).not.toHaveBeenCalledWith({ refName: "refs/global/main" });
   });
 
   it("rejects the account root and account-root .gitslice paths for custom slices", () => {

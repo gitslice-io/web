@@ -87,7 +87,8 @@ test.describe("Self-hosted stack full E2E (OIDC + gs CLI + Web UI)", () => {
     }
   });
 
-  test("Dex OIDC login -> gs auth login browser approval -> CLI submit -> Web slice & diff -> OIDC logout", async ({
+  test("Dex OIDC login -> gs auth login browser approval -> CLI submit -> Web slice & diff -> public anon view -> OIDC logout", async ({
+    browser,
     page
   }) => {
     const guard = attachPageHealthGuard(page);
@@ -240,6 +241,78 @@ test.describe("Self-hosted stack full E2E (OIDC + gs CLI + Web UI)", () => {
       await expect(page.locator("body")).toContainText(csTitle);
       await expect(page.locator("body")).toContainText(fileName);
       await expect(page.locator("body")).toContainText(fileMarker);
+
+      // 6. Publish a public slice on the account's ref and verify an anonymous (signed-out)
+      //    browser context renders both files and README on unpinned /slices/... and /read/... URLs.
+      const pubSliceName = `web-e2e-pub-${runId}`;
+      const pubSliceRef = `${account}/${pubSliceName}`;
+      const pubSlicePath = `/${account}/${pubSliceName}`;
+      const pubFileName = `index-${runId}.html`;
+      const pubReadmeMarker = `Public per-account ref README ${runId}`;
+
+      runGS(cliHome, workDir, [
+        "slice",
+        "create",
+        pubSliceRef,
+        "--include",
+        pubSlicePath,
+        "--visibility",
+        "public",
+        "--description",
+        "Playwright anonymous public slice test"
+      ]);
+      try {
+        const pubWsDir = path.join(workDir, "pub-checkout");
+        fs.mkdirSync(pubWsDir, { recursive: true });
+        runGS(cliHome, workDir, ["init", pubSliceRef, pubWsDir]);
+
+        const pubDir = path.join(pubWsDir, account, pubSliceName);
+        fs.mkdirSync(pubDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(pubDir, "README.md"),
+          `# Public Slice E2E\n\n${pubReadmeMarker}\n`,
+          "utf8"
+        );
+        fs.writeFileSync(
+          path.join(pubDir, pubFileName),
+          `<!doctype html><p>${pubReadmeMarker}</p>\n`,
+          "utf8"
+        );
+
+        const pubSubmitRaw = runGS(cliHome, pubWsDir, [
+          "create",
+          "--all",
+          "--message",
+          `Playwright public slice submit ${runId}`,
+          "--submit",
+          "--json"
+        ]);
+        const pubSubmit = JSON.parse(pubSubmitRaw) as { submit?: { status?: string } };
+        expect(pubSubmit.submit?.status).toBe("submitted");
+
+        const anonContext = await browser.newContext({ baseURL });
+        const anonPage = await anonContext.newPage();
+        const anonGuard = attachPageHealthGuard(anonPage);
+        try {
+          await anonPage.goto(`/slices/${account}/${pubSliceName}`, { waitUntil: "load" });
+          await assertNoErrorBoundary(anonPage);
+          await expect(anonPage.getByText(pubFileName).first()).toBeVisible();
+          await expect(anonPage.locator("body")).toContainText(pubReadmeMarker);
+
+          await anonPage.goto(`/read/${account}/${pubSliceName}`, { waitUntil: "load" });
+          await assertNoErrorBoundary(anonPage);
+          await expect(anonPage.locator("body")).toContainText(pubReadmeMarker);
+          anonGuard.assertClean();
+        } finally {
+          await anonContext.close();
+        }
+      } finally {
+        try {
+          runGS(cliHome, workDir, ["slice", "delete", pubSliceRef, "--yes"]);
+        } catch {
+          // Best-effort cleanup.
+        }
+      }
     } finally {
       // Clean up the ephemeral test slice.
       try {

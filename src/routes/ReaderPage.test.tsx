@@ -255,4 +255,66 @@ describe("ReaderPage", () => {
     expect(await screen.findByText("This slice is private")).toBeInTheDocument();
     expectHealthy(consoleError);
   });
+
+  it("reads an unpinned public slice from its per-account ref instead of refs/global/main", async () => {
+    routerMock.params = { account: "arvoredo", slice: "showcase" };
+    apiMock.current.resolveSlice = vi.fn().mockResolvedValue({
+      id: "sl_arvoredo",
+      ref: { account: "arvoredo", slice: "showcase" },
+      targetRef: "refs/accounts/arvoredo/main",
+      headCommitId: "commit_arvoredo_head",
+      definition: { includedPaths: ["/arvoredo/showcase"], visibility: "public" }
+    });
+    apiMock.current.getRef = vi
+      .fn()
+      .mockImplementation(async (req: { refName?: string; slice?: { account?: string; slice?: string } }) => {
+        if (req.slice?.account === "arvoredo" && req.slice?.slice === "showcase") {
+          return { name: "refs/accounts/arvoredo/main", commitId: "commit_arvoredo_head" };
+        }
+        return { name: "refs/global/main", commitId: "commit_global_empty" };
+      });
+    apiMock.current.listDirectory = vi
+      .fn()
+      .mockImplementation(async ({ commitId, path }: { commitId: string; path: string }) => {
+        if (commitId !== "commit_arvoredo_head") {
+          return { entries: [], nextPageToken: "" };
+        }
+        if (path === "" || path === "/") {
+          return {
+            entries: [{ kind: "ENTRY_KIND_DIRECTORY", name: "arvoredo", path: "/arvoredo" }],
+            nextPageToken: ""
+          };
+        }
+        if (path === "/arvoredo") {
+          return {
+            entries: [{ kind: "ENTRY_KIND_DIRECTORY", name: "showcase", path: "/arvoredo/showcase" }],
+            nextPageToken: ""
+          };
+        }
+        if (path === "/arvoredo/showcase") {
+          return {
+            entries: [
+              { kind: "ENTRY_KIND_FILE", name: "README.md", path: "/arvoredo/showcase/README.md", size: "64" }
+            ],
+            nextPageToken: ""
+          };
+        }
+        return { entries: [], nextPageToken: "" };
+      });
+    apiMock.current.renderFile = vi.fn().mockImplementation(async ({ commitId }: { commitId: string }) => {
+      if (commitId !== "commit_arvoredo_head") {
+        throw new Error("missing on global ref");
+      }
+      return { html: "<h1>Arvoredo Reader</h1><p>Rendered from account ref.</p>" };
+    });
+
+    renderSliceRoute(<ReaderPage />);
+
+    expect(await screen.findByText("Rendered from account ref.")).toBeInTheDocument();
+    expect(apiMock.current.getRef).toHaveBeenCalledWith({
+      slice: { account: "arvoredo", slice: "showcase" }
+    });
+    expect(apiMock.current.getRef).not.toHaveBeenCalledWith({ refName: "refs/global/main" });
+    expectHealthy(consoleError);
+  });
 });

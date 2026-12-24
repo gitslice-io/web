@@ -616,3 +616,119 @@ describe("prefetchSliceDetailSSR missing path", () => {
     expect(isNotFound(caught)).toBe(true);
   });
 });
+
+describe("per-account ref resolution regression", () => {
+  it("resolves files and README from the slice's account ref instead of an empty refs/global/main", async () => {
+    const ref = { account: "arvoredo", slice: "showcase" };
+    const mockSlice: Slice = {
+      ref,
+      targetRef: "refs/accounts/arvoredo/main",
+      headCommitId: "commit_arvoredo_head",
+      definition: { includedPaths: ["/arvoredo/showcase"] }
+    };
+    const makeDivergentApi = () =>
+      ({
+        resolveSlice: vi.fn().mockResolvedValue(mockSlice),
+        getRef: vi.fn().mockImplementation(async (req: { refName?: string; slice?: { account?: string; slice?: string } }) => {
+          if (req.slice?.account === "arvoredo" && req.slice?.slice === "showcase") {
+            return { name: "refs/accounts/arvoredo/main", commitId: "commit_arvoredo_head" };
+          }
+          return { name: "refs/global/main", commitId: "commit_global_empty" };
+        }),
+        listDirectory: vi.fn().mockImplementation(async ({ commitId, path }: { commitId: string; path: string }) => {
+          if (commitId !== "commit_arvoredo_head") {
+            return { entries: [], nextPageToken: "" };
+          }
+          if (path === "" || path === "/") {
+            return {
+              entries: [{ name: "arvoredo", path: "/arvoredo", kind: "ENTRY_KIND_DIRECTORY" }],
+              nextPageToken: ""
+            };
+          }
+          if (path === "/arvoredo") {
+            return {
+              entries: [{ name: "showcase", path: "/arvoredo/showcase", kind: "ENTRY_KIND_DIRECTORY" }],
+              nextPageToken: ""
+            };
+          }
+          if (path === "/arvoredo/showcase") {
+            return {
+              entries: [
+                { name: "Encaixe-A4.html", path: "/arvoredo/showcase/Encaixe-A4.html", kind: "ENTRY_KIND_FILE", size: "120" },
+                { name: "README.md", path: "/arvoredo/showcase/README.md", kind: "ENTRY_KIND_FILE", size: "120" },
+                { name: "Leia-me.txt", path: "/arvoredo/showcase/Leia-me.txt", kind: "ENTRY_KIND_FILE", size: "48" }
+              ],
+              nextPageToken: ""
+            };
+          }
+          return { entries: [], nextPageToken: "" };
+        }),
+        renderFile: vi.fn().mockImplementation(async ({ commitId }: { commitId: string }) => {
+          if (commitId !== "commit_arvoredo_head") {
+            throw new Error("not found at global ref");
+          }
+          return { html: "<h1>Arvoredo Showcase</h1><p>Public files.</p>" };
+        })
+      }) as unknown as ApiClient;
+
+    // 1. Slice detail SSR loader
+    const ssrSliceQC = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const ssrSliceApi = makeDivergentApi();
+    await prefetchSliceDetailSSR({
+      queryClient: ssrSliceQC,
+      api: ssrSliceApi,
+      signedIn: false,
+      account: "arvoredo",
+      slice: "showcase",
+      selectedPath: "",
+      origin: "https://gitslice.io",
+      lookup: async (fn) => fn(),
+      budgetMs: 500
+    });
+    expect(ssrSliceApi.getRef).toHaveBeenCalledWith({ slice: ref });
+    expect(ssrSliceApi.getRef).not.toHaveBeenCalledWith({ refName: "refs/global/main" });
+    expect(
+      ssrSliceQC.getQueryData(
+        sliceRenderedFileQueryKey(ref, "commit_arvoredo_head", "/arvoredo/showcase/README.md")
+      )
+    ).toEqual({ html: "<h1>Arvoredo Showcase</h1><p>Public files.</p>" });
+
+    // 2. Slice detail client loader
+    const clientSliceQC = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const clientSliceApi = makeDivergentApi();
+    await prefetchSliceDetailClient({
+      queryClient: clientSliceQC,
+      api: clientSliceApi,
+      account: "arvoredo",
+      slice: "showcase",
+      selectedPath: ""
+    });
+    expect(clientSliceApi.getRef).toHaveBeenCalledWith({ slice: ref });
+    expect(clientSliceApi.getRef).not.toHaveBeenCalledWith({ refName: "refs/global/main" });
+    expect(clientSliceApi.listDirectory).toHaveBeenCalledWith(
+      expect.objectContaining({ commitId: "commit_arvoredo_head", path: "/arvoredo/showcase" })
+    );
+
+    // 3. Reader SSR loader
+    const ssrReaderQC = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const ssrReaderApi = makeDivergentApi();
+    const readerMeta = await prefetchReaderSSR({
+      queryClient: ssrReaderQC,
+      api: ssrReaderApi,
+      account: "arvoredo",
+      slice: "showcase",
+      selectedPath: "",
+      origin: "https://gitslice.io",
+      lookup: async (fn) => fn(),
+      budgetMs: 500
+    });
+    expect(ssrReaderApi.getRef).toHaveBeenCalledWith({ slice: ref });
+    expect(ssrReaderApi.getRef).not.toHaveBeenCalledWith({ refName: "refs/global/main" });
+    expect(readerMeta?.documentTitle).toBe("Arvoredo Showcase");
+    expect(
+      ssrReaderQC.getQueryData(
+        sliceRenderedFileQueryKey(ref, "commit_arvoredo_head", "/arvoredo/showcase/README.md")
+      )
+    ).toEqual({ html: "<h1>Arvoredo Showcase</h1><p>Public files.</p>" });
+  });
+});

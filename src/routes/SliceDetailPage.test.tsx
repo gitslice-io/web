@@ -750,4 +750,71 @@ describe("slice detail route page", () => {
     );
     expectHealthy(consoleError);
   });
+
+  it("renders files from a per-account ref even when refs/global/main is empty", async () => {
+    routerMock.params = { account: "arvoredo", slice: "showcase" };
+    const api = makeSlicePagesApi();
+    api.resolveSlice = vi.fn().mockResolvedValue({
+      id: "sl_arvoredo",
+      ref: { account: "arvoredo", slice: "showcase" },
+      targetRef: "refs/accounts/arvoredo/main",
+      headCommitId: "commit_arvoredo_head",
+      definition: {
+        includedPaths: ["/arvoredo/showcase"],
+        visibility: "public"
+      }
+    });
+    api.getRef = vi
+      .fn()
+      .mockImplementation(async (req: { refName?: string; slice?: { account?: string; slice?: string } }) => {
+        if (req.slice?.account === "arvoredo" && req.slice?.slice === "showcase") {
+          return { name: "refs/accounts/arvoredo/main", commitId: "commit_arvoredo_head" };
+        }
+        return { name: "refs/global/main", commitId: "commit_global_empty" };
+      });
+    api.listDirectory = vi.fn().mockImplementation(async ({ commitId, path }: { commitId: string; path: string }) => {
+      if (commitId !== "commit_arvoredo_head") {
+        return { entries: [], nextPageToken: "" };
+      }
+      if (path === "" || path === "/") {
+        return {
+          entries: [{ name: "arvoredo", path: "/arvoredo", kind: "ENTRY_KIND_DIRECTORY" }],
+          nextPageToken: ""
+        };
+      }
+      if (path === "/arvoredo") {
+        return {
+          entries: [{ name: "showcase", path: "/arvoredo/showcase", kind: "ENTRY_KIND_DIRECTORY" }],
+          nextPageToken: ""
+        };
+      }
+      if (path === "/arvoredo/showcase") {
+        return {
+          entries: [
+            { name: "Encaixe-A4.html", path: "/arvoredo/showcase/Encaixe-A4.html", kind: "ENTRY_KIND_FILE", size: "120" },
+            { name: "README.md", path: "/arvoredo/showcase/README.md", kind: "ENTRY_KIND_FILE", size: "120" },
+            { name: "Leia-me.txt", path: "/arvoredo/showcase/Leia-me.txt", kind: "ENTRY_KIND_FILE", size: "48" }
+          ],
+          nextPageToken: ""
+        };
+      }
+      return { entries: [], nextPageToken: "" };
+    });
+    api.renderFile = vi.fn().mockImplementation(async ({ commitId }: { commitId: string }) => {
+      if (commitId !== "commit_arvoredo_head") {
+        throw new Error("not found at global ref");
+      }
+      return { html: "<h1>Arvoredo Showcase</h1><p>Visible on public URL.</p>" };
+    });
+    apiMock.current = api;
+
+    renderSliceRoute(<SliceDetailPage />);
+
+    expect(await screen.findByText("Encaixe-A4.html")).toBeInTheDocument();
+    expect(screen.getByText("Leia-me.txt")).toBeInTheDocument();
+    expect(await screen.findByText("Visible on public URL.")).toBeInTheDocument();
+    expect(api.getRef).toHaveBeenCalledWith({ slice: { account: "arvoredo", slice: "showcase" } });
+    expect(api.getRef).not.toHaveBeenCalledWith({ refName: "refs/global/main" });
+    expectHealthy(consoleError);
+  });
 });
