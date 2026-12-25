@@ -1,4 +1,4 @@
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { useAppAuth } from "../auth/AppAuthProvider";
@@ -28,6 +28,7 @@ export function ClaimsPage() {
   const { authProvider, isLoaded, isSignedIn } = useAppAuth();
   const showSignedOut = isLoaded && !isSignedIn;
   const routerSearch = useLocation({ select: (loc) => loc.searchStr ?? "" });
+  const navigate = useNavigate();
   // Defer applying URL search hints until after hydration so SSR and initial
   // client HTML always match (no React #418), while still reacting to SPA
   // navigation between claim links.
@@ -36,10 +37,11 @@ export function ClaimsPage() {
   useEffect(() => {
     const parsed = parseClaimsSearch(routerSearch);
     setClaimHint(parsed);
-    if (typeof window !== "undefined" && hasLegacyEmailParam(window.location.search)) {
-      window.history.replaceState(window.history.state, "", buildClaimsPath(parsed));
+    // The router may still have a pending browser history write during SPA navigation.
+    if (hasLegacyEmailParam(routerSearch)) {
+      void navigate({ href: buildClaimsPath(parsed), replace: true, resetScroll: false });
     }
-  }, [routerSearch]);
+  }, [routerSearch, navigate]);
 
   const returnPath = buildClaimsPath(claimHint);
   const hintLabel = claimHintLabel(claimHint);

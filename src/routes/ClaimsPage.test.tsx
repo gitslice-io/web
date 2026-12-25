@@ -1,40 +1,19 @@
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
+import {
+  type AnyRouter,
+  createBrowserHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider
+} from "@tanstack/react-router";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AppAuthContext, type AppAuthState } from "../auth/AppAuthProvider";
 import { clearReturnTo, peekReturnTo } from "../auth/returnTo";
 import { ClaimsPage } from "./ClaimsPage";
-
-const routerLocation = vi.hoisted(() => ({
-  searchStr: ""
-}));
-
-vi.mock("@tanstack/react-router", () => ({
-  Link: ({
-    children,
-    onClick,
-    to
-  }: {
-    children: ReactNode;
-    onClick?: () => void;
-    to: string;
-  }) => (
-    <a
-      href={to}
-      onClick={(e) => {
-        e.preventDefault();
-        onClick?.();
-      }}
-    >
-      {children}
-    </a>
-  ),
-  useLocation: ({ select }: { select?: (loc: { searchStr: string }) => unknown } = {}) =>
-    select ? select({ searchStr: routerLocation.searchStr }) : { searchStr: routerLocation.searchStr }
-}));
 
 const pendingClaimsProps = vi.hoisted(() => ({
   current: null as Record<string, unknown> | null
@@ -68,21 +47,42 @@ function makeAuth(overrides: Partial<AppAuthState> = {}): AppAuthState {
   };
 }
 
+let history: ReturnType<typeof createBrowserHistory>;
+
+async function renderClaims(search = "", auth: Partial<AppAuthState> = {}) {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+  window.history.replaceState({}, "", `/claims${search}`);
+  history = createBrowserHistory();
+  const root = createRootRoute();
+  const claims = createRoute({ getParentRoute: () => root, path: "claims", component: ClaimsPage });
+  const router = createRouter({ history, routeTree: root.addChildren([claims]) });
+  render(
+    <AppAuthContext.Provider value={makeAuth(auth)}>
+      <RouterProvider router={router} />
+    </AppAuthContext.Provider>
+  );
+  await screen.findByRole("heading", { name: "Agent claims" });
+  return router;
+}
+
+function clickAuthLink(router: AnyRouter, link: HTMLElement) {
+  // Let the link save returnTo, but skip the full document reload in jsdom.
+  vi.spyOn(router, "navigate").mockResolvedValueOnce(undefined);
+  fireEvent.click(link);
+}
+
 describe("ClaimsPage", () => {
   afterEach(() => {
     cleanup();
+    history.destroy();
+    vi.restoreAllMocks();
     clearReturnTo();
     pendingClaimsProps.current = null;
-    routerLocation.searchStr = "";
     window.history.replaceState({}, "", "/claims");
   });
 
-  it("shows signed-out onboarding context and saves /claims as returnTo on CTA click", () => {
-    render(
-      <AppAuthContext.Provider value={makeAuth({ isSignedIn: false })}>
-        <ClaimsPage />
-      </AppAuthContext.Provider>
-    );
+  it("shows signed-out onboarding context and saves /claims as returnTo on CTA click", async () => {
+    const router = await renderClaims();
 
     expect(
       screen.getByRole("heading", { name: "Claim AI agents registered with your email" })
@@ -91,79 +91,56 @@ describe("ClaimsPage", () => {
 
     const createLink = screen.getByRole("link", { name: "Create free account" });
     expect(createLink).toHaveAttribute("href", "/signup");
-    fireEvent.click(createLink);
+    clickAuthLink(router, createLink);
     expect(peekReturnTo()).toBe("/claims");
 
     clearReturnTo();
     const signInLink = screen.getByRole("link", { name: "Sign in" });
     expect(signInLink).toHaveAttribute("href", "/login");
-    fireEvent.click(signInLink);
+    clickAuthLink(router, signInLink);
     expect(peekReturnTo()).toBe("/claims");
   });
 
-  it("treats ?claim= as an unverified hint and strips legacy ?email= from the URL and returnTo", () => {
-    routerLocation.searchStr = "?claim=agent_first&email=ewong2823%40gmail.com";
-    window.history.replaceState({}, "", `/claims${routerLocation.searchStr}`);
-    render(
-      <AppAuthContext.Provider value={makeAuth({ isSignedIn: false })}>
-        <ClaimsPage />
-      </AppAuthContext.Provider>
-    );
-
-    expect(
-      screen.getByRole("heading", { name: "Claim AI agents registered with your email" })
-    ).toBeInTheDocument();
+  it("strips legacy email and stale handles from a mixed claim link and returnTo", async () => {
+    const router = await renderClaims("?claim=agent_first&agent=old-bot&email=owner%40example.com");
     expect(screen.getByText(/unverified until you sign in/i)).toBeInTheDocument();
-    expect(screen.getByText("agent_first")).toBeInTheDocument();
-    expect(screen.queryByText(/ewong2823@gmail\.com/)).toBeNull();
-    expect(window.location.search).toBe("?claim=agent_first");
+    await screen.findByText("agent_first");
+    expect(screen.queryByText("old-bot")).toBeNull();
+    await waitFor(() => expect(window.location.search).toBe("?claim=agent_first"));
+    expect(router.state.location.href).toBe("/claims?claim=agent_first");
 
-    fireEvent.click(screen.getByRole("link", { name: "Create free account" }));
+    clickAuthLink(router, screen.getByRole("link", { name: "Create free account" }));
     expect(peekReturnTo()).toBe("/claims?claim=agent_first");
   });
 
-  it("updates claim context when router search changes without remounting", () => {
-    routerLocation.searchStr = "?claim=agent_first";
-    const { rerender } = render(
-      <AppAuthContext.Provider value={makeAuth({ isSignedIn: false })}>
-        <ClaimsPage />
-      </AppAuthContext.Provider>
-    );
-    expect(screen.getByText("agent_first")).toBeInTheDocument();
-
-    routerLocation.searchStr = "?claim=agent_second";
-    rerender(
-      <AppAuthContext.Provider value={makeAuth({ isSignedIn: false })}>
-        <ClaimsPage />
-      </AppAuthContext.Provider>
-    );
+  it("replaces legacy URLs during same-route navigation and keeps the latest hint", async () => {
+    const router = await renderClaims("?claim=agent_first");
+    await screen.findByText("agent_first");
+    act(() => {
+      void router.navigate({ href: "/claims?agent=second-bot&email=second%40example.com" });
+    });
+    await screen.findByText("second-bot");
     expect(screen.queryByText("agent_first")).toBeNull();
-    expect(screen.getByText("agent_second")).toBeInTheDocument();
+    await waitFor(() => expect(window.location.search).toBe("?agent=second-bot"));
+    expect(router.state.location.href).toBe("/claims?agent=second-bot");
 
-    fireEvent.click(screen.getByRole("link", { name: "Sign in" }));
-    expect(peekReturnTo()).toBe("/claims?claim=agent_second");
+    clickAuthLink(router, screen.getByRole("link", { name: "Sign in" }));
+    expect(peekReturnTo()).toBe("/claims?agent=second-bot");
   });
 
-  it("hides Create free account when using OIDC auth", () => {
-    render(
-      <AppAuthContext.Provider value={makeAuth({ authProvider: "oidc", isSignedIn: false })}>
-        <ClaimsPage />
-      </AppAuthContext.Provider>
-    );
+  it("hides Create free account when using OIDC auth", async () => {
+    await renderClaims("", { authProvider: "oidc" });
 
     expect(screen.queryByRole("link", { name: "Create free account" })).toBeNull();
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
   });
 
-  it("renders PendingClaims with reactive claimHint and OwnedAgents when signed in", () => {
-    routerLocation.searchStr = "?claim=agent_282d818448a51588";
-    render(
-      <AppAuthContext.Provider
-        value={makeAuth({ authKind: "clerk", isSignedIn: true, userId: "user_1" })}
-      >
-        <ClaimsPage />
-      </AppAuthContext.Provider>
-    );
+  it("renders PendingClaims with reactive claimHint and OwnedAgents when signed in", async () => {
+    await renderClaims("?claim=agent_282d818448a51588", {
+      authKind: "clerk",
+      isSignedIn: true,
+      userId: "user_1"
+    });
 
     expect(screen.getByText("pending-claims-panel")).toBeInTheDocument();
     expect(screen.getByText("owned-agents-panel")).toBeInTheDocument();

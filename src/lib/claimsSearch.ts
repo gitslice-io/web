@@ -23,12 +23,13 @@ export function parseClaimsSearch(search: string): ClaimsSearchContext {
     return {};
   }
   const params = new URLSearchParams(search);
-  const claim = cleanHint(params.get("claim"));
+  // A handle is only a fallback for old links that predate claim IDs.
+  if (params.has("claim")) {
+    const claim = cleanHint(params.get("claim"));
+    return claim ? { claim } : {};
+  }
   const agent = cleanHint(params.get("agent"));
-  return {
-    ...(agent ? { agent } : {}),
-    ...(claim ? { claim } : {})
-  };
+  return agent ? { agent } : {};
 }
 
 export function hasLegacyEmailParam(search: string): boolean {
@@ -48,8 +49,7 @@ export function buildClaimsPath(ctx: ClaimsSearchContext): string {
   const params = new URLSearchParams();
   if (ctx.claim) {
     params.set("claim", ctx.claim);
-  }
-  if (ctx.agent) {
+  } else if (ctx.agent) {
     params.set("agent", ctx.agent);
   }
   const qs = params.toString();
@@ -57,48 +57,27 @@ export function buildClaimsPath(ctx: ClaimsSearchContext): string {
 }
 
 export function claimHintLabel(ctx: ClaimsSearchContext | undefined): string | undefined {
-  if (!ctx) {
-    return undefined;
+  return ctx?.claim || ctx?.agent || undefined;
+}
+
+function matchesClaim(ctx: ClaimsSearchContext, item: PendingClaim | OwnedAgent): boolean {
+  if (ctx.claim) {
+    return item.agentSubjectId?.trim() === ctx.claim.trim();
   }
-  return ctx.agent || ctx.claim || undefined;
+  const handle = ctx.agent?.trim().toLowerCase();
+  return Boolean(handle && item.account?.trim().toLowerCase() === handle);
 }
 
 export function claimMatchesPending(
   ctx: ClaimsSearchContext | undefined,
   claims: readonly PendingClaim[] | undefined
 ): boolean {
-  if (!ctx || (!ctx.claim && !ctx.agent) || !claims || claims.length === 0) {
-    return false;
-  }
-  const claimId = ctx.claim?.trim();
-  const agentHandle = ctx.agent?.trim().toLowerCase();
-  return claims.some((item) => {
-    if (claimId && item.agentSubjectId?.trim() === claimId) {
-      return true;
-    }
-    if (agentHandle && item.account?.trim().toLowerCase() === agentHandle) {
-      return true;
-    }
-    return false;
-  });
+  return Boolean(ctx && claims?.some((item) => matchesClaim(ctx, item)));
 }
 
 export function findOwnedMatchingClaim(
   ctx: ClaimsSearchContext | undefined,
   agents: readonly OwnedAgent[] | undefined
 ): OwnedAgent | undefined {
-  if (!ctx || (!ctx.claim && !ctx.agent) || !agents || agents.length === 0) {
-    return undefined;
-  }
-  const claimId = ctx.claim?.trim();
-  const agentHandle = ctx.agent?.trim().toLowerCase();
-  return agents.find((item) => {
-    if (claimId && item.agentSubjectId?.trim() === claimId) {
-      return true;
-    }
-    if (agentHandle && item.account?.trim().toLowerCase() === agentHandle) {
-      return true;
-    }
-    return false;
-  });
+  return ctx && agents?.find((item) => matchesClaim(ctx, item));
 }

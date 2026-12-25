@@ -25,13 +25,14 @@ const SENSITIVE_ANALYTICS_QUERY_KEYS = new Set([
 
 const ANALYTICS_URL_PROPERTIES = [
   "$current_url",
+  "$initial_current_url",
   "$initial_referrer",
   "$prev_pageview_last_url",
   "$referrer",
 ] as const;
 
 export function sanitizeAnalyticsUrl(raw: string, baseOrigin?: string): string {
-  if (!raw) {
+  if (!raw || raw === "$direct") {
     return raw;
   }
   try {
@@ -71,34 +72,38 @@ function sanitizeUrlRecord(record: Record<string, unknown>, baseOrigin?: string)
   return changed ? next : record;
 }
 
+// The SDK puts person updates on the event for identify and inside properties
+// for other captures. Avoid modifying records that the SDK may reuse.
+function sanitizePersonUrls<T extends CaptureResult | Properties>(
+  record: T,
+  baseOrigin?: string,
+): T {
+  let next = record;
+  for (const key of ["$set", "$set_once"] as const) {
+    const nested = record[key];
+    if (nested && typeof nested === "object" && !Array.isArray(nested)) {
+      const sanitized = sanitizeUrlRecord(nested, baseOrigin);
+      if (sanitized !== nested) {
+        next = { ...next, [key]: sanitized };
+      }
+    }
+  }
+  return next;
+}
+
 export function sanitizeAnalyticsEvent(
   event: CaptureResult | null,
   baseOrigin?: string,
 ): CaptureResult | null {
-  if (!event || !event.properties || typeof event.properties !== "object") {
-    return event;
+  if (!event) {
+    return null;
   }
-  const props = sanitizeUrlRecord(event.properties as Record<string, unknown>, baseOrigin);
-  let nextProps = props;
-  for (const nestedKey of ["$set", "$set_once"] as const) {
-    const nested = nextProps[nestedKey];
-    if (nested && typeof nested === "object" && !Array.isArray(nested)) {
-      const sanitizedNested = sanitizeUrlRecord(nested as Record<string, unknown>, baseOrigin);
-      if (sanitizedNested !== nested) {
-        if (nextProps === event.properties) {
-          nextProps = { ...nextProps };
-        }
-        nextProps[nestedKey] = sanitizedNested;
-      }
-    }
+  const next = sanitizePersonUrls(event, baseOrigin);
+  if (!event.properties || typeof event.properties !== "object") {
+    return next;
   }
-  if (nextProps === event.properties) {
-    return event;
-  }
-  return {
-    ...event,
-    properties: nextProps as Properties,
-  };
+  const properties = sanitizePersonUrls(sanitizeUrlRecord(event.properties, baseOrigin), baseOrigin);
+  return properties === event.properties ? next : { ...next, properties };
 }
 
 export type WebAnalyticsEventName =

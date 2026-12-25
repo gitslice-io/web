@@ -22,6 +22,8 @@ describe("claimsSearch", () => {
     });
 
     expect(parseClaimsSearch("?claim=../bad&agent=bad/name")).toEqual({});
+    expect(parseClaimsSearch("?claim=../bad&agent=old-bot")).toEqual({});
+    expect(parseClaimsSearch("?agent=old-bot&claim=agent_2")).toEqual({ claim: "agent_2" });
     expect(parseClaimsSearch("")).toEqual({});
   });
 
@@ -35,10 +37,20 @@ describe("claimsSearch", () => {
     expect(buildClaimsPath({})).toBe("/claims");
     expect(buildClaimsPath({ claim: "agent_123" })).toBe("/claims?claim=agent_123");
     expect(buildClaimsPath({ agent: "bot-1", claim: "agent_123" })).toBe(
-      "/claims?claim=agent_123&agent=bot-1"
+      "/claims?claim=agent_123"
     );
     expect(claimHintLabel({ claim: "agent_123" })).toBe("agent_123");
-    expect(claimHintLabel({ agent: "bot-1", claim: "agent_123" })).toBe("bot-1");
+    expect(claimHintLabel({ agent: "bot-1", claim: "agent_123" })).toBe("agent_123");
+  });
+
+  it("never substitutes a legacy handle for an explicit claim ID", () => {
+    const hint = { claim: "agent_2", agent: "old-bot" };
+    const stale = { agentSubjectId: "agent_1", account: "old-bot" };
+    const target = { agentSubjectId: "agent_2", account: "new-bot" };
+    expect(claimMatchesPending(hint, [stale])).toBe(false);
+    expect(claimMatchesPending(hint, [target])).toBe(true);
+    expect(findOwnedMatchingClaim(hint, [stale])).toBeUndefined();
+    expect(findOwnedMatchingClaim(hint, [stale, target])).toBe(target);
   });
 
   it("matches hints against pending claims and already-owned agents", () => {
