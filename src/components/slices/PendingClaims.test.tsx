@@ -308,11 +308,12 @@ describe("PendingClaims", () => {
     );
   });
 
-  it("shows an email-mismatch callout with Switch account, Create account, Add email, and Recheck actions", async () => {
+  it("shows an unverified-hint callout with Switch account, Create account, Add email, and Recheck actions", async () => {
     const listPendingClaims = vi
       .fn()
       .mockResolvedValue({ claims: [], verifiedEmails: ["nic@example.com"] });
-    apiMock.current = { listPendingClaims };
+    const listOwnedAgents = vi.fn().mockResolvedValue({ agents: [] });
+    apiMock.current = { listOwnedAgents, listPendingClaims };
 
     const signOut = vi.fn().mockResolvedValue(undefined);
     const openUserProfile = vi.fn();
@@ -341,19 +342,18 @@ describe("PendingClaims", () => {
       <AppAuthContext.Provider value={auth}>
         <QueryClientProvider client={queryClient}>
           <PendingClaims
-            expectedAgent="agent-devbox-c74a87"
-            expectedEmail="ewong2823@gmail.com"
-            returnPath="/claims?agent=agent-devbox-c74a87&email=ewong2823%40gmail.com"
+            claimHint={{ claim: "agent_282d818448a51588" }}
+            returnPath="/claims?claim=agent_282d818448a51588"
             showEmpty
           />
         </QueryClientProvider>
       </AppAuthContext.Provider>
     );
 
-    const banner = await screen.findByTestId("claim-email-mismatch");
-    expect(banner).toHaveTextContent("Signed in with a different email");
-    expect(banner).toHaveTextContent("agent-devbox-c74a87");
-    expect(banner).toHaveTextContent("ewong2823@gmail.com");
+    const banner = await screen.findByTestId("claim-hint-mismatch");
+    expect(banner).toHaveTextContent("Not seeing the agent from this link?");
+    expect(banner).toHaveTextContent("unverified hint");
+    expect(banner).toHaveTextContent("agent_282d818448a51588");
     expect(banner).toHaveTextContent("nic@example.com");
 
     fireEvent.click(screen.getByRole("button", { name: "Add email to this account" }));
@@ -366,16 +366,44 @@ describe("PendingClaims", () => {
     await waitFor(() => expect(signOut).toHaveBeenCalledWith({ redirectUrl: "/login" }));
     expect(assign).toHaveBeenCalledWith("/login");
     expect(sessionStorage.getItem("gitslice.returnTo")).toBe(
-      "/claims?agent=agent-devbox-c74a87&email=ewong2823%40gmail.com"
+      "/claims?claim=agent_282d818448a51588"
     );
     sessionStorage.removeItem("gitslice.returnTo");
   });
 
-  it("supports OIDC human sessions and hides Create account for OIDC", async () => {
-    const listPendingClaims = vi
-      .fn()
-      .mockResolvedValue({ claims: [], verifiedEmails: ["oidc@example.com"] });
-    apiMock.current = { listPendingClaims };
+  it("shows already-owned confirmation instead of wrong-account warning when caller already co-owns the hinted agent", async () => {
+    apiMock.current = {
+      listOwnedAgents: vi.fn().mockResolvedValue({
+        agents: [{ agentSubjectId: "agent_owned_1", account: "owned-bot" }]
+      }),
+      listPendingClaims: vi.fn().mockResolvedValue({ claims: [], verifiedEmails: ["me@example.com"] })
+    };
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <PendingClaims claimHint={{ claim: "agent_owned_1" }} showEmpty />
+      </QueryClientProvider>
+    );
+
+    const ownedBanner = await screen.findByTestId("claim-already-owned");
+    expect(ownedBanner).toHaveTextContent("You already co-own this agent");
+    expect(ownedBanner).toHaveTextContent("owned-bot");
+    expect(screen.queryByTestId("claim-hint-mismatch")).toBeNull();
+  });
+
+  it("surfaces logout failures and does not redirect when Switch account signOut fails", async () => {
+    apiMock.current = {
+      listOwnedAgents: vi.fn().mockResolvedValue({ agents: [] }),
+      listPendingClaims: vi
+        .fn()
+        .mockResolvedValue({ claims: [], verifiedEmails: ["oidc@example.com"] })
+    };
+
+    const assign = vi.fn();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, assign }
+    });
 
     const oidcAuth: AppAuthState = {
       agentAccount: null,
@@ -387,21 +415,26 @@ describe("PendingClaims", () => {
       isLoaded: true,
       isSignedIn: true,
       signInWithAgentKey: vi.fn(),
-      signOut: vi.fn().mockResolvedValue(undefined),
+      signOut: vi.fn().mockRejectedValue(new Error("logout service down")),
       userId: "user_oidc"
     };
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <AppAuthContext.Provider value={oidcAuth}>
         <QueryClientProvider client={queryClient}>
-          <PendingClaims expectedEmail="ewong2823@gmail.com" showEmpty />
+          <PendingClaims claimHint={{ claim: "agent_other" }} showEmpty />
         </QueryClientProvider>
       </AppAuthContext.Provider>
     );
 
-    expect(await screen.findByTestId("claim-email-mismatch")).toBeInTheDocument();
+    expect(await screen.findByTestId("claim-hint-mismatch")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Create account" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Switch account" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Switch account" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not sign out: logout service down"
+    );
+    expect(assign).not.toHaveBeenCalled();
   });
 
   it("shows a loading state instead of blank output when showEmpty is set", () => {

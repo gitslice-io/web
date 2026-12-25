@@ -1,35 +1,58 @@
 import { describe, expect, it } from "vitest";
 
-import { buildClaimsPath, emailMatchesVerified, parseClaimsSearch } from "./claimsSearch";
+import {
+  buildClaimsPath,
+  claimHintLabel,
+  claimMatchesPending,
+  findOwnedMatchingClaim,
+  hasLegacyEmailParam,
+  parseClaimsSearch
+} from "./claimsSearch";
 
 describe("claimsSearch", () => {
-  it("parses valid email and agent hints and drops malformed values", () => {
+  it("parses opaque claim and legacy agent hints while ignoring email and malformed values", () => {
     expect(
-      parseClaimsSearch("?email=Emmy%2B1%40Example.com&agent=agent-devbox-c74a87")
+      parseClaimsSearch("?claim=agent_282d818448a51588&email=ewong2823%40gmail.com")
     ).toEqual({
-      agent: "agent-devbox-c74a87",
-      email: "Emmy+1@Example.com"
+      claim: "agent_282d818448a51588"
     });
 
-    expect(parseClaimsSearch("?email=not-an-email&agent=../bad")).toEqual({});
-    expect(parseClaimsSearch("?email=a%20b@example.com&agent=bad/name")).toEqual({});
+    expect(parseClaimsSearch("?agent=agent-devbox-c74a87")).toEqual({
+      agent: "agent-devbox-c74a87"
+    });
+
+    expect(parseClaimsSearch("?claim=../bad&agent=bad/name")).toEqual({});
     expect(parseClaimsSearch("")).toEqual({});
   });
 
-  it("builds stable /claims return paths", () => {
-    expect(buildClaimsPath({})).toBe("/claims");
-    expect(buildClaimsPath({ email: "ewong2823@gmail.com" })).toBe(
-      "/claims?email=ewong2823%40gmail.com"
-    );
-    expect(
-      buildClaimsPath({ agent: "agent-devbox-c74a87", email: "ewong2823@gmail.com" })
-    ).toBe("/claims?agent=agent-devbox-c74a87&email=ewong2823%40gmail.com");
+  it("detects legacy email query parameters for address-bar stripping", () => {
+    expect(hasLegacyEmailParam("?email=owner@example.com&claim=agent_1")).toBe(true);
+    expect(hasLegacyEmailParam("?claim=agent_1")).toBe(false);
+    expect(hasLegacyEmailParam("")).toBe(false);
   });
 
-  it("matches verified emails case-insensitively", () => {
-    expect(emailMatchesVerified("Ewong2823@gmail.com", ["ewong2823@gmail.com"])).toBe(true);
-    expect(emailMatchesVerified("ewong2823@gmail.com", ["other@example.com"])).toBe(false);
-    expect(emailMatchesVerified("ewong2823@gmail.com", [])).toBe(false);
-    expect(emailMatchesVerified(undefined, ["ewong2823@gmail.com"])).toBe(false);
+  it("builds stable /claims return paths without email", () => {
+    expect(buildClaimsPath({})).toBe("/claims");
+    expect(buildClaimsPath({ claim: "agent_123" })).toBe("/claims?claim=agent_123");
+    expect(buildClaimsPath({ agent: "bot-1", claim: "agent_123" })).toBe(
+      "/claims?claim=agent_123&agent=bot-1"
+    );
+    expect(claimHintLabel({ claim: "agent_123" })).toBe("agent_123");
+    expect(claimHintLabel({ agent: "bot-1", claim: "agent_123" })).toBe("bot-1");
+  });
+
+  it("matches hints against pending claims and already-owned agents", () => {
+    const pending = [
+      { agentSubjectId: "agent_1", account: "bot-one" },
+      { agentSubjectId: "agent_2", account: "bot-two" }
+    ];
+    expect(claimMatchesPending({ claim: "agent_2" }, pending)).toBe(true);
+    expect(claimMatchesPending({ agent: "BOT-ONE" }, pending)).toBe(true);
+    expect(claimMatchesPending({ claim: "agent_other" }, pending)).toBe(false);
+
+    const owned = [{ agentSubjectId: "agent_9", account: "owned-bot" }];
+    expect(findOwnedMatchingClaim({ claim: "agent_9" }, owned)?.account).toBe("owned-bot");
+    expect(findOwnedMatchingClaim({ agent: "owned-bot" }, owned)?.agentSubjectId).toBe("agent_9");
+    expect(findOwnedMatchingClaim({ claim: "agent_missing" }, owned)).toBeUndefined();
   });
 });

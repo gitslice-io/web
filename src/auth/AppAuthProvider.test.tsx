@@ -224,4 +224,100 @@ describe("AppAuthProvider", () => {
       delete window.__GITSLICE_CONFIG__;
     }
   });
+
+  it("throws and preserves session state when /auth/agent/logout returns a non-OK response", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: "logout unavailable" }), { status: 500 })
+    );
+
+    let capturedError = "";
+    function ErrorProbe() {
+      const auth = useAppAuth();
+      return (
+        <div>
+          <span data-testid="kind">{auth.authKind ?? "none"}</span>
+          <button
+            onClick={() => {
+              void auth.signOut().catch((err: unknown) => {
+                capturedError = err instanceof Error ? err.message : String(err);
+              });
+            }}
+            type="button"
+          >
+            Sign out
+          </button>
+        </div>
+      );
+    }
+
+    const qc = new QueryClient();
+    render(
+      <QueryClientProvider client={qc}>
+        <AppAuthProvider
+          initialAgentSession={{
+            subjectId: "agent_fail",
+            account: "fail-bot",
+            expiresAt: "2099-01-01T00:00:00Z"
+          }}
+        >
+          <ErrorProbe />
+        </AppAuthProvider>
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(capturedError).toBe("logout unavailable"));
+    expect(screen.getByTestId("kind")).toHaveTextContent("agent");
+  });
+
+  it("throws and preserves session state when /auth/oidc/logout returns a non-OK response", async () => {
+    window.__GITSLICE_CONFIG__ = { authProvider: "oidc", selfHosted: true };
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: "oidc logout failed" }), { status: 503 })
+    );
+
+    let capturedError = "";
+    function ErrorProbe() {
+      const auth = useAppAuth();
+      return (
+        <div>
+          <span data-testid="kind">{auth.authKind ?? "none"}</span>
+          <button
+            onClick={() => {
+              void auth.signOut().catch((err: unknown) => {
+                capturedError = err instanceof Error ? err.message : String(err);
+              });
+            }}
+            type="button"
+          >
+            Sign out
+          </button>
+        </div>
+      );
+    }
+
+    try {
+      const qc = new QueryClient();
+      render(
+        <QueryClientProvider client={qc}>
+          <AppAuthProvider
+            initialOidcSession={{
+              email: "user@example.com",
+              expiresAt: "2099-01-01T00:00:00Z",
+              name: "Test User",
+              subjectId: "user_oidc_1"
+            }}
+          >
+            <ErrorProbe />
+          </AppAuthProvider>
+        </QueryClientProvider>
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+      await waitFor(() => expect(capturedError).toBe("oidc logout failed"));
+      expect(screen.getByTestId("kind")).toHaveTextContent("oidc");
+    } finally {
+      delete window.__GITSLICE_CONFIG__;
+    }
+  });
 });

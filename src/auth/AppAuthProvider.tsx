@@ -256,23 +256,22 @@ function OidcAppAuthProvider({
   }, [fetchOidcToken, isLoaded]);
 
   const signOutOidc = useCallback(async (): Promise<void> => {
+    const response = await fetch("/auth/oidc/logout", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        [OIDC_AUTH_HEADER]: "1"
+      }
+    });
+    if (!response.ok) {
+      throw new Error(await parseErrorMessage(response, "Could not sign out."));
+    }
     sessionGenRef.current += 1;
     abortRef.current?.abort();
     abortRef.current = null;
     tokenRef.current = null;
     pendingRef.current = null;
     setOidcSession(null);
-    try {
-      await fetch("/auth/oidc/logout", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          [OIDC_AUTH_HEADER]: "1"
-        }
-      });
-    } catch {
-      // Local state is already cleared.
-    }
   }, []);
 
   const signedIn = Boolean(oidcSession && !isOidcSessionExpired(oidcSession.expiresAt));
@@ -420,6 +419,16 @@ function UnifiedAuthProvider({
   );
 
   const signOutAgent = useCallback(async (): Promise<void> => {
+    const response = await fetch("/auth/agent/logout", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        [AGENT_AUTH_HEADER]: "1"
+      }
+    });
+    if (!response.ok) {
+      throw new Error(await parseErrorMessage(response, "Could not sign out."));
+    }
     sessionGenRef.current += 1;
     tokenAbortRef.current?.abort();
     tokenAbortRef.current = null;
@@ -435,17 +444,6 @@ function UnifiedAuthProvider({
         // Ignore storage errors.
       }
       clearActiveAccountCookie();
-    }
-    try {
-      await fetch("/auth/agent/logout", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          [AGENT_AUTH_HEADER]: "1"
-        }
-      });
-    } catch {
-      // Local state is already cleared even if the network request fails.
     }
   }, [queryClient]);
 
@@ -511,9 +509,9 @@ function UnifiedAuthProvider({
 
   const signOut = useCallback(async (options?: SignOutOptions): Promise<void> => {
     if (humanSignedIn) {
-      clearClerkAvatarCookie();
       await queryClient.cancelQueries();
       await human.signOut(options);
+      clearClerkAvatarCookie();
       queryClient.clear();
       if (typeof window !== "undefined") {
         try {

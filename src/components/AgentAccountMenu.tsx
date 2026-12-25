@@ -87,12 +87,17 @@ export function AgentAccountMenu() {
     };
   }, [open]);
 
+  const [signOutError, setSignOutError] = useState<string | null>(null);
+
   async function handleSignOut() {
     setSigningOut(true);
+    setSignOutError(null);
     try {
       await signOut();
       setOpen(false);
       void navigate({ reloadDocument: true, replace: true, to: "/login" });
+    } catch (error) {
+      setSignOutError(error instanceof Error && error.message ? error.message : "Could not sign out.");
     } finally {
       setSigningOut(false);
     }
@@ -151,6 +156,11 @@ export function AgentAccountMenu() {
             >
               {signingOut ? "Signing out..." : "Sign out & revoke session"}
             </button>
+            {signOutError ? (
+              <p className="px-2.5 pt-1 text-xs text-rose-700 dark:text-rose-300" role="alert">
+                {signOutError}
+              </p>
+            ) : null}
           </div>
         </div>
       </>

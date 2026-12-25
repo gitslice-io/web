@@ -6,11 +6,17 @@ import type { PendingClaim } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { useAppAuth } from "../../auth/AppAuthProvider";
 import { rememberReturnTo } from "../../auth/returnTo";
-import { emailMatchesVerified } from "../../lib/claimsSearch";
+import {
+  claimHintLabel,
+  claimMatchesPending,
+  findOwnedMatchingClaim,
+  type ClaimsSearchContext
+} from "../../lib/claimsSearch";
 import { formatDate } from "../../lib/time";
 import {
   authStatusKey,
   ownedAgentsKey,
+  ownedAgentsQuery,
   pendingClaimsKey,
   pendingClaimsQuery
 } from "../../queries/auth";
@@ -26,8 +32,7 @@ interface BulkClaimResult {
 }
 
 export interface PendingClaimsProps {
-  expectedAgent?: string;
-  expectedEmail?: string;
+  claimHint?: ClaimsSearchContext;
   returnPath?: string;
   showEmpty?: boolean;
 }
@@ -36,8 +41,7 @@ export interface PendingClaimsProps {
 // verified emails and lets them accept co-ownership. It renders nothing when
 // there is nothing to claim or the lookup fails, so it never blocks the page.
 export function PendingClaims({
-  expectedAgent,
-  expectedEmail,
+  claimHint,
   returnPath = "/claims",
   showEmpty = false
 }: PendingClaimsProps) {
@@ -46,6 +50,7 @@ export function PendingClaims({
   const { authKind, authProvider, isLoaded, isSignedIn, openUserProfile, signOut } = useAppAuth();
   const isHuman = authKind === "clerk" || authKind === "oidc";
   const enabled = Boolean(isLoaded && isSignedIn && isHuman);
+  const hintedLabel = claimHintLabel(claimHint);
   const [deselectedIds, setDeselectedIds] = useState<Set<string>>(() => new Set());
   const [switchingTo, setSwitchingTo] = useState<"login" | "signup" | null>(null);
   const [switchError, setSwitchError] = useState<string | null>(null);
@@ -56,6 +61,13 @@ export function PendingClaims({
   const claimsQuery = useQuery({
     ...pendingClaimsQuery(api),
     enabled
+  });
+
+  // Shares the OwnedAgents cache entry so a link pointing at an agent this
+  // account already co-owns does not show a wrong-account warning.
+  const ownedQuery = useQuery({
+    ...ownedAgentsQuery(api),
+    enabled: Boolean(showEmpty && enabled && hintedLabel && typeof api.listOwnedAgents === "function")
   });
 
   const invalidateClaims = () =>
@@ -120,12 +132,19 @@ export function PendingClaims({
 
   const claims = claimsQuery.data?.claims ?? [];
   const verifiedEmails = claimsQuery.data?.verifiedEmails ?? [];
-  const hasEmailMismatch = Boolean(
+  const waitingForOwnedHintCheck = Boolean(
+    showEmpty && enabled && hintedLabel && typeof api.listOwnedAgents === "function" && ownedQuery.isPending
+  );
+  const ownedMatch = findOwnedMatchingClaim(claimHint, ownedQuery.data);
+  const pendingMatch = claimMatchesPending(claimHint, claims);
+  const hasHintMismatch = Boolean(
     showEmpty &&
       enabled &&
       claimsQuery.isSuccess &&
-      expectedEmail &&
-      !emailMatchesVerified(expectedEmail, verifiedEmails)
+      !waitingForOwnedHintCheck &&
+      hintedLabel &&
+      !pendingMatch &&
+      !ownedMatch
   );
   const selectableClaims = useMemo(
     () => claims.filter((claim) => Boolean(claim.agentSubjectId)),
@@ -177,48 +196,66 @@ export function PendingClaims({
   const bulkFailures = bulkAcceptMutation.isSuccess ? bulkAcceptMutation.data.failed : [];
   const hasSuccessBanner = Boolean(accepted) || bulkAccounts.length > 0;
 
-  const mismatchBanner =
-    hasEmailMismatch && expectedEmail ? (
+  const ownedHintBanner =
+    showEmpty && enabled && claimsQuery.isSuccess && ownedMatch ? (
       <section
-        aria-labelledby="claim-email-mismatch-heading"
+        aria-labelledby="claim-already-owned-heading"
+        className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm leading-6 text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200"
+        data-testid="claim-already-owned"
+      >
+        <h2 className="text-sm font-semibold" id="claim-already-owned-heading">
+          You already co-own this agent
+        </h2>
+        <p className="mt-1">
+          The agent referenced by this link (
+          <Link
+            className="font-semibold underline underline-offset-2"
+            params={{ account: ownedMatch.account || "", slice: "home" }}
+            to="/slices/$account/$slice"
+          >
+            {ownedMatch.account || ownedMatch.agentDisplayName || hintedLabel}
+          </Link>
+          ) is already linked to your account.
+        </p>
+      </section>
+    ) : null;
+
+  const mismatchBanner =
+    hasHintMismatch && hintedLabel ? (
+      <section
+        aria-labelledby="claim-hint-mismatch-heading"
         className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-slate-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-zinc-300"
-        data-testid="claim-email-mismatch"
+        data-testid="claim-hint-mismatch"
       >
         <h2
           className="text-sm font-semibold text-zinc-950 dark:text-zinc-50"
-          id="claim-email-mismatch-heading"
+          id="claim-hint-mismatch-heading"
         >
-          Signed in with a different email
+          Not seeing the agent from this link?
         </h2>
         <p className="mt-1">
-          {expectedAgent ? (
-            <>
-              <code className="font-mono text-xs font-medium text-zinc-950 dark:text-zinc-100">
-                {expectedAgent}
-              </code>{" "}
-              was registered for{" "}
-            </>
-          ) : (
-            "This claim link is for "
-          )}
+          This link includes the unverified hint{" "}
           <code className="font-mono text-xs font-medium text-zinc-950 dark:text-zinc-100">
-            {expectedEmail}
+            {hintedLabel}
           </code>
+          , which does not match any pending claim for your current account
           {verifiedEmails.length > 0 ? (
             <>
-              , but your current account only checks{" "}
+              {" "}
+              (checked{" "}
               <span className="font-mono text-xs text-zinc-950 dark:text-zinc-100">
                 {verifiedEmails.join(", ")}
               </span>
-              .
+              ).
             </>
           ) : (
-            ", and your current account has no verified email."
+            " (your current account has no verified email)."
           )}
         </p>
         <p className="mt-1.5 text-xs text-slate-600 dark:text-zinc-400">
-          Switch to an account with {expectedEmail} verified, or add and verify it in your profile
-          to claim this agent here.
+          URL hints are unverified until the server confirms a registration for your verified email.
+          If the agent was registered under another email, switch accounts or add and verify that
+          email in your profile.
         </p>
         {switchError ? (
           <p className="mt-2 text-xs text-rose-800 dark:text-rose-300" role="alert">
@@ -292,7 +329,7 @@ export function PendingClaims({
         </div>
       );
     }
-    if (showEmpty && enabled && claimsQuery.isPending) {
+    if (showEmpty && enabled && (claimsQuery.isPending || waitingForOwnedHintCheck)) {
       return (
         <div className="rounded-md border border-slate-200 bg-white p-4 text-sm text-slate-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
           Checking for pending agent claims...
@@ -300,6 +337,9 @@ export function PendingClaims({
       );
     }
     if (showEmpty && enabled && claimsQuery.isSuccess) {
+      if (ownedHintBanner) {
+        return ownedHintBanner;
+      }
       if (mismatchBanner) {
         return mismatchBanner;
       }
@@ -393,6 +433,7 @@ export function PendingClaims({
 
   return (
     <div className="grid gap-4">
+      {ownedHintBanner}
       {mismatchBanner}
       <section
         aria-labelledby="pending-claims-heading"

@@ -1,4 +1,4 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { useAppAuth } from "../auth/AppAuthProvider";
@@ -9,6 +9,8 @@ import { OwnedAgents } from "../components/slices/OwnedAgents";
 import { PendingClaims } from "../components/slices/PendingClaims";
 import {
   buildClaimsPath,
+  claimHintLabel,
+  hasLegacyEmailParam,
   parseClaimsSearch,
   type ClaimsSearchContext
 } from "../lib/claimsSearch";
@@ -25,15 +27,22 @@ const secondaryCtaClass =
 export function ClaimsPage() {
   const { authProvider, isLoaded, isSignedIn } = useAppAuth();
   const showSignedOut = isLoaded && !isSignedIn;
-  // Defer reading window.location.search until after hydration so SSR and
-  // initial client HTML always match (no React #418).
+  const routerSearch = useLocation({ select: (loc) => loc.searchStr ?? "" });
+  // Defer applying URL search hints until after hydration so SSR and initial
+  // client HTML always match (no React #418), while still reacting to SPA
+  // navigation between claim links.
   const [claimHint, setClaimHint] = useState<ClaimsSearchContext>({});
 
   useEffect(() => {
-    setClaimHint(parseClaimsSearch(window.location.search));
-  }, []);
+    const parsed = parseClaimsSearch(routerSearch);
+    setClaimHint(parsed);
+    if (typeof window !== "undefined" && hasLegacyEmailParam(window.location.search)) {
+      window.history.replaceState(window.history.state, "", buildClaimsPath(parsed));
+    }
+  }, [routerSearch]);
 
   const returnPath = buildClaimsPath(claimHint);
+  const hintLabel = claimHintLabel(claimHint);
 
   return (
     <section className="mx-auto w-full max-w-5xl">
@@ -67,37 +76,24 @@ export function ClaimsPage() {
       ) : showSignedOut ? (
         <div className="mt-2 rounded-lg border border-slate-200 bg-white p-6 shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
           <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">
-            {claimHint.agent
-              ? `Claim ${claimHint.agent}`
-              : "Claim AI agents registered with your email"}
+            Claim AI agents registered with your email
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-zinc-400">
-            {claimHint.email ? (
-              <>
-                Sign in or create a free Gitslice account using{" "}
-                <strong className="font-mono text-xs font-medium text-zinc-900 dark:text-zinc-100">
-                  {claimHint.email}
-                </strong>{" "}
-                to claim{" "}
-                {claimHint.agent ? (
-                  <code className="font-mono text-xs font-medium text-zinc-900 dark:text-zinc-100">
-                    {claimHint.agent}
-                  </code>
-                ) : (
-                  "your waiting agents"
-                )}
-                . Claiming makes you a co-owner while your agents keep working without interruption.
-              </>
-            ) : (
-              <>
-                Sign in or create a free Gitslice account using the{" "}
-                <strong className="font-medium text-zinc-900 dark:text-zinc-100">
-                  same email address your agents registered with
-                </strong>
-                . Claiming makes you a co-owner while your agents keep working without interruption.
-              </>
-            )}
+            Sign in or create a free Gitslice account using the{" "}
+            <strong className="font-medium text-zinc-900 dark:text-zinc-100">
+              same email address your agents registered with
+            </strong>
+            . Claiming makes you a co-owner while your agents keep working without interruption.
           </p>
+          {hintLabel ? (
+            <p className="mt-2 max-w-2xl text-xs leading-5 text-slate-500 dark:text-zinc-400">
+              Link hint:{" "}
+              <code className="font-mono text-[11px] font-medium text-zinc-900 dark:text-zinc-100">
+                {hintLabel}
+              </code>{" "}
+              (unverified until you sign in and the server confirms a matching registration).
+            </p>
+          ) : null}
           <ul
             className="mt-4 space-y-1.5 text-sm text-slate-700 dark:text-zinc-300"
             role="list"
@@ -143,8 +139,7 @@ export function ClaimsPage() {
       ) : (
         <div className="mt-2 grid gap-8">
           <PendingClaims
-            expectedAgent={claimHint.agent}
-            expectedEmail={claimHint.email}
+            claimHint={claimHint}
             returnPath={returnPath}
             showEmpty
           />

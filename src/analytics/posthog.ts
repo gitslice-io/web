@@ -1,4 +1,4 @@
-import type { PostHogConfig, Properties } from "posthog-js";
+import type { CaptureResult, PostHogConfig, Properties } from "posthog-js";
 
 import { AnalyticsEvents, AnalyticsProps } from "./events";
 import { afterPageLoad } from "./idle";
@@ -7,6 +7,99 @@ type PostHogModule = typeof import("posthog-js");
 type PostHogClient = PostHogModule["default"];
 type AnalyticsPropName =
   (typeof AnalyticsProps)[keyof typeof AnalyticsProps];
+
+const SENSITIVE_ANALYTICS_QUERY_KEYS = new Set([
+  "access_token",
+  "api_key",
+  "apikey",
+  "claim",
+  "code",
+  "email",
+  "id_token",
+  "key",
+  "refresh_token",
+  "secret",
+  "state",
+  "token",
+]);
+
+const ANALYTICS_URL_PROPERTIES = [
+  "$current_url",
+  "$initial_referrer",
+  "$prev_pageview_last_url",
+  "$referrer",
+] as const;
+
+export function sanitizeAnalyticsUrl(raw: string, baseOrigin?: string): string {
+  if (!raw) {
+    return raw;
+  }
+  try {
+    const url = baseOrigin ? new URL(raw, baseOrigin) : new URL(raw);
+    for (const key of Array.from(url.searchParams.keys())) {
+      const lower = key.trim().toLowerCase();
+      if (
+        SENSITIVE_ANALYTICS_QUERY_KEYS.has(lower) ||
+        lower.includes("email") ||
+        lower.includes("token") ||
+        lower.includes("secret") ||
+        lower.endsWith("_key")
+      ) {
+        url.searchParams.delete(key);
+      }
+    }
+    url.hash = "";
+    return url.toString();
+  } catch {
+    return raw;
+  }
+}
+
+function sanitizeUrlRecord(record: Record<string, unknown>, baseOrigin?: string): Record<string, unknown> {
+  let changed = false;
+  const next: Record<string, unknown> = { ...record };
+  for (const prop of ANALYTICS_URL_PROPERTIES) {
+    const value = next[prop];
+    if (typeof value === "string" && value.length > 0) {
+      const sanitized = sanitizeAnalyticsUrl(value, baseOrigin);
+      if (sanitized !== value) {
+        next[prop] = sanitized;
+        changed = true;
+      }
+    }
+  }
+  return changed ? next : record;
+}
+
+export function sanitizeAnalyticsEvent(
+  event: CaptureResult | null,
+  baseOrigin?: string,
+): CaptureResult | null {
+  if (!event || !event.properties || typeof event.properties !== "object") {
+    return event;
+  }
+  const props = sanitizeUrlRecord(event.properties as Record<string, unknown>, baseOrigin);
+  let nextProps = props;
+  for (const nestedKey of ["$set", "$set_once"] as const) {
+    const nested = nextProps[nestedKey];
+    if (nested && typeof nested === "object" && !Array.isArray(nested)) {
+      const sanitizedNested = sanitizeUrlRecord(nested as Record<string, unknown>, baseOrigin);
+      if (sanitizedNested !== nested) {
+        if (nextProps === event.properties) {
+          nextProps = { ...nextProps };
+        }
+        nextProps[nestedKey] = sanitizedNested;
+      }
+    }
+  }
+  if (nextProps === event.properties) {
+    return event;
+  }
+  return {
+    ...event,
+    properties: nextProps as Properties,
+  };
+}
 
 export type WebAnalyticsEventName =
   | typeof AnalyticsEvents.sliceViewed
@@ -62,6 +155,11 @@ async function loadPostHog(): Promise<PostHogClient | undefined> {
         // but $pageleave defaults to "if_capture_pageview" and would be
         // disabled too — keep it on so bounce rate / session duration stay
         // accurate. PostHog captures $pageleave itself on unload/visibility.
+        before_send: (event) =>
+          sanitizeAnalyticsEvent(
+            event,
+            typeof window !== "undefined" ? window.location.origin : undefined,
+          ),
         capture_pageview: false,
         capture_pageleave: true,
         capture_exceptions: true,
@@ -120,14 +218,13 @@ export function capture(
 
 export function capturePageview(path: string) {
   withPostHog((posthog) => {
-    const url = new URL(
-      path || window.location.pathname,
-      window.location.origin,
-    );
+    const rawPath = path || window.location.pathname;
+    const sanitizedUrl = sanitizeAnalyticsUrl(rawPath, window.location.origin);
+    const parsed = new URL(sanitizedUrl, window.location.origin);
 
     posthog.capture("$pageview", {
-      $current_url: url.toString(),
-      $pathname: url.pathname,
+      $current_url: sanitizedUrl,
+      $pathname: parsed.pathname,
     });
   });
 }
