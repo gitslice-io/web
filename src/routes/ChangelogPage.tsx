@@ -142,6 +142,34 @@ const entries: ChangelogEntry[] = [
     docSection: "runners"
   },
   {
+    date: "2026-12-18",
+    category: "CLI & Automations",
+    title: "Follow automation runs and open their changesets",
+    summary:
+      "Agent runs now link to the changesets they create. Follow a run from the terminal or open its changesets in the web app.",
+    items: [
+      "Use gs auto show to find linked changesets and gs auto runs --watch to follow progress.",
+      "Filter live output from gs auto logs -f with --failures, --tail or --grep.",
+      "Use gs feedback --attach-friction to include recent CLI problems in a report. Gitslice checks for matching open issues before creating one."
+    ],
+    blogSlug: "cli-ergonomics-for-coding-agents",
+    docSection: "cli"
+  },
+  {
+    date: "2026-12-17",
+    category: "Performance & Web",
+    title: "Smaller initial download and faster account navigation",
+    summary:
+      "The initial JavaScript bundle shrank by 49%, from 328.9 KB to 167.5 KB compressed.",
+    items: [
+      "Account pages now fetch independent data in parallel and redirect directly to the active organization.",
+      "File and directory views pinned to a commit reuse cached results when you navigate back and forward.",
+      "Changeset headers now group actions in a menu and keep your place when you collapse a long description."
+    ],
+    blogSlug: "faster-web-navigation-and-smaller-bundles",
+    docSection: "start"
+  },
+  {
     date: "2026-12-16",
     category: "Workflows & CLI",
     title: "Unified .gitslice/config.yaml, flat ./ checkouts & gs push / gs land",

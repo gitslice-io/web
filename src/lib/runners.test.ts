@@ -1,8 +1,25 @@
 import { describe, expect, it } from "vitest";
 
-import { daemonName, formatRunnerCacheUsage } from "./runners";
+import { daemonName, formatRunnerCacheUsage, runnerSpecChips } from "./runners";
 
 const GiB = 1024 ** 3;
+
+describe("runnerSpecChips", () => {
+  it("shows single-slot and multi-slot limits in the full view", () => {
+    for (const checkConcurrency of [1, 4]) {
+      expect(runnerSpecChips({ checkConcurrency })).toContainEqual({
+        key: "concurrency",
+        label: `${checkConcurrency} parallel`
+      });
+    }
+  });
+
+  it("omits automatic limits and keeps the compact view unchanged", () => {
+    expect(runnerSpecChips({})).toEqual([]);
+    expect(runnerSpecChips({ checkConcurrency: 0 })).toEqual([]);
+    expect(runnerSpecChips({ checkConcurrency: 1 }, { compact: true })).toEqual([]);
+  });
+});
 
 describe("daemonName", () => {
   it("prefers displayName, then name, then id, then fallback", () => {
