@@ -17,7 +17,7 @@ import { ConnectAgentPanel } from "./ConnectAgentPanel";
 export function useOwnedAgents() {
   const api = useApi();
   const { authKind, isLoaded, isSignedIn } = useAppAuth();
-  const enabled = Boolean(isLoaded && isSignedIn && authKind === "clerk");
+  const enabled = Boolean(isLoaded && isSignedIn && (authKind === "clerk" || authKind === "oidc"));
   const query = useQuery({
     ...ownedAgentsQuery(api),
     enabled

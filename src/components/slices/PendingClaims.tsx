@@ -5,6 +5,8 @@ import { Link } from "@tanstack/react-router";
 import type { PendingClaim } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { useAppAuth } from "../../auth/AppAuthProvider";
+import { rememberReturnTo } from "../../auth/returnTo";
+import { emailMatchesVerified } from "../../lib/claimsSearch";
 import { formatDate } from "../../lib/time";
 import {
   authStatusKey,
@@ -23,15 +25,30 @@ interface BulkClaimResult {
   failed: { label: string; error: string }[];
 }
 
+export interface PendingClaimsProps {
+  expectedAgent?: string;
+  expectedEmail?: string;
+  returnPath?: string;
+  showEmpty?: boolean;
+}
+
 // PendingClaims lists agents that registered with one of the signed-in user's
 // verified emails and lets them accept co-ownership. It renders nothing when
 // there is nothing to claim or the lookup fails, so it never blocks the page.
-export function PendingClaims({ showEmpty = false }: { showEmpty?: boolean }) {
+export function PendingClaims({
+  expectedAgent,
+  expectedEmail,
+  returnPath = "/claims",
+  showEmpty = false
+}: PendingClaimsProps) {
   const api = useApi();
   const queryClient = useQueryClient();
-  const { authKind, isLoaded, isSignedIn } = useAppAuth();
-  const enabled = Boolean(isLoaded && isSignedIn && authKind === "clerk");
+  const { authKind, authProvider, isLoaded, isSignedIn, openUserProfile, signOut } = useAppAuth();
+  const isHuman = authKind === "clerk" || authKind === "oidc";
+  const enabled = Boolean(isLoaded && isSignedIn && isHuman);
   const [deselectedIds, setDeselectedIds] = useState<Set<string>>(() => new Set());
+  const [switchingTo, setSwitchingTo] = useState<"login" | "signup" | null>(null);
+  const [switchError, setSwitchError] = useState<string | null>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
 
   // One request answers both: the claims, and the verified emails they were
@@ -102,6 +119,14 @@ export function PendingClaims({ showEmpty = false }: { showEmpty?: boolean }) {
   });
 
   const claims = claimsQuery.data?.claims ?? [];
+  const verifiedEmails = claimsQuery.data?.verifiedEmails ?? [];
+  const hasEmailMismatch = Boolean(
+    showEmpty &&
+      enabled &&
+      claimsQuery.isSuccess &&
+      expectedEmail &&
+      !emailMatchesVerified(expectedEmail, verifiedEmails)
+  );
   const selectableClaims = useMemo(
     () => claims.filter((claim) => Boolean(claim.agentSubjectId)),
     [claims]
@@ -129,12 +154,117 @@ export function PendingClaims({ showEmpty = false }: { showEmpty?: boolean }) {
     }
   }, [someSelected]);
 
+  const handleSwitchAccount = async (target: "login" | "signup") => {
+    setSwitchingTo(target);
+    setSwitchError(null);
+    const dest = target === "signup" ? "/signup" : "/login";
+    rememberReturnTo(returnPath);
+    try {
+      await signOut({ redirectUrl: dest });
+      if (typeof window !== "undefined") {
+        window.location.assign(dest);
+      }
+    } catch (error) {
+      setSwitchError(getErrorMessage(error));
+      setSwitchingTo(null);
+    }
+  };
+
   const accepted = acceptMutation.isSuccess ? acceptMutation.data.account : "";
   const grantedSlice = acceptMutation.isSuccess ? acceptMutation.data.grantedSlice : undefined;
   const grantedRole = acceptMutation.isSuccess ? acceptMutation.data.grantedRole : "";
   const bulkAccounts = bulkAcceptMutation.isSuccess ? bulkAcceptMutation.data.accounts : [];
   const bulkFailures = bulkAcceptMutation.isSuccess ? bulkAcceptMutation.data.failed : [];
   const hasSuccessBanner = Boolean(accepted) || bulkAccounts.length > 0;
+
+  const mismatchBanner =
+    hasEmailMismatch && expectedEmail ? (
+      <section
+        aria-labelledby="claim-email-mismatch-heading"
+        className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-slate-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-zinc-300"
+        data-testid="claim-email-mismatch"
+      >
+        <h2
+          className="text-sm font-semibold text-zinc-950 dark:text-zinc-50"
+          id="claim-email-mismatch-heading"
+        >
+          Signed in with a different email
+        </h2>
+        <p className="mt-1">
+          {expectedAgent ? (
+            <>
+              <code className="font-mono text-xs font-medium text-zinc-950 dark:text-zinc-100">
+                {expectedAgent}
+              </code>{" "}
+              was registered for{" "}
+            </>
+          ) : (
+            "This claim link is for "
+          )}
+          <code className="font-mono text-xs font-medium text-zinc-950 dark:text-zinc-100">
+            {expectedEmail}
+          </code>
+          {verifiedEmails.length > 0 ? (
+            <>
+              , but your current account only checks{" "}
+              <span className="font-mono text-xs text-zinc-950 dark:text-zinc-100">
+                {verifiedEmails.join(", ")}
+              </span>
+              .
+            </>
+          ) : (
+            ", and your current account has no verified email."
+          )}
+        </p>
+        <p className="mt-1.5 text-xs text-slate-600 dark:text-zinc-400">
+          Switch to an account with {expectedEmail} verified, or add and verify it in your profile
+          to claim this agent here.
+        </p>
+        {switchError ? (
+          <p className="mt-2 text-xs text-rose-800 dark:text-rose-300" role="alert">
+            Could not sign out: {switchError}
+          </p>
+        ) : null}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button
+            disabled={switchingTo !== null}
+            onClick={() => void handleSwitchAccount("login")}
+            size="sm"
+            variant="primary"
+          >
+            {switchingTo === "login" ? "Switching..." : "Switch account"}
+          </Button>
+          {authProvider !== "oidc" ? (
+            <Button
+              disabled={switchingTo !== null}
+              onClick={() => void handleSwitchAccount("signup")}
+              size="sm"
+              variant="secondary"
+            >
+              {switchingTo === "signup" ? "Switching..." : "Create account"}
+            </Button>
+          ) : null}
+          {openUserProfile ? (
+            <Button
+              disabled={switchingTo !== null}
+              onClick={() => openUserProfile()}
+              size="sm"
+              variant="secondary"
+            >
+              Add email to this account
+            </Button>
+          ) : null}
+          <Button
+            disabled={claimsQuery.isFetching || switchingTo !== null}
+            onClick={() => void claimsQuery.refetch()}
+            size="sm"
+            variant="secondary"
+          >
+            {claimsQuery.isFetching ? "Checking..." : "Recheck"}
+          </Button>
+        </div>
+      </section>
+    ) : null;
 
   if (!enabled || (claims.length === 0 && !hasSuccessBanner)) {
     if (showEmpty && isLoaded && isSignedIn && authKind === "agent") {
@@ -144,10 +274,35 @@ export function PendingClaims({ showEmpty = false }: { showEmpty?: boolean }) {
             You are signed in as an agent. Agent sessions cannot claim other agents — sign in with
             your human account to view or accept pending claims.
           </p>
+          {switchError ? (
+            <p className="mt-2 text-xs text-rose-800 dark:text-rose-300" role="alert">
+              Could not sign out: {switchError}
+            </p>
+          ) : null}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button
+              disabled={switchingTo !== null}
+              onClick={() => void handleSwitchAccount("login")}
+              size="sm"
+              variant="primary"
+            >
+              {switchingTo === "login" ? "Switching..." : "Switch to human account"}
+            </Button>
+          </div>
+        </div>
+      );
+    }
+    if (showEmpty && enabled && claimsQuery.isPending) {
+      return (
+        <div className="rounded-md border border-slate-200 bg-white p-4 text-sm text-slate-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
+          Checking for pending agent claims...
         </div>
       );
     }
     if (showEmpty && enabled && claimsQuery.isSuccess) {
+      if (mismatchBanner) {
+        return mismatchBanner;
+      }
       return (
         <div className="rounded-md border border-dashed border-slate-300 p-4 text-sm leading-6 text-slate-600 dark:border-zinc-700 dark:text-zinc-400">
           <p>
@@ -156,14 +311,60 @@ export function PendingClaims({ showEmpty = false }: { showEmpty?: boolean }) {
             <code className="font-mono text-xs">gs auth register-agent</code>{" "}
             with one of your verified emails.
           </p>
-          <SearchedEmails emails={claimsQuery.data?.verifiedEmails ?? []} />
+          <SearchedEmails emails={verifiedEmails} />
+          {switchError ? (
+            <p className="mt-2 text-xs text-rose-800 dark:text-rose-300" role="alert">
+              Could not sign out: {switchError}
+            </p>
+          ) : null}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button
+              disabled={switchingTo !== null}
+              onClick={() => void handleSwitchAccount("login")}
+              size="sm"
+              variant="secondary"
+            >
+              {switchingTo === "login" ? "Switching..." : "Switch account"}
+            </Button>
+            {openUserProfile ? (
+              <Button
+                disabled={switchingTo !== null}
+                onClick={() => openUserProfile()}
+                size="sm"
+                variant="secondary"
+              >
+                Add email in profile
+              </Button>
+            ) : null}
+            <Button
+              disabled={claimsQuery.isFetching || switchingTo !== null}
+              onClick={() => void claimsQuery.refetch()}
+              size="sm"
+              variant="secondary"
+            >
+              {claimsQuery.isFetching ? "Checking..." : "Recheck"}
+            </Button>
+          </div>
         </div>
       );
     }
     if (showEmpty && claimsQuery.isError) {
       return (
-        <div className="rounded-md border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200" role="alert">
-          Could not check for agents to claim: {getErrorMessage(claimsQuery.error)}
+        <div
+          className="rounded-md border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200"
+          role="alert"
+        >
+          <p>Could not check for agents to claim: {getErrorMessage(claimsQuery.error)}</p>
+          <div className="mt-3">
+            <Button
+              disabled={claimsQuery.isFetching}
+              onClick={() => void claimsQuery.refetch()}
+              size="sm"
+              variant="secondary"
+            >
+              {claimsQuery.isFetching ? "Retrying..." : "Try again"}
+            </Button>
+          </div>
         </div>
       );
     }
@@ -191,26 +392,28 @@ export function PendingClaims({ showEmpty = false }: { showEmpty?: boolean }) {
   };
 
   return (
-    <section
-      aria-labelledby="pending-claims-heading"
-      className="rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/60 dark:bg-amber-950/30"
-    >
-      <h2
-        className="text-sm font-semibold text-zinc-950 dark:text-zinc-50"
-        id="pending-claims-heading"
+    <div className="grid gap-4">
+      {mismatchBanner}
+      <section
+        aria-labelledby="pending-claims-heading"
+        className="rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/60 dark:bg-amber-950/30"
       >
-        {claims.length === 1
-          ? "An agent account is waiting for you"
-          : claims.length > 1
-            ? `${claims.length} agent accounts are waiting for you`
-            : bulkAccounts.length > 1
-              ? `${bulkAccounts.length} agent accounts claimed`
-              : "Agent account claimed"}
-      </h2>
-      <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">
-        These agents registered with your verified email. Accepting makes you a
-        co-owner; the agent keeps its access.
-      </p>
+        <h2
+          className="text-sm font-semibold text-zinc-950 dark:text-zinc-50"
+          id="pending-claims-heading"
+        >
+          {claims.length === 1
+            ? "An agent account is waiting for you"
+            : claims.length > 1
+              ? `${claims.length} agent accounts are waiting for you`
+              : bulkAccounts.length > 1
+                ? `${bulkAccounts.length} agent accounts claimed`
+                : "Agent account claimed"}
+        </h2>
+        <p className="mt-1 text-sm text-slate-600 dark:text-zinc-400">
+          These agents registered with your verified email. Accepting makes you a
+          co-owner; the agent keeps its access.
+        </p>
 
       {accepted ? (
         <p className="mt-3 text-sm text-emerald-800 dark:text-emerald-300" role="status">
@@ -367,7 +570,8 @@ export function PendingClaims({ showEmpty = false }: { showEmpty?: boolean }) {
           })}
         </ul>
       ) : null}
-    </section>
+      </section>
+    </div>
   );
 }
 

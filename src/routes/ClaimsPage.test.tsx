@@ -30,8 +30,15 @@ vi.mock("@tanstack/react-router", () => ({
   )
 }));
 
+const pendingClaimsProps = vi.hoisted(() => ({
+  current: null as Record<string, unknown> | null
+}));
+
 vi.mock("../components/slices/PendingClaims", () => ({
-  PendingClaims: () => <div>pending-claims-panel</div>
+  PendingClaims: (props: Record<string, unknown>) => {
+    pendingClaimsProps.current = props;
+    return <div>pending-claims-panel</div>;
+  }
 }));
 
 vi.mock("../components/slices/OwnedAgents", () => ({
@@ -59,6 +66,8 @@ describe("ClaimsPage", () => {
   afterEach(() => {
     cleanup();
     clearReturnTo();
+    pendingClaimsProps.current = null;
+    window.history.replaceState({}, "", "/claims");
   });
 
   it("shows signed-out onboarding context and saves /claims as returnTo on CTA click", () => {
@@ -85,6 +94,25 @@ describe("ClaimsPage", () => {
     expect(peekReturnTo()).toBe("/claims");
   });
 
+  it("personalizes signed-out copy and preserves ?email=&agent= in returnTo", () => {
+    window.history.replaceState(
+      {},
+      "",
+      "/claims?email=ewong2823%40gmail.com&agent=agent-devbox-c74a87"
+    );
+    render(
+      <AppAuthContext.Provider value={makeAuth({ isSignedIn: false })}>
+        <ClaimsPage />
+      </AppAuthContext.Provider>
+    );
+
+    expect(screen.getByRole("heading", { name: "Claim agent-devbox-c74a87" })).toBeInTheDocument();
+    expect(screen.getByText("ewong2823@gmail.com")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "Create free account" }));
+    expect(peekReturnTo()).toBe("/claims?agent=agent-devbox-c74a87&email=ewong2823%40gmail.com");
+  });
+
   it("hides Create free account when using OIDC auth", () => {
     render(
       <AppAuthContext.Provider value={makeAuth({ authProvider: "oidc", isSignedIn: false })}>
@@ -96,7 +124,12 @@ describe("ClaimsPage", () => {
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
   });
 
-  it("renders PendingClaims and OwnedAgents when signed in", () => {
+  it("renders PendingClaims with URL hints and OwnedAgents when signed in", () => {
+    window.history.replaceState(
+      {},
+      "",
+      "/claims?email=ewong2823%40gmail.com&agent=agent-devbox-c74a87"
+    );
     render(
       <AppAuthContext.Provider
         value={makeAuth({ authKind: "clerk", isSignedIn: true, userId: "user_1" })}
@@ -107,5 +140,11 @@ describe("ClaimsPage", () => {
 
     expect(screen.getByText("pending-claims-panel")).toBeInTheDocument();
     expect(screen.getByText("owned-agents-panel")).toBeInTheDocument();
+    expect(pendingClaimsProps.current).toMatchObject({
+      expectedAgent: "agent-devbox-c74a87",
+      expectedEmail: "ewong2823@gmail.com",
+      returnPath: "/claims?agent=agent-devbox-c74a87&email=ewong2823%40gmail.com",
+      showEmpty: true
+    });
   });
 });

@@ -13,7 +13,7 @@ import { pendingClaimsQuery } from "../queries/auth";
 export function ClaimsNotice() {
   const api = useApi();
   const { authKind, isLoaded, isSignedIn } = useAppAuth();
-  const canClaim = Boolean(isLoaded && isSignedIn && authKind === "clerk");
+  const canClaim = Boolean(isLoaded && isSignedIn && (authKind === "clerk" || authKind === "oidc"));
   const claimsQuery = useQuery({
     ...pendingClaimsQuery(api),
     enabled: canClaim,

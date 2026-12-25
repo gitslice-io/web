@@ -1,4 +1,4 @@
-import { useAuth as useClerkAuth } from "@clerk/tanstack-react-start";
+import { useAuth as useClerkAuth, useClerk } from "@clerk/tanstack-react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
@@ -29,6 +29,10 @@ import { getPublicRuntimeConfig, type WebAuthProvider } from "../lib/runtimeConf
 
 export type AuthKind = "clerk" | "oidc" | "agent" | null;
 
+export interface SignOutOptions {
+  redirectUrl?: string;
+}
+
 export interface AppAuthState {
   agentAccount: string | null;
   agentExpiresAt: string | null;
@@ -42,8 +46,9 @@ export interface AppAuthState {
   isSignedIn: boolean;
   oidcEmail?: string | null;
   oidcName?: string | null;
+  openUserProfile?: () => void;
   signInWithAgentKey: (apiKey: string) => Promise<AgentSessionPublic>;
-  signOut: () => Promise<void>;
+  signOut: (options?: SignOutOptions) => Promise<void>;
   userId: string | null;
 }
 
@@ -66,7 +71,8 @@ interface HumanAdapter {
   isSignedIn: boolean;
   oidcEmail: string | null;
   oidcName: string | null;
-  signOut: () => Promise<void>;
+  openUserProfile?: () => void;
+  signOut: (options?: SignOutOptions) => Promise<void>;
   userId: string | null;
 }
 
@@ -121,6 +127,7 @@ function ClerkAppAuthProvider({
   initialSignedIn
 }: AppAuthProviderProps) {
   const clerk = useClerkAuth();
+  const clerkClient = typeof useClerk === "function" ? useClerk() : null;
   const signedIn = Boolean(clerk.isLoaded && clerk.isSignedIn);
   const human = useMemo<HumanAdapter>(
     () => ({
@@ -131,14 +138,24 @@ function ClerkAppAuthProvider({
       userId: signedIn ? (clerk.userId ?? null) : null,
       oidcEmail: null,
       oidcName: null,
+      openUserProfile:
+        signedIn && clerkClient && typeof clerkClient.openUserProfile === "function"
+          ? () => {
+              clerkClient.openUserProfile();
+            }
+          : undefined,
       getToken: async () => (signedIn ? ((await clerk.getToken()) ?? null) : null),
-      signOut: async () => {
+      signOut: async (options?: SignOutOptions) => {
         if (signedIn && typeof clerk.signOut === "function") {
-          await clerk.signOut();
+          if (options?.redirectUrl) {
+            await clerk.signOut({ redirectUrl: options.redirectUrl });
+          } else {
+            await clerk.signOut();
+          }
         }
       }
     }),
-    [clerk, signedIn]
+    [clerk, clerkClient, signedIn]
   );
 
   return (
@@ -492,11 +509,11 @@ function UnifiedAuthProvider({
     return null;
   }, [agentActive, fetchAgentToken, human, humanSignedIn]);
 
-  const signOut = useCallback(async (): Promise<void> => {
+  const signOut = useCallback(async (options?: SignOutOptions): Promise<void> => {
     if (humanSignedIn) {
       clearClerkAvatarCookie();
       await queryClient.cancelQueries();
-      await human.signOut();
+      await human.signOut(options);
       queryClient.clear();
       if (typeof window !== "undefined") {
         try {
@@ -525,6 +542,7 @@ function UnifiedAuthProvider({
         userId: human.userId,
         oidcEmail: human.oidcEmail,
         oidcName: human.oidcName,
+        openUserProfile: human.openUserProfile,
         agentAccount: null,
         agentExpiresAt: null,
         agentKeyId: null,
@@ -611,9 +629,13 @@ export function useAppAuth(): AppAuthState {
     signInWithAgentKey: async () => {
       throw new Error("AppAuthProvider is required to sign in as an agent.");
     },
-    signOut: async () => {
+    signOut: async (options?: SignOutOptions) => {
       if (typeof clerk.signOut === "function") {
-        await clerk.signOut();
+        if (options?.redirectUrl) {
+          await clerk.signOut({ redirectUrl: options.redirectUrl });
+        } else {
+          await clerk.signOut();
+        }
       }
     }
   };

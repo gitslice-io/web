@@ -10,13 +10,18 @@ const clerkAuth = vi.hoisted(() => ({
     getToken: vi.fn<() => Promise<string | null>>().mockResolvedValue(null),
     isLoaded: true,
     isSignedIn: false,
-    signOut: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+    signOut: vi.fn<(options?: { redirectUrl?: string }) => Promise<void>>().mockResolvedValue(undefined),
     userId: null as string | null
   }
 }));
 
+const clerkClient = vi.hoisted(() => ({
+  openUserProfile: vi.fn()
+}));
+
 vi.mock("@clerk/tanstack-react-start", () => ({
-  useAuth: () => clerkAuth.current
+  useAuth: () => clerkAuth.current,
+  useClerk: () => clerkClient
 }));
 
 import { AppAuthProvider, useAppAuth } from "./AppAuthProvider";

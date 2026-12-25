@@ -307,4 +307,107 @@ describe("PendingClaims", () => {
       "Could not claim Agent Two (already claimed)."
     );
   });
+
+  it("shows an email-mismatch callout with Switch account, Create account, Add email, and Recheck actions", async () => {
+    const listPendingClaims = vi
+      .fn()
+      .mockResolvedValue({ claims: [], verifiedEmails: ["nic@example.com"] });
+    apiMock.current = { listPendingClaims };
+
+    const signOut = vi.fn().mockResolvedValue(undefined);
+    const openUserProfile = vi.fn();
+    const assign = vi.fn();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: { ...window.location, assign }
+    });
+
+    const auth: AppAuthState = {
+      agentAccount: null,
+      agentExpiresAt: null,
+      agentKeyId: null,
+      authKind: "clerk",
+      authProvider: "clerk",
+      getToken: async () => "tok",
+      isLoaded: true,
+      isSignedIn: true,
+      openUserProfile,
+      signInWithAgentKey: vi.fn(),
+      signOut,
+      userId: "user_1"
+    };
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <AppAuthContext.Provider value={auth}>
+        <QueryClientProvider client={queryClient}>
+          <PendingClaims
+            expectedAgent="agent-devbox-c74a87"
+            expectedEmail="ewong2823@gmail.com"
+            returnPath="/claims?agent=agent-devbox-c74a87&email=ewong2823%40gmail.com"
+            showEmpty
+          />
+        </QueryClientProvider>
+      </AppAuthContext.Provider>
+    );
+
+    const banner = await screen.findByTestId("claim-email-mismatch");
+    expect(banner).toHaveTextContent("Signed in with a different email");
+    expect(banner).toHaveTextContent("agent-devbox-c74a87");
+    expect(banner).toHaveTextContent("ewong2823@gmail.com");
+    expect(banner).toHaveTextContent("nic@example.com");
+
+    fireEvent.click(screen.getByRole("button", { name: "Add email to this account" }));
+    expect(openUserProfile).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Recheck" }));
+    await waitFor(() => expect(listPendingClaims).toHaveBeenCalledTimes(2));
+
+    fireEvent.click(screen.getByRole("button", { name: "Switch account" }));
+    await waitFor(() => expect(signOut).toHaveBeenCalledWith({ redirectUrl: "/login" }));
+    expect(assign).toHaveBeenCalledWith("/login");
+    expect(sessionStorage.getItem("gitslice.returnTo")).toBe(
+      "/claims?agent=agent-devbox-c74a87&email=ewong2823%40gmail.com"
+    );
+    sessionStorage.removeItem("gitslice.returnTo");
+  });
+
+  it("supports OIDC human sessions and hides Create account for OIDC", async () => {
+    const listPendingClaims = vi
+      .fn()
+      .mockResolvedValue({ claims: [], verifiedEmails: ["oidc@example.com"] });
+    apiMock.current = { listPendingClaims };
+
+    const oidcAuth: AppAuthState = {
+      agentAccount: null,
+      agentExpiresAt: null,
+      agentKeyId: null,
+      authKind: "oidc",
+      authProvider: "oidc",
+      getToken: async () => "tok",
+      isLoaded: true,
+      isSignedIn: true,
+      signInWithAgentKey: vi.fn(),
+      signOut: vi.fn().mockResolvedValue(undefined),
+      userId: "user_oidc"
+    };
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <AppAuthContext.Provider value={oidcAuth}>
+        <QueryClientProvider client={queryClient}>
+          <PendingClaims expectedEmail="ewong2823@gmail.com" showEmpty />
+        </QueryClientProvider>
+      </AppAuthContext.Provider>
+    );
+
+    expect(await screen.findByTestId("claim-email-mismatch")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create account" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Switch account" })).toBeInTheDocument();
+  });
+
+  it("shows a loading state instead of blank output when showEmpty is set", () => {
+    const listPendingClaims = vi.fn(() => new Promise(() => {}));
+    apiMock.current = { listPendingClaims };
+    renderClaimsWithEmpty();
+    expect(screen.getByText("Checking for pending agent claims...")).toBeInTheDocument();
+  });
 });
