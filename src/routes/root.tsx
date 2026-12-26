@@ -22,6 +22,7 @@ import { ClerkAuthProvider } from "../auth/ClerkAuthProvider";
 import { RpcError } from "../api/rpcError";
 import { AppShell } from "../components/AppShell";
 import { LiveEventsProvider } from "../components/LiveEventsProvider";
+import { Toaster } from "../components/ui/Toaster";
 import { VisitorBanner } from "../components/VisitorBanner";
 import type { AgentSessionPublic } from "../lib/agentSession";
 import { CLERK_UI_ATTRIBUTE, clerkUiInDocument, clerkUiWanted } from "../lib/clerkUi";
@@ -387,6 +388,7 @@ function RootDocument({ children }: { children: ReactNode }) {
       <body>
         <PostHogProvider />
         {clerkActive ? <ClerkAuthProvider ui={clerkUi}>{appTree}</ClerkAuthProvider> : appTree}
+        <Toaster />
         <Scripts />
       </body>
     </html>

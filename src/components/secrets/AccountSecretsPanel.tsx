@@ -18,6 +18,7 @@ import { SliceLoadingBlock, SliceNotice, getErrorMessage } from "../slices/Slice
 import { Button } from "../ui/Button";
 import { InfoPopover } from "../ui/InfoPopover";
 import { Input } from "../ui/Input";
+import { toast } from "../ui/toast";
 import { useCrudPanelState } from "../ui/useCrudPanelState";
 import {
   SecretForm,
@@ -53,8 +54,9 @@ export function AccountSecretsPanel({ account }: { account: string }) {
       api.createSecret({ account, name: draft.name, scope: scopeFromDraft(draft), value: draft.value }),
     onError: crud.handleError,
     onMutate: crud.clearError,
-    onSuccess: async () => {
+    onSuccess: async (_data, draft) => {
       crud.completeAction();
+      toast.success(`Added secret ${draft.name}`);
       await refresh();
     }
   });
@@ -63,8 +65,9 @@ export function AccountSecretsPanel({ account }: { account: string }) {
       api.updateSecret({ id, scope: scopeFromDraft(draft), value: draft.value === "" ? undefined : draft.value }),
     onError: crud.handleError,
     onMutate: crud.clearError,
-    onSuccess: async () => {
+    onSuccess: async (_data, { draft }) => {
       crud.completeAction();
+      toast.success(draft.value ? `Rotated secret ${draft.name}` : `Updated secret ${draft.name}`);
       await refresh();
     }
   });
@@ -77,6 +80,7 @@ export function AccountSecretsPanel({ account }: { account: string }) {
     onMutate: crud.clearError,
     onSuccess: async () => {
       crud.completeAction();
+      toast.info("Secret deleted");
       await refresh();
     }
   });

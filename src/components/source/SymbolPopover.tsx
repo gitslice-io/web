@@ -1,6 +1,13 @@
 import {
+  autoUpdate,
+  flip,
+  offset,
+  shift,
+  useFloating
+} from "@floating-ui/react";
+import {
+  useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState
@@ -70,8 +77,43 @@ export function SymbolPopover({
 }: SymbolPopoverProps) {
   const open = anchor !== null;
   const isMobile = useIsMobileViewport(open);
-  const popoverRef = useRef<HTMLDivElement>(null);
-  const [coords, setCoords] = useState({ top: 16, left: 16 });
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+
+  const { floatingStyles, isPositioned, placement, refs } = useFloating({
+    open: open && !isMobile,
+    placement: "bottom-start",
+    strategy: "fixed",
+    whileElementsMounted: autoUpdate,
+    middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })]
+  });
+
+  const setPopoverRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      popoverRef.current = node;
+      refs.setFloating(node);
+    },
+    [refs]
+  );
+
+  useEffect(() => {
+    if (!anchor) {
+      refs.setPositionReference(null);
+      return;
+    }
+    const rect = anchor.rect;
+    refs.setPositionReference({
+      getBoundingClientRect: () => ({
+        x: rect.left,
+        y: rect.top,
+        top: rect.top,
+        left: rect.left,
+        bottom: rect.bottom,
+        right: rect.right,
+        width: rect.width,
+        height: rect.height
+      })
+    });
+  }, [anchor, refs]);
 
   useEffect(() => {
     if (open) {
@@ -99,43 +141,6 @@ export function SymbolPopover({
       ? userTab.tab
       : defaultTab;
   const setActiveTab = (tab: SymbolTab) => setUserTab({ key: anchorKey, tab });
-
-  // Clamp floating popover to desktop viewport.
-  useLayoutEffect(() => {
-    if (!open || isMobile || !anchor || !popoverRef.current || typeof window === "undefined") {
-      return;
-    }
-    const recompute = () => {
-      if (!popoverRef.current || !anchor) {
-        return;
-      }
-      const margin = 8;
-      const box = popoverRef.current.getBoundingClientRect();
-      const width = box.width || 448;
-      const height = box.height || 260;
-      const vw = window.innerWidth;
-      const vh = window.innerHeight;
-
-      let left = anchor.rect.left;
-      left = Math.min(Math.max(margin, left), Math.max(margin, vw - width - margin));
-
-      let top = anchor.rect.bottom + 6;
-      if (top + height > vh - margin) {
-        const above = anchor.rect.top - height - 6;
-        if (above >= margin) {
-          top = above;
-        } else {
-          top = Math.max(margin, vh - height - margin);
-        }
-      }
-
-      setCoords({ top: Math.round(top), left: Math.round(left) });
-    };
-
-    recompute();
-    window.addEventListener("resize", recompute);
-    return () => window.removeEventListener("resize", recompute);
-  }, [open, isMobile, anchor, isLoading, data, activeTab]);
 
   // Dismiss desktop floating popover on outside mousedown or Escape.
   useEffect(() => {
@@ -224,10 +229,14 @@ export function SymbolPopover({
         "fixed z-[100] flex max-h-[min(32rem,calc(100dvh-1.5rem))] w-[min(29rem,calc(100vw-1rem))] flex-col overflow-hidden border border-slate-200/90 dark:border-zinc-700/90",
         POPOVER_SURFACE_CLASS
       )}
+      data-side={placement.startsWith("top") ? "top" : "bottom"}
       data-testid="symbol-popover"
-      ref={popoverRef}
+      ref={setPopoverRef}
       role="dialog"
-      style={{ top: coords.top, left: coords.left }}
+      style={{
+        ...floatingStyles,
+        opacity: isPositioned ? 1 : 0
+      }}
     >
       <div className="flex shrink-0 items-start justify-between gap-2 border-b border-slate-200/90 px-3.5 py-2.5 dark:border-zinc-800">
         <div className="min-w-0 flex-1">

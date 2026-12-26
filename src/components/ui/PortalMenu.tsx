@@ -1,6 +1,13 @@
 import {
+  autoUpdate,
+  flip,
+  offset,
+  shift,
+  useFloating
+} from "@floating-ui/react";
+import {
+  useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -28,9 +35,10 @@ export interface PortalMenuProps {
   renderTrigger: (props: PortalMenuRenderTriggerProps) => ReactNode;
 }
 
-// Viewport-clamped dropdown rendered in the top-layer portal container (active
-// <dialog> or document.body) so overflow:auto ancestors never clip it. Closes
-// on outside click, Escape, external scroll, or resize.
+// Viewport-clamped dropdown positioned by Floating UI and rendered in the
+// top-layer portal container (active <dialog> or document.body) so
+// overflow:auto ancestors never clip it. Closes on outside click, Escape,
+// external scroll, or resize.
 export function PortalMenu({
   align = "right",
   children,
@@ -38,43 +46,29 @@ export function PortalMenu({
   renderTrigger
 }: PortalMenuProps) {
   const [open, setOpen] = useState(false);
-  const [coords, setCoords] = useState<{ top: number; left: number; side: "top" | "bottom" } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
-  useLayoutEffect(() => {
-    if (!open) {
-      setCoords(null);
-      return;
-    }
-    if (!triggerRef.current || !menuRef.current) {
-      return;
-    }
+  const { floatingStyles, isPositioned, placement, refs } = useFloating({
+    open,
+    onOpenChange: setOpen,
+    placement: align === "left" ? "bottom-start" : "bottom-end",
+    strategy: "fixed",
+    whileElementsMounted: autoUpdate,
+    middleware: [offset(4), flip({ padding: 8 }), shift({ padding: 8 })]
+  });
 
-    const margin = 8;
-    const trigger = triggerRef.current.getBoundingClientRect();
-    const menu = menuRef.current.getBoundingClientRect();
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
+  useEffect(() => {
+    refs.setReference(triggerRef.current);
+  }, [open, refs]);
 
-    let left = align === "left" ? trigger.left : trigger.right - menu.width;
-    left = Math.min(
-      Math.max(margin, left),
-      Math.max(margin, viewportWidth - menu.width - margin)
-    );
-
-    let top = trigger.bottom + 4;
-    let side: "top" | "bottom" = "bottom";
-    if (top + menu.height > viewportHeight - margin && trigger.top - menu.height - 4 >= margin) {
-      top = Math.max(margin, trigger.top - menu.height - 4);
-      side = "top";
-    } else if (top + menu.height > viewportHeight - margin) {
-      top = Math.max(margin, trigger.top - menu.height - 4);
-      side = "top";
-    }
-
-    setCoords({ top: Math.round(top), left: Math.round(left), side });
-  }, [open, align]);
+  const setMenuRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      menuRef.current = node;
+      refs.setFloating(node);
+    },
+    [refs]
+  );
 
   useEffect(() => {
     if (!open) {
@@ -165,6 +159,7 @@ export function PortalMenu({
 
   const close = () => setOpen(false);
   const toggle = () => setOpen((current) => !current);
+  const side: "top" | "bottom" = placement.startsWith("top") ? "top" : "bottom";
 
   return (
     <>
@@ -179,13 +174,12 @@ export function PortalMenu({
                   POPOVER_SURFACE_CLASS,
                   panelClassName
                 )}
-                data-side={coords?.side ?? "bottom"}
-                ref={menuRef}
+                data-side={side}
+                ref={setMenuRef}
                 role="menu"
                 style={{
-                  top: coords?.top ?? 0,
-                  left: coords?.left ?? 0,
-                  visibility: coords ? "visible" : "hidden"
+                  ...floatingStyles,
+                  opacity: isPositioned ? 1 : 0
                 }}
               >
                 {typeof children === "function" ? children({ close }) : children}

@@ -63,6 +63,35 @@ describe("TableViewer", () => {
     expect(document.querySelector("img")).toBeNull();
   });
 
+  it("sorts numeric and text columns and filters rows", () => {
+    render(
+      <TableViewer
+        path="/data/people.csv"
+        source={"name,age\nGrace,45\nAda,9\nLinus,36\n"}
+      />
+    );
+
+    const getFirstCells = () =>
+      screen
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => within(row).getAllByRole("cell")[0].textContent);
+
+    expect(getFirstCells()).toEqual(["Grace", "Ada", "Linus"]);
+
+    const ageHeader = screen.getByRole("columnheader", { name: "age" });
+    fireEvent.click(within(ageHeader).getByRole("button"));
+    expect(ageHeader).toHaveAttribute("aria-sort", "ascending");
+    // Numeric sort puts 9 before 36 before 45 (not lexicographic "36", "45", "9").
+    expect(getFirstCells()).toEqual(["Ada", "Linus", "Grace"]);
+
+    fireEvent.change(screen.getByLabelText("Filter table rows"), {
+      target: { value: "lin" }
+    });
+    expect(getFirstCells()).toEqual(["Linus"]);
+    expect(screen.getByText(/1 matching of 3 rows/)).toBeInTheDocument();
+  });
+
   it("says when the file is empty", () => {
     render(<TableViewer path="/data/empty.csv" source="" />);
 

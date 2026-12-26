@@ -21,6 +21,7 @@ import { SliceNotice } from "../../../components/slices/SlicePageParts";
 import { Timestamp } from "../../../components/Timestamp";
 import { formatDuration } from "../../../lib/time";
 import { Button } from "../../../components/ui/Button";
+import { toast } from "../../../components/ui/toast";
 import { cn } from "../../../lib/cn";
 import { shortChangesetId } from "../../../lib/objectId";
 import { automationRunsOfKey, automationRunsOfQuery } from "../../../queries/automations";
@@ -180,6 +181,7 @@ export function AutomationCard({
       api.runAutomation(inputs && Object.keys(inputs).length > 0 ? { account, automationId: automation.id, inputs } : { account, automationId: automation.id }),
     onSuccess: (created) => {
       setModalOpen(false);
+      toast.success(`Started ${automation.id}`);
       if (created?.id) {
         setOpenRun(created.id);
       }
@@ -188,7 +190,10 @@ export function AutomationCard({
   });
   const cancel = useMutation({
     mutationFn: (runId: string) => api.cancelAutomationRun({ runId }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: runsKey })
+    onSuccess: () => {
+      toast.info(`Canceled ${automation.id} run`);
+      return queryClient.invalidateQueries({ queryKey: runsKey });
+    }
   });
   const stepCount = (automation.steps ?? []).length;
   const what =

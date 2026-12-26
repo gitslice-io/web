@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import type { Changeset } from "../../api/types";
 import type { ApiClient } from "../../api/useApi";
+import { toast } from "../../components/ui/toast";
 import {
   accountChangesetsListKeyPrefix,
   allChangesetsListKeyPrefix,
@@ -98,6 +99,7 @@ export function useChangesetActions({
       if (activeChangesetIdRef.current === vars.targetChangesetId) {
         setActionError("");
       }
+      toast.success("Changeset submitted");
       await invalidateChangeset(vars.targetChangesetId, vars.canonicalId);
     }
   });
@@ -135,6 +137,7 @@ export function useChangesetActions({
       if (activeChangesetIdRef.current === vars.targetChangesetId) {
         setActionError("");
       }
+      toast.success("Changeset approved");
       await invalidateChangeset(vars.targetChangesetId, vars.canonicalId);
       if (changeset?.stackId) {
         await queryClient.invalidateQueries({ queryKey: stackKey(changeset.stackId) });
@@ -162,6 +165,7 @@ export function useChangesetActions({
       if (activeChangesetIdRef.current === vars.targetChangesetId) {
         setActionError("");
       }
+      toast.success(`Approved ${vars.changesetIds.length} changesets in stack`);
       await invalidateChangeset(vars.targetChangesetId, canonicalChangesetId);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: stackKey(vars.stackId) }),
@@ -198,6 +202,7 @@ export function useChangesetActions({
         setActionError("");
         setAbandonReason("");
       }
+      toast.info("Changeset abandoned");
       await invalidateChangeset(vars.targetChangesetId, vars.canonicalId);
     }
   });

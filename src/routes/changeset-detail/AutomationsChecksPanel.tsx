@@ -14,6 +14,7 @@ import {
 } from "../../queries/checks";
 import { notificationsKeyPrefix } from "../../queries/notifications";
 import { Button } from "../../components/ui/Button";
+import { toast } from "../../components/ui/toast";
 import {
   LIVE_EVENTS_FALLBACK_POLL_MS,
   useLiveEventsStatus,
@@ -130,6 +131,7 @@ export function AutomationsChecksPanel({
         patchsetId
       }),
     onSuccess: async () => {
+      toast.success("CI approved — running secretless checks");
       await Promise.all([
         refreshAll(),
         queryClient.invalidateQueries({ queryKey: changesetKey(changesetId) }),
@@ -146,6 +148,7 @@ export function AutomationsChecksPanel({
         patchsetId
       }),
     onSuccess: async () => {
+      toast.success("Secrets allowed for this patchset — rerunning CI");
       await Promise.all([
         refreshAll(),
         queryClient.invalidateQueries({ queryKey: changesetKey(changesetId) }),

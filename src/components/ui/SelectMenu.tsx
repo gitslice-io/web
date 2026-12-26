@@ -1,8 +1,15 @@
 import {
+  autoUpdate,
+  flip,
+  offset,
+  shift,
+  size as floatingSize,
+  useFloating
+} from "@floating-ui/react";
+import {
   useCallback,
   useEffect,
   useId,
-  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -79,14 +86,47 @@ export function SelectMenu<T extends string>({
 
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
-  const [coords, setCoords] = useState<{
-    top: number;
-    left: number;
-    minWidth: number;
-    side: "top" | "bottom";
-  } | null>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const listRef = useRef<HTMLUListElement>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const listRef = useRef<HTMLUListElement | null>(null);
+
+  const { floatingStyles, isPositioned, placement, refs } = useFloating({
+    open,
+    onOpenChange: (next) => {
+      if (!next) {
+        setOpen(false);
+      }
+    },
+    placement: align === "left" ? "bottom-start" : "bottom-end",
+    strategy: "fixed",
+    whileElementsMounted: autoUpdate,
+    middleware: [
+      offset(4),
+      flip({ padding: 8 }),
+      shift({ padding: 8 }),
+      floatingSize({
+        padding: 8,
+        apply({ rects, elements }) {
+          elements.floating.style.minWidth = `${Math.round(rects.reference.width)}px`;
+        }
+      })
+    ]
+  });
+
+  const setTriggerRef = useCallback(
+    (node: HTMLButtonElement | null) => {
+      triggerRef.current = node;
+      refs.setReference(node);
+    },
+    [refs]
+  );
+
+  const setListRef = useCallback(
+    (node: HTMLUListElement | null) => {
+      listRef.current = node;
+      refs.setFloating(node);
+    },
+    [refs]
+  );
 
   const selectedIndex = options.findIndex((option) => option.value === value);
   const selected = selectedIndex >= 0 ? options[selectedIndex] : undefined;
@@ -120,7 +160,6 @@ export function SelectMenu<T extends string>({
 
   const closeMenu = useCallback((restoreFocus: boolean) => {
     setOpen(false);
-    setCoords(null);
     if (restoreFocus) {
       triggerRef.current?.focus();
     }
@@ -139,32 +178,6 @@ export function SelectMenu<T extends string>({
     },
     [closeMenu, onChange, options, value]
   );
-
-  // Position the popover under (or above, if it would overflow) the trigger,
-  // clamped to the viewport.
-  useLayoutEffect(() => {
-    if (!open || !triggerRef.current || !listRef.current) {
-      return;
-    }
-    const margin = 8;
-    const trigger = triggerRef.current.getBoundingClientRect();
-    const menu = listRef.current.getBoundingClientRect();
-    const width = Math.max(menu.width, trigger.width);
-    let left = align === "left" ? trigger.left : trigger.right - width;
-    left = Math.min(Math.max(margin, left), Math.max(margin, window.innerWidth - width - margin));
-    let top = trigger.bottom + 4;
-    let side: "top" | "bottom" = "bottom";
-    if (top + menu.height > window.innerHeight - margin) {
-      top = Math.max(margin, trigger.top - menu.height - 4);
-      side = "top";
-    }
-    setCoords({
-      top: Math.round(top),
-      left: Math.round(left),
-      minWidth: Math.round(trigger.width),
-      side
-    });
-  }, [open, align]);
 
   // Move DOM focus into the listbox once it is open so keyboard input and
   // aria-activedescendant work for screen readers.
@@ -325,7 +338,7 @@ export function SelectMenu<T extends string>({
         id={baseId}
         onClick={() => (open ? closeMenu(true) : openMenu())}
         onKeyDown={onTriggerKeyDown}
-        ref={triggerRef}
+        ref={setTriggerRef}
         role="combobox"
         title={title}
         type="button"
@@ -365,16 +378,14 @@ export function SelectMenu<T extends string>({
                   "fixed z-[100] max-h-72 w-max max-w-[min(28rem,calc(100vw-1rem))] overflow-y-auto p-1 outline-none",
                   POPOVER_SURFACE_CLASS
                 )}
-                data-side={coords?.side ?? "bottom"}
+                data-side={placement.startsWith("top") ? "top" : "bottom"}
                 id={listboxId}
                 onKeyDown={onListKeyDown}
-                ref={listRef}
+                ref={setListRef}
                 role="listbox"
                 style={{
-                  top: coords?.top ?? 0,
-                  left: coords?.left ?? 0,
-                  minWidth: coords?.minWidth,
-                  visibility: coords ? "visible" : "hidden"
+                  ...floatingStyles,
+                  opacity: isPositioned ? 1 : 0
                 }}
                 tabIndex={-1}
               >

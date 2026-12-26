@@ -11,6 +11,15 @@ Scoped rules and commands for the Gitslice TanStack Start / Vite / Nitro SSR web
 - `src/gen/` & `src/routes/doc/configReferenceData.generated.ts` — generated Connect/Protobuf-ES v2 stubs and config reference data from `gitslice/src/proto/{core,config}/v1/*.proto` (never edit by hand; regenerate via `make proto` from the sibling `gitslice/src/` slice — see `gitslice/src/.agents/skills/proto-change/SKILL.md`).
 - `public/vendor/` & `.output/` — copied vendor assets (`scripts/copy-vendor.mjs` via `predev`/`prebuild`) and Nitro build output; do not hand-edit or search inside them.
 
+## UI Primitives & Library Reuse
+
+Before writing custom overlay positioning, toast banners, or sortable/filterable tables, check `package.json` and `src/components/ui/` first and reuse the existing primitives so keyboard/a11y behavior and theme tokens stay consistent:
+
+- **Floating overlays & popovers (`@floating-ui/react`):** Use `PortalMenu`, `SelectMenu`, or `InfoPopover` from `src/components/ui/`. For new custom popovers (like `SymbolPopover`), use `useFloating` (`offset`, `flip`, `shift`, `autoUpdate`) + `topLayerPortalContainer()` from `src/components/ui/OverlaySurface.tsx` instead of manual `getBoundingClientRect()` math.
+- **Toast notifications (`sonner`):** Import `toast` from `src/components/ui/toast` (`<Toaster />` is mounted once in `src/routes/root.tsx` and stays synced with `src/theme.ts`). Use toasts for transient async confirmation (`Changeset approved`, `Secrets allowed`, `Started automation`); keep inline `Alert` banners for persistent validation/load errors.
+- **Sortable/filterable tables (`@tanstack/react-table` v9):** Use `DataGrid` (`src/components/ui/DataGrid.tsx`) for dense app tables (Automations, Runs, Secrets, Audit), or `useTable` + `tableFeatures` directly for custom layouts like `src/components/source/DataTable.tsx`. Always verify v9 APIs against `node_modules/@tanstack/react-table/dist/` and keep `features`, `columns`, and fallback `data` stable across renders.
+- **Dialogs, drawers, command palette, and form controls:** Reuse `ModalDialog`, `Drawer`, `Button`, `Input`, `Select`, `Textarea`, `CopyButton`, `Alert` (`src/components/ui/`), `ConfirmDialog`, and `CommandPalette` (`src/components/`). Do not install duplicate UI/dialog/toast/table packages without removing the overlapping one.
+
 ## Scoped Build & Test Commands
 
 Run from `gitslice/web/`:

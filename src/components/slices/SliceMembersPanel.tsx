@@ -8,6 +8,7 @@ import { AccountAvatar, AccountLink } from "../AccountAvatar";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { Select } from "../ui/Select";
+import { toast } from "../ui/toast";
 import { MemberRoleMenu } from "./MemberRoleMenu";
 import { SliceLoadingBlock, SliceNotice, getErrorMessage } from "./SlicePageParts";
 
@@ -45,18 +46,20 @@ export function SliceMembersPanel({ slice }: { slice: SliceRef }) {
   const setMember = useMutation({
     mutationFn: (input: { username: string; role: string }) => api.setSliceMember({ slice, ...input }),
     onError,
-    onSuccess: async () => {
+    onSuccess: async (_data, vars) => {
       setError("");
       setUsername("");
       setRole("contributor");
+      toast.success(`Updated ${vars.username} (${vars.role})`);
       await refresh();
     }
   });
   const removeMember = useMutation({
     mutationFn: (name: string) => api.removeSliceMember({ slice, username: name }),
     onError,
-    onSuccess: async () => {
+    onSuccess: async (_data, name) => {
       setError("");
+      toast.info(`Removed ${name}`);
       await refresh();
     }
   });

@@ -1,3 +1,4 @@
+import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/react";
 import * as TanstackRouter from "@tanstack/react-router";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
@@ -44,32 +45,15 @@ function supportsCssPositionArea(): boolean {
 }
 
 function positionPanelNearTrigger(trigger: HTMLElement, panel: HTMLElement) {
-  const margin = 8;
-  const gap = 6;
-  const triggerRect = trigger.getBoundingClientRect();
-  const panelRect = panel.getBoundingClientRect();
-  const viewportWidth = window.innerWidth;
-  const viewportHeight = window.innerHeight;
-
-  const panelWidth = panelRect.width || Math.min(320, viewportWidth - margin * 2);
-  const panelHeight = panelRect.height || 80;
-
-  let left = triggerRect.left;
-  left = Math.min(
-    Math.max(margin, left),
-    Math.max(margin, viewportWidth - panelWidth - margin)
-  );
-
-  let top = triggerRect.bottom + gap;
-  if (top + panelHeight > viewportHeight - margin && triggerRect.top - panelHeight - gap >= margin) {
-    top = triggerRect.top - panelHeight - gap;
-  } else {
-    top = Math.min(top, Math.max(margin, viewportHeight - panelHeight - margin));
-  }
-
-  panel.style.setProperty("--info-popover-top", `${Math.round(top)}px`);
-  panel.style.setProperty("--info-popover-left", `${Math.round(left)}px`);
-  panel.dataset.positioned = "true";
+  void computePosition(trigger, panel, {
+    placement: "bottom-start",
+    strategy: "fixed",
+    middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })]
+  }).then(({ x, y }) => {
+    panel.style.setProperty("--info-popover-top", `${Math.round(y)}px`);
+    panel.style.setProperty("--info-popover-left", `${Math.round(x)}px`);
+    panel.dataset.positioned = "true";
+  });
 }
 
 function DocLink({
@@ -169,7 +153,7 @@ export function InfoPopover({
     };
   }, []);
 
-  // Reposition fallback-anchored popovers on viewport resize/scroll while open.
+  // Reposition fallback-anchored popovers on viewport/ancestor resize or scroll while open.
   useEffect(() => {
     if (!open || supportsCssPositionArea()) {
       return;
@@ -180,14 +164,7 @@ export function InfoPopover({
       return;
     }
 
-    const update = () => positionPanelNearTrigger(trigger, panel);
-    update();
-    window.addEventListener("resize", update);
-    window.addEventListener("scroll", update, true);
-    return () => {
-      window.removeEventListener("resize", update);
-      window.removeEventListener("scroll", update, true);
-    };
+    return autoUpdate(trigger, panel, () => positionPanelNearTrigger(trigger, panel));
   }, [open]);
 
   // Fallback dismiss behavior (outside click + Escape) when native Popover API is unavailable.
