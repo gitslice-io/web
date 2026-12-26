@@ -40,8 +40,18 @@ copy_tree() {
   cp -a "$src" "$dst"
 }
 
+remove_tree() {
+  local target="$1"
+  [ -e "$target" ] || [ -L "$target" ] || return 0
+  chmod -R u+w "$target" 2>/dev/null || true
+  rm -rf "$target" 2>/dev/null || {
+    echo "[cache] warning: could not remove $target (ignoring)" >&2
+    return 0
+  }
+}
+
 ensure_node_modules() {
-  local lock_hash cache_nm tmp_nm
+  local lock_hash cache_nm tmp_nm old_cache
   lock_hash="$(cat pnpm-lock.yaml pnpm-workspace.yaml 2>/dev/null | sha256sum | awk '{print substr($1,1,16)}')"
   cache_nm="$CACHE_ROOT/nm-web-${lock_hash}"
   if [ -d "$cache_nm" ]; then
@@ -54,20 +64,23 @@ ensure_node_modules() {
     else
       echo "[cache] node_modules invalid (web/$lock_hash); rebuilding"
     fi
-    rm -rf "$cache_nm" node_modules
+    remove_tree "$cache_nm"
+    rm -rf node_modules
   fi
   echo "[cache] node_modules miss (web/$lock_hash); running pnpm install"
   pnpm install --frozen-lockfile --prefer-offline
   tmp_nm="$CACHE_ROOT/.nm-web-${lock_hash}.$$"
   if copy_tree node_modules "$tmp_nm" && [ -f "$tmp_nm/.modules.yaml" ]; then
     if [ ! -d "$cache_nm" ]; then
-      mv "$tmp_nm" "$cache_nm" || rm -rf "$tmp_nm"
+      mv "$tmp_nm" "$cache_nm" || remove_tree "$tmp_nm"
     else
-      rm -rf "$tmp_nm"
+      remove_tree "$tmp_nm"
     fi
-    ls -dt "$CACHE_ROOT"/nm-web-* 2>/dev/null | tail -n +3 | xargs -r rm -rf
+    while IFS= read -r old_cache; do
+      [ -n "$old_cache" ] && remove_tree "$old_cache"
+    done < <(ls -dt "$CACHE_ROOT"/nm-web-* 2>/dev/null | tail -n +3 || true)
   else
-    rm -rf "$tmp_nm"
+    remove_tree "$tmp_nm"
   fi
 }
 
