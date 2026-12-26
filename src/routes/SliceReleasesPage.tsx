@@ -4,6 +4,7 @@ import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
+import { useWatchScope } from "../components/LiveEventsProvider";
 import { SliceTabHeader } from "../components/slices/SliceTabHeader";
 import {
   SliceLoadingBlock,
@@ -45,6 +46,11 @@ export function SliceReleasesPage() {
   const slice = params.slice ?? "";
   const sliceRef = useMemo(() => ({ account, slice }), [account, slice]);
   const sliceRouteKey = `${account}/${slice}`;
+
+  useWatchScope({
+    sliceRefs: account && slice ? [sliceRef] : [],
+    enabled: Boolean(isLoaded && isSignedIn && account && slice)
+  });
 
   const view: ReleasesView = search.view === "tags" ? "tags" : "releases";
   const [composerOpen, setComposerOpen] = useState(false);

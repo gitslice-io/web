@@ -8,6 +8,11 @@ import { useAppAuth } from "../auth/AppAuthProvider";
 import { Breadcrumb } from "../components/Breadcrumb";
 import { DiffViewer } from "../components/diff/DiffViewer";
 import { type DiffReviewProps } from "../components/diff/InlineReviewWidgets";
+import {
+  LIVE_EVENTS_FALLBACK_POLL_MS,
+  useLiveEventsStatus,
+  useWatchScope
+} from "../components/LiveEventsProvider";
 import { PageHeader } from "../components/PageHeader";
 import { safeDetailsUrl } from "../lib/checkStatus";
 import { cn } from "../lib/cn";
@@ -84,15 +89,28 @@ export function ChangesetDetailPage() {
     setActiveTab("files");
   }, [changesetId]);
 
+  const { connected: liveConnected } = useLiveEventsStatus();
+
   const changesetQuery = useQuery({
     ...changesetQuery_(api, changesetId),
     enabled: Boolean(isLoaded && changesetId),
     refetchInterval: (query) =>
-      query.state.data?.status === "pending_publish" ? 2500 : false
+      query.state.data?.status === "pending_publish"
+        ? liveConnected
+          ? false
+          : LIVE_EVENTS_FALLBACK_POLL_MS
+        : false
   });
 
   const changeset = changesetQuery.data;
   const authoringSlice = changeset?.authoringSlice;
+  const watchChangesetId = changeset?.id || changesetId;
+  useWatchScope({
+    changesetIds: watchChangesetId ? [watchChangesetId] : [],
+    sliceRefs:
+      authoringSlice?.account && authoringSlice?.slice ? [authoringSlice] : [],
+    enabled: Boolean(isLoaded && isSignedIn && watchChangesetId)
+  });
   const authoringSliceQuery = useQuery({
     ...sliceRefQuery(api, authoringSlice?.account ?? "", authoringSlice?.slice ?? ""),
     enabled: Boolean(
@@ -712,6 +730,7 @@ export function ChangesetDetailPage() {
             ) : (
               <ReviewDiscussionPanel
                 canComment={Boolean(isSignedIn)}
+                changesetId={canonicalChangesetId}
                 key={`discussion:${canonicalChangesetId || changesetId}`}
                 onCreateGeneralThread={reviewState.handleCreateGeneralThread}
                 onJumpToFile={handleJumpToFile}

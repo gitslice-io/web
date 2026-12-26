@@ -6,11 +6,17 @@ import type {
   AutomationDefinition,
   AutomationRun,
   FolderCheckDefinition,
-  FolderPolicyProblem
+  FolderPolicyProblem,
+  SliceRef
 } from "../../../api/types";
 import type { ApiClient } from "../../../api/useApi";
 import { useAppAuth } from "../../../auth/AppAuthProvider";
 import { AutomationRunLog, extractCreatedChangesetIds, isFinalAutomationStatus } from "../../../components/automations/AutomationRunLog";
+import {
+  LIVE_EVENTS_FALLBACK_POLL_MS,
+  useLiveEventsStatus,
+  useWatchScope
+} from "../../../components/LiveEventsProvider";
 import { SliceNotice } from "../../../components/slices/SlicePageParts";
 import { Timestamp } from "../../../components/Timestamp";
 import { formatDuration } from "../../../lib/time";
@@ -31,6 +37,7 @@ export interface PolicyAutomationsTabProps {
   problems: FolderPolicyProblem[];
   readOnlyReason?: string;
   resolvedRef?: string;
+  sliceRef?: SliceRef;
 }
 
 export function PolicyAutomationsTab({
@@ -42,8 +49,14 @@ export function PolicyAutomationsTab({
   folder,
   problems,
   readOnlyReason,
-  resolvedRef
+  resolvedRef,
+  sliceRef
 }: PolicyAutomationsTabProps) {
+  const effectiveSliceRef = sliceRef?.account && sliceRef.slice ? sliceRef : undefined;
+  useWatchScope({
+    sliceRefs: effectiveSliceRef ? [effectiveSliceRef] : [],
+    enabled: Boolean(effectiveSliceRef)
+  });
   return (
     <div className="grid min-w-0 gap-5 px-4 py-4">
       <ProblemNotices problems={problems} />
@@ -107,6 +120,7 @@ export function PolicyAutomationsTab({
                 key={automation.id}
                 readOnlyReason={readOnlyReason}
                 resolvedRef={resolvedRef}
+                sliceRef={effectiveSliceRef}
               />
             ))}
           </div>
@@ -123,7 +137,8 @@ export function AutomationCard({
   commitId,
   folder,
   readOnlyReason,
-  resolvedRef
+  resolvedRef,
+  sliceRef
 }: {
   account: string;
   api: ApiClient;
@@ -132,17 +147,33 @@ export function AutomationCard({
   folder: string;
   readOnlyReason?: string;
   resolvedRef?: string;
+  sliceRef?: SliceRef;
 }) {
   const queryClient = useQueryClient();
   const [openRun, setOpenRun] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
   const { isLoaded, isSignedIn } = useAppAuth();
+  const { connected: liveConnected } = useLiveEventsStatus();
   const showHistory = isLoaded && isSignedIn;
   const runsKey = automationRunsOfKey(account, automation.id);
   const runsQuery = useQuery({
     ...automationRunsOfQuery(api, account, automation.id),
     enabled: Boolean(showHistory && account && automation.id),
-    refetchInterval: (query) => (query.state.data?.some((run) => !isFinalAutomationStatus(run.status)) ? 3500 : false)
+    refetchInterval: (query) =>
+      query.state.data?.some((run) => !isFinalAutomationStatus(run.status))
+        ? liveConnected
+          ? false
+          : LIVE_EVENTS_FALLBACK_POLL_MS
+        : false
+  });
+  const activeRunIds = (runsQuery.data ?? [])
+    .filter((item) => Boolean(item.id) && !isFinalAutomationStatus(item.status))
+    .map((item) => item.id);
+  const effectiveSliceRef = sliceRef?.account && sliceRef.slice ? sliceRef : undefined;
+  useWatchScope({
+    automationRunIds: activeRunIds,
+    sliceRefs: effectiveSliceRef ? [effectiveSliceRef] : [],
+    enabled: Boolean(showHistory && (activeRunIds.length > 0 || effectiveSliceRef))
   });
   const run = useMutation({
     mutationFn: (inputs?: Record<string, string>) =>

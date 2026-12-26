@@ -1,4 +1,5 @@
 import type * as RunnerProto from "../gen/proto/core/v1/runner_pb";
+import type * as RunnerTypesProto from "../gen/proto/core/v1/runner_types_pb";
 import type * as AuthProto from "../gen/proto/core/v1/auth_pb";
 import type * as BlobProto from "../gen/proto/core/v1/blob_pb";
 import type * as ChangesetProto from "../gen/proto/core/v1/changeset_pb";
@@ -176,12 +177,14 @@ export type StreamCheckRunRequest = NormalizedRequest<CheckProto.StreamCheckRunR
 export type ApprovePatchsetCIRequest = NormalizedRequest<CheckProto.ApprovePatchsetCIRequest>;
 export type ApprovePatchsetCIResponse = NormalizedMessage<CheckProto.ApprovePatchsetCIResponse>;
 
-// Notifications
+// Notifications & live events
 export type Notification = NormalizedMessage<NotificationProto.Notification>;
 export type ListNotificationsRequest = NormalizedRequest<NotificationProto.ListNotificationsRequest>;
 export type ListNotificationsResponse = NormalizedMessage<NotificationProto.ListNotificationsResponse>;
 export type MarkNotificationReadRequest = NormalizedRequest<NotificationProto.MarkNotificationReadRequest>;
 export type MarkAllNotificationsReadResponse = NormalizedMessage<NotificationProto.MarkAllNotificationsReadResponse>;
+export type WatchEventsRequest = NormalizedRequest<NotificationProto.WatchEventsRequest>;
+export type WatchEvent = NormalizedMessage<NotificationProto.WatchEvent>;
 
 // Issues
 export type IssueLinkedChangeset = NormalizedMessage<IssueProto.IssueLinkedChangeset>;
@@ -214,8 +217,9 @@ export type ListAutomationRunArtifactsRequest = NormalizedRequest<AutomationProt
 export type ListAutomationRunArtifactsResponse = NormalizedMessage<AutomationProto.ListAutomationRunArtifactsResponse>;
 
 // Agents
-export type AgentDaemon = NormalizedMessage<RunnerProto.AgentDaemon>;
-export type RunnerStatsSummary = NormalizedMessage<RunnerProto.RunnerStatsSummary>;
+export type AgentDaemon = NormalizedMessage<RunnerTypesProto.AgentDaemon>;
+export type RunnerMetadata = NormalizedMessage<RunnerTypesProto.RunnerMetadata>;
+export type RunnerStatsSummary = NormalizedMessage<RunnerTypesProto.RunnerStatsSummary>;
 export type RunnerCheckStat = NormalizedMessage<RunnerProto.RunnerCheckStat>;
 export type RunnerStatsBucket = NormalizedMessage<RunnerProto.RunnerStatsBucket>;
 export type RunnerRecentRun = NormalizedMessage<RunnerProto.RunnerRecentRun>;

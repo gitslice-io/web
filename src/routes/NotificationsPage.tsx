@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
+import { useWatchScope } from "../components/LiveEventsProvider";
 import { notificationKindMeta } from "../components/NotificationCenter";
 import { PageHeader } from "../components/PageHeader";
 import { PendingClaims } from "../components/slices/PendingClaims";
@@ -30,10 +31,12 @@ export function NotificationsPage() {
   const queryClient = useQueryClient();
   const { isLoaded, isSignedIn } = useAppAuth();
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const enabled = Boolean(isLoaded && isSignedIn);
+  useWatchScope({ includeInbox: true, enabled });
 
   const query = useQuery({
     ...notificationsQuery(api, { unreadOnly, includeActionItems: false, limit: 100 }),
-    enabled: Boolean(isLoaded && isSignedIn),
+    enabled,
     placeholderData: () =>
       !unreadOnly ? queryClient.getQueryData(notificationsKey(false, true, 25)) : undefined
   });

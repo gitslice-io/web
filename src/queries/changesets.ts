@@ -39,10 +39,12 @@ export const changesetFileDiffBatchKey = (
 ) => ["changesetFileDiffBatch", changesetId, fromPatchset, toPatchset, ...paths] as const;
 export const patchsetConversationKey = (changesetId: string, patchsetId: string) =>
   ["patchsetConversation", changesetId, patchsetId] as const;
+export const reviewThreadsKeyPrefix = ["changesetReviewThreads"] as const;
 export const reviewThreadsKey = (changesetId: string) =>
-  ["changesetReviewThreads", changesetId] as const;
+  [...reviewThreadsKeyPrefix, changesetId] as const;
+export const changesetReviewsKeyPrefix = ["changesetReviews"] as const;
 export const changesetReviewsKey = (changesetId: string) =>
-  ["changesetReviews", changesetId] as const;
+  [...changesetReviewsKeyPrefix, changesetId] as const;
 
 export function changesetQuery(api: Pick<ApiClient, "getChangeset">, changesetId: string) {
   return queryOptions({

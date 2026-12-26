@@ -1,0 +1,611 @@
+import { QueryClient } from "@tanstack/react-query";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type {
+  AgentDaemon,
+  AutomationRun,
+  AutomationRunLog,
+  CheckRun,
+  GetDaemonStatsResponse,
+  ListNotificationsResponse,
+  Notification,
+  WatchEvent,
+  WatchEventsRequest
+} from "../api/types";
+import {
+  automationRunStepsKey,
+  automationRunsOfKey
+} from "../queries/automations";
+import {
+  accountChangesetsListKeyPrefix,
+  allChangesetsListKeyPrefix,
+  changesetKey,
+  changesetReviewsKey,
+  changesetsListKeyPrefix,
+  reviewThreadsKey
+} from "../queries/changesets";
+import {
+  automationRunLogsKey,
+  automationRunsKey,
+  checkRunsKeyPrefix
+} from "../queries/checks";
+import { workInboxKeyPrefix } from "../queries/inbox";
+import {
+  issueCommentsKey,
+  issueKey,
+  issuesAccountKeyPrefix,
+  issuesSliceKeyPrefix
+} from "../queries/issues";
+import { notificationsKey } from "../queries/notifications";
+import { releasesSliceKeyPrefix } from "../queries/releases";
+import { runnersKey } from "../queries/runners";
+import { sliceGitMirrorKey } from "../queries/slices";
+import {
+  LiveEventsManager,
+  mergeWatchScopes,
+  normalizeWatchScope,
+  patchAutomationRunCache,
+  patchCheckRunCache,
+  patchNotificationCache,
+  patchRunLogCache,
+  patchRunnerCache
+} from "./liveEvents";
+
+interface ControlledStream {
+  request: WatchEventsRequest;
+  signal: AbortSignal;
+  push: (event: WatchEvent) => void;
+  close: () => void;
+  fail: (error: Error) => void;
+}
+
+function createControlledWatchEvents() {
+  const streams: ControlledStream[] = [];
+
+  const watchEvents = vi.fn(
+    (request: WatchEventsRequest, signal: AbortSignal): AsyncGenerator<WatchEvent> => {
+      const queue: WatchEvent[] = [];
+      let done = false;
+      let failure: Error | null = null;
+      let wake: (() => void) | null = null;
+
+      const notify = () => {
+        if (wake) {
+          const fn = wake;
+          wake = null;
+          fn();
+        }
+      };
+
+      signal.addEventListener("abort", () => {
+        done = true;
+        notify();
+      });
+
+      const handle: ControlledStream = {
+        request,
+        signal,
+        push(event) {
+          queue.push(event);
+          notify();
+        },
+        close() {
+          done = true;
+          notify();
+        },
+        fail(error) {
+          failure = error;
+          done = true;
+          notify();
+        }
+      };
+      streams.push(handle);
+
+      return (async function* () {
+        while (true) {
+          if (queue.length > 0) {
+            yield queue.shift()!;
+            continue;
+          }
+          if (failure) {
+            throw failure;
+          }
+          if (done || signal.aborted) {
+            return;
+          }
+          await new Promise<void>((resolve) => {
+            wake = resolve;
+          });
+        }
+      })();
+    }
+  );
+
+  return { watchEvents, streams };
+}
+
+async function flushMicrotasks(rounds = 4) {
+  for (let i = 0; i < rounds; i += 1) {
+    await Promise.resolve();
+  }
+}
+
+describe("liveEvents scope normalization & merging", () => {
+  it("deduplicates, sorts, and merges scopes while honoring enabled=false", () => {
+    const a = normalizeWatchScope({
+      changesetIds: [" cs_2 ", "cs_1", "cs_2", ""],
+      sliceRefs: [
+        { account: "acme", slice: "web" },
+        { account: "acme", slice: "api" },
+        { account: "acme", slice: "web" }
+      ],
+      includeInbox: false
+    });
+    const b = normalizeWatchScope({
+      changesetIds: ["cs_1", "cs_3"],
+      accountRunners: ["acme", "beta", "acme"],
+      logRunIds: ["arun_9"],
+      includeInbox: true
+    });
+    const disabled = normalizeWatchScope({
+      changesetIds: ["cs_ignored"],
+      includeInbox: true,
+      enabled: false
+    });
+
+    expect(disabled.changesetIds).toEqual([]);
+    expect(disabled.includeInbox).toBe(false);
+
+    const merged = mergeWatchScopes([a, b, disabled]);
+    expect(merged).toEqual({
+      changesetIds: ["cs_1", "cs_2", "cs_3"],
+      automationRunIds: [],
+      sliceRefs: [
+        { account: "acme", slice: "api" },
+        { account: "acme", slice: "web" }
+      ],
+      accountRunners: ["acme", "beta"],
+      logRunIds: ["arun_9"],
+      includeInbox: true
+    });
+  });
+
+  it("caps merged subscription counts to backend WatchEvents limits", () => {
+    const merged = mergeWatchScopes([
+      normalizeWatchScope({
+        changesetIds: Array.from({ length: 50 }, (_, i) => `cs_${String(i).padStart(2, "0")}`),
+        automationRunIds: Array.from({ length: 30 }, (_, i) => `arun_${String(i).padStart(2, "0")}`),
+        sliceRefs: Array.from({ length: 25 }, (_, i) => ({
+          account: "acme",
+          slice: `s_${String(i).padStart(2, "0")}`
+        })),
+        accountRunners: Array.from({ length: 12 }, (_, i) => `org_${String(i).padStart(2, "0")}`),
+        logRunIds: Array.from({ length: 12 }, (_, i) => `run_${String(i).padStart(2, "0")}`)
+      })
+    ]);
+
+    expect(merged.changesetIds).toHaveLength(50);
+    expect(merged.automationRunIds).toHaveLength(14);
+    expect(merged.changesetIds.length + merged.automationRunIds.length).toBe(64);
+    expect(merged.sliceRefs).toHaveLength(16);
+    expect(merged.accountRunners).toHaveLength(8);
+    expect(merged.logRunIds).toHaveLength(8);
+  });
+});
+
+describe("LiveEventsManager stream lifecycle", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("debounces rapid scope changes by 100ms and ref-counts overlapping scopes without churning", async () => {
+    const queryClient = new QueryClient();
+    const { watchEvents, streams } = createControlledWatchEvents();
+    const manager = new LiveEventsManager({
+      queryClient,
+      api: { watchEvents },
+      attachBrowserListeners: false
+    });
+    manager.setEnabled(true, "clerk:user_1");
+
+    const slotBell = Symbol("bell");
+    const slotPage = Symbol("page");
+    const slotPanel = Symbol("panel");
+
+    // Three components register in the same navigation burst.
+    manager.setScope(slotBell, { includeInbox: true });
+    manager.setScope(slotPage, {
+      changesetIds: ["cs_abc"],
+      sliceRefs: [{ account: "gitslice", slice: "web" }]
+    });
+    manager.setScope(slotPanel, { changesetIds: ["cs_abc"] });
+
+    // Nothing opened before 100ms debounce fires.
+    vi.advanceTimersByTime(99);
+    expect(watchEvents).not.toHaveBeenCalled();
+
+    // At 100ms, ONE multiplexed stream opens with the merged scope.
+    vi.advanceTimersByTime(1);
+    expect(watchEvents).toHaveBeenCalledTimes(1);
+    expect(streams[0].request).toEqual({
+      changesetIds: ["cs_abc"],
+      automationRunIds: [],
+      sliceRefs: [{ account: "gitslice", slice: "web" }],
+      accountRunners: [],
+      logRunIds: [],
+      includeInbox: true,
+      includeSnapshot: true
+    });
+
+    streams[0].push({ kind: "snapshot", cursor: "cur_1" });
+    await flushMicrotasks();
+    expect(manager.isConnected()).toBe(true);
+
+    // Removing slotPanel keeps cs_abc alive via slotPage -> zero reconnect!
+    manager.removeScope(slotPanel);
+    vi.advanceTimersByTime(500);
+    expect(watchEvents).toHaveBeenCalledTimes(1);
+    expect(streams[0].signal.aborted).toBe(false);
+
+    // Removing slotPage changes the scope -> single reconnect after 100ms with sinceCursor!
+    manager.removeScope(slotPage);
+    vi.advanceTimersByTime(99);
+    expect(watchEvents).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    expect(streams[0].signal.aborted).toBe(true);
+    expect(watchEvents).toHaveBeenCalledTimes(2);
+    expect(streams[1].request).toEqual({
+      changesetIds: [],
+      automationRunIds: [],
+      sliceRefs: [],
+      accountRunners: [],
+      logRunIds: [],
+      includeInbox: true,
+      includeSnapshot: true,
+      sinceCursor: "cur_1"
+    });
+
+    manager.destroy();
+  });
+
+  it("reconnects with exponential backoff, passes sinceCursor + includeSnapshot, and resets cursor on sign-out", async () => {
+    const queryClient = new QueryClient();
+    const { watchEvents, streams } = createControlledWatchEvents();
+    const manager = new LiveEventsManager({
+      queryClient,
+      api: { watchEvents },
+      attachBrowserListeners: false,
+      reconnectBaseMs: 1_000,
+      reconnectMaxMs: 8_000,
+      jitterRatio: 0
+    });
+    manager.setEnabled(true, "clerk:user_1");
+    manager.setScope(Symbol("inbox"), { includeInbox: true });
+
+    vi.advanceTimersByTime(100);
+    expect(watchEvents).toHaveBeenCalledTimes(1);
+
+    streams[0].push({ kind: "heartbeat", cursor: "cur_42" });
+    await flushMicrotasks();
+    expect(manager.isConnected()).toBe(true);
+    expect(manager.getLastCursor()).toBe("cur_42");
+
+    // First disconnect -> 1s backoff.
+    streams[0].fail(new Error("network drop"));
+    await flushMicrotasks();
+    expect(manager.isConnected()).toBe(false);
+
+    vi.advanceTimersByTime(999);
+    expect(watchEvents).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    expect(watchEvents).toHaveBeenCalledTimes(2);
+    expect(streams[1].request.sinceCursor).toBe("cur_42");
+    expect(streams[1].request.includeSnapshot).toBe(true);
+
+    // Second consecutive disconnect without receiving a frame -> 2s backoff.
+    streams[1].fail(new Error("still unavailable"));
+    await flushMicrotasks();
+    vi.advanceTimersByTime(1_999);
+    expect(watchEvents).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(1);
+    expect(watchEvents).toHaveBeenCalledTimes(3);
+
+    // Receiving a frame resets backoff to 1s.
+    streams[2].push({ kind: "heartbeat", cursor: "cur_99" });
+    await flushMicrotasks();
+    expect(manager.isConnected()).toBe(true);
+
+    // Sign-out immediately aborts stream and clears cursor.
+    manager.setEnabled(false, "");
+    expect(streams[2].signal.aborted).toBe(true);
+    expect(manager.isConnected()).toBe(false);
+    expect(manager.getLastCursor()).toBe("");
+
+    // Sign-in as a new user connects without leaking prior user's cursor.
+    manager.setEnabled(true, "clerk:user_2");
+    vi.advanceTimersByTime(100);
+    expect(watchEvents).toHaveBeenCalledTimes(4);
+    expect(streams[3].request.sinceCursor).toBeUndefined();
+
+    manager.destroy();
+  });
+
+  it("pauses stream when tab is hidden for >15s and reconnects immediately with sinceCursor when visible", async () => {
+    let visibility: DocumentVisibilityState = "visible";
+    const visibilityTarget = new EventTarget();
+    const queryClient = new QueryClient();
+    const { watchEvents, streams } = createControlledWatchEvents();
+    const manager = new LiveEventsManager({
+      queryClient,
+      api: { watchEvents },
+      hiddenPauseMs: 15_000,
+      getVisibilityState: () => visibility,
+      visibilityTarget,
+      attachBrowserListeners: true
+    });
+    manager.setEnabled(true, "clerk:user_1");
+    manager.setScope(Symbol("inbox"), { includeInbox: true });
+
+    vi.advanceTimersByTime(100);
+    streams[0].push({ kind: "snapshot", cursor: "cur_vis_1" });
+    await flushMicrotasks();
+    expect(manager.isConnected()).toBe(true);
+
+    // Hide briefly (10s) then return -> stream is NOT paused or torn down.
+    visibility = "hidden";
+    visibilityTarget.dispatchEvent(new Event("visibilitychange"));
+    vi.advanceTimersByTime(10_000);
+    expect(streams[0].signal.aborted).toBe(false);
+    visibility = "visible";
+    visibilityTarget.dispatchEvent(new Event("visibilitychange"));
+    vi.advanceTimersByTime(10_000);
+    expect(streams[0].signal.aborted).toBe(false);
+    expect(watchEvents).toHaveBeenCalledTimes(1);
+
+    // Hide for >15s -> stream aborts cleanly and status turns disconnected.
+    visibility = "hidden";
+    visibilityTarget.dispatchEvent(new Event("visibilitychange"));
+    vi.advanceTimersByTime(14_999);
+    expect(streams[0].signal.aborted).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(streams[0].signal.aborted).toBe(true);
+    expect(manager.isConnected()).toBe(false);
+
+    // Tab becomes visible again -> reconnects immediately with sinceCursor + includeSnapshot.
+    visibility = "visible";
+    visibilityTarget.dispatchEvent(new Event("visibilitychange"));
+    expect(watchEvents).toHaveBeenCalledTimes(2);
+    expect(streams[1].request.sinceCursor).toBe("cur_vis_1");
+    expect(streams[1].request.includeSnapshot).toBe(true);
+
+    manager.destroy();
+  });
+});
+
+describe("LiveEvents direct QueryClient patching", () => {
+  it("patches notifications caches in place without duplicate counting", () => {
+    const queryClient = new QueryClient();
+    const inboxKey = notificationsKey(false, true, 25);
+    const unreadKey = notificationsKey(true, false, 100);
+
+    const initialInbox: ListNotificationsResponse = {
+      notifications: [{ id: "n1", title: "Older", read: false }],
+      unreadCount: 1,
+      pendingClaims: [{ agentSubjectId: "a1" }],
+      pendingInvitations: [],
+      actionableCount: 2
+    };
+    const initialUnread: ListNotificationsResponse = {
+      notifications: [{ id: "n1", title: "Older", read: false }],
+      unreadCount: 1,
+      pendingClaims: [],
+      pendingInvitations: [],
+      actionableCount: 1
+    };
+    queryClient.setQueryData(inboxKey, initialInbox);
+    queryClient.setQueryData(unreadKey, initialUnread);
+
+    const created: Notification = {
+      id: "n2",
+      kind: "changeset.approved",
+      title: "Approved",
+      read: false
+    };
+    expect(patchNotificationCache(queryClient, created)).toBe(true);
+
+    const updatedInbox = queryClient.getQueryData<ListNotificationsResponse>(inboxKey);
+    expect(updatedInbox?.notifications?.map((n) => n.id)).toEqual(["n2", "n1"]);
+    expect(updatedInbox?.unreadCount).toBe(2);
+    expect(updatedInbox?.actionableCount).toBe(3);
+
+    // Replaying the same notification id is idempotent (no duplicate or double increment).
+    patchNotificationCache(queryClient, created);
+    const afterReplay = queryClient.getQueryData<ListNotificationsResponse>(inboxKey);
+    expect(afterReplay?.notifications?.map((n) => n.id)).toEqual(["n2", "n1"]);
+    expect(afterReplay?.unreadCount).toBe(2);
+    expect(afterReplay?.actionableCount).toBe(3);
+
+    // Already-read notification does not enter unreadOnly list or bump unreadCount.
+    patchNotificationCache(queryClient, { id: "n3", title: "Already read", read: true });
+    const afterRead = queryClient.getQueryData<ListNotificationsResponse>(unreadKey);
+    expect(afterRead?.notifications?.map((n) => n.id)).toEqual(["n2", "n1"]);
+    expect(afterRead?.unreadCount).toBe(2);
+  });
+
+  it("patches checkRuns, automationRuns, automationRunSteps, automationRunsOf, runners, and run logs in place", () => {
+    const queryClient = new QueryClient();
+
+    // Check runs cache (short handle matches canonical cs_ id)
+    const checksKey = [...checkRunsKeyPrefix("abcdef123456"), "ps_1"] as const;
+    queryClient.setQueryData<CheckRun[]>(checksKey, [
+      { id: "chk_1", checkName: "build", status: "running", patchsetId: "ps_1" }
+    ]);
+    patchCheckRunCache(
+      queryClient,
+      { id: "chk_1", changesetId: "cs_abcdef123456", checkName: "build", status: "passed", patchsetId: "ps_1" },
+      "cs_abcdef123456"
+    );
+    expect(queryClient.getQueryData<CheckRun[]>(checksKey)?.[0]?.status).toBe("passed");
+    // New check run appended for matching patchset
+    patchCheckRunCache(
+      queryClient,
+      { id: "chk_2", changesetId: "cs_abcdef123456", checkName: "lint", status: "running", patchsetId: "ps_1" }
+    );
+    expect(queryClient.getQueryData<CheckRun[]>(checksKey)?.map((c) => c.id)).toEqual(["chk_1", "chk_2"]);
+
+    // Automation runs + child pipeline steps + automationRunsOf
+    const autoKey = automationRunsKey("cs_abcdef123456");
+    const stepsKey = automationRunStepsKey("arun_parent");
+    const cardKey = automationRunsOfKey("gitslice", "web/build");
+    queryClient.setQueryData<AutomationRun[]>(autoKey, [
+      { id: "arun_parent", account: "gitslice", automationId: "web/build", status: "running", changesetId: "cs_abcdef123456" }
+    ]);
+    queryClient.setQueryData<AutomationRun[]>(stepsKey, []);
+    queryClient.setQueryData<AutomationRun[]>(cardKey, [
+      { id: "arun_parent", account: "gitslice", automationId: "web/build", status: "running" }
+    ]);
+
+    patchAutomationRunCache(queryClient, {
+      id: "arun_parent",
+      account: "gitslice",
+      automationId: "web/build",
+      status: "succeeded",
+      changesetId: "cs_abcdef123456"
+    });
+    expect(queryClient.getQueryData<AutomationRun[]>(autoKey)?.[0]?.status).toBe("succeeded");
+    expect(queryClient.getQueryData<AutomationRun[]>(cardKey)?.[0]?.status).toBe("succeeded");
+
+    patchAutomationRunCache(queryClient, {
+      id: "arun_step_1",
+      parentRunId: "arun_parent",
+      stepIndex: 1,
+      status: "running"
+    });
+    expect(queryClient.getQueryData<AutomationRun[]>(stepsKey)?.map((s) => s.id)).toEqual(["arun_step_1"]);
+
+    // Runners list, forAccount, and runnerStats detail
+    const forAccountKey = [...runnersKey, "forAccount", "gitslice"] as const;
+    const statsKey = [...runnersKey, "stats", "daemon_1", "24h"] as const;
+    queryClient.setQueryData<AgentDaemon[]>(runnersKey, [
+      { id: "daemon_1", account: "gitslice", name: "t420", status: "offline" }
+    ]);
+    queryClient.setQueryData<AgentDaemon[]>(forAccountKey, [
+      { id: "daemon_1", account: "gitslice", name: "t420", status: "offline" }
+    ]);
+    queryClient.setQueryData<GetDaemonStatsResponse>(statsKey, {
+      window: "24h",
+      daemon: { id: "daemon_1", account: "gitslice", name: "t420", status: "offline" }
+    });
+
+    const onlineRunner: AgentDaemon = {
+      id: "daemon_1",
+      account: "gitslice",
+      name: "t420",
+      status: "online",
+      version: "0.9.5"
+    };
+    patchRunnerCache(queryClient, onlineRunner, "gitslice");
+    expect(queryClient.getQueryData<AgentDaemon[]>(runnersKey)?.[0]?.status).toBe("online");
+    expect(queryClient.getQueryData<AgentDaemon[]>(forAccountKey)?.[0]?.version).toBe("0.9.5");
+    expect(queryClient.getQueryData<GetDaemonStatsResponse>(statsKey)?.daemon?.status).toBe("online");
+
+    // Run log patching with seq deduplication
+    const logKey = automationRunLogsKey("arun_parent");
+    queryClient.setQueryData<AutomationRunLog[]>(logKey, [{ seq: "1", chunk: "line 1\n" }]);
+    expect(patchRunLogCache(queryClient, "arun_parent", "line 1\n", "1")).toBe(false);
+    expect(patchRunLogCache(queryClient, "arun_parent", "line 2\n", "2")).toBe(true);
+    expect(queryClient.getQueryData<AutomationRunLog[]>(logKey)?.map((l) => l.chunk)).toEqual([
+      "line 1\n",
+      "line 2\n"
+    ]);
+  });
+
+  it("coalesces bursts of relational events into debounced 150ms invalidateQueries calls", () => {
+    vi.useFakeTimers();
+    const queryClient = new QueryClient();
+    // Seed short-handle changeset + review cache entries so alias invalidation is verified too.
+    queryClient.setQueryData(changesetKey("abcdef123456"), { id: "cs_abcdef123456" });
+    queryClient.setQueryData(reviewThreadsKey("abcdef123456"), []);
+    queryClient.setQueryData(changesetReviewsKey("abcdef123456"), []);
+
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
+    const manager = new LiveEventsManager({
+      queryClient,
+      invalidationDebounceMs: 150,
+      attachBrowserListeners: false
+    });
+
+    // Burst of 10 identical changeset.updated events + review, issue, release, mirror events
+    for (let i = 0; i < 10; i += 1) {
+      manager.applyEvent({
+        kind: "changeset.updated",
+        changesetId: "cs_abcdef123456",
+        slice: { account: "gitslice", slice: "web" }
+      });
+    }
+    manager.applyEvent({ kind: "review.updated", changesetId: "cs_abcdef123456" });
+    manager.applyEvent({
+      kind: "issue.updated",
+      slice: { account: "gitslice", slice: "web" },
+      entityId: "42"
+    });
+    manager.applyEvent({
+      kind: "release.updated",
+      slice: { account: "gitslice", slice: "web" }
+    });
+    manager.applyEvent({
+      kind: "mirror.updated",
+      slice: { account: "gitslice", slice: "web" }
+    });
+
+    // Direct patch events should NOT trigger invalidateQueries.
+    const logListener = vi.fn();
+    manager.subscribeRunLogs("arun_1", logListener);
+    manager.applyEvent({
+      kind: "run.log",
+      runId: "arun_1",
+      logChunk: "hello\n",
+      logOffset: "1"
+    });
+    expect(logListener).toHaveBeenCalledWith({
+      runId: "arun_1",
+      chunk: "hello\n",
+      offset: "1",
+      timestamp: ""
+    });
+
+    vi.advanceTimersByTime(149);
+    expect(invalidateSpy).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
+    const invalidatedKeys = invalidateSpy.mock.calls.map((call) => call[0]?.queryKey);
+
+    expect(invalidatedKeys).toContainEqual(changesetKey("cs_abcdef123456"));
+    expect(invalidatedKeys).toContainEqual(changesetKey("abcdef123456"));
+    expect(invalidatedKeys).toContainEqual(changesetsListKeyPrefix({ account: "gitslice", slice: "web" }));
+    expect(invalidatedKeys).toContainEqual(accountChangesetsListKeyPrefix("gitslice"));
+    expect(invalidatedKeys).toContainEqual(allChangesetsListKeyPrefix);
+    expect(invalidatedKeys).toContainEqual(workInboxKeyPrefix);
+    expect(invalidatedKeys).toContainEqual(reviewThreadsKey("cs_abcdef123456"));
+    expect(invalidatedKeys).toContainEqual(reviewThreadsKey("abcdef123456"));
+    expect(invalidatedKeys).toContainEqual(changesetReviewsKey("cs_abcdef123456"));
+    expect(invalidatedKeys).toContainEqual(changesetReviewsKey("abcdef123456"));
+    expect(invalidatedKeys).toContainEqual(issuesSliceKeyPrefix("gitslice", "web"));
+    expect(invalidatedKeys).toContainEqual(issuesAccountKeyPrefix("gitslice"));
+    expect(invalidatedKeys).toContainEqual(issueKey("gitslice", "web", 42));
+    expect(invalidatedKeys).toContainEqual(issueCommentsKey("gitslice", "web", 42));
+    expect(invalidatedKeys).toContainEqual(releasesSliceKeyPrefix("gitslice", "web"));
+    expect(invalidatedKeys).toContainEqual(sliceGitMirrorKey({ account: "gitslice", slice: "web" }));
+
+    // Each unique key was invalidated ONCE despite 10 duplicate burst events.
+    const uniqueCount = new Set(invalidatedKeys.map((k) => JSON.stringify(k))).size;
+    expect(invalidatedKeys.length).toBe(uniqueCount);
+
+    manager.destroy();
+    vi.useRealTimers();
+  });
+});

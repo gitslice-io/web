@@ -489,6 +489,13 @@ export function AccountPage() {
                                 ? `Showing runners you administer and runners shared with @${account}`
                                 : "Showing all runners across accounts you administer"
                             }
+                            watchAccounts={
+                              kind === "organization"
+                                ? [account]
+                                : memberships
+                                    .map((m) => m.account)
+                                    .filter((a): a is string => Boolean(a))
+                            }
                           />
                         ) : null}
                       </div>

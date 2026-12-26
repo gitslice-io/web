@@ -21,6 +21,7 @@ import { AppAuthProvider, useAppAuth } from "../auth/AppAuthProvider";
 import { ClerkAuthProvider } from "../auth/ClerkAuthProvider";
 import { RpcError } from "../api/rpcError";
 import { AppShell } from "../components/AppShell";
+import { LiveEventsProvider } from "../components/LiveEventsProvider";
 import { VisitorBanner } from "../components/VisitorBanner";
 import type { AgentSessionPublic } from "../lib/agentSession";
 import { CLERK_UI_ATTRIBUTE, clerkUiInDocument, clerkUiWanted } from "../lib/clerkUi";
@@ -356,9 +357,11 @@ function RootDocument({ children }: { children: ReactNode }) {
         initialOidcSession={rootData?.oidcSession}
         initialSignedIn={initialSignedIn}
       >
-        <HydrationBoundary state={getDehydratedQueryState()}>
-          {children}
-        </HydrationBoundary>
+        <LiveEventsProvider>
+          <HydrationBoundary state={getDehydratedQueryState()}>
+            {children}
+          </HydrationBoundary>
+        </LiveEventsProvider>
       </AppAuthProvider>
     </QueryClientProvider>
   );

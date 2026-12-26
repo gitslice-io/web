@@ -7,6 +7,11 @@ import { useApi } from "../../api/useApi";
 import { shortHash } from "../../lib/objectId";
 import { formatDepotPath, normalizeDepotPathInput } from "../../lib/repoPaths";
 import { sliceGitMirrorKey, sliceGitMirrorQuery } from "../../queries/slices";
+import {
+  LIVE_EVENTS_FALLBACK_POLL_MS,
+  useLiveEventsStatus,
+  useWatchScope
+} from "../LiveEventsProvider";
 import { Timestamp } from "../Timestamp";
 import { Button } from "../ui/Button";
 import { CopyButton } from "../ui/CopyButton";
@@ -47,11 +52,22 @@ export function SliceConfigFilesPanel({
 
   const [pushMessage, setPushMessage] = useState("");
   const [pushError, setPushError] = useState("");
+  const { connected: liveConnected } = useLiveEventsStatus();
+
+  useWatchScope({
+    sliceRefs: settingsSlice ? [settingsSlice] : [],
+    enabled: Boolean(canManageAccountSettings && settingsSlice)
+  });
 
   const mirrorQuery = useQuery({
     ...sliceGitMirrorQuery(api, settingsSlice ?? { account: "", slice: "" }),
     enabled: Boolean(canManageAccountSettings && settingsSlice),
-    refetchInterval: (query) => (query.state.data?.pending ? 3000 : false)
+    refetchInterval: (query) =>
+      query.state.data?.pending
+        ? liveConnected
+          ? false
+          : LIVE_EVENTS_FALLBACK_POLL_MS
+        : false
   });
 
   const mirror = mirrorQuery.data ?? null;

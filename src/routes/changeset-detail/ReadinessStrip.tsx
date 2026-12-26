@@ -7,6 +7,11 @@ import { useApi } from "../../api/useApi";
 import { cn } from "../../lib/cn";
 import { isFinalAutomationStatus, isTerminalCheckStatus } from "../../lib/checkStatus";
 import { checkRunsQuery, automationRunsQuery } from "../../queries/checks";
+import {
+  LIVE_EVENTS_FALLBACK_POLL_MS,
+  useLiveEventsStatus,
+  useWatchScope
+} from "../../components/LiveEventsProvider";
 import type { ApprovalSummary } from "./approvalSummary";
 import { groupAutomationsAndChecks } from "./automationGrouping";
 
@@ -18,8 +23,6 @@ const LazyAutomationsChecksPanel = lazy(() =>
     default: mod.AutomationsChecksPanel
   }))
 );
-
-const POLL_MS = 3500;
 
 export interface ChecksSummary {
   label: string;
@@ -41,6 +44,12 @@ export function useChangesetChecksSummary({
   terminal?: boolean;
 }) {
   const api = useApi();
+  const { connected: liveConnected } = useLiveEventsStatus();
+
+  useWatchScope({
+    changesetIds: changesetId ? [changesetId] : [],
+    enabled: Boolean(changesetId) && !signedOut
+  });
 
   const checkQueryOpts = useMemo(
     () => checkRunsQuery(api, changesetId, patchsetId),
@@ -61,7 +70,11 @@ export function useChangesetChecksSummary({
       previousQuery?.queryKey[1] === changesetId ? previousData : undefined,
     retry: (failures, error) => !isUnauthenticatedError(error) && failures < 3,
     refetchInterval: (query) =>
-      query.state.data?.some((run) => !isTerminalCheckStatus(run.status)) ? POLL_MS : false
+      query.state.data?.some((run) => !isTerminalCheckStatus(run.status))
+        ? liveConnected
+          ? false
+          : LIVE_EVENTS_FALLBACK_POLL_MS
+        : false
   });
 
   const automationsQuery = useQuery({
@@ -76,7 +89,11 @@ export function useChangesetChecksSummary({
       !(error instanceof RpcError && error.status === 503) &&
       failures < 3,
     refetchInterval: (query) =>
-      query.state.data?.some((run) => !isFinalAutomationStatus(run.status)) ? POLL_MS : false
+      query.state.data?.some((run) => !isFinalAutomationStatus(run.status))
+        ? liveConnected
+          ? false
+          : LIVE_EVENTS_FALLBACK_POLL_MS
+        : false
   });
 
   const checkRuns = checksQuery.data ?? [];

@@ -1,16 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Fragment, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 
-import type { AutomationRun } from "../../api/types";
+import type { AutomationRun, AutomationRunLog as AutomationRunLogEntry } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { isFinalAutomationStatus } from "../../lib/checkStatus";
 import { cn } from "../../lib/cn";
 import { getErrorMessage } from "../../lib/errors";
+import type { RunLogEvent } from "../../lib/liveEvents";
 import { shortChangesetId } from "../../lib/objectId";
 import { formatDuration } from "../../lib/time";
 import { automationRunStepsQuery } from "../../queries/automations";
 import { automationRunLogsQuery } from "../../queries/checks";
+import {
+  LIVE_EVENTS_FALLBACK_POLL_MS,
+  useLiveEventsStatus,
+  useRunLogListener,
+  useWatchScope
+} from "../LiveEventsProvider";
 
 export { isFinalAutomationStatus };
 
@@ -96,26 +103,77 @@ function OutputChip({ k, v, compact = false }: { k: string; v: string; compact?:
   );
 }
 
-const POLL_MS = 3500;
-
 // AutomationRunLog shows a run's log (and child pipeline steps for action === "steps"),
-// polling while the run is open.
+// streaming live log chunks and status updates via LiveEvents with degraded fallback
+// polling when disconnected.
 export function AutomationRunLog({ run }: { run: AutomationRun }) {
   const api = useApi();
   const runId = run.id ?? "";
   const isPipeline = run.action === "steps";
+  const isActive = Boolean(runId) && !isFinalAutomationStatus(run.status);
   const [openStepId, setOpenStepId] = useState("");
+  const [bufferedLogs, setBufferedLogs] = useState<AutomationRunLogEntry[]>([]);
+  const { connected: liveConnected } = useLiveEventsStatus();
+
+  useEffect(() => {
+    setBufferedLogs([]);
+  }, [runId]);
+
+  useWatchScope({
+    automationRunIds: runId ? [runId] : [],
+    logRunIds: isActive ? [runId] : [],
+    enabled: isActive
+  });
+
+  const handleLiveLogChunk = useCallback((event: RunLogEvent) => {
+    if (!event.chunk) {
+      return;
+    }
+    setBufferedLogs((prev) => {
+      if (event.offset && event.offset !== "0" && prev.some((entry) => entry.seq === event.offset)) {
+        return prev;
+      }
+      return [
+        ...prev,
+        {
+          chunk: event.chunk,
+          ...(event.offset ? { seq: event.offset } : {}),
+          ...(event.timestamp ? { createdAt: event.timestamp } : {})
+        }
+      ];
+    });
+  }, []);
+
+  useRunLogListener(runId, handleLiveLogChunk, isActive);
+
+  const pollInterval = !isActive
+    ? false
+    : liveConnected
+      ? false
+      : LIVE_EVENTS_FALLBACK_POLL_MS;
+
   const logsQuery = useQuery({
     ...automationRunLogsQuery(api, runId),
     enabled: Boolean(runId),
-    refetchInterval: isFinalAutomationStatus(run.status) ? false : POLL_MS,
+    refetchInterval: pollInterval,
   });
   const stepsQuery = useQuery({
     ...automationRunStepsQuery(api, runId),
     enabled: Boolean(runId && isPipeline),
-    refetchInterval: isFinalAutomationStatus(run.status) ? false : POLL_MS,
+    refetchInterval: pollInterval,
   });
-  const text = (logsQuery.data ?? []).map((log) => log.chunk ?? "").join("");
+  const text = useMemo(() => {
+    if (!logsQuery.data) {
+      return bufferedLogs.map((log) => log.chunk ?? "").join("");
+    }
+    const cached = logsQuery.data;
+    if (bufferedLogs.length === 0) {
+      return cached.map((log) => log.chunk ?? "").join("");
+    }
+    const seenSeqs = new Set(cached.map((log) => log.seq).filter(Boolean));
+    const extras = bufferedLogs.filter((entry) => Boolean(entry.seq) && !seenSeqs.has(entry.seq));
+    return [...cached, ...extras].map((log) => log.chunk ?? "").join("");
+  }, [bufferedLogs, logsQuery.data]);
   const outputs = Object.entries(run.outputs ?? {}).sort(([a], [b]) =>
     a.localeCompare(b),
   );

@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { AuthorLabel } from "../components/AccountAvatar";
+import { useWatchScope } from "../components/LiveEventsProvider";
 import { StatusBadge } from "../components/changesets/StatusBadge";
 import { SliceTabHeader } from "../components/slices/SliceTabHeader";
 import {
@@ -42,6 +43,11 @@ export function SliceIssueDetailPage() {
   const issueNumber = /^\d+$/.test(rawNumber) ? Number(rawNumber) : Number.NaN;
   const validIssueNumber = Number.isSafeInteger(issueNumber) && issueNumber > 0;
   const sliceRef = useMemo(() => ({ account, slice }), [account, slice]);
+
+  useWatchScope({
+    sliceRefs: account && slice ? [sliceRef] : [],
+    enabled: Boolean(isLoaded && isSignedIn && account && slice)
+  });
 
   const [commentBody, setCommentBody] = useState("");
   const [commentError, setCommentError] = useState("");

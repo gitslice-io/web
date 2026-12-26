@@ -12,13 +12,17 @@ import type { Changeset } from "./changeset_pb";
 import { file_proto_core_v1_changeset } from "./changeset_pb";
 import type { CheckRun } from "./check_pb";
 import { file_proto_core_v1_check } from "./check_pb";
+import type { SliceRef } from "./common_pb";
+import { file_proto_core_v1_common } from "./common_pb";
+import type { AgentDaemon } from "./runner_types_pb";
+import { file_proto_core_v1_runner_types } from "./runner_types_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file proto/core/v1/notification.proto.
  */
 export const file_proto_core_v1_notification: GenFile = /*@__PURE__*/
-  fileDesc("CiBwcm90by9jb3JlL3YxL25vdGlmaWNhdGlvbi5wcm90bxIQZ2l0c2xpY2UuY29yZS52MSKGAgoMTm90aWZpY2F0aW9uEgoKAmlkGAEgASgJEgwKBGtpbmQYAiABKAkSGAoQYWN0b3Jfc3ViamVjdF9pZBgDIAEoCRIWCg5hY3Rvcl91c2VybmFtZRgEIAEoCRINCgV0aXRsZRgFIAEoCRIMCgRib2R5GAYgASgJEgwKBGhyZWYYByABKAkSFAoMY2hhbmdlc2V0X2lkGAggASgJEhMKC3BhdGNoc2V0X2lkGAkgASgJEg8KB2FjY291bnQYCiABKAkSEAoIc2xpY2VfaWQYCyABKAkSDAoEcmVhZBgMIAEoCBIPCgdyZWFkX2F0GA0gASgJEhIKCmNyZWF0ZWRfYXQYDiABKAkiXAoYTGlzdE5vdGlmaWNhdGlvbnNSZXF1ZXN0EhMKC3VucmVhZF9vbmx5GAEgASgIEg0KBWxpbWl0GAIgASgFEhwKFGluY2x1ZGVfYWN0aW9uX2l0ZW1zGAMgASgIIvwBChlMaXN0Tm90aWZpY2F0aW9uc1Jlc3BvbnNlEjUKDW5vdGlmaWNhdGlvbnMYASADKAsyHi5naXRzbGljZS5jb3JlLnYxLk5vdGlmaWNhdGlvbhIUCgx1bnJlYWRfY291bnQYAiABKAUSNgoOcGVuZGluZ19jbGFpbXMYAyADKAsyHi5naXRzbGljZS5jb3JlLnYxLlBlbmRpbmdDbGFpbRJAChNwZW5kaW5nX2ludml0YXRpb25zGAQgAygLMiMuZ2l0c2xpY2UuY29yZS52MS5BY2NvdW50SW52aXRhdGlvbhIYChBhY3Rpb25hYmxlX2NvdW50GAUgASgFIikKG01hcmtOb3RpZmljYXRpb25SZWFkUmVxdWVzdBIKCgJpZBgBIAEoCSIhCh9NYXJrQWxsTm90aWZpY2F0aW9uc1JlYWRSZXF1ZXN0IjkKIE1hcmtBbGxOb3RpZmljYXRpb25zUmVhZFJlc3BvbnNlEhUKDXVwZGF0ZWRfY291bnQYASABKAMieAoSV2F0Y2hFdmVudHNSZXF1ZXN0EhUKDWNoYW5nZXNldF9pZHMYASADKAkSGgoSYXV0b21hdGlvbl9ydW5faWRzGAIgAygJEhUKDWluY2x1ZGVfaW5ib3gYAyABKAgSGAoQaW5jbHVkZV9zbmFwc2hvdBgEIAEoCCKyAgoKV2F0Y2hFdmVudBIMCgRraW5kGAEgASgJEhEKCXRpbWVzdGFtcBgCIAEoCRIUCgxjaGFuZ2VzZXRfaWQYAyABKAkSDgoGcnVuX2lkGAQgASgJEg8KB3N1bW1hcnkYBSABKAkSLQoJY2hlY2tfcnVuGAYgASgLMhouZ2l0c2xpY2UuY29yZS52MS5DaGVja1J1bhI3Cg5hdXRvbWF0aW9uX3J1bhgHIAEoCzIfLmdpdHNsaWNlLmNvcmUudjEuQXV0b21hdGlvblJ1bhIuCgljaGFuZ2VzZXQYCCABKAsyGy5naXRzbGljZS5jb3JlLnYxLkNoYW5nZXNldBI0Cgxub3RpZmljYXRpb24YCSABKAsyHi5naXRzbGljZS5jb3JlLnYxLk5vdGlmaWNhdGlvbjLDAwoTTm90aWZpY2F0aW9uU2VydmljZRJsChFMaXN0Tm90aWZpY2F0aW9ucxIqLmdpdHNsaWNlLmNvcmUudjEuTGlzdE5vdGlmaWNhdGlvbnNSZXF1ZXN0GisuZ2l0c2xpY2UuY29yZS52MS5MaXN0Tm90aWZpY2F0aW9uc1Jlc3BvbnNlEmUKFE1hcmtOb3RpZmljYXRpb25SZWFkEi0uZ2l0c2xpY2UuY29yZS52MS5NYXJrTm90aWZpY2F0aW9uUmVhZFJlcXVlc3QaHi5naXRzbGljZS5jb3JlLnYxLk5vdGlmaWNhdGlvbhKBAQoYTWFya0FsbE5vdGlmaWNhdGlvbnNSZWFkEjEuZ2l0c2xpY2UuY29yZS52MS5NYXJrQWxsTm90aWZpY2F0aW9uc1JlYWRSZXF1ZXN0GjIuZ2l0c2xpY2UuY29yZS52MS5NYXJrQWxsTm90aWZpY2F0aW9uc1JlYWRSZXNwb25zZRJTCgtXYXRjaEV2ZW50cxIkLmdpdHNsaWNlLmNvcmUudjEuV2F0Y2hFdmVudHNSZXF1ZXN0GhwuZ2l0c2xpY2UuY29yZS52MS5XYXRjaEV2ZW50MAFCK1opZ2l0c2xpY2UuaW8vZ2l0c2xpY2UvcHJvdG8vY29yZS92MTtjb3JldjFiBnByb3RvMw", [file_proto_core_v1_auth, file_proto_core_v1_automation, file_proto_core_v1_changeset, file_proto_core_v1_check]);
+  fileDesc("CiBwcm90by9jb3JlL3YxL25vdGlmaWNhdGlvbi5wcm90bxIQZ2l0c2xpY2UuY29yZS52MSKGAgoMTm90aWZpY2F0aW9uEgoKAmlkGAEgASgJEgwKBGtpbmQYAiABKAkSGAoQYWN0b3Jfc3ViamVjdF9pZBgDIAEoCRIWCg5hY3Rvcl91c2VybmFtZRgEIAEoCRINCgV0aXRsZRgFIAEoCRIMCgRib2R5GAYgASgJEgwKBGhyZWYYByABKAkSFAoMY2hhbmdlc2V0X2lkGAggASgJEhMKC3BhdGNoc2V0X2lkGAkgASgJEg8KB2FjY291bnQYCiABKAkSEAoIc2xpY2VfaWQYCyABKAkSDAoEcmVhZBgMIAEoCBIPCgdyZWFkX2F0GA0gASgJEhIKCmNyZWF0ZWRfYXQYDiABKAkiXAoYTGlzdE5vdGlmaWNhdGlvbnNSZXF1ZXN0EhMKC3VucmVhZF9vbmx5GAEgASgIEg0KBWxpbWl0GAIgASgFEhwKFGluY2x1ZGVfYWN0aW9uX2l0ZW1zGAMgASgIIvwBChlMaXN0Tm90aWZpY2F0aW9uc1Jlc3BvbnNlEjUKDW5vdGlmaWNhdGlvbnMYASADKAsyHi5naXRzbGljZS5jb3JlLnYxLk5vdGlmaWNhdGlvbhIUCgx1bnJlYWRfY291bnQYAiABKAUSNgoOcGVuZGluZ19jbGFpbXMYAyADKAsyHi5naXRzbGljZS5jb3JlLnYxLlBlbmRpbmdDbGFpbRJAChNwZW5kaW5nX2ludml0YXRpb25zGAQgAygLMiMuZ2l0c2xpY2UuY29yZS52MS5BY2NvdW50SW52aXRhdGlvbhIYChBhY3Rpb25hYmxlX2NvdW50GAUgASgFIikKG01hcmtOb3RpZmljYXRpb25SZWFkUmVxdWVzdBIKCgJpZBgBIAEoCSIhCh9NYXJrQWxsTm90aWZpY2F0aW9uc1JlYWRSZXF1ZXN0IjkKIE1hcmtBbGxOb3RpZmljYXRpb25zUmVhZFJlc3BvbnNlEhUKDXVwZGF0ZWRfY291bnQYASABKAMi7AEKEldhdGNoRXZlbnRzUmVxdWVzdBIVCg1jaGFuZ2VzZXRfaWRzGAEgAygJEhoKEmF1dG9tYXRpb25fcnVuX2lkcxgCIAMoCRIVCg1pbmNsdWRlX2luYm94GAMgASgIEhgKEGluY2x1ZGVfc25hcHNob3QYBCABKAgSLgoKc2xpY2VfcmVmcxgFIAMoCzIaLmdpdHNsaWNlLmNvcmUudjEuU2xpY2VSZWYSFwoPYWNjb3VudF9ydW5uZXJzGAYgAygJEhMKC2xvZ19ydW5faWRzGAcgAygJEhQKDHNpbmNlX2N1cnNvchgIIAEoCSLnAwoKV2F0Y2hFdmVudBIMCgRraW5kGAEgASgJEhEKCXRpbWVzdGFtcBgCIAEoCRIUCgxjaGFuZ2VzZXRfaWQYAyABKAkSDgoGcnVuX2lkGAQgASgJEg8KB3N1bW1hcnkYBSABKAkSLQoJY2hlY2tfcnVuGAYgASgLMhouZ2l0c2xpY2UuY29yZS52MS5DaGVja1J1bhI3Cg5hdXRvbWF0aW9uX3J1bhgHIAEoCzIfLmdpdHNsaWNlLmNvcmUudjEuQXV0b21hdGlvblJ1bhIuCgljaGFuZ2VzZXQYCCABKAsyGy5naXRzbGljZS5jb3JlLnYxLkNoYW5nZXNldBI0Cgxub3RpZmljYXRpb24YCSABKAsyHi5naXRzbGljZS5jb3JlLnYxLk5vdGlmaWNhdGlvbhIOCgZjdXJzb3IYCiABKAkSKQoFc2xpY2UYCyABKAsyGi5naXRzbGljZS5jb3JlLnYxLlNsaWNlUmVmEg8KB2FjY291bnQYDCABKAkSEQoJZW50aXR5X2lkGA0gASgJEi0KBnJ1bm5lchgOIAEoCzIdLmdpdHNsaWNlLmNvcmUudjEuQWdlbnREYWVtb24SEQoJbG9nX2NodW5rGA8gASgJEhIKCmxvZ19vZmZzZXQYECABKAMywwMKE05vdGlmaWNhdGlvblNlcnZpY2USbAoRTGlzdE5vdGlmaWNhdGlvbnMSKi5naXRzbGljZS5jb3JlLnYxLkxpc3ROb3RpZmljYXRpb25zUmVxdWVzdBorLmdpdHNsaWNlLmNvcmUudjEuTGlzdE5vdGlmaWNhdGlvbnNSZXNwb25zZRJlChRNYXJrTm90aWZpY2F0aW9uUmVhZBItLmdpdHNsaWNlLmNvcmUudjEuTWFya05vdGlmaWNhdGlvblJlYWRSZXF1ZXN0Gh4uZ2l0c2xpY2UuY29yZS52MS5Ob3RpZmljYXRpb24SgQEKGE1hcmtBbGxOb3RpZmljYXRpb25zUmVhZBIxLmdpdHNsaWNlLmNvcmUudjEuTWFya0FsbE5vdGlmaWNhdGlvbnNSZWFkUmVxdWVzdBoyLmdpdHNsaWNlLmNvcmUudjEuTWFya0FsbE5vdGlmaWNhdGlvbnNSZWFkUmVzcG9uc2USUwoLV2F0Y2hFdmVudHMSJC5naXRzbGljZS5jb3JlLnYxLldhdGNoRXZlbnRzUmVxdWVzdBocLmdpdHNsaWNlLmNvcmUudjEuV2F0Y2hFdmVudDABQitaKWdpdHNsaWNlLmlvL2dpdHNsaWNlL3Byb3RvL2NvcmUvdjE7Y29yZXYxYgZwcm90bzM", [file_proto_core_v1_auth, file_proto_core_v1_automation, file_proto_core_v1_changeset, file_proto_core_v1_check, file_proto_core_v1_common, file_proto_core_v1_runner_types]);
 
 /**
  * @generated from message gitslice.core.v1.Notification
@@ -253,6 +257,36 @@ export type WatchEventsRequest = Message<"gitslice.core.v1.WatchEventsRequest"> 
    * @generated from field: bool include_snapshot = 4;
    */
   includeSnapshot: boolean;
+
+  /**
+   * Slice references to watch for slice-scoped activity (changesets, reviews,
+   * issues, releases, git mirrors, and slice automations).
+   *
+   * @generated from field: repeated gitslice.core.v1.SliceRef slice_refs = 5;
+   */
+  sliceRefs: SliceRef[];
+
+  /**
+   * Account slugs to watch for runner online/offline transitions, metadata/cache
+   * updates, and job activity for accounts the caller can read.
+   *
+   * @generated from field: repeated string account_runners = 6;
+   */
+  accountRunners: string[];
+
+  /**
+   * Automation or check run IDs to stream incremental live log chunks for.
+   *
+   * @generated from field: repeated string log_run_ids = 7;
+   */
+  logRunIds: string[];
+
+  /**
+   * Optional opaque cursor from a prior WatchEvent.cursor for catch-up on reconnect.
+   *
+   * @generated from field: string since_cursor = 8;
+   */
+  sinceCursor: string;
 };
 
 /**
@@ -268,7 +302,9 @@ export const WatchEventsRequestSchema: GenMessage<WatchEventsRequest> = /*@__PUR
 export type WatchEvent = Message<"gitslice.core.v1.WatchEvent"> & {
   /**
    * Event kind: "heartbeat", "snapshot", "check.updated",
-   * "automation.updated", "changeset.updated", or "notification.created".
+   * "automation.updated", "changeset.updated", "notification.created",
+   * "review.updated", "issue.updated", "release.updated", "mirror.updated",
+   * "runner.updated", or "run.log".
    *
    * @generated from field: string kind = 1;
    */
@@ -315,6 +351,55 @@ export type WatchEvent = Message<"gitslice.core.v1.WatchEvent"> & {
    * @generated from field: gitslice.core.v1.Notification notification = 9;
    */
   notification?: Notification | undefined;
+
+  /**
+   * Opaque monotonic cursor emitted on non-heartbeat events for reconnect catch-up.
+   *
+   * @generated from field: string cursor = 10;
+   */
+  cursor: string;
+
+  /**
+   * Affected slice for slice-scoped events.
+   *
+   * @generated from field: gitslice.core.v1.SliceRef slice = 11;
+   */
+  slice?: SliceRef | undefined;
+
+  /**
+   * Affected account slug.
+   *
+   * @generated from field: string account = 12;
+   */
+  account: string;
+
+  /**
+   * Affected domain entity ID (issue number/id, thread id, release id, daemon id, etc.).
+   *
+   * @generated from field: string entity_id = 13;
+   */
+  entityId: string;
+
+  /**
+   * Latest authorized runner snapshot for "runner.updated" events.
+   *
+   * @generated from field: gitslice.core.v1.AgentDaemon runner = 14;
+   */
+  runner?: AgentDaemon | undefined;
+
+  /**
+   * Incremental log text chunk for "run.log" events.
+   *
+   * @generated from field: string log_chunk = 15;
+   */
+  logChunk: string;
+
+  /**
+   * Monotonic log sequence/offset for "run.log" events.
+   *
+   * @generated from field: int64 log_offset = 16;
+   */
+  logOffset: bigint;
 };
 
 /**

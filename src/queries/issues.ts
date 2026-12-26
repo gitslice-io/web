@@ -9,8 +9,14 @@ export const issuesSliceKeyPrefix = (account: string, slice: string) =>
 export const issuesAccountKeyPrefix = (account: string) =>
   ["issues", account.trim(), ""] as const;
 
+export const issueDetailSliceKeyPrefix = (account: string, slice: string) =>
+  ["issue", account, slice] as const;
+
 export const issueKey = (account: string, slice: string, number: number) =>
   ["issue", account, slice, number] as const;
+
+export const issueCommentsSliceKeyPrefix = (account: string, slice: string) =>
+  ["issueComments", account, slice] as const;
 
 export const issueCommentsKey = (account: string, slice: string, number: number) =>
   ["issueComments", account, slice, number] as const;

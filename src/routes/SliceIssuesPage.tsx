@@ -6,6 +6,7 @@ import type { Issue, Slice } from "../api/types";
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { AuthorLabel } from "../components/AccountAvatar";
+import { useWatchScope } from "../components/LiveEventsProvider";
 import { SliceTabHeader } from "../components/slices/SliceTabHeader";
 import {
   SliceLoadingBlock,
@@ -161,6 +162,23 @@ export function SliceIssuesPage() {
         return a.ref.slice.localeCompare(b.ref.slice);
       });
   }, [accountSlicesQ.data]);
+
+  const watchedSliceRefs = useMemo(() => {
+    if (!account || !slice) return [];
+    if (!isHomeAggregated) return [sliceRef];
+    const refs = [sliceRef];
+    for (const item of accountSlices) {
+      if (refs.length >= 16) break;
+      if (item.ref.account === account && item.ref.slice === slice) continue;
+      refs.push(item.ref);
+    }
+    return refs;
+  }, [account, accountSlices, isHomeAggregated, slice, sliceRef]);
+
+  useWatchScope({
+    sliceRefs: watchedSliceRefs,
+    enabled: Boolean(isLoaded && isSignedIn && watchedSliceRefs.length > 0)
+  });
 
   const sliceOptions = useMemo(() => {
     if (!canFetchAccountSlices || accountSlices.length === 0) {

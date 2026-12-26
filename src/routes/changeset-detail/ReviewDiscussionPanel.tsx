@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import type { ChangesetReview, ReviewThread } from "../../api/types";
 import { AuthorLabel } from "../../components/AccountAvatar";
+import { useWatchScope } from "../../components/LiveEventsProvider";
 import {
   formatThreadForAgent,
   InlineThreadCard
@@ -13,6 +14,7 @@ import { formatFullTime, formatRelativeTime } from "../../lib/time";
 
 export function ReviewDiscussionPanel({
   canComment,
+  changesetId,
   onCreateGeneralThread,
   onJumpToFile,
   onReplyThread,
@@ -22,6 +24,7 @@ export function ReviewDiscussionPanel({
   threads
 }: {
   canComment: boolean;
+  changesetId?: string;
   onCreateGeneralThread(body: string): Promise<void>;
   onJumpToFile?(path: string): void;
   onReplyThread(input: { body: string; suggestion?: string; threadId: string }): Promise<void>;
@@ -30,6 +33,10 @@ export function ReviewDiscussionPanel({
   reviews: readonly ChangesetReview[];
   threads: readonly ReviewThread[];
 }) {
+  useWatchScope({
+    changesetIds: changesetId ? [changesetId] : [],
+    enabled: Boolean(changesetId)
+  });
   const [composerOpen, setComposerOpen] = useState(false);
   const [draftBody, setDraftBody] = useState("");
   const [submitting, setSubmitting] = useState(false);

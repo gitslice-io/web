@@ -9,6 +9,11 @@ import {
   sliceGitMirrorQuery
 } from "../../queries/slices";
 import { ConfirmDialog } from "../ConfirmDialog";
+import {
+  LIVE_EVENTS_FALLBACK_POLL_MS,
+  useLiveEventsStatus,
+  useWatchScope
+} from "../LiveEventsProvider";
 import { InfoPopover } from "../ui/InfoPopover";
 import { SliceLoadingBlock, SliceNotice, SlicePanel, getErrorMessage } from "./SlicePageParts";
 import { MirrorConfigForm } from "./git-mirror/MirrorConfigForm";
@@ -36,10 +41,21 @@ export function SliceGitMirrorPanel({ slice }: { slice: SliceRef }) {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
+  const { connected: liveConnected } = useLiveEventsStatus();
+  useWatchScope({
+    sliceRefs: slice.account && slice.slice ? [slice] : [],
+    enabled: Boolean(slice.account && slice.slice)
+  });
+
   const mirrorQuery = useQuery({
     ...sliceGitMirrorQuery(api, slice),
-    // Follow a push while one is waiting.
-    refetchInterval: (query) => (query.state.data?.pending ? 3000 : false)
+    // Live mirror events invalidate the query; fall back to low-frequency polling when disconnected.
+    refetchInterval: (query) =>
+      query.state.data?.pending
+        ? liveConnected
+          ? false
+          : LIVE_EVENTS_FALLBACK_POLL_MS
+        : false
   });
   const secretsQuery = useQuery(sliceSecretsQuery(api, slice));
   const mirror = mirrorQuery.data ?? null;

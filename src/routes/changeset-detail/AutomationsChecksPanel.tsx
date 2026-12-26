@@ -14,6 +14,11 @@ import {
 } from "../../queries/checks";
 import { notificationsKeyPrefix } from "../../queries/notifications";
 import { Button } from "../../components/ui/Button";
+import {
+  LIVE_EVENTS_FALLBACK_POLL_MS,
+  useLiveEventsStatus,
+  useWatchScope
+} from "../../components/LiveEventsProvider";
 import { groupAutomationsAndChecks } from "./automationGrouping";
 import { CheckRunItem } from "./CheckRunItem";
 import { isTerminalCheckStatus, isUserUploadedProvenance } from "../../lib/checkStatus";
@@ -22,8 +27,6 @@ import { isFinalAutomationStatus } from "../../components/automations/Automation
 import { AutomationGroupRow } from "./AutomationGroupRow";
 import { summarizePatchsetStats } from "./runStats";
 import { PatchsetStatsPills } from "./RunStatsBadges";
-
-const POLL_MS = 3500;
 
 interface AutomationsChecksPanelProps {
   canApproveCI?: boolean;
@@ -69,9 +72,15 @@ export function AutomationsChecksPanel({
 }: AutomationsChecksPanelProps) {
   const api = useApi();
   const queryClient = useQueryClient();
+  const { connected: liveConnected } = useLiveEventsStatus();
   const [openCheckId, setOpenCheckId] = useState("");
   const [openAutomationLogId, setOpenAutomationLogId] = useState("");
   const [showSkipped, setShowSkipped] = useState(false);
+
+  useWatchScope({
+    changesetIds: changesetId ? [changesetId] : [],
+    enabled: Boolean(changesetId) && !signedOut
+  });
 
   const checkQueryOpts = useMemo(
     () => checkRunsQuery(api, changesetId, patchsetId),
@@ -84,7 +93,11 @@ export function AutomationsChecksPanel({
     enabled: Boolean(changesetId && patchsetId) && !signedOut,
     retry: (failures, error) => !isUnauthenticatedError(error) && failures < 3,
     refetchInterval: (query) =>
-      query.state.data?.some((run) => !isTerminalCheckStatus(run.status)) ? POLL_MS : false
+      query.state.data?.some((run) => !isTerminalCheckStatus(run.status))
+        ? liveConnected
+          ? false
+          : LIVE_EVENTS_FALLBACK_POLL_MS
+        : false
   });
 
   const automationsQuery = useQuery({
@@ -96,7 +109,11 @@ export function AutomationsChecksPanel({
       !(error instanceof RpcError && error.status === 503) &&
       failures < 3,
     refetchInterval: (query) =>
-      query.state.data?.some((run) => !isFinalAutomationStatus(run.status)) ? POLL_MS : false
+      query.state.data?.some((run) => !isFinalAutomationStatus(run.status))
+        ? liveConnected
+          ? false
+          : LIVE_EVENTS_FALLBACK_POLL_MS
+        : false
   });
 
   const refreshAll = () =>

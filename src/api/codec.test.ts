@@ -6,7 +6,7 @@ import { UploadBlobChunkSchema } from "../gen/proto/core/v1/blob_pb";
 import { ListChangesetsRequestSchema } from "../gen/proto/core/v1/changeset_pb";
 import { EntryKind } from "../gen/proto/core/v1/common_pb";
 import { ListDirectoryResponseSchema, ListCommitsRequestSchema, ReadFileRequestSchema } from "../gen/proto/core/v1/repository_pb";
-import { RunnerMetadataSchema } from "../gen/proto/core/v1/runner_pb";
+import { RunnerMetadataSchema } from "../gen/proto/core/v1/runner_types_pb";
 import { decodeMessage, encodeMessage } from "./codec";
 
 // The codec reads what each field is from the descriptors, never from its name.

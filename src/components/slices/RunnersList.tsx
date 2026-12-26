@@ -9,6 +9,7 @@ import {
   sortDaemonsOnlineFirst
 } from "../../lib/runners";
 import { accountRunnersQuery, runnersKey } from "../../queries/runners";
+import { useWatchScope } from "../LiveEventsProvider";
 import { InfoPopover } from "../ui/InfoPopover";
 import { RunnerRow } from "./RunnerRow";
 import { SliceNotice, getErrorMessage } from "./SlicePageParts";
@@ -26,10 +27,12 @@ import {
 // and offline runners tucked in a native <details> disclosure.
 export function RunnersList({
   forAccount,
-  scopeNote
+  scopeNote,
+  watchAccounts
 }: {
   forAccount?: string;
   scopeNote?: string;
+  watchAccounts?: readonly string[];
 } = {}) {
   const api = useApi();
   const { isLoaded, isSignedIn } = useAppAuth();
@@ -40,6 +43,20 @@ export function RunnersList({
     queryFn: async () => (await api.listRunners(forAccount ? { forAccount } : {})).daemons ?? [],
     enabled,
     retry: false
+  });
+  const runnerAccounts = Array.from(
+    new Set([
+      ...(forAccount ? [forAccount] : []),
+      ...(watchAccounts ?? []),
+      ...(query.data ?? [])
+        .filter((d) => Boolean(d.mine || d.manageable))
+        .map((d) => d.account ?? "")
+        .filter(Boolean)
+    ])
+  );
+  useWatchScope({
+    accountRunners: runnerAccounts,
+    enabled: Boolean(enabled && runnerAccounts.length > 0)
   });
   if (!enabled || query.isPending) {
     return null;

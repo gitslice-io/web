@@ -8,6 +8,7 @@ import { daemonName, isPoolEligibleDaemon, sortDaemonsOnlineFirst } from "../../
 import { accountCIDaemonsQuery, accountSlicesKeyPrefix } from "../../queries/accounts";
 import { sliceRunnersQuery } from "../../queries/runners";
 import { sliceRefKey, slicesKeyPrefix } from "../../queries/slices";
+import { useWatchScope } from "../LiveEventsProvider";
 import { RunnerPoolManager } from "./RunnerUI";
 import { SlicePanel, getErrorMessage } from "./SlicePageParts";
 
@@ -30,6 +31,12 @@ export function SliceRunnerPanel({
   const api = useApi();
   const queryClient = useQueryClient();
   const [ciSaveMessage, setCiSaveMessage] = useState<string | null>(null);
+
+  useWatchScope({
+    accountRunners: canEdit && routeAccount ? [routeAccount] : [],
+    sliceRefs: routeAccount && routeSlice ? [{ account: routeAccount, slice: routeSlice }] : [],
+    enabled: Boolean(routeAccount && (canEdit || routeSlice))
+  });
 
   const daemonsQuery = useQuery({
     ...sliceRunnersQuery(api, { account: routeAccount, slice: routeSlice }),

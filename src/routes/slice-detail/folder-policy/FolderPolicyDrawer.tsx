@@ -225,6 +225,7 @@ export function FolderPolicyDrawer({
                 problems={automationProblems}
                 readOnlyReason={readOnlyReason}
                 resolvedRef={policy?.ref}
+                sliceRef={sliceRouteParams ?? undefined}
               />
             </div>
 

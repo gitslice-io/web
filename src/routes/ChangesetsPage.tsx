@@ -6,6 +6,7 @@ import type { Slice } from "../api/types";
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { Breadcrumb } from "../components/Breadcrumb";
+import { useWatchScope } from "../components/LiveEventsProvider";
 import { PageHeader } from "../components/PageHeader";
 import { SliceTabHeader } from "../components/slices/SliceTabHeader";
 import {
@@ -158,6 +159,41 @@ export function ChangesetsPage() {
     () => changesetsQuery.data?.pages.flatMap((page) => page.changesets ?? []) ?? [],
     [changesetsQuery.data?.pages]
   );
+
+  const watchedSliceRefs = useMemo(() => {
+    const seen = new Set<string>();
+    const refs: { account: string; slice: string }[] = [];
+    const add = (a?: string, s?: string) => {
+      const acct = (a ?? "").trim();
+      const sl = (s ?? "").trim();
+      if (!acct || !sl || refs.length >= 16) return;
+      const key = `${acct}/${sl}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      refs.push({ account: acct, slice: sl });
+    };
+    if (sliceRef) {
+      add(sliceRef.account, sliceRef.slice);
+      if (isHomeAggregated) {
+        for (const item of accountSlices) {
+          add(item.ref.account, item.ref.slice);
+        }
+      }
+    } else {
+      for (const item of accountSlices) {
+        add(item.ref.account, item.ref.slice);
+      }
+      for (const cs of changesets) {
+        add(cs.authoringSlice?.account, cs.authoringSlice?.slice);
+      }
+    }
+    return refs;
+  }, [accountSlices, changesets, isHomeAggregated, sliceRef]);
+
+  useWatchScope({
+    sliceRefs: watchedSliceRefs,
+    enabled: Boolean(signedIn && watchedSliceRefs.length > 0)
+  });
 
   // Account dropdown in cross-account inbox mode (All accounts + viewer accounts + accounts from results/shared).
   const accountOptions = useMemo<ToolbarFilterOption[] | undefined>(() => {

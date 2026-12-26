@@ -4,6 +4,7 @@ import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { Breadcrumb, type Crumb } from "../components/Breadcrumb";
+import { useWatchScope } from "../components/LiveEventsProvider";
 import { PageHeader } from "../components/PageHeader";
 import { RunnerStatsView, RunnerWindowSwitcher } from "../components/slices/RunnerStatsPanel";
 import { RunnerIdChip, RunnerStatusPill } from "../components/slices/RunnerUI";
@@ -33,6 +34,11 @@ export function RunnerStatsPage() {
   const daemon = query.data?.daemon;
   const titleText = daemon ? daemonName(daemon) : daemonId || "Runner";
   const account = daemon?.account ?? "";
+
+  useWatchScope({
+    accountRunners: account ? [account] : [],
+    enabled: Boolean(enabled && account)
+  });
 
   const crumbs: Crumb[] = [{ label: "Home", to: "/" }];
   if (account) {

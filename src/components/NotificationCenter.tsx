@@ -10,6 +10,7 @@ import { authStatusKey, myInvitationsKey, ownedAgentsKey, pendingClaimsKey } fro
 import { notificationsKeyPrefix, notificationsQuery } from "../queries/notifications";
 import { slicesKeyPrefix } from "../queries/slices";
 import { useSelection } from "../state/selection";
+import { useWatchScope } from "./LiveEventsProvider";
 import type { RespondInvitationInput } from "./notification-center/NotificationPopoverPanel";
 import {
   notificationKindMeta,
@@ -44,6 +45,7 @@ export function NotificationCenter() {
 
   const enabled = Boolean(isLoaded && isSignedIn);
   const showTrigger = isLoaded ? Boolean(isSignedIn) : Boolean(initialSignedIn);
+  useWatchScope({ includeInbox: true, enabled });
   const inboxQuery = useQuery({
     ...notificationsQuery(api, { includeActionItems: true, limit: 25 }),
     enabled

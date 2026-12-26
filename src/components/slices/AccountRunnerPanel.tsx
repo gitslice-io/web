@@ -5,6 +5,7 @@ import { useApi } from "../../api/useApi";
 import { daemonName, isPoolEligibleDaemon, sortDaemonsOnlineFirst } from "../../lib/runners";
 import { accountCIDaemonsKey, accountCIDaemonsQuery } from "../../queries/accounts";
 import { accountRunnersQuery, runnersKey } from "../../queries/runners";
+import { useWatchScope } from "../LiveEventsProvider";
 import { InfoPopover } from "../ui/InfoPopover";
 import { RunnerPoolManager } from "./RunnerUI";
 import { getErrorMessage } from "./SlicePageParts";
@@ -26,6 +27,11 @@ export function AccountRunnerPanel({
   const api = useApi();
   const queryClient = useQueryClient();
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+
+  useWatchScope({
+    accountRunners: account ? [account] : [],
+    enabled: Boolean(account)
+  });
 
   const poolQuery = useQuery({
     ...accountCIDaemonsQuery(api, account),

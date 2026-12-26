@@ -8,6 +8,7 @@ import type { ApiClient } from "../api/useApi";
 
 export const checkRunsAllKeyPrefix = ["checkRuns"] as const;
 export const checkRunsKeyPrefix = (changesetId: string) => ["checkRuns", changesetId] as const;
+export const automationRunsAllKeyPrefix = ["automationRuns"] as const;
 export const automationRunsKey = (changesetId: string) => ["automationRuns", changesetId] as const;
 export const automationRunLogsKey = (runId: string) => ["automationRunLogs", runId] as const;
 export const automationRunArtifactsKey = (runId: string) => ["automationRunArtifacts", runId] as const;

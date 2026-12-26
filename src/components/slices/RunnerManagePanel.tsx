@@ -12,6 +12,7 @@ import {
 import { checkRunsAllKeyPrefix } from "../../queries/checks";
 import { runnersKey } from "../../queries/runners";
 import { sliceRefKeyPrefix } from "../../queries/slices";
+import { useWatchScope } from "../LiveEventsProvider";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { formatUptimeSeconds } from "./RunnerStatsPanel";
@@ -39,6 +40,10 @@ function parseExposeTarget(input: string): SliceRef | null {
 export function RunnerManagePanel({ daemon }: { daemon: AgentDaemon }) {
   const api = useApi();
   const queryClient = useQueryClient();
+  useWatchScope({
+    accountRunners: daemon.account ? [daemon.account] : [],
+    enabled: Boolean(daemon.account && (daemon.mine || daemon.manageable))
+  });
   const shown = daemonName(daemon);
   const renamed = Boolean(daemon.displayName) && daemon.displayName !== daemon.name;
   const exposedTo = daemon.exposedTo ?? [];

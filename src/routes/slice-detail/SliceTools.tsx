@@ -66,7 +66,7 @@ export default function SliceTools({ view, folder }: { view: "access" | "automat
       {view === "access" ? (
         <AccessSummary permissions={permissions} roots={roots} signedIn={Boolean(isSignedIn)} />
       ) : roots.length ? (
-        <Workflows key={JSON.stringify([account, slice, scoped, roots])} account={account} folders={Array.from(new Set(scoped ? [scoped, ...roots] : roots))}
+        <Workflows key={JSON.stringify([account, slice, scoped, roots])} account={account} slice={slice} folders={Array.from(new Set(scoped ? [scoped, ...roots] : roots))}
           permissions={permissions} signedIn={Boolean(isSignedIn)} />
       ) : <SliceNotice title="No folders configured">Add a folder to this slice to see its automations.</SliceNotice>}
     </section>
@@ -125,8 +125,8 @@ function AccessSummary({ permissions: p, signedIn, roots }: {
   );
 }
 
-function Workflows({ account, folders, signedIn, permissions }: {
-  account: string; folders: string[]; signedIn: boolean; permissions: SlicePermissions;
+function Workflows({ account, slice, folders, signedIn, permissions }: {
+  account: string; slice: string; folders: string[]; signedIn: boolean; permissions: SlicePermissions;
 }) {
   const api = useApi();
   const [folder, setFolder] = useState(folders[0]);
@@ -179,7 +179,7 @@ function Workflows({ account, folders, signedIn, permissions }: {
               <div className="min-w-0">
                 <h2 className="mb-2 text-sm font-semibold">{signedIn ? "Workflow and recent runs" : "Workflow details"}</h2>
                 {!signedIn ? <p className="mb-2 text-xs text-slate-500 dark:text-zinc-400">Sign in to see recent runs.</p> : null}
-                <AutomationCard key={current.id} api={api} account={account} automation={current} commitId={policy.data.commitId} resolvedRef={policy.data.ref} folder={folder} readOnlyReason={blocked} />
+                <AutomationCard key={current.id} api={api} account={account} sliceRef={account && slice ? { account, slice } : undefined} automation={current} commitId={policy.data.commitId} resolvedRef={policy.data.ref} folder={folder} readOnlyReason={blocked} />
               </div>
             </div>
           ) : <SliceNotice title={all.length ? "No matching workflows" : "No workflows configured"}>{all.length ? "Change the search or trigger filter." : "Use the setup guide to add your first workflow."}</SliceNotice>}
