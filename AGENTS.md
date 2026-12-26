@@ -8,7 +8,7 @@ Scoped rules and commands for the Gitslice TanStack Start / Vite / Nitro SSR web
 - `src/routes/` — routed pages; `src/routes/doc/` holds docs pages + `docData.ts` + `cliReferenceData.ts`; `src/routes/changeset-detail/` holds changeset detail panels; `src/routes/blog/content/` holds blog markdown posts.
 - `src/components/` — shared UI components.
 - `src/api/types.ts` — re-exports domain API types from `src/api/types/*.ts`.
-- `src/gen/` — generated Connect/Protobuf-ES v2 stubs from `gitslice/src/proto/core/v1/*.proto` (never edit by hand; regenerate via `make proto` from the sibling `gitslice/src/` slice — see `gitslice/src/.agents/skills/proto-change/SKILL.md`).
+- `src/gen/` & `src/routes/doc/configReferenceData.generated.ts` — generated Connect/Protobuf-ES v2 stubs and config reference data from `gitslice/src/proto/{core,config}/v1/*.proto` (never edit by hand; regenerate via `make proto` from the sibling `gitslice/src/` slice — see `gitslice/src/.agents/skills/proto-change/SKILL.md`).
 - `public/vendor/` & `.output/` — copied vendor assets (`scripts/copy-vendor.mjs` via `predev`/`prebuild`) and Nitro build output; do not hand-edit or search inside them.
 
 ## Scoped Build & Test Commands
@@ -23,6 +23,7 @@ pnpm run build
 TZ=UTC pnpm test
 
 # Scoped single-file Vitest run
+TZ=UTC pnpm exec vitest run src/architecture.test.ts
 TZ=UTC pnpm exec vitest run src/routes/routerChunks.test.ts
 TZ=UTC pnpm exec vitest run src/routes/DocPage.test.tsx
 TZ=UTC pnpm exec vitest run src/routes/blog/renderPost.test.ts
@@ -30,6 +31,8 @@ TZ=UTC pnpm exec vitest run src/routes/blog/renderPost.test.ts
 
 ## Key Invariants & Local Gotchas
 
+- **Architecture boundaries (`src/architecture.test.ts`):**
+  - Keep all React Query `queryKey: [...]` arrays inside `src/queries/` (export prefix constants for `invalidateQueries`), isolate `@connectrpc/connect` and `src/api/client` inside `src/api/`, and never cross-import between sibling `src/routes/<feature>/` directories.
 - **Main-chunk bundle budget (`src/routes/routerChunks.test.ts`):**
   - Never statically import routed pages at the top of `src/routes/router.tsx`; load them through `lazyRouteComponent(() => import("./FooPage"), "FooPage")`.
   - Only `ChooseUsernamePage`, `NotFoundPage`, and `RouteErrorPage` belong in `stayInMainChunk`.
@@ -39,8 +42,11 @@ TZ=UTC pnpm exec vitest run src/routes/blog/renderPost.test.ts
   - Keep SSR and client auth initialization aligned: in `src/auth/AppAuthProvider.tsx`, `initialOidcSession !== undefined` (including explicit `null` from `rootData?.oidcSession`) counts as loaded so signed-out SSR does not mismatch or fire a redundant `401` probe to `/auth/oidc/token`.
   - Guard `window`, `document`, and `localStorage` access inside effects or client-only branches.
 - **Docs & blog parity:**
-  - Any new doc page or heading under `src/routes/doc/` must match `docData.ts` (`DocPage.test.tsx`).
+  - Any new doc page or heading under `src/routes/doc/` must match `docData.ts` (`DocPage.test.tsx`); for CLI or `.gitslice/*.yaml` doc changes, also check `public/SKILL.md`, `public/llms.txt`, `src/routes/doc/cliReferenceData.ts`, `src/routes/doc/AgentsDoc.tsx`, and `src/routes/doc/automations/snippets.ts`.
   - Public blog posts (`src/routes/blog/content/`) must use user-facing language — `renderPost.test.ts` rejects internal infra terms (`Cloud Run`, `Cloudflare Workers`, `Cloud Build`, `scale to zero`) and broken doc links.
+- **Testing & container gotchas:**
+  - Re-run timed-out Vitest UI tests sequentially/in isolation under CPU contention (inject DOM targets for Node-env listener tests).
+  - In Podman CI containers, clean up any `/deps/node_modules` symlink on exit (`trap 'rm -f node_modules' EXIT`); on the host use `corepack pnpm install --frozen-lockfile --prefer-offline`.
 
 ## Playwright E2E Scripts
 
@@ -55,4 +61,4 @@ E2E_BASE_URL=http://localhost:8080 E2E_SERVER_ADDR=localhost:8080 E2E_TARGET=sel
 pnpm run test:smoke:prod
 ```
 
-For full Docker Compose + browser E2E setup, load `gitslice/src/.agents/skills/selfhost-e2e/SKILL.md`.
+For full Docker Compose + browser E2E setup, load `gitslice/src/.agents/skills/selfhost-e2e/SKILL.md` (lives in the sibling `gitslice/src/` slice).
