@@ -131,19 +131,18 @@ describe("web architecture boundaries", () => {
   });
 
   it("prevents cross-imports between sibling route feature directories", () => {
-    const featureDirs = new Set([
-      "account",
-      "changeset-detail",
-      "changesets-list",
-      "slice-detail",
-      "slice-releases",
-      "doc",
-      "blog",
-      "landing",
-      "reader",
-      "search",
-      "site"
-    ]);
+    const featureDirs = new Set<string>();
+    for (const { rel } of entries) {
+      if (!rel.startsWith("routes/")) {
+        continue;
+      }
+      const parts = rel.split("/");
+      if (parts.length >= 3 && parts[1] !== "loaders") {
+        featureDirs.add(parts[1]);
+      }
+    }
+    expect(featureDirs.size).toBeGreaterThanOrEqual(12);
+    expect(featureDirs.has("run-detail")).toBe(true);
     const violations: string[] = [];
     for (const { rel, imports } of entries) {
       if (!rel.startsWith("routes/")) {
@@ -215,7 +214,7 @@ describe("web architecture boundaries", () => {
     expect(violations).toEqual([]);
   });
 
-  it("keeps @connectrpc/connect and src/api/client isolated inside src/api", () => {
+  it("keeps @connectrpc/connect, src/api/client, and src/gen isolated inside src/api", () => {
     const violations: string[] = [];
     for (const { rel, imports, packages } of entries) {
       if (rel.startsWith("api/")) {
@@ -227,9 +226,26 @@ describe("web architecture boundaries", () => {
         }
       }
       for (const imp of imports) {
-        if (imp === "api/client" || imp === "api/client.ts") {
+        if (imp === "api/client" || imp === "api/client.ts" || imp === "gen" || imp.startsWith("gen/")) {
           violations.push(`${rel} -> ${imp}`);
         }
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it("keeps liveEvents scope module free of React Query and query-key dependencies", () => {
+    const scopeEntry = entries.find(({ rel }) => rel === "lib/liveEvents/scope.ts");
+    expect(scopeEntry).toBeDefined();
+    const violations: string[] = [];
+    for (const pkg of scopeEntry?.packages ?? []) {
+      if (pkg === "@tanstack/react-query" || pkg.startsWith("@tanstack/")) {
+        violations.push(`package ${pkg}`);
+      }
+    }
+    for (const imp of scopeEntry?.imports ?? []) {
+      if (imp.startsWith("queries/")) {
+        violations.push(`import ${imp}`);
       }
     }
     expect(violations).toEqual([]);

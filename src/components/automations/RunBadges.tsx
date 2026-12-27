@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 
 import type { CheckRun } from "../../api/types";
 import {
@@ -13,16 +13,7 @@ import {
 import { cn } from "../../lib/cn";
 import { formatDurationMs } from "../../lib/runStats";
 import { formatDuration, formatRelativeTime, parseTime } from "../../lib/time";
-
-const noopSubscribe = () => () => undefined;
-
-function useInBrowser(): boolean {
-  return useSyncExternalStore(
-    noopSubscribe,
-    () => true,
-    () => false
-  );
-}
+import { useInBrowser } from "../../lib/useInBrowser";
 
 /**
  * SSR-safe duration indicator.

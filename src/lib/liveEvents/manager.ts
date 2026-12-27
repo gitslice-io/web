@@ -1,0 +1,599 @@
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
+
+import type { WatchEvent, WatchEventsRequest } from "../../api/types";
+import { dispatchWatchEvent, invalidateWatchedScopes } from "./eventRouter";
+import {
+  DEFAULT_HIDDEN_PAUSE_MS,
+  DEFAULT_INVALIDATION_DEBOUNCE_MS,
+  DEFAULT_RECONNECT_BASE_MS,
+  DEFAULT_RECONNECT_JITTER_RATIO,
+  DEFAULT_RECONNECT_MAX_MS,
+  DEFAULT_SCOPE_DEBOUNCE_MS,
+  isWatchScopeEmpty,
+  mergeWatchScopes,
+  normalizeWatchScope,
+  serializeWatchScope,
+  type LiveEventsClient,
+  type NormalizedWatchScope,
+  type RunLogEvent,
+  type RunLogListener,
+  type WatchScope
+} from "./scope";
+
+export interface LiveEventsManagerOptions {
+  queryClient: QueryClient;
+  api?: LiveEventsClient;
+  scopeDebounceMs?: number;
+  invalidationDebounceMs?: number;
+  hiddenPauseMs?: number;
+  reconnectBaseMs?: number;
+  reconnectMaxMs?: number;
+  jitterRatio?: number;
+  random?: () => number;
+  /** Override document visibility source for tests. */
+  getVisibilityState?: () => DocumentVisibilityState;
+  /** Override EventTarget for visibilitychange events (defaults to `document`). */
+  visibilityTarget?: EventTarget;
+  /** Override EventTarget for online events (defaults to `window`). */
+  onlineTarget?: EventTarget;
+  /** Disable attaching global document/window listeners (default: auto in browser). */
+  attachBrowserListeners?: boolean;
+}
+
+export class LiveEventsManager {
+  private readonly queryClient: QueryClient;
+  private api: LiveEventsClient | undefined;
+  private readonly scopeDebounceMs: number;
+  private readonly invalidationDebounceMs: number;
+  private readonly hiddenPauseMs: number;
+  private readonly reconnectBaseMs: number;
+  private readonly reconnectMaxMs: number;
+  private readonly jitterRatio: number;
+  private readonly random: () => number;
+  private readonly getVisibilityState: () => DocumentVisibilityState;
+  private readonly visibilityTarget: EventTarget | undefined;
+  private readonly onlineTarget: EventTarget | undefined;
+
+  private readonly scopes = new Map<symbol, NormalizedWatchScope>();
+  private readonly statusListeners = new Set<() => void>();
+  private readonly runLogListeners = new Map<string, Set<RunLogListener>>();
+  private readonly pendingInvalidations = new Map<string, QueryKey>();
+
+  private enabled = false;
+  private authSessionKey = "";
+  private connected = false;
+  private pausedForHidden = false;
+  private destroyed = false;
+  private lastCursor = "";
+  private reconnectAttempt = 0;
+
+  private activeScopeSignature = "";
+  private activeController: AbortController | null = null;
+  private scopeTimer: ReturnType<typeof setTimeout> | null = null;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private hiddenTimer: ReturnType<typeof setTimeout> | null = null;
+  private invalidationTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private readonly handleVisibilityChange: () => void;
+  private readonly handleOnline: () => void;
+  private browserListenersAttached = false;
+  private readonly shouldAttachBrowserListeners: boolean;
+
+  constructor(options: LiveEventsManagerOptions) {
+    this.queryClient = options.queryClient;
+    this.api = options.api;
+    this.scopeDebounceMs = options.scopeDebounceMs ?? DEFAULT_SCOPE_DEBOUNCE_MS;
+    this.invalidationDebounceMs =
+      options.invalidationDebounceMs ?? DEFAULT_INVALIDATION_DEBOUNCE_MS;
+    this.hiddenPauseMs = options.hiddenPauseMs ?? DEFAULT_HIDDEN_PAUSE_MS;
+    this.reconnectBaseMs = options.reconnectBaseMs ?? DEFAULT_RECONNECT_BASE_MS;
+    this.reconnectMaxMs = options.reconnectMaxMs ?? DEFAULT_RECONNECT_MAX_MS;
+    this.jitterRatio = options.jitterRatio ?? DEFAULT_RECONNECT_JITTER_RATIO;
+    this.random = options.random ?? Math.random;
+    this.getVisibilityState =
+      options.getVisibilityState ??
+      (() => (typeof document !== "undefined" ? document.visibilityState : "visible"));
+    this.visibilityTarget =
+      options.visibilityTarget ?? (typeof document !== "undefined" ? document : undefined);
+    this.onlineTarget =
+      options.onlineTarget ?? (typeof window !== "undefined" ? window : undefined);
+
+    this.handleVisibilityChange = () => {
+      if (this.destroyed) {
+        return;
+      }
+      if (this.getVisibilityState() === "hidden") {
+        this.scheduleHiddenPause();
+      } else {
+        this.resumeFromVisible();
+      }
+    };
+
+    this.handleOnline = () => {
+      if (this.destroyed || !this.enabled || this.pausedForHidden) {
+        return;
+      }
+      if (this.getVisibilityState() === "hidden") {
+        return;
+      }
+      if (!this.activeController && !isWatchScopeEmpty(this.getMergedScope())) {
+        this.clearReconnectTimer();
+        this.reconnectAttempt = 0;
+        this.connectNow();
+      }
+    };
+
+    this.shouldAttachBrowserListeners =
+      options.attachBrowserListeners ??
+      Boolean(this.visibilityTarget || this.onlineTarget);
+    this.attachListeners();
+  }
+
+  public attachListeners(): void {
+    if (this.destroyed || this.browserListenersAttached || !this.shouldAttachBrowserListeners) {
+      return;
+    }
+    if (this.visibilityTarget) {
+      this.visibilityTarget.addEventListener("visibilitychange", this.handleVisibilityChange);
+    }
+    if (this.onlineTarget) {
+      this.onlineTarget.addEventListener("online", this.handleOnline);
+    }
+    if (this.visibilityTarget || this.onlineTarget) {
+      this.browserListenersAttached = true;
+    }
+  }
+
+  public detachListeners(): void {
+    if (this.browserListenersAttached) {
+      if (this.visibilityTarget) {
+        this.visibilityTarget.removeEventListener("visibilitychange", this.handleVisibilityChange);
+      }
+      if (this.onlineTarget) {
+        this.onlineTarget.removeEventListener("online", this.handleOnline);
+      }
+      this.browserListenersAttached = false;
+    }
+  }
+
+  /**
+   * Stops active stream & timers and detaches browser listeners without
+   * permanently invalidating the manager (supports React StrictMode remount).
+   */
+  public suspend(): void {
+    this.stopAll(true);
+    this.detachListeners();
+  }
+
+  /** Resumes after `suspend()` (e.g. React StrictMode remount). */
+  public resume(): void {
+    if (this.destroyed) {
+      return;
+    }
+    this.attachListeners();
+    if (this.enabled) {
+      if (this.getVisibilityState() === "hidden") {
+        this.scheduleHiddenPause();
+      } else {
+        this.pausedForHidden = false;
+        this.reconcileScope(true);
+      }
+    }
+  }
+
+  public isConnected(): boolean {
+    return this.connected;
+  }
+
+  public getLastCursor(): string {
+    return this.lastCursor;
+  }
+
+  public getMergedScope(): NormalizedWatchScope {
+    return mergeWatchScopes(this.scopes.values());
+  }
+
+  public subscribeStatus(listener: () => void): () => void {
+    this.statusListeners.add(listener);
+    return () => {
+      this.statusListeners.delete(listener);
+    };
+  }
+
+  public subscribeRunLogs(runId: string, listener: RunLogListener): () => void {
+    const trimmed = runId.trim();
+    if (!trimmed) {
+      return () => undefined;
+    }
+    let set = this.runLogListeners.get(trimmed);
+    if (!set) {
+      set = new Set();
+      this.runLogListeners.set(trimmed, set);
+    }
+    set.add(listener);
+    return () => {
+      const current = this.runLogListeners.get(trimmed);
+      if (!current) {
+        return;
+      }
+      current.delete(listener);
+      if (current.size === 0) {
+        this.runLogListeners.delete(trimmed);
+      }
+    };
+  }
+
+  public setScope(id: symbol, scope: WatchScope | null): void {
+    if (this.destroyed) {
+      return;
+    }
+    const normalized = normalizeWatchScope(scope);
+    if (isWatchScopeEmpty(normalized)) {
+      if (!this.scopes.has(id)) {
+        return;
+      }
+      this.scopes.delete(id);
+    } else {
+      this.scopes.set(id, normalized);
+    }
+    this.reconcileScope();
+  }
+
+  public removeScope(id: symbol): void {
+    if (this.destroyed || !this.scopes.has(id)) {
+      return;
+    }
+    this.scopes.delete(id);
+    this.reconcileScope();
+  }
+
+  public setApi(api: LiveEventsClient | undefined): void {
+    if (this.destroyed || this.api === api) {
+      return;
+    }
+    this.api = api;
+    if (!this.enabled) {
+      return;
+    }
+    // Restart stream against the new client instance (fresh auth/baseUrl).
+    this.abortActiveStream();
+    this.clearReconnectTimer();
+    this.reconnectAttempt = 0;
+    this.reconcileScope(true);
+  }
+
+  public setEnabled(enabled: boolean, authSessionKey = ""): void {
+    if (this.destroyed) {
+      return;
+    }
+    const sessionChanged = this.authSessionKey !== authSessionKey;
+    const enabledChanged = this.enabled !== enabled;
+    if (!enabledChanged && !sessionChanged) {
+      return;
+    }
+    this.enabled = enabled;
+    this.authSessionKey = authSessionKey;
+    if (sessionChanged) {
+      this.lastCursor = "";
+    }
+    if (!enabled) {
+      this.stopAll(false);
+      return;
+    }
+    if (sessionChanged) {
+      this.abortActiveStream();
+      this.clearReconnectTimer();
+      this.reconnectAttempt = 0;
+    }
+    if (this.getVisibilityState() === "hidden") {
+      this.scheduleHiddenPause();
+      return;
+    }
+    this.pausedForHidden = false;
+    this.reconcileScope(true);
+  }
+
+  public destroy(): void {
+    if (this.destroyed) {
+      return;
+    }
+    this.destroyed = true;
+    this.stopAll(true);
+    this.scopes.clear();
+    this.statusListeners.clear();
+    this.runLogListeners.clear();
+    this.detachListeners();
+  }
+
+  public applyEvent(event: WatchEvent): void {
+    if (this.destroyed) {
+      return;
+    }
+    if (event.cursor) {
+      this.lastCursor = event.cursor;
+    }
+    dispatchWatchEvent(event, {
+      queryClient: this.queryClient,
+      getMergedScope: () => this.getMergedScope(),
+      scheduleInvalidation: (queryKey) => this.scheduleInvalidation(queryKey),
+      notifyRunLogListeners: (payload) => this.notifyRunLogListeners(payload)
+    });
+  }
+
+  private notifyRunLogListeners(payload: RunLogEvent): void {
+    const listeners = this.runLogListeners.get(payload.runId);
+    if (!listeners || listeners.size === 0) {
+      return;
+    }
+    for (const listener of listeners) {
+      listener(payload);
+    }
+  }
+
+  private scheduleInvalidation(queryKey: QueryKey): void {
+    const keyStr = JSON.stringify(queryKey);
+    this.pendingInvalidations.set(keyStr, queryKey);
+    if (this.invalidationTimer !== null) {
+      return;
+    }
+    this.invalidationTimer = setTimeout(() => {
+      this.invalidationTimer = null;
+      this.flushInvalidations();
+    }, this.invalidationDebounceMs);
+  }
+
+  private flushInvalidations(): void {
+    if (this.destroyed || this.pendingInvalidations.size === 0) {
+      return;
+    }
+    const keys = Array.from(this.pendingInvalidations.values());
+    this.pendingInvalidations.clear();
+    for (const queryKey of keys) {
+      void this.queryClient.invalidateQueries({ queryKey });
+    }
+  }
+
+  private setConnected(next: boolean): void {
+    if (this.connected === next) {
+      return;
+    }
+    this.connected = next;
+    for (const listener of this.statusListeners) {
+      listener();
+    }
+  }
+
+  private reconcileScope(force = false): void {
+    if (this.destroyed) {
+      return;
+    }
+    const merged = this.getMergedScope();
+    const empty = isWatchScopeEmpty(merged);
+    if (!this.enabled || typeof this.api?.watchEvents !== "function") {
+      this.clearScopeTimer();
+      this.clearReconnectTimer();
+      this.abortActiveStream();
+      this.activeScopeSignature = "";
+      this.setConnected(false);
+      return;
+    }
+
+    if (this.pausedForHidden) {
+      return;
+    }
+
+    const nextSig = empty ? "" : serializeWatchScope(merged);
+    if (empty && !this.activeController && !this.reconnectTimer) {
+      this.clearScopeTimer();
+      this.activeScopeSignature = "";
+      this.setConnected(false);
+      return;
+    }
+    if (!force && nextSig === this.activeScopeSignature && (this.activeController || this.reconnectTimer)) {
+      return;
+    }
+
+    this.clearScopeTimer();
+    this.scopeTimer = setTimeout(() => {
+      this.scopeTimer = null;
+      if (this.destroyed || !this.enabled || this.pausedForHidden) {
+        return;
+      }
+      const latest = this.getMergedScope();
+      if (isWatchScopeEmpty(latest)) {
+        this.clearReconnectTimer();
+        this.abortActiveStream();
+        this.activeScopeSignature = "";
+        this.setConnected(false);
+        return;
+      }
+      const latestSig = serializeWatchScope(latest);
+      if (!force && latestSig === this.activeScopeSignature && this.activeController) {
+        return;
+      }
+      this.activeScopeSignature = latestSig;
+      this.clearReconnectTimer();
+      this.reconnectAttempt = 0;
+      this.connectNow();
+    }, this.scopeDebounceMs);
+  }
+
+  private connectNow(): void {
+    if (this.destroyed || !this.enabled || this.pausedForHidden) {
+      return;
+    }
+    const watchEvents = this.api?.watchEvents;
+    const scope = this.getMergedScope();
+    if (typeof watchEvents !== "function" || isWatchScopeEmpty(scope)) {
+      this.abortActiveStream();
+      this.setConnected(false);
+      return;
+    }
+
+    this.activeScopeSignature = serializeWatchScope(scope);
+    this.abortActiveStream();
+
+    const controller = new AbortController();
+    this.activeController = controller;
+
+    const request: WatchEventsRequest = {
+      changesetIds: scope.changesetIds,
+      automationRunIds: scope.automationRunIds,
+      sliceRefs: scope.sliceRefs,
+      accountRunners: scope.accountRunners,
+      logRunIds: scope.logRunIds,
+      includeInbox: scope.includeInbox,
+      includeSnapshot: true,
+      ...(this.lastCursor ? { sinceCursor: this.lastCursor } : {})
+    };
+
+    void this.consumeStream(watchEvents, request, controller);
+  }
+
+  private async consumeStream(
+    watchEvents: NonNullable<LiveEventsClient["watchEvents"]>,
+    request: WatchEventsRequest,
+    controller: AbortController
+  ): Promise<void> {
+    try {
+      const stream = watchEvents(request, controller.signal);
+      for await (const event of stream) {
+        if (controller.signal.aborted || this.activeController !== controller || this.destroyed) {
+          return;
+        }
+        this.reconnectAttempt = 0;
+        this.setConnected(true);
+        this.applyEvent(event);
+      }
+      if (controller.signal.aborted || this.activeController !== controller || this.destroyed) {
+        return;
+      }
+      this.activeController = null;
+      this.setConnected(false);
+      this.scheduleReconnect();
+    } catch {
+      if (controller.signal.aborted || this.activeController !== controller || this.destroyed) {
+        return;
+      }
+      this.activeController = null;
+      this.setConnected(false);
+      this.scheduleReconnect();
+    }
+  }
+
+  private scheduleReconnect(): void {
+    if (this.destroyed || !this.enabled || this.pausedForHidden) {
+      return;
+    }
+    if (isWatchScopeEmpty(this.getMergedScope())) {
+      return;
+    }
+    this.clearReconnectTimer();
+    const expDelay = Math.min(
+      this.reconnectMaxMs,
+      this.reconnectBaseMs * Math.pow(2, this.reconnectAttempt)
+    );
+    this.reconnectAttempt += 1;
+    const jitterFactor = 1 + (this.random() * 2 - 1) * this.jitterRatio;
+    const delayMs = Math.max(100, Math.round(expDelay * jitterFactor));
+
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      if (!this.destroyed && this.enabled && !this.pausedForHidden) {
+        this.connectNow();
+      }
+    }, delayMs);
+  }
+
+  private scheduleHiddenPause(): void {
+    this.clearHiddenTimer();
+    if (this.pausedForHidden || !this.enabled) {
+      return;
+    }
+    this.hiddenTimer = setTimeout(() => {
+      this.hiddenTimer = null;
+      if (this.destroyed || this.getVisibilityState() !== "hidden") {
+        return;
+      }
+      this.pausedForHidden = true;
+      this.clearScopeTimer();
+      this.clearReconnectTimer();
+      this.abortActiveStream();
+      this.activeScopeSignature = "";
+      this.setConnected(false);
+    }, this.hiddenPauseMs);
+  }
+
+  private resumeFromVisible(): void {
+    this.clearHiddenTimer();
+    if (!this.enabled || this.destroyed) {
+      this.pausedForHidden = false;
+      return;
+    }
+    const wasPaused = this.pausedForHidden;
+    this.pausedForHidden = false;
+    const merged = this.getMergedScope();
+    if (isWatchScopeEmpty(merged)) {
+      this.activeScopeSignature = "";
+      return;
+    }
+    if (wasPaused && !this.lastCursor) {
+      invalidateWatchedScopes(this.queryClient, merged, (queryKey) =>
+        this.scheduleInvalidation(queryKey)
+      );
+    }
+    if (wasPaused || !this.activeController) {
+      this.clearScopeTimer();
+      this.clearReconnectTimer();
+      this.reconnectAttempt = 0;
+      this.connectNow();
+    }
+  }
+
+  private abortActiveStream(): void {
+    const controller = this.activeController;
+    this.activeController = null;
+    controller?.abort();
+  }
+
+  private clearTimer(
+    slot: "scopeTimer" | "reconnectTimer" | "hiddenTimer" | "invalidationTimer"
+  ): void {
+    const handle = this[slot];
+    if (handle !== null) {
+      clearTimeout(handle);
+      this[slot] = null;
+    }
+  }
+
+  private clearScopeTimer(): void {
+    this.clearTimer("scopeTimer");
+  }
+
+  private clearReconnectTimer(): void {
+    this.clearTimer("reconnectTimer");
+  }
+
+  private clearHiddenTimer(): void {
+    this.clearTimer("hiddenTimer");
+  }
+
+  private clearInvalidationTimer(): void {
+    this.clearTimer("invalidationTimer");
+  }
+
+  private stopAll(clearPendingInvalidations: boolean): void {
+    this.clearScopeTimer();
+    this.clearReconnectTimer();
+    this.clearHiddenTimer();
+    if (clearPendingInvalidations) {
+      this.clearInvalidationTimer();
+      this.pendingInvalidations.clear();
+    }
+    this.abortActiveStream();
+    this.activeScopeSignature = "";
+    this.pausedForHidden = false;
+    this.reconnectAttempt = 0;
+    this.setConnected(false);
+  }
+}

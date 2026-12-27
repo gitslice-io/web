@@ -1,5 +1,4 @@
-import type { AutomationRun, CheckRun } from "../api/types";
-import type { RunMetrics } from "../gen/proto/core/v1/common_pb";
+import type { AutomationRun, CheckRun, RunMetrics } from "../api/types";
 import { isFinalAutomationStatus, isTerminalCheckStatus } from "./checkStatus";
 import { parseTime } from "./time";
 

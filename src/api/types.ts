@@ -22,6 +22,7 @@ export type Empty = NormalizedMessage<CommonProto.Empty>;
 export type SliceRef = NormalizedMessage<CommonProto.SliceRef>;
 export type TreeEntry = NormalizedMessage<CommonProto.TreeEntry>;
 export type ActorAttribution = NormalizedMessage<CommonProto.ActorAttribution>;
+export type RunMetrics = NormalizedMessage<CommonProto.RunMetrics>;
 export type EntryKind =
   | "ENTRY_KIND_UNSPECIFIED"
   | "ENTRY_KIND_FILE"
