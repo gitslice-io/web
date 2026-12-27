@@ -28,21 +28,17 @@ Polling is a minor annoyance for a human glancing at a terminal, but it hurts co
 
 Gitslice replaces polling loops with **real-time push events** across the CLI and web UI—so coding agents wait at zero tokens and wake up the moment something actually happens.
 
-```metrics
-title: Waiting on CI, deploys, and reviews with live push
-items:
-  - label: LLM tokens while waiting
-    value: "0"
-    detail: "Block in a single command until a check finishes or an approval arrives"
-    accent: emerald
-  - label: Failure reaction
-    value: "Instant"
-    detail: "Exit immediately on the first red check with the failing log tail"
-    accent: sky
-  - label: Local listener overhead
-    value: "No Docker"
-    detail: "One lightweight --events-only connection shared across local agents"
-    accent: amber
+```mermaid
+flowchart TD
+  Gitslice["Gitslice (live events)\nCI checks, deploys & reviews"]
+  Runner["Local runner (optional)\ngs runner start --events-only"]
+  CLI["Local commands & agents\ngs auto watch · gs submit\ngs land --wait"]
+  Browser["Open browser tabs\nChecks, reviews, logs & inbox"]
+
+  Gitslice -->|"one shared persistent\nconnection"| Runner
+  Runner -->|"instant wakeups"| CLI
+  Gitslice -.->|"direct fallback\nif no local runner"| CLI
+  Gitslice -->|"live updates"| Browser
 ```
 
 ## 1. Real-time push instead of polling loops
