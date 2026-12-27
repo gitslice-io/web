@@ -193,6 +193,14 @@ export function CheckRunDetailView({
         </div>
       ) : null}
 
+      {run.isPreview ? (
+        <div className="mb-4" data-testid="check-preview-banner">
+          <Alert title="Preview check run (non-authoritative)" tone="warning">
+            This check was produced by an unlanded preview automation run and does not satisfy required merge checks.
+          </Alert>
+        </div>
+      ) : null}
+
       {offlineDaemonMessage ? (
         <div className="mb-4">
           <Alert title="Waiting for runner" tone="warning">

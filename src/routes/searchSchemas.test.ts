@@ -85,6 +85,19 @@ describe("validateSliceCreateSearch", () => {
 
 describe("validateAccountSearch", () => {
   it("keeps known non-default tabs and drops overview or unknown values", () => {
+    expect(validateAccountSearch({ tab: "workflows" })).toEqual({ tab: "workflows" });
+    expect(validateAccountSearch({ tab: "workflows", view: "scheduled" })).toEqual({
+      tab: "workflows",
+      view: "scheduled"
+    });
+    expect(validateAccountSearch({ tab: "workflows", view: "runs" })).toEqual({
+      tab: "workflows",
+      view: "runs"
+    });
+    expect(validateAccountSearch({ tab: "workflows", view: "bogus" })).toEqual({
+      tab: "workflows"
+    });
+    expect(validateAccountSearch({ tab: "agents", view: "scheduled" })).toEqual({ tab: "agents" });
     expect(validateAccountSearch({ tab: "agents" })).toEqual({ tab: "agents" });
     expect(validateAccountSearch({ tab: "runners" })).toEqual({ tab: "runners" });
     expect(validateAccountSearch({ tab: "groups" })).toEqual({ tab: "groups" });

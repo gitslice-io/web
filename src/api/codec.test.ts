@@ -1,6 +1,10 @@
 import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 
+import {
+  AutomationDefinitionSchema,
+  ListAutomationsRequestSchema
+} from "../gen/proto/core/v1/automation_pb";
 import { EnrollAgentRequestSchema, SetAccountAvatarRequestSchema } from "../gen/proto/core/v1/auth_pb";
 import { UploadBlobChunkSchema } from "../gen/proto/core/v1/blob_pb";
 import { ListChangesetsRequestSchema } from "../gen/proto/core/v1/changeset_pb";
@@ -96,5 +100,26 @@ describe("decodeMessage", () => {
     expect(decoded.checkCacheUsedBytes).toBe("19327352832");
     expect(decoded.builderCacheMaxBytes).toBeUndefined();
     expect(decoded.builderCacheUsedBytes).toBeUndefined();
+  });
+
+  it("preserves optional bool fields distinct from unset on Stage 2 automation messages", () => {
+    expect(
+      encodeMessage(ListAutomationsRequestSchema, {
+        scope: "account_catalog",
+        account: "gitslice",
+        hasSchedule: true,
+        hasManual: false
+      })
+    ).toEqual({
+      scope: "account_catalog",
+      account: "gitslice",
+      hasSchedule: true,
+      hasManual: false
+    });
+
+    const disabledDef = create(AutomationDefinitionSchema, { id: "ops/old", enabled: false });
+    const legacyDef = create(AutomationDefinitionSchema, { id: "ops/legacy" });
+    expect(decodeMessage<Record<string, unknown>>(AutomationDefinitionSchema, disabledDef).enabled).toBe(false);
+    expect(decodeMessage<Record<string, unknown>>(AutomationDefinitionSchema, legacyDef).enabled).toBeUndefined();
   });
 });

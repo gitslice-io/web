@@ -203,16 +203,45 @@ export function validateSliceReleasesSearch(search: Record<string, unknown>): Sl
   return text(search.view)?.toLowerCase() === "tags" ? { view: "tags" } : {};
 }
 
-export type AccountTab = "overview" | "agents" | "runners" | "groups" | "people" | "secrets";
+export type AccountTab =
+  | "overview"
+  | "workflows"
+  | "agents"
+  | "runners"
+  | "groups"
+  | "people"
+  | "secrets";
+
+export type AccountWorkflowsView = "scheduled" | "manual" | "triggered" | "checks" | "runs";
 
 export interface AccountSearch {
   // The active tab on an account page; overview is the default and stays out of the address.
   tab?: Exclude<AccountTab, "overview">;
+  // Sub-view inside the Account Workflows Hub (?tab=workflows&view=scheduled|manual|triggered|checks|runs).
+  view?: AccountWorkflowsView;
 }
 
 export function validateAccountSearch(search: Record<string, unknown>): AccountSearch {
   const raw = text(search.tab);
-  if (raw === "agents" || raw === "runners" || raw === "groups" || raw === "people" || raw === "secrets") {
+  const rawView = text(search.view);
+  const view: AccountWorkflowsView | undefined =
+    rawView === "scheduled" ||
+    rawView === "manual" ||
+    rawView === "triggered" ||
+    rawView === "checks" ||
+    rawView === "runs"
+      ? rawView
+      : undefined;
+  if (raw === "workflows") {
+    return view ? { tab: "workflows", view } : { tab: "workflows" };
+  }
+  if (
+    raw === "agents" ||
+    raw === "runners" ||
+    raw === "groups" ||
+    raw === "people" ||
+    raw === "secrets"
+  ) {
     return { tab: raw };
   }
   return {};

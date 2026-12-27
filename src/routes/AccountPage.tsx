@@ -31,6 +31,11 @@ import { YourAccounts } from "./account/YourAccounts";
 import type { AccountSearch, AccountTab } from "./searchSchemas";
 import { Select } from "../components/ui/Select";
 
+const LazyAccountWorkflowsHub = lazy(() =>
+  import("../components/automations/AccountWorkflowsHub").then((mod) => ({
+    default: mod.AccountWorkflowsHub
+  }))
+);
 const LazyAccountSecretsPanel = lazy(() =>
   import("../components/secrets/AccountSecretsPanel").then((mod) => ({
     default: mod.AccountSecretsPanel
@@ -155,6 +160,7 @@ export function AccountPage() {
   const tabs: Array<{ id: AccountTab; label: string }> = [];
   if (membership) {
     tabs.push({ id: "overview", label: "Overview" });
+    tabs.push({ id: "workflows", label: "Workflows" });
     if (membership.kind === "personal") {
       tabs.push({ id: "agents", label: "Agents" });
     }
@@ -168,6 +174,9 @@ export function AccountPage() {
     if (canAdmin(membership)) {
       tabs.push({ id: "secrets", label: "Secrets" });
     }
+  } else if (search.tab === "workflows" || slices.length > 0) {
+    tabs.push({ id: "overview", label: "Overview" });
+    tabs.push({ id: "workflows", label: "Workflows" });
   }
   const hasTabs = tabs.length > 1;
   const requestedTab: AccountTab =
@@ -472,6 +481,26 @@ export function AccountPage() {
                 {resolvedTab === "overview" ? overviewContent : null}
                 {resolvedTab !== "overview" ? (
                   <Suspense fallback={<SliceLoadingBlock />}>
+                    {resolvedTab === "workflows" ? (
+                      <LazyAccountWorkflowsHub
+                        account={account}
+                        canRunManual={
+                          Boolean(membership) &&
+                          membership?.role !== "reader"
+                        }
+                        initialView={search.view}
+                        isAccountAdmin={canAdmin(membership)}
+                        key={account}
+                        onViewChange={(nextView) => {
+                          void navigate({
+                            params: { account },
+                            replace: true,
+                            search: { tab: "workflows", view: nextView },
+                            to: "/accounts/$account"
+                          });
+                        }}
+                      />
+                    ) : null}
                     {resolvedTab === "agents" && membership?.kind === "personal" ? <LazyOwnedAgents /> : null}
                     {resolvedTab === "runners" && membership ? (
                       <div className="grid gap-8">

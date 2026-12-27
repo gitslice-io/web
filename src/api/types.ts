@@ -238,6 +238,13 @@ export type CreateSecretRequest = NormalizedRequest<SecretProto.CreateSecretRequ
 export type UpdateSecretRequest = NormalizedRequest<SecretProto.UpdateSecretRequest>;
 
 // Automations & folder policy
+export type AutomationInputSpec = NormalizedMessage<AutomationProto.AutomationInputSpec>;
+export type AutomationManualPolicy = NormalizedMessage<AutomationProto.AutomationManualPolicy>;
+export type AutomationBashAction = NormalizedMessage<AutomationProto.AutomationBashAction>;
+export type AutomationAgentAction = NormalizedMessage<AutomationProto.AutomationAgentAction>;
+export type AutomationEventFilter = NormalizedMessage<AutomationProto.AutomationEventFilter>;
+export type AutomationScheduleInfo = NormalizedMessage<AutomationProto.AutomationScheduleInfo>;
+export type AutomationRunSummary = NormalizedMessage<AutomationProto.AutomationRunSummary>;
 export type AutomationDefinition = NormalizedMessage<AutomationProto.AutomationDefinition>;
 export type AutomationUsesAction = NormalizedMessage<AutomationProto.AutomationUsesAction>;
 export type AutomationStepDefinition = NormalizedMessage<AutomationProto.AutomationStepDefinition>;

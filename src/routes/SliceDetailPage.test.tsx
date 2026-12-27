@@ -108,6 +108,69 @@ describe("slice detail route page", () => {
     expect(listAutomationRuns).toHaveBeenCalledWith({ account: "nic", automationId: "lint", limit: 5 });
   });
 
+  it("queries slice_related workflows and folder_effective_checks for public slice discovery while preserving folder policy inspector", async () => {
+    authMock.current = { isLoaded: true, isSignedIn: false };
+    routerMock.search = { sliceView: "automations" };
+    const listAutomations = vi.fn().mockImplementation(async (req: { scope?: string }) => {
+      if (req.scope === "folder_effective_checks") {
+        return {
+          automations: [
+            {
+              id: "web/build",
+              folder: "/nic/web",
+              on: ["changeset.created"],
+              action: "bash",
+              checks: ["web/build"],
+              required: true,
+              lastRun: { id: "arun_eff_1", status: "succeeded" }
+            }
+          ]
+        };
+      }
+      return {
+        automations: [
+          {
+            id: "web/deploy",
+            displayName: "Deploy Web",
+            folder: "/nic/web",
+            on: ["push", "manual"],
+            action: "bash"
+          }
+        ],
+        commitId: "sha256:11223344",
+        sourceRef: "refs/accounts/nic/main"
+      };
+    });
+    const getFolderPolicy = vi.fn().mockResolvedValue({
+      ref: "refs/accounts/nic/main",
+      commitId: "sha256:11223344",
+      checks: [],
+      automations: []
+    });
+    Object.assign(apiMock.current, { listAutomations, getFolderPolicy });
+    renderSliceRoute(<SliceDetailPage />);
+
+    expect(await screen.findByRole("link", { name: "Deploy Web" })).toBeInTheDocument();
+    expect(listAutomations).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scope: "slice_related",
+        account: "nic",
+        slice: "nic/home"
+      })
+    );
+    expect(listAutomations).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scope: "folder_effective_checks",
+        path: "/nic"
+      })
+    );
+    expect(screen.getByText(/Folder policy inspector/)).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /succeeded/i })).toHaveAttribute(
+      "href",
+      "/runs/arun_eff_1"
+    );
+  });
+
   it("keeps identical breadcrumbs, fixed-height PageHeader, and container width across Code, Automations, Access, and Settings tabs", async () => {
     authMock.current = { isLoaded: true, isSignedIn: true };
     Object.assign(apiMock.current, {

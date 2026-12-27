@@ -56,7 +56,11 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
     if (to === "/runs/$runId" && params?.runId) href = `/runs/${params.runId}`;
     else if (to === "/cs/$id" && params?.id) href = `/cs/${params.id}`;
     else if (to === "/accounts/$account" && params?.account) href = `/accounts/${params.account}`;
-    else if (to === "/runners/$daemonId" && params?.daemonId) href = `/runners/${params.daemonId}`;
+    else if (to === "/accounts/$account/workflows/$" && params?.account) {
+      href = `/accounts/${params.account}/workflows/${params._splat ?? ""}`;
+    } else if (to === "/slices/$account/$slice" && params?.account && params?.slice) {
+      href = `/slices/${params.account}/${params.slice}`;
+    } else if (to === "/runners/$daemonId" && params?.daemonId) href = `/runners/${params.daemonId}`;
     return (
       <a href={href} onClick={rest.onClick} className={rest.className} title={rest.title}>
         {children}
@@ -366,5 +370,55 @@ describe("RunDetailPage", () => {
     expect(html).toContain("arun_ssr_1");
     // Client-only ticking timer must NOT emit elapsed wall-clock text on SSR.
     expect(html).not.toContain("data-testid=\"live-elapsed-duration\"");
+  });
+
+  it("renders Stage 1 provenance fields: config_file@definition_commit link, runner_daemon_id link, rerun_of link, and preview banner", async () => {
+    routerMock.runId = "arun_prov_1";
+    apiMock.current = {
+      getAutomationRun: vi.fn().mockResolvedValue({
+        id: "arun_prov_1",
+        account: "gitslice",
+        automationId: "web/deploy-web",
+        folder: "/gitslice/web",
+        action: "bash",
+        eventKind: "manual",
+        status: "succeeded",
+        configFile: "/gitslice/web/.gitslice/workflows/deploy-web.yaml",
+        definitionCommitId: "sha256:abcdef1234567890",
+        runnerDaemonId: "dmn_vm_42",
+        rerunOf: "arun_orig_7",
+        isPreview: true,
+        previewChangesetId: "cs_9988776655",
+        previewPatchsetId: "ps_3",
+        createdAt: "2026-12-27T10:00:00Z",
+        startedAt: "2026-12-27T10:00:02Z",
+        finishedAt: "2026-12-27T10:00:20Z"
+      }),
+      listAutomationRunLogs: vi.fn().mockResolvedValue({ logs: [] }),
+      listAutomationRunArtifacts: vi.fn().mockResolvedValue({ artifacts: [] })
+    };
+
+    renderWithQuery(<RunDetailPage />);
+
+    expect(await screen.findByRole("heading", { name: "web/deploy-web" })).toBeInTheDocument();
+    expect(screen.getByTestId("run-preview-banner")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "cs/9988776655" })).toHaveAttribute(
+      "href",
+      "/cs/9988776655"
+    );
+    expect(screen.getByText("ps_3")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", {
+        name: "//gitslice/web/.gitslice/workflows/deploy-web.yaml@abcdef1"
+      })
+    ).toHaveAttribute("href", "/slices/gitslice/home");
+    expect(screen.getByRole("link", { name: "on dmn_vm_42" })).toHaveAttribute(
+      "href",
+      "/runners/dmn_vm_42"
+    );
+    expect(screen.getByRole("link", { name: "rerun of arun_orig_7" })).toHaveAttribute(
+      "href",
+      "/runs/arun_orig_7"
+    );
   });
 });

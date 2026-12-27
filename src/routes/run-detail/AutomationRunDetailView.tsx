@@ -24,6 +24,7 @@ import { getErrorMessage } from "../../lib/errors";
 import { shortChangesetId, shortHash } from "../../lib/objectId";
 import { formatDepotPath } from "../../lib/repoPaths";
 import { getRunTimingStats } from "../../lib/runStats";
+import { configFileSliceLink, workflowRouteParams } from "../../lib/workflows";
 import { automationRunKey, automationRunsOfKeyPrefix } from "../../queries/automations";
 import { automationRunsAllKeyPrefix, checkRunsQuery } from "../../queries/checks";
 import { KeyValueSection, LiveStatusPill } from "./RunDetailShared";
@@ -109,6 +110,14 @@ export function AutomationRunDetailView({
   // LiveElapsedDuration handles live client-only ticking duration in the header.
   const deterministicStats = useMemo(() => getRunTimingStats(run, null), [run]);
   const primaryDaemon = linkedChecks.find((check) => check.daemonId || check.daemonName);
+  const runnerDaemonId = (run.runnerDaemonId ?? "").trim() || primaryDaemon?.daemonId || "";
+  const runnerDaemonLabel =
+    (run.runnerDaemonId && primaryDaemon?.daemonId === run.runnerDaemonId
+      ? primaryDaemon.daemonName
+      : "") ||
+    (run.runnerDaemonId ? run.runnerDaemonId : primaryDaemon?.daemonName || "");
+  const configLink = configFileSliceLink(run.account ?? "", run.configFile, run.definitionCommitId);
+  const previewCsHandle = shortChangesetId(run.previewChangesetId ?? "");
 
   const crumbs: Crumb[] = [{ label: "Home", to: "/" }];
   if (run.account) {
@@ -117,6 +126,19 @@ export function AutomationRunDetailView({
       params: { account: run.account },
       to: "/accounts/$account"
     });
+    crumbs.push({
+      label: "Workflows",
+      params: { account: run.account },
+      search: { tab: "workflows" },
+      to: "/accounts/$account"
+    });
+    if (run.automationId) {
+      crumbs.push({
+        label: run.automationId,
+        params: workflowRouteParams(run.account, run.automationId),
+        to: "/accounts/$account/workflows/$"
+      });
+    }
   }
   if (csHandle) {
     crumbs.push({
@@ -215,6 +237,34 @@ export function AutomationRunDetailView({
       {actionError ? (
         <div className="mb-4">
           <Alert tone="error">{getErrorMessage(actionError, "Action failed.")}</Alert>
+        </div>
+      ) : null}
+
+      {run.isPreview ? (
+        <div className="mb-4" data-testid="run-preview-banner">
+          <Alert title="Preview run (unlanded definition)" tone="warning">
+            <span>
+              This run used an unlanded workflow definition
+              {previewCsHandle ? (
+                <>
+                  {" "}from{" "}
+                  <Link
+                    className="font-mono font-semibold underline underline-offset-2"
+                    params={{ id: previewCsHandle }}
+                    to="/cs/$id"
+                  >
+                    cs/{previewCsHandle}
+                  </Link>
+                </>
+              ) : null}
+              {run.previewPatchsetId ? (
+                <>
+                  {" "}({<code className="font-mono">{run.previewPatchsetId}</code>})
+                </>
+              ) : null}
+              . Preview runs are isolated and never satisfy required CI checks.
+            </span>
+          </Alert>
         </div>
       ) : null}
 
@@ -322,7 +372,26 @@ export function AutomationRunDetailView({
                   {run.targetRef}
                 </span>
               ) : null}
-              {!csHandle && !run.commitId && !run.targetRef ? (
+              {configLink && run.configFile ? (
+                <Link
+                  className="break-all font-mono text-[11px] font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
+                  params={configLink.params}
+                  search={configLink.search}
+                  title={run.definitionCommitId ? `${run.configFile} @ ${run.definitionCommitId}` : run.configFile}
+                  to={configLink.to}
+                >
+                  {formatDepotPath(run.configFile)}
+                  {run.definitionCommitId ? `@${shortHash(run.definitionCommitId, 7)}` : ""}
+                </Link>
+              ) : run.definitionCommitId ? (
+                <span
+                  className="font-mono text-[11px] text-slate-500 dark:text-zinc-400"
+                  title={`Definition commit ${run.definitionCommitId}`}
+                >
+                  def {shortHash(run.definitionCommitId, 7)}
+                </span>
+              ) : null}
+              {!csHandle && !run.commitId && !run.targetRef && !run.configFile && !run.definitionCommitId ? (
                 <span className="text-slate-400">—</span>
               ) : null}
             </div>
@@ -350,18 +419,25 @@ export function AutomationRunDetailView({
                   {run.metrics.runtime}
                 </span>
               ) : null}
-              {primaryDaemon ? (
-                primaryDaemon.daemonId ? (
-                  <Link
-                    className="font-mono text-[11px] text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
-                    params={{ daemonId: primaryDaemon.daemonId }}
-                    to="/runners/$daemonId"
-                  >
-                    on {primaryDaemon.daemonName || primaryDaemon.daemonId}
-                  </Link>
-                ) : (
-                  <span className="font-mono text-[11px]">on {primaryDaemon.daemonName}</span>
-                )
+              {runnerDaemonId ? (
+                <Link
+                  className="font-mono text-[11px] text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
+                  params={{ daemonId: runnerDaemonId }}
+                  to="/runners/$daemonId"
+                >
+                  on {runnerDaemonLabel || runnerDaemonId}
+                </Link>
+              ) : runnerDaemonLabel ? (
+                <span className="font-mono text-[11px]">on {runnerDaemonLabel}</span>
+              ) : null}
+              {run.rerunOf ? (
+                <Link
+                  className="font-mono text-[11px] text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
+                  params={{ runId: run.rerunOf }}
+                  to="/runs/$runId"
+                >
+                  rerun of {run.rerunOf}
+                </Link>
               ) : null}
             </div>
           </div>

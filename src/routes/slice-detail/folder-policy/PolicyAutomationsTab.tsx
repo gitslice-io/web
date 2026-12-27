@@ -24,7 +24,12 @@ import { Button } from "../../../components/ui/Button";
 import { toast } from "../../../components/ui/toast";
 import { cn } from "../../../lib/cn";
 import { shortChangesetId } from "../../../lib/objectId";
-import { automationRunsOfKey, automationRunsOfQuery } from "../../../queries/automations";
+import {
+  automationRunsOfKey,
+  automationRunsOfQuery,
+  folderDefinedAutomationsQuery
+} from "../../../queries/automations";
+import { mergeWorkflowDefinition, workflowRouteParams } from "../../../lib/workflows";
 import { manualAccessLabel, needsRunModal, RunAutomationModal } from "../RunAutomationModal";
 import { CheckCard, InheritanceBadge, ProblemNotices } from "./PolicyShared";
 
@@ -177,6 +182,20 @@ export function AutomationCard({
     sliceRefs: effectiveSliceRef ? [effectiveSliceRef] : [],
     enabled: Boolean(showHistory && (activeRunIds.length > 0 || effectiveSliceRef))
   });
+  const modalFolderQuery = useQuery({
+    ...folderDefinedAutomationsQuery(api, automation.folder ?? folder, true),
+    enabled: Boolean(
+      modalOpen &&
+      typeof api.listAutomations === "function" &&
+      (automation.folder || folder) &&
+      (automation.hasInputs || (automation.inputs?.length ?? 0) === 0)
+    )
+  });
+  const modalAutomation =
+    mergeWorkflowDefinition(
+      (modalFolderQuery.data?.automations ?? []).find((item) => item.id === automation.id),
+      automation
+    ) ?? automation;
   const run = useMutation({
     mutationFn: (inputs?: Record<string, string>) =>
       api.runAutomation(inputs && Object.keys(inputs).length > 0 ? { account, automationId: automation.id, inputs } : { account, automationId: automation.id }),
@@ -248,7 +267,17 @@ export function AutomationCard({
       <div className="flex items-start justify-between gap-2 px-3 py-2.5">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <p className="break-all font-mono text-sm font-semibold text-zinc-950 dark:text-zinc-50">{automation.id}</p>
+            {account && automation.id ? (
+              <Link
+                className="break-all font-mono text-sm font-semibold text-zinc-950 underline-offset-2 hover:text-sky-700 hover:underline dark:text-zinc-50 dark:hover:text-sky-300"
+                params={workflowRouteParams(account, automation.id)}
+                to="/accounts/$account/workflows/$"
+              >
+                {automation.displayName || automation.id}
+              </Link>
+            ) : (
+              <p className="break-all font-mono text-sm font-semibold text-zinc-950 dark:text-zinc-50">{automation.id}</p>
+            )}
             <InheritanceBadge currentFolder={folder} sourceFolder={automation.folder ?? ""} />
           </div>
           {automation.description ? (
@@ -333,10 +362,15 @@ export function AutomationCard({
         </div>
       ) : null}
       <RunAutomationModal
-        automation={automation}
+        automation={modalAutomation}
         busy={run.isPending}
-        commitId={commitId}
+        commitId={modalAutomation.definitionCommit || commitId}
         error={run.error?.message}
+        loadingDefinition={
+          Boolean(automation.hasInputs) &&
+          (modalAutomation.inputs?.length ?? 0) === 0 &&
+          modalFolderQuery.isPending
+        }
         onClose={() => setModalOpen(false)}
         onSubmit={(inputs) => run.mutate(inputs)}
         open={modalOpen}

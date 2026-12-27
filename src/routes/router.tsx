@@ -39,7 +39,11 @@ import {
   accountSlicesQuery
 } from "../queries/accounts";
 import { authStatusKey, authStatusQuery } from "../queries/auth";
-import { automationRunQuery } from "../queries/automations";
+import {
+  accountWorkflowsCatalogQuery,
+  automationRunQuery,
+  folderDefinedAutomationsQuery
+} from "../queries/automations";
 import { changesetsListQuery } from "../queries/changesets";
 import { checkRunQuery } from "../queries/checks";
 import { issueCommentsQuery, issueDetailQuery, issuesListQuery } from "../queries/issues";
@@ -49,6 +53,7 @@ import { codeSearchQuery } from "../queries/search";
 import { sliceGitMirrorQuery, sliceRefQuery } from "../queries/slices";
 import { parseStatusTab } from "../lib/changesetFilters";
 import { classifyRunId } from "../lib/checkStatus";
+import { normalizeWorkflowId, workflowDefiningFolder } from "../lib/workflows";
 import { appRoute, lookupOrNotFound, publicAppRoute } from "./layouts";
 import { loadChangesetDetail } from "./loaders/changesetDetailLoader";
 import { loadReaderPage } from "./loaders/readerLoader";
@@ -113,7 +118,8 @@ const lazyPages = {
   SliceReleasesPage: lazyRouteComponent(() => import("./SliceReleasesPage"), "SliceReleasesPage"),
   SliceSettingsPage: lazyRouteComponent(() => import("./SliceSettingsPage"), "SliceSettingsPage"),
   StatusPage: lazyRouteComponent(() => import("./StatusPage"), "StatusPage"),
-  TermsPage: lazyRouteComponent(() => import("./TermsPage"), "TermsPage")
+  TermsPage: lazyRouteComponent(() => import("./TermsPage"), "TermsPage"),
+  WorkflowDetailPage: lazyRouteComponent(() => import("./WorkflowDetailPage"), "WorkflowDetailPage")
 };
 
 const noIndexHead = (title: string) => ({
@@ -510,6 +516,48 @@ const accountRoute = createRoute({
   component: lazyPages.AccountPage
 });
 
+const workflowDetailRoute = createRoute({
+  getParentRoute: () => publicAppRoute,
+  path: "accounts/$account/workflows/$",
+  loader: async ({ context, params }) => {
+    const account = (params.account ?? "").trim();
+    const workflowId = normalizeWorkflowId(params._splat ?? "");
+    if (!account || !workflowId) return;
+    const definingFolder = workflowDefiningFolder(account, workflowId);
+    if (!import.meta.env.SSR) {
+      const clientApi = context.getClientApi?.();
+      if (!clientApi) return;
+      if (definingFolder) {
+        void context.queryClient.prefetchQuery(
+          folderDefinedAutomationsQuery(clientApi, definingFolder, true)
+        );
+      }
+      void context.queryClient.prefetchQuery(accountWorkflowsCatalogQuery(clientApi, account, true));
+      return;
+    }
+    try {
+      const { createServerApiClient } = await import("../api/serverApi");
+      const api = await createServerApiClient();
+      const tasks: Promise<unknown>[] = [
+        context.queryClient.prefetchQuery(accountWorkflowsCatalogQuery(api, account, true))
+      ];
+      if (definingFolder) {
+        tasks.push(
+          context.queryClient.prefetchQuery(folderDefinedAutomationsQuery(api, definingFolder, true))
+        );
+      }
+      await raceWithBudget(Promise.all(tasks).catch(() => undefined), SSR_INITIAL_BUDGET_MS);
+    } catch {
+      // The component keeps client-side load/error handling.
+    }
+  },
+  head: ({ params }) => {
+    const wf = normalizeWorkflowId(params._splat ?? "");
+    return noIndexHead(wf ? `${wf} · @${params.account}` : `Workflow · @${params.account}`);
+  },
+  component: lazyPages.WorkflowDetailPage
+});
+
 function RoutePending() {
   return (
     <section aria-label="Loading page" className="mx-auto w-full max-w-[100rem]">
@@ -873,7 +921,7 @@ const routeTree = rootRoute.addChildren([
     claimsRoute, docRoute.addChildren([docIndexRoute, docSectionRoute]), blogsRoute, blogPostRoute,
     securityRoute, pricingRoute, changelogRoute, statusRoute, aboutRoute, privacyRoute, termsRoute,
     connectGitHubRoute,
-    accountRoute, sliceDetailRoute, sliceIssuesRoute, sliceIssueDetailRoute, sliceReleasesRoute, changesetsRoute, changesetShortRoute, runDetailRoute, searchRoute
+    accountRoute, workflowDetailRoute, sliceDetailRoute, sliceIssuesRoute, sliceIssueDetailRoute, sliceReleasesRoute, changesetsRoute, changesetShortRoute, runDetailRoute, searchRoute
   ])
 ]);
 

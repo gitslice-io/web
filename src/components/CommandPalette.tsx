@@ -11,14 +11,17 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 
-import type { Slice } from "../api/types";
+import type { AutomationDefinition, Slice } from "../api/types";
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
+import { classifyRunId } from "../lib/checkStatus";
 import { cn } from "../lib/cn";
 import { fuzzyMatch } from "../lib/fuzzy";
 import type { SearchPageSearch } from "../lib/searchQuery";
 import { isHomeSlice } from "../lib/sliceOrder";
 import { toSliceRouteParams } from "../lib/sliceRoutes";
+import { parseBareRunId, workflowDisplayTitle, workflowRouteParams } from "../lib/workflows";
+import { accountWorkflowsCatalogQuery } from "../queries/automations";
 import { accountSlicesListQuery } from "../queries/inbox";
 import { useHomeTarget } from "../state/homeTarget";
 import { useSelection } from "../state/selection";
@@ -34,7 +37,7 @@ export interface CommandPaletteProps {
   scope?: CommandPaletteScope;
 }
 
-type PaletteGroup = "Search" | "Slices" | "Quick actions";
+type PaletteGroup = "Run" | "Search" | "Workflows" | "Slices" | "Quick actions";
 
 interface PaletteItem {
   id: string;
@@ -42,12 +45,13 @@ interface PaletteItem {
   label: string;
   description?: string;
   badge?: string;
-  icon: "search" | "symbol" | "slice" | "inbox" | "changesets" | "github" | "new" | "bell" | "docs";
+  icon: "search" | "symbol" | "slice" | "workflow" | "run" | "inbox" | "changesets" | "github" | "new" | "bell" | "docs";
   onSelect: () => void;
 }
 
 const MAX_SLICES_EMPTY_QUERY = 6;
 const MAX_SLICES_FILTERED = 8;
+const MAX_WORKFLOWS_FILTERED = 6;
 
 function PaletteIcon({ kind, className }: { kind: PaletteItem["icon"]; className?: string }) {
   const common = {
@@ -83,6 +87,19 @@ function PaletteIcon({ kind, className }: { kind: PaletteItem["icon"]; className
           <path d="M12 3 4 7.5 12 12l8-4.5Z" />
           <path d="m4 12 8 4.5 8-4.5" />
           <path d="m4 16.5 8 4.5 8-4.5" />
+        </svg>
+      );
+    case "workflow":
+      return (
+        <svg {...common}>
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+        </svg>
+      );
+    case "run":
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="9" />
+          <polygon points="10 8 16 12 10 16 10 8" />
         </svg>
       );
     case "inbox":
@@ -167,6 +184,68 @@ function SlicesQueryBridge({
   return null;
 }
 
+function WorkflowsQueryBridge({
+  account,
+  enabled,
+  onWorkflows
+}: {
+  account: string;
+  enabled: boolean;
+  onWorkflows: (workflows: AutomationDefinition[]) => void;
+}) {
+  const api = useApi();
+  const hasApi = typeof api?.listAutomations === "function";
+  const query = useQuery({
+    ...accountWorkflowsCatalogQuery(api, account, false),
+    enabled: Boolean(enabled && account && hasApi)
+  });
+
+  useEffect(() => {
+    if (query.data?.automations) {
+      onWorkflows(query.data.automations);
+    }
+  }, [query.data?.automations, onWorkflows]);
+
+  return null;
+}
+
+function filterWorkflows(
+  workflows: readonly AutomationDefinition[],
+  query: string
+): AutomationDefinition[] {
+  if (!query) {
+    return [];
+  }
+  const lower = query.toLowerCase();
+  const scored: Array<{ workflow: AutomationDefinition; score: number }> = [];
+  for (const workflow of workflows) {
+    const id = (workflow.id ?? "").trim();
+    if (!id) continue;
+    const title = workflowDisplayTitle(workflow);
+    const desc = (workflow.description ?? "").trim();
+    const idMatch = fuzzyMatch(query, id);
+    const titleMatch = title !== id ? fuzzyMatch(query, title) : null;
+    if (idMatch || titleMatch) {
+      scored.push({
+        workflow,
+        score: Math.max(idMatch?.score ?? 0, titleMatch?.score ?? 0) + 10
+      });
+      continue;
+    }
+    if (
+      (desc && desc.toLowerCase().includes(lower)) ||
+      (workflow.folder ?? "").toLowerCase().includes(lower)
+    ) {
+      scored.push({ workflow, score: 1 });
+    }
+  }
+  scored.sort(
+    (left, right) =>
+      right.score - left.score || (left.workflow.id ?? "").localeCompare(right.workflow.id ?? "")
+  );
+  return scored.slice(0, MAX_WORKFLOWS_FILTERED).map((entry) => entry.workflow);
+}
+
 function filterSlices(slices: readonly Slice[], query: string): Slice[] {
   const valid = slices.filter((slice) => Boolean(slice.ref?.account && slice.ref?.slice));
   if (!query) {
@@ -209,11 +288,18 @@ export function CommandPalette({ open, onClose, scope }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [slices, setSlices] = useState<Slice[]>([]);
+  const [workflows, setWorkflows] = useState<AutomationDefinition[]>([]);
   const [mounted, setMounted] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const listboxId = useId();
   const itemIdPrefix = useId();
+
+  const workflowAccount = (scope?.account || effectiveAccount).trim();
+
+  useEffect(() => {
+    setWorkflows([]);
+  }, [workflowAccount]);
 
   useEffect(() => {
     setMounted(true);
@@ -245,6 +331,26 @@ export function CommandPalette({ open, onClose, scope }: CommandPaletteProps) {
         ? `Scoped to @${scope.account}`
         : "Across accessible slices";
 
+    const bareRunId = parseBareRunId(trimmed);
+    if (bareRunId) {
+      const runKind = classifyRunId(bareRunId);
+      out.push({
+        id: `jump-run-${bareRunId}`,
+        group: "Run",
+        label: `Open run ${bareRunId}`,
+        description:
+          runKind === "check"
+            ? "Jump straight to check run logs and annotations"
+            : "Jump straight to automation run logs, provenance, and outputs",
+        badge: runKind === "check" ? "CHECK RUN" : "RUN",
+        icon: "run",
+        onSelect: () => {
+          onClose();
+          void navigate({ to: "/runs/$runId", params: { runId: bareRunId } });
+        }
+      });
+    }
+
     if (trimmed) {
       const symbolQuery = trimmed.toLowerCase().startsWith("sym:") ? trimmed : `sym:${trimmed}`;
       out.push({
@@ -270,6 +376,36 @@ export function CommandPalette({ open, onClose, scope }: CommandPaletteProps) {
           void navigate({ to: "/search", search: { ...baseSearch, q: symbolQuery } });
         }
       });
+    }
+
+    const workflowAccount = (scope?.account || effectiveAccount).trim();
+    if (trimmed && workflowAccount && workflows.length > 0) {
+      for (const workflow of filterWorkflows(workflows, trimmed)) {
+        const wfId = workflow.id ?? "";
+        if (!wfId) continue;
+        const title = workflowDisplayTitle(workflow);
+        out.push({
+          id: `workflow-${workflowAccount}-${wfId}`,
+          group: "Workflows",
+          label: title,
+          description:
+            (workflow.description ?? "").trim() ||
+            (title !== wfId ? wfId : (workflow.on ?? []).join(", ")),
+          badge: workflow.schedule?.cron
+            ? "SCHEDULED"
+            : (workflow.on ?? []).includes("manual")
+              ? "MANUAL"
+              : undefined,
+          icon: "workflow",
+          onSelect: () => {
+            onClose();
+            void navigate({
+              to: "/accounts/$account/workflows/$",
+              params: workflowRouteParams(workflowAccount, wfId)
+            });
+          }
+        });
+      }
     }
 
     if (isSignedIn && slices.length > 0) {
@@ -306,6 +442,25 @@ export function CommandPalette({ open, onClose, scope }: CommandPaletteProps) {
           void navigate({ to: home.to as never, params: home.params as never });
         }
       },
+      ...(workflowAccount
+        ? [
+            {
+              id: "action-workflows",
+              label: `Open @${workflowAccount} Workflows`,
+              description: "Browse scheduled jobs, manual runbooks, checks, and recent runs",
+              keywords: "workflows automations cron schedules runbooks manual runs ci checks",
+              icon: "workflow" as const,
+              onSelect: () => {
+                onClose();
+                void navigate({
+                  to: "/accounts/$account",
+                  params: { account: workflowAccount },
+                  search: { tab: "workflows" }
+                });
+              }
+            }
+          ]
+        : []),
       {
         id: "action-changesets",
         label: "Browse Changesets",
@@ -387,7 +542,7 @@ export function CommandPalette({ open, onClose, scope }: CommandPaletteProps) {
     }
 
     return out;
-  }, [effectiveAccount, home.params, home.to, isSignedIn, navigate, onClose, scope?.account, scope?.slice, slices, trimmed]);
+  }, [effectiveAccount, home.params, home.to, isSignedIn, navigate, onClose, scope?.account, scope?.slice, slices, trimmed, workflows]);
 
   const clampedIndex = items.length > 0 ? Math.min(activeIndex, items.length - 1) : -1;
 
@@ -436,11 +591,18 @@ export function CommandPalette({ open, onClose, scope }: CommandPaletteProps) {
   return createPortal(
     <>
       {queryClient ? (
-        <SlicesQueryBridge
-          account={effectiveAccount}
-          enabled={Boolean(open && isLoaded && isSignedIn && effectiveAccount)}
-          onSlices={setSlices}
-        />
+        <>
+          <SlicesQueryBridge
+            account={effectiveAccount}
+            enabled={Boolean(open && isLoaded && isSignedIn && effectiveAccount)}
+            onSlices={setSlices}
+          />
+          <WorkflowsQueryBridge
+            account={(scope?.account || effectiveAccount).trim()}
+            enabled={Boolean(open && isLoaded && isSignedIn && (scope?.account || effectiveAccount))}
+            onWorkflows={setWorkflows}
+          />
+        </>
       ) : null}
       <div
         aria-hidden="true"
@@ -472,7 +634,7 @@ export function CommandPalette({ open, onClose, scope }: CommandPaletteProps) {
                 setActiveIndex(0);
               }}
               onKeyDown={handleKeyDown}
-              placeholder="Jump to slice, search code or sym:symbol, or run an action…"
+              placeholder="Jump to slice, workflow, run ID (arun_…), or search code…"
               ref={inputRef}
               role="combobox"
               spellCheck={false}

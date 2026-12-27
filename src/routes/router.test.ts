@@ -59,6 +59,20 @@ describe("anti-flicker layout and preloading routing", () => {
       "/publicApp",
       "/publicApp/runs/$runId"
     ]);
+    expect(
+      router.matchRoutes("/accounts/gitslice/workflows/web/deploy-web").map((m) => m.routeId)
+    ).toEqual([
+      "__root__",
+      "/publicApp",
+      "/publicApp/accounts/$account/workflows/$"
+    ]);
+    expect(
+      router.matchRoutes("/accounts/gitslice/workflows/daily-security-review").map((m) => m.routeId)
+    ).toEqual([
+      "__root__",
+      "/publicApp",
+      "/publicApp/accounts/$account/workflows/$"
+    ]);
   });
 
   it("parses SSR preference cookies safely for slice sort and active account", () => {
