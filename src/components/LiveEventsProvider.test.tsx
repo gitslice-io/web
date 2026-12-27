@@ -270,6 +270,79 @@ describe("LiveEventsProvider & UI integration", () => {
     expect(listNotifications).toHaveBeenCalledTimes(1);
   });
 
+  it("syncs NotificationCenter badge on notification.updated (in-place read) and refetches on resync", async () => {
+    const { watchEvents, streams } = createControlledWatchEvents();
+    const listNotifications = vi.fn().mockResolvedValue({
+      notifications: [
+        {
+          id: "notif_live_1",
+          kind: "changeset.approved",
+          title: "alice approved your changeset",
+          read: false
+        }
+      ],
+      unreadCount: 1,
+      pendingClaims: [],
+      pendingInvitations: [],
+      actionableCount: 1
+    });
+    apiMock.current = {
+      watchEvents,
+      listNotifications
+    };
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } }
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <LiveEventsProvider>
+          <NotificationCenter />
+        </LiveEventsProvider>
+      </QueryClientProvider>
+    );
+
+    await flushTimersAndMicrotasks(120);
+    await flushTimersAndMicrotasks(10);
+    expect(listNotifications).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("notification-badge")).toHaveTextContent("1");
+
+    // Marking read in another tab pushes notification.updated -> badge disappears without HTTP refetch.
+    await act(async () => {
+      streams[0].push({
+        kind: "notification.updated",
+        cursor: "seq:10",
+        notification: {
+          id: "notif_live_1",
+          kind: "changeset.approved",
+          title: "alice approved your changeset",
+          read: true
+        }
+      });
+      for (let i = 0; i < 6; i += 1) {
+        await Promise.resolve();
+      }
+      vi.advanceTimersByTime(10);
+      for (let i = 0; i < 6; i += 1) {
+        await Promise.resolve();
+      }
+    });
+
+    expect(screen.queryByTestId("notification-badge")).not.toBeInTheDocument();
+    expect(listNotifications).toHaveBeenCalledTimes(1);
+
+    // Server resync event invalidates the inbox scope after 150ms debounce.
+    await act(async () => {
+      streams[0].push({ kind: "resync", cursor: "seq:11" });
+      for (let i = 0; i < 6; i += 1) {
+        await Promise.resolve();
+      }
+    });
+    await flushTimersAndMicrotasks(160);
+    expect(listNotifications).toHaveBeenCalledTimes(2);
+  });
+
   it("disables AutomationsChecksPanel polling while connected, patches check.updated in place, and falls back to 15s polling when disconnected", async () => {
     const { watchEvents, streams } = createControlledWatchEvents();
     const listCheckRuns = vi.fn().mockResolvedValue({

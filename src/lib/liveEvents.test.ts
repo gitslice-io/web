@@ -14,7 +14,8 @@ import type {
 } from "../api/types";
 import {
   automationRunStepsKey,
-  automationRunsOfKey
+  automationRunsOfKey,
+  automationRunsOfKeyPrefix
 } from "../queries/automations";
 import {
   accountChangesetsListKeyPrefix,
@@ -25,18 +26,22 @@ import {
   reviewThreadsKey
 } from "../queries/changesets";
 import {
+  automationRunArtifactsKey,
   automationRunLogsKey,
+  automationRunsAllKeyPrefix,
   automationRunsKey,
   checkRunsKeyPrefix
 } from "../queries/checks";
 import { workInboxKeyPrefix } from "../queries/inbox";
 import {
   issueCommentsKey,
+  issueCommentsSliceKeyPrefix,
+  issueDetailSliceKeyPrefix,
   issueKey,
   issuesAccountKeyPrefix,
   issuesSliceKeyPrefix
 } from "../queries/issues";
-import { notificationsKey } from "../queries/notifications";
+import { notificationsKey, notificationsKeyPrefix } from "../queries/notifications";
 import { releasesSliceKeyPrefix } from "../queries/releases";
 import { runnersKey } from "../queries/runners";
 import { sliceGitMirrorKey } from "../queries/slices";
@@ -384,6 +389,105 @@ describe("LiveEventsManager stream lifecycle", () => {
 
     manager.destroy();
   });
+
+  it("preserves opaque monotonic seq:<N> cursors across reconnects and hidden-tab resumes", async () => {
+    let visibility: DocumentVisibilityState = "visible";
+    const visibilityTarget = new EventTarget();
+    const queryClient = new QueryClient();
+    const { watchEvents, streams } = createControlledWatchEvents();
+    const manager = new LiveEventsManager({
+      queryClient,
+      api: { watchEvents },
+      reconnectBaseMs: 1_000,
+      reconnectMaxMs: 8_000,
+      jitterRatio: 0,
+      hiddenPauseMs: 15_000,
+      getVisibilityState: () => visibility,
+      visibilityTarget,
+      attachBrowserListeners: true
+    });
+    manager.setEnabled(true, "clerk:user_1");
+    manager.setScope(Symbol("inbox"), { includeInbox: true });
+
+    vi.advanceTimersByTime(100);
+    expect(watchEvents).toHaveBeenCalledTimes(1);
+    expect(streams[0].request.sinceCursor).toBeUndefined();
+
+    streams[0].push({ kind: "heartbeat", cursor: "seq:42" });
+    await flushMicrotasks();
+    expect(manager.getLastCursor()).toBe("seq:42");
+
+    // Network drop -> reconnects with exact opaque cursor "seq:42".
+    streams[0].fail(new Error("transient disconnect"));
+    await flushMicrotasks();
+    vi.advanceTimersByTime(1_000);
+    expect(watchEvents).toHaveBeenCalledTimes(2);
+    expect(streams[1].request.sinceCursor).toBe("seq:42");
+    expect(streams[1].request.includeSnapshot).toBe(true);
+
+    // Advance cursor on second stream, pause via hidden tab, then resume.
+    streams[1].push({ kind: "heartbeat", cursor: "seq:123" });
+    await flushMicrotasks();
+    expect(manager.getLastCursor()).toBe("seq:123");
+
+    visibility = "hidden";
+    visibilityTarget.dispatchEvent(new Event("visibilitychange"));
+    vi.advanceTimersByTime(15_000);
+    expect(streams[1].signal.aborted).toBe(true);
+
+    visibility = "visible";
+    visibilityTarget.dispatchEvent(new Event("visibilitychange"));
+    expect(watchEvents).toHaveBeenCalledTimes(3);
+    expect(streams[2].request.sinceCursor).toBe("seq:123");
+
+    manager.destroy();
+  });
+
+  it("reconciles watched scopes when resuming from pausedForHidden with an empty cursor", async () => {
+    let visibility: DocumentVisibilityState = "visible";
+    const visibilityTarget = new EventTarget();
+    const queryClient = new QueryClient();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
+    const { watchEvents, streams } = createControlledWatchEvents();
+    const manager = new LiveEventsManager({
+      queryClient,
+      api: { watchEvents },
+      invalidationDebounceMs: 150,
+      hiddenPauseMs: 15_000,
+      getVisibilityState: () => visibility,
+      visibilityTarget,
+      attachBrowserListeners: true
+    });
+    manager.setEnabled(true, "clerk:user_1");
+    manager.setScope(Symbol("cs"), {
+      includeInbox: true,
+      changesetIds: ["cs_empty_cursor"]
+    });
+
+    vi.advanceTimersByTime(100);
+    expect(watchEvents).toHaveBeenCalledTimes(1);
+    // No event/cursor received before the tab is hidden and paused.
+    expect(manager.getLastCursor()).toBe("");
+
+    visibility = "hidden";
+    visibilityTarget.dispatchEvent(new Event("visibilitychange"));
+    vi.advanceTimersByTime(15_000);
+    expect(streams[0].signal.aborted).toBe(true);
+
+    // Resuming with empty cursor reconnects without sinceCursor AND schedules resync invalidation.
+    visibility = "visible";
+    visibilityTarget.dispatchEvent(new Event("visibilitychange"));
+    expect(watchEvents).toHaveBeenCalledTimes(2);
+    expect(streams[1].request.sinceCursor).toBeUndefined();
+    expect(streams[1].request.includeSnapshot).toBe(true);
+
+    vi.advanceTimersByTime(150);
+    const invalidatedKeys = invalidateSpy.mock.calls.map((call) => call[0]?.queryKey);
+    expect(invalidatedKeys).toContainEqual(notificationsKeyPrefix);
+    expect(invalidatedKeys).toContainEqual(changesetKey("cs_empty_cursor"));
+
+    manager.destroy();
+  });
 });
 
 describe("LiveEvents direct QueryClient patching", () => {
@@ -604,6 +708,191 @@ describe("LiveEvents direct QueryClient patching", () => {
     // Each unique key was invalidated ONCE despite 10 duplicate burst events.
     const uniqueCount = new Set(invalidatedKeys.map((k) => JSON.stringify(k))).size;
     expect(invalidatedKeys.length).toBe(uniqueCount);
+
+    manager.destroy();
+    vi.useRealTimers();
+  });
+
+  it("handles resync events by scheduling debounced invalidations for all active watched scopes", () => {
+    vi.useFakeTimers();
+    const queryClient = new QueryClient();
+    // Seed short-handle aliases and cached artifacts so alias & artifact invalidation are covered.
+    queryClient.setQueryData(changesetKey("abcdef123456"), { id: "cs_abcdef123456" });
+    queryClient.setQueryData([...checkRunsKeyPrefix("abcdef123456"), "ps_1"], []);
+    queryClient.setQueryData(automationRunsKey("abcdef123456"), []);
+    queryClient.setQueryData(reviewThreadsKey("abcdef123456"), []);
+    queryClient.setQueryData(changesetReviewsKey("abcdef123456"), []);
+    queryClient.setQueryData(automationRunArtifactsKey("arun_parent"), []);
+
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
+    const manager = new LiveEventsManager({
+      queryClient,
+      invalidationDebounceMs: 150,
+      attachBrowserListeners: false
+    });
+
+    const slotAll = Symbol("all");
+    manager.setScope(slotAll, {
+      includeInbox: true,
+      changesetIds: ["cs_abcdef123456"],
+      sliceRefs: [{ account: "gitslice", slice: "web" }],
+      accountRunners: ["gitslice"],
+      automationRunIds: ["arun_parent"],
+      logRunIds: ["arun_live"]
+    });
+
+    manager.applyEvent({ kind: "resync", cursor: "seq:500" });
+    expect(manager.getLastCursor()).toBe("seq:500");
+
+    vi.advanceTimersByTime(149);
+    expect(invalidateSpy).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
+    const invalidatedKeys = invalidateSpy.mock.calls.map((call) => call[0]?.queryKey);
+
+    // Inbox
+    expect(invalidatedKeys).toContainEqual(notificationsKeyPrefix);
+    // Changeset + checks + automation runs + reviews (canonical + short-handle aliases)
+    expect(invalidatedKeys).toContainEqual(changesetKey("cs_abcdef123456"));
+    expect(invalidatedKeys).toContainEqual(changesetKey("abcdef123456"));
+    expect(invalidatedKeys).toContainEqual(checkRunsKeyPrefix("cs_abcdef123456"));
+    expect(invalidatedKeys).toContainEqual([...checkRunsKeyPrefix("abcdef123456"), "ps_1"]);
+    expect(invalidatedKeys).toContainEqual(automationRunsKey("cs_abcdef123456"));
+    expect(invalidatedKeys).toContainEqual(automationRunsKey("abcdef123456"));
+    expect(invalidatedKeys).toContainEqual(reviewThreadsKey("cs_abcdef123456"));
+    expect(invalidatedKeys).toContainEqual(reviewThreadsKey("abcdef123456"));
+    expect(invalidatedKeys).toContainEqual(changesetReviewsKey("cs_abcdef123456"));
+    expect(invalidatedKeys).toContainEqual(changesetReviewsKey("abcdef123456"));
+    // Slice-scoped lists, issues, releases, git mirror, automation runs, work inbox
+    expect(invalidatedKeys).toContainEqual(changesetsListKeyPrefix({ account: "gitslice", slice: "web" }));
+    expect(invalidatedKeys).toContainEqual(accountChangesetsListKeyPrefix("gitslice"));
+    expect(invalidatedKeys).toContainEqual(allChangesetsListKeyPrefix);
+    expect(invalidatedKeys).toContainEqual(issuesSliceKeyPrefix("gitslice", "web"));
+    expect(invalidatedKeys).toContainEqual(issuesAccountKeyPrefix("gitslice"));
+    expect(invalidatedKeys).toContainEqual(issueDetailSliceKeyPrefix("gitslice", "web"));
+    expect(invalidatedKeys).toContainEqual(issueCommentsSliceKeyPrefix("gitslice", "web"));
+    expect(invalidatedKeys).toContainEqual(releasesSliceKeyPrefix("gitslice", "web"));
+    expect(invalidatedKeys).toContainEqual(sliceGitMirrorKey({ account: "gitslice", slice: "web" }));
+    expect(invalidatedKeys).toContainEqual(automationRunsOfKeyPrefix);
+    expect(invalidatedKeys).toContainEqual(workInboxKeyPrefix);
+    // Runners, automation runs/steps/artifacts, and logs
+    expect(invalidatedKeys).toContainEqual(runnersKey);
+    expect(invalidatedKeys).toContainEqual(automationRunStepsKey("arun_parent"));
+    expect(invalidatedKeys).toContainEqual(automationRunsAllKeyPrefix);
+    expect(invalidatedKeys).toContainEqual(automationRunArtifactsKey("arun_parent"));
+    expect(invalidatedKeys).toContainEqual(automationRunLogsKey("arun_live"));
+
+    // Every unique key invalidated exactly once.
+    const uniqueCount = new Set(invalidatedKeys.map((k) => JSON.stringify(k))).size;
+    expect(invalidatedKeys.length).toBe(uniqueCount);
+
+    // Narrowing scope to inbox-only ensures resync only invalidates active scopes.
+    invalidateSpy.mockClear();
+    manager.setScope(slotAll, { includeInbox: true });
+    manager.applyEvent({ kind: "resync", cursor: "seq:501" });
+    vi.advanceTimersByTime(150);
+    expect(invalidateSpy.mock.calls.map((call) => call[0]?.queryKey)).toEqual([
+      notificationsKeyPrefix
+    ]);
+
+    manager.destroy();
+    vi.useRealTimers();
+  });
+
+  it("handles notification.updated by patching unread/read status in place or invalidating notificationsKeyPrefix", () => {
+    vi.useFakeTimers();
+    const queryClient = new QueryClient();
+    const inboxKey = notificationsKey(false, true, 25);
+    const unreadKey = notificationsKey(true, false, 100);
+
+    queryClient.setQueryData<ListNotificationsResponse>(inboxKey, {
+      notifications: [
+        { id: "n1", title: "First", read: false },
+        { id: "n2", title: "Second", read: false }
+      ],
+      unreadCount: 2,
+      pendingClaims: [{ agentSubjectId: "a1" }],
+      pendingInvitations: [],
+      actionableCount: 3
+    });
+    queryClient.setQueryData<ListNotificationsResponse>(unreadKey, {
+      notifications: [
+        { id: "n1", title: "First", read: false },
+        { id: "n2", title: "Second", read: false }
+      ],
+      unreadCount: 2,
+      pendingClaims: [],
+      pendingInvitations: [],
+      actionableCount: 2
+    });
+
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
+    const manager = new LiveEventsManager({
+      queryClient,
+      invalidationDebounceMs: 150,
+      attachBrowserListeners: false
+    });
+
+    // 1. Single mark-read with notification payload patches both caches in place without refetching.
+    manager.applyEvent({
+      kind: "notification.updated",
+      cursor: "seq:10",
+      notification: { id: "n1", title: "First", read: true }
+    });
+    expect(manager.getLastCursor()).toBe("seq:10");
+
+    const updatedInbox = queryClient.getQueryData<ListNotificationsResponse>(inboxKey);
+    expect(updatedInbox?.notifications).toEqual([
+      { id: "n1", title: "First", read: true },
+      { id: "n2", title: "Second", read: false }
+    ]);
+    expect(updatedInbox?.unreadCount).toBe(1);
+    expect(updatedInbox?.actionableCount).toBe(2);
+
+    const updatedUnread = queryClient.getQueryData<ListNotificationsResponse>(unreadKey);
+    expect(updatedUnread?.notifications?.map((n) => n.id)).toEqual(["n2"]);
+    expect(updatedUnread?.unreadCount).toBe(1);
+    expect(updatedUnread?.actionableCount).toBe(1);
+
+    // Replaying the same mark-read event is idempotent and does not decrement again.
+    manager.applyEvent({
+      kind: "notification.updated",
+      cursor: "seq:10",
+      notification: { id: "n1", title: "First", read: true }
+    });
+    expect(queryClient.getQueryData<ListNotificationsResponse>(inboxKey)?.unreadCount).toBe(1);
+    expect(queryClient.getQueryData<ListNotificationsResponse>(inboxKey)?.actionableCount).toBe(2);
+
+    vi.advanceTimersByTime(200);
+    expect(invalidateSpy).not.toHaveBeenCalled();
+
+    // 2. Notification update for an off-page notification does not prepend to inbox and falls back to invalidation.
+    manager.applyEvent({
+      kind: "notification.updated",
+      cursor: "seq:11",
+      notification: { id: "n_offpage", title: "Older off-page", read: true }
+    });
+    expect(queryClient.getQueryData<ListNotificationsResponse>(inboxKey)?.notifications?.map((n) => n.id)).toEqual([
+      "n1",
+      "n2"
+    ]);
+    vi.advanceTimersByTime(150);
+    expect(invalidateSpy.mock.calls.map((call) => call[0]?.queryKey)).toEqual([
+      notificationsKeyPrefix
+    ]);
+
+    // 3. Mark-all-read (no event.notification payload) schedules invalidation of notificationsKeyPrefix.
+    invalidateSpy.mockClear();
+    manager.applyEvent({
+      kind: "notification.updated",
+      cursor: "seq:12"
+    });
+    vi.advanceTimersByTime(149);
+    expect(invalidateSpy).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(invalidateSpy.mock.calls.map((call) => call[0]?.queryKey)).toEqual([
+      notificationsKeyPrefix
+    ]);
 
     manager.destroy();
     vi.useRealTimers();

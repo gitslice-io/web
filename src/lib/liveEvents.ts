@@ -255,14 +255,16 @@ function matchesChangesetId(a: string | undefined, b: string | undefined): boole
 }
 
 /**
- * Patches all cached notifications queries in place when a new notification arrives.
+ * Patches all cached notifications queries in place when a notification is created or updated.
  * Deduplicates by id so snapshot/reconnect replay never double-counts.
  */
 export function patchNotificationCache(
   queryClient: QueryClient,
-  notification: Notification
+  notification: Notification,
+  options?: { updateOnly?: boolean }
 ): boolean {
   const queries = queryClient.getQueryCache().findAll({ queryKey: notificationsKeyPrefix });
+  const updateOnly = Boolean(options?.updateOnly);
   let patched = false;
   for (const query of queries) {
     const prev = queryClient.getQueryData<ListNotificationsResponse>(query.queryKey);
@@ -283,7 +285,10 @@ export function patchNotificationCache(
 
     if (existingIndex >= 0) {
       const existing = existingList[existingIndex];
-      const nextList = existingList.map((item, idx) => (idx === existingIndex ? notification : item));
+      const nextList =
+        unreadOnly && notification.read
+          ? existingList.filter((_, idx) => idx !== existingIndex)
+          : existingList.map((item, idx) => (idx === existingIndex ? notification : item));
       const readDelta =
         Boolean(existing.read) === Boolean(notification.read)
           ? 0
@@ -304,6 +309,10 @@ export function patchNotificationCache(
         actionableCount: nextActionable
       });
       patched = true;
+      continue;
+    }
+
+    if (updateOnly) {
       continue;
     }
 
@@ -857,9 +866,25 @@ export class LiveEventsManager {
       case "snapshot":
         return;
 
+      case "resync": {
+        this.invalidateWatchedScopes();
+        return;
+      }
+
       case "notification.created": {
         if (event.notification) {
           patchNotificationCache(this.queryClient, event.notification);
+        } else {
+          this.scheduleInvalidation(notificationsKeyPrefix);
+        }
+        return;
+      }
+
+      case "notification.updated": {
+        if (event.notification) {
+          if (!patchNotificationCache(this.queryClient, event.notification, { updateOnly: true })) {
+            this.scheduleInvalidation(notificationsKeyPrefix);
+          }
         } else {
           this.scheduleInvalidation(notificationsKeyPrefix);
         }
@@ -1010,6 +1035,69 @@ export class LiveEventsManager {
 
       default:
         return;
+    }
+  }
+
+  private invalidateWatchedScopes(): void {
+    const scope = this.getMergedScope();
+
+    if (scope.includeInbox) {
+      this.scheduleInvalidation(notificationsKeyPrefix);
+    }
+
+    for (const csId of scope.changesetIds) {
+      this.scheduleChangesetDetailInvalidation(csId);
+      this.scheduleMatchingChangesetScopedInvalidation(
+        checkRunsAllKeyPrefix,
+        csId,
+        checkRunsKeyPrefix(csId)
+      );
+      this.scheduleMatchingChangesetScopedInvalidation(
+        automationRunsAllKeyPrefix,
+        csId,
+        automationRunsKey(csId)
+      );
+      this.scheduleMatchingChangesetScopedInvalidation(
+        reviewThreadsKeyPrefix,
+        csId,
+        reviewThreadsKey(csId)
+      );
+      this.scheduleMatchingChangesetScopedInvalidation(
+        changesetReviewsKeyPrefix,
+        csId,
+        changesetReviewsKey(csId)
+      );
+    }
+
+    for (const ref of scope.sliceRefs) {
+      this.scheduleInvalidation(changesetsListKeyPrefix(ref));
+      this.scheduleInvalidation(accountChangesetsListKeyPrefix(ref.account));
+      this.scheduleInvalidation(allChangesetsListKeyPrefix);
+      this.scheduleInvalidation(issuesSliceKeyPrefix(ref.account, ref.slice));
+      this.scheduleInvalidation(issuesAccountKeyPrefix(ref.account));
+      this.scheduleInvalidation(issueDetailSliceKeyPrefix(ref.account, ref.slice));
+      this.scheduleInvalidation(issueCommentsSliceKeyPrefix(ref.account, ref.slice));
+      this.scheduleInvalidation(releasesSliceKeyPrefix(ref.account, ref.slice));
+      this.scheduleInvalidation(sliceGitMirrorKey(ref));
+      this.scheduleInvalidation(automationRunsOfKeyPrefix);
+      this.scheduleInvalidation(workInboxKeyPrefix);
+    }
+
+    if (scope.accountRunners.length > 0) {
+      this.scheduleInvalidation(runnersKey);
+    }
+
+    for (const runId of scope.automationRunIds) {
+      this.scheduleInvalidation(automationRunStepsKey(runId));
+      this.scheduleInvalidation(automationRunsAllKeyPrefix);
+      this.scheduleInvalidation(automationRunsOfKeyPrefix);
+      if (this.queryClient.getQueryState(automationRunArtifactsKey(runId))) {
+        this.scheduleInvalidation(automationRunArtifactsKey(runId));
+      }
+    }
+
+    for (const runId of scope.logRunIds) {
+      this.scheduleInvalidation(automationRunLogsKey(runId));
     }
   }
 
@@ -1228,6 +1316,7 @@ export class LiveEventsManager {
       this.clearScopeTimer();
       this.clearReconnectTimer();
       this.abortActiveStream();
+      this.activeScopeSignature = "";
       this.setConnected(false);
     }, this.hiddenPauseMs);
   }
@@ -1241,7 +1330,11 @@ export class LiveEventsManager {
     const wasPaused = this.pausedForHidden;
     this.pausedForHidden = false;
     if (isWatchScopeEmpty(this.getMergedScope())) {
+      this.activeScopeSignature = "";
       return;
+    }
+    if (wasPaused && !this.lastCursor) {
+      this.invalidateWatchedScopes();
     }
     if (wasPaused || !this.activeController) {
       this.clearScopeTimer();
