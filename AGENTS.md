@@ -41,7 +41,7 @@ TZ=UTC pnpm exec vitest run src/routes/blog/renderPost.test.ts
 ## Key Invariants & Local Gotchas
 
 - **Architecture boundaries (`src/architecture.test.ts`):**
-  - Keep all React Query `queryKey: [...]` arrays inside `src/queries/` (export prefix constants for `invalidateQueries`), isolate `@connectrpc/connect` and `src/api/client` inside `src/api/`, and never cross-import between sibling `src/routes/<feature>/` directories.
+  - Keep all React Query `queryKey: [...]` arrays inside `src/queries/` (export prefix constants for `invalidateQueries`), isolate `@connectrpc/connect`, `src/api/client`, and `src/gen/` inside `src/api/`, and never cross-import between sibling `src/routes/<feature>/` directories.
 - **Main-chunk bundle budget (`src/routes/routerChunks.test.ts`):**
   - Never statically import routed pages at the top of `src/routes/router.tsx`; load them through `lazyRouteComponent(() => import("./FooPage"), "FooPage")`.
   - Only `ChooseUsernamePage`, `NotFoundPage`, and `RouteErrorPage` belong in `stayInMainChunk`.

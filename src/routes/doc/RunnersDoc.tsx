@@ -75,6 +75,12 @@ const agentSandboxFlagRows: Array<[string, string, string, string]> = [
     "GITSLICE_AGENT_CPUS",
     "2",
     "CPU quota applied to each sandboxed agent container or microVM."
+  ],
+  [
+    "--agent-skip-permissions",
+    "GITSLICE_AGENT_SKIP_PERMISSIONS",
+    "false",
+    "Pass harness-native permission bypass flags (e.g. agy --dangerously-skip-permissions, codex --dangerously-bypass-approvals-and-sandbox) on trusted headless host runners; enabled automatically for agy inside --agent-sandbox container."
   ]
 ];
 

@@ -49,6 +49,7 @@ describe("Institutional trust & legal pages", () => {
     expect(screen.getByText(/protect_agent_harness: true/)).toBeInTheDocument();
     expect(screen.getByText(/gs auto approve-ci/)).toBeInTheDocument();
     expect(screen.getByText(/gs auto allow/)).toBeInTheDocument();
+    expect(screen.getByText(/--from-changeset/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "security@gitslice.io" })).toHaveAttribute(
       "href",
       "mailto:security@gitslice.io"
@@ -98,6 +99,9 @@ describe("Institutional trust & legal pages", () => {
     expect(screen.getByRole("heading", { level: 1, name: "What we've shipped" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "CLI Releases" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "gs v0.4.41" })).toHaveAttribute("href", "/releases/tag/v0.4.41");
+    expect(
+      screen.getByText("Canonical /runs/<id> detail page, clickable CLI run links & Stage 1 automation hardening")
+    ).toBeInTheDocument();
     expect(
       screen.getByText("Unified .gitslice/config.yaml, flat ./ checkouts & gs push / gs land")
     ).toBeInTheDocument();

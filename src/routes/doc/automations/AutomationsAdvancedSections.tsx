@@ -104,6 +104,15 @@ export function InspectAndRunSection() {
         {INSPECT_RUN_CLI_SNIPPET}
       </CommandBlock>
       <p>
+        Every automation run (<InlineCode>arun_...</InlineCode>) and check run (
+        <InlineCode>run_...</InlineCode>) has a canonical web permalink at{" "}
+        <InlineCode>/runs/&lt;id&gt;</InlineCode> with live streaming logs, artifacts, inputs and
+        outputs, pipeline step links, and Cancel/Rerun controls (printed by{" "}
+        <InlineCode>gs auto run</InlineCode>/<InlineCode>show</InlineCode>/
+        <InlineCode>rerun</InlineCode> and openable directly via{" "}
+        <InlineCode>gs browse &lt;run-id&gt;</InlineCode>).
+      </p>
+      <p>
         By default, an <InlineCode>http</InlineCode> automation ends when its endpoint accepts the
         POST (its run records <InlineCode>delivered</InlineCode> in the log). To follow an outside
         job to completion, set <InlineCode>wait_for_callback: true</InlineCode> on the{" "}

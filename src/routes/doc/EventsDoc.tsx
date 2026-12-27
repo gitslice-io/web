@@ -11,8 +11,8 @@ import {
 
 const watchFlagRows: Array<[string, string]> = [
   [
-    "[changeset]",
-    "Optional changeset ID or handle to watch (defaults to your active workspace changeset)."
+    "[changeset|run-id]",
+    "Optional changeset ID/handle (defaults to your active workspace changeset) or a bare arun_.../run_... ID to watch a single run directly."
   ],
   [
     "--changeset <id>",
@@ -192,7 +192,9 @@ gs auto watch <cs> --fail-fast --json`}</CommandBlock>
         <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
           Watch a single check or automation run
         </h3>
-        <CommandBlock label="watch a specific check or automation run" lang="bash">{`gs auto watch --run <arun_...|run_...>`}</CommandBlock>
+        <CommandBlock label="watch a specific check or automation run" lang="bash">{`gs auto watch --run <arun_...|run_...>
+# Or pass the run ID directly as a positional argument:
+gs auto watch <arun_...|run_...>`}</CommandBlock>
 
         <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
           Wait for human review or CI approval (agent handoff)

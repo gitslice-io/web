@@ -181,6 +181,8 @@ describe("DocPage", () => {
     expect(screen.getByRole("cell", { name: "--agent-proxy" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "--agent-memory <size>" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "--agent-cpus <n>" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "--agent-skip-permissions" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "GITSLICE_AGENT_SKIP_PERMISSIONS" })).toBeInTheDocument();
     expect(screen.getAllByText(/gs runner start --events-only/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/gs runner install --name my-runner --label ci/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/gs runner status --account <account>/).length).toBeGreaterThan(0);
@@ -255,7 +257,9 @@ describe("DocPage", () => {
     expect(screen.getByText('gs feedback "<message>" --category bug|idea|docs')).toBeInTheDocument();
     expect(screen.getByText("gs completion bash|zsh|fish|powershell")).toBeInTheDocument();
     expect(screen.getByText("gs validate [path...]")).toBeInTheDocument();
-    expect(screen.getByText(/gs push \[-m <title>\].*--land \[--wait \| --no-watch\]/)).toBeInTheDocument();
+    expect(screen.getByText(/gs push \[-m <title>\].*--land \[--wait \| --no-watch\].*--allow-conflict-markers/)).toBeInTheDocument();
+    expect(screen.getByText(/gs browse \[--print\] \[path\|slice\|run-id\]/)).toBeInTheDocument();
+    expect(screen.getByText("gs auto show <arun_...|run_...>")).toBeInTheDocument();
     expect(screen.getByText(/gs land \[changeset\].*--retry-failed.*--wait \| --no-watch/)).toBeInTheDocument();
     expect(screen.getByText(/gs hooks status \| trust \[--slice <account\/slice>\] \| untrust \[--slice <account\/slice>\]/)).toBeInTheDocument();
     expect(screen.getByText(/gs cs show \[changeset\] \[--brief \| --no-edits\]/)).toBeInTheDocument();

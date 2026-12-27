@@ -90,6 +90,46 @@ interface ChangelogEntry {
 
 const entries: ChangelogEntry[] = [
   {
+    date: "2026-12-27",
+    category: "Automations & CLI",
+    title: "Canonical /runs/<id> detail page, clickable CLI run links & Stage 1 automation hardening",
+    summary:
+      "Shipped a dedicated /runs/$runId page for automation and check runs, wired clickable run permalinks across the CLI and UI, and hardened schedules, draft previews, reruns, and run authorization.",
+    items: [
+      "Added the canonical /runs/<id> route supporting both automation runs (arun_...) and check runs (run_...) with live streaming logs, artifacts, inputs/outputs, pipeline step links, and Cancel/Rerun controls.",
+      "Updated gs auto run/show/rerun to print clickable /runs/<id> URLs (and web_url in JSON), taught gs browse to open runs/<id> and bare arun_.../run_... IDs, added gs auto show run_..., gs auto watch <arun_...|run_...>, and gs auto logs -f --json.",
+      "Hardened backend automations with centralized capability-based RunAccess, transactional schedule claiming, isolated --from-changeset draft previews, reauthorized reruns with rerun_of provenance, and disabled-check alignment."
+    ],
+    docSection: "automations"
+  },
+  {
+    date: "2026-12-26",
+    category: "Real-Time Events",
+    title: "Unified real-time event streaming & zero-token gs auto watch",
+    summary:
+      "Replaced polling loops across the web UI and CLI with durable push streaming, monotonic seq:<N> cursor catch-up, and hardened local runner socket multiplexing.",
+    items: [
+      "Extended NotificationService.WatchEvents with slice, runner, and live run-log streams, durable seq:<N> cursor replay, automatic resync recovery, and notification.updated live cache patching across open browser tabs.",
+      "Hardened ~/.gitslice/runner-events.sock multiplexing with full filter parity, cursor-preserving failover, slow-subscriber eviction, inbox deduplication, and --direct override on gs auto watch.",
+      "Published the practical /doc/events ('Real-Time Events') guide and developer announcement post."
+    ],
+    blogSlug: "real-time-events-for-coding-agents",
+    docSection: "events"
+  },
+  {
+    date: "2026-12-26",
+    category: "CLI & Security",
+    title: "Conflict-marker push guard, headless --agent-skip-permissions & per-account target refs",
+    summary:
+      "Added fast fail-closed CLI guardrails against committing unresolved merge markers, streamlined headless BYOA agent execution, and completed per-account target ref resolution.",
+    items: [
+      "Added an automatic unresolved merge-conflict marker guard on gs push / gs create / gs modify (with --allow-conflict-markers override for fixtures) and fixed gs cs list --status all.",
+      "Added --agent-skip-permissions (GITSLICE_AGENT_SKIP_PERMISSIONS) to gs runner start|poll|install for headless agy/codex runs and switched onboarding claim links to opaque ?claim=<subject_id> URLs.",
+      "Switched server, CLI, MCP, and web clients to resolve canonical refs/accounts/<account>/main target refs and added staged per-account ref migration and rollback tooling."
+    ],
+    docSection: "cli"
+  },
+  {
     date: "2026-12-23",
     category: "Web & Workflows",
     title: "Cross-account /changesets inbox, home-slice aggregation, linked issues & bulk agent claiming",

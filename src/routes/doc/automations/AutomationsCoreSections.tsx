@@ -51,8 +51,9 @@ export function HowAutomationsWorkSection() {
           target ref (<InlineCode>refs/accounts/&lt;account&gt;/main</InlineCode>).
           To preview an open changeset explicitly, use <InlineCode>gs auto run --from-changeset</InlineCode>.
           Previews that declare secrets, reveal values or use self-hosted runners require an account
-          admin or owner. Any edit under <InlineCode>.gitslice/</InlineCode> requires approval from an
-          account owner or admin.
+          admin or owner, and preview runs stay isolated from real check runs, submit gates, secret
+          allowances, and build-cache writes. Any edit under <InlineCode>.gitslice/</InlineCode>{" "}
+          requires approval from an account owner or admin.
         </BulletPoint>
       </ul>
       <p>Choose from six action types depending on where and how the workflow should run:</p>
@@ -162,10 +163,12 @@ export function CheckActionsSection() {
         <InlineCode>run:</InlineCode> / <InlineCode>script:</InlineCode> bash shorthand. Each
         check projects a revision status (<InlineCode>queued</InlineCode> →{" "}
         <InlineCode>running</InlineCode> → <InlineCode>passed</InlineCode>/
-        <InlineCode>failed</InlineCode>), gates <InlineCode>gs land</InlineCode> (and{" "}
-        <InlineCode>gs submit</InlineCode>) with fast-fail inline log tails, reuses passing
-        results automatically when a stacked changeset restacks to the exact same repository tree,
-        and runs locally with <InlineCode>gs ci</InlineCode>:
+        <InlineCode>failed</InlineCode>) with a canonical <InlineCode>/runs/&lt;id&gt;</InlineCode>{" "}
+        detail page, gates <InlineCode>gs land</InlineCode> (and{" "}
+        <InlineCode>gs submit</InlineCode>) with fast-fail inline log tails (automations set to{" "}
+        <InlineCode>enabled: false</InlineCode> never leave unrunnable required check obligations),
+        reuses passing results automatically when a stacked changeset restacks to the exact same
+        repository tree, and runs locally with <InlineCode>gs ci</InlineCode>:
       </p>
       <CommandBlock
         label="unified CI check example"

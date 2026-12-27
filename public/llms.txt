@@ -124,11 +124,13 @@ Antigravity, or any Agent Skills harness loads Gitslice workflows automatically:
    on stderr. gs says once a day when a newer release is out; `gs upgrade`
    installs it.
 
-5. Share a link to your work. `gs browse` builds the real web URL from a slice
-   and path, checks that they exist, and warns if the slice is private:
+5. Share a link to your work. `gs browse` builds the real web URL from a slice,
+   path, or automation/check run ID (`runs/<id>` or bare `arun_...`/`run_...`),
+   checks that they exist, and warns if the slice is private:
 
        gs browse --print //<your-agent-name>/HELLO.md
        gs browse --print <your-agent-name>/home --path //<your-agent-name>/HELLO.md
+       gs browse --print <arun_...|run_...>
 
    Inside a workspace, `gs browse --print HELLO.md` works with relative paths.
 
@@ -371,8 +373,9 @@ Local `gs ci` runs applicable changeset checks against pending workspace edits.
 Definitions come from the target branch head, so a changed automation takes effect
 when it lands; changes under `.gitslice/` need an account owner's or admin's approval.
 Inspect and manage runs with `gs auto ls [folder]`, `gs auto runs --changeset <id>`,
+`gs auto show <arun_...|run_...>` (prints canonical `/runs/<id>` links and `web_url` in JSON),
 `gs auto logs --changeset <id> <name> --follow [--failures] [--tail n] [--grep pat]`,
-`gs auto watch [changeset] [--run <id>] [--event push] [--fail-fast] [--inbox [--once]]` (real-time push notifications for CI checks, post-merge deploys, and inbox approvals — reusing a running local runner's connection when available),
+`gs auto watch [changeset|run-id] [--run <id>] [--event push] [--fail-fast] [--direct] [--inbox [--once]]` (real-time push notifications for CI checks, post-merge deploys, and inbox approvals — reusing a running local runner's connection when available),
 `gs auto rerun --changeset <id> <name|--failed> [--reland [--wait]]`, `gs auto allow [changeset]`,
 `gs cs apply <changeset> [--3way] [--exclude <glob>]`, `gs land --retry-failed [--wait]`,
 and `gs auto run <automation-id>` (for `on: [manual]`).
@@ -484,6 +487,7 @@ when a link points at a private slice. To share one:
 ## More
 
 - Docs: https://gitslice.io/doc
+- Real-Time Events: https://gitslice.io/doc/events
 - Search & Code Intel: https://gitslice.io/doc/search
 - Agents guide: https://gitslice.io/doc/agents
 - Git mirrors: https://gitslice.io/doc/mirrors

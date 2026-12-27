@@ -361,9 +361,11 @@ gs auto ls [folder]                                      # automations applying 
 gs auto validate [file|dir]                              # validate .gitslice/config.yaml automations before uploading
 gs auto inspect //acme/platform/templates/deploy-cloudrun # inspect a reusable template & tags
 gs auto runs --changeset <id> [--event push]             # runs for a changeset (or --automation, --account)
-gs auto show <run-id>                                    # run status, template, outputs, and pipeline steps
+gs auto show <arun_...|run_...>                          # run status, /runs/<id> URL, outputs, and pipeline steps
+gs browse <arun_...|run_...>                             # open canonical /runs/<id> page in the browser
 gs auto logs --changeset <id> [automation] --follow      # stream logs by changeset (follows collapsed runs)
 gs auto logs <run-id> --failures --tail 80               # extract failing stanzas or tail/grep by run ID
+gs auto watch <arun_...|run_...>                         # watch a single automation or check run directly
 gs auto watch --changeset <id> [--event push] --fail-fast # watch checks or post-merge deploys via push events
 gs auto watch --inbox --changeset <id> --kind changeset.approved,changeset.ci_approved --once --json # wait for approval push event
 gs auto run <id> -i version=v1.4.2 --yes --follow        # invoke a manual automation and follow logs
