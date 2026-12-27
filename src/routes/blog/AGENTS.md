@@ -1,8 +1,6 @@
 # Blog posts
 
-Every post is a single Markdown file at `content/<slug>.md` with YAML
-frontmatter, automatically discovered by `postIndex.ts` (sorted newest-first)
-and published at `https://gitslice.io/blogs/<slug>`.
+Every post is a single Markdown file at `content/<slug>.md` with YAML frontmatter, auto-discovered by `postIndex.ts` (sorted newest-first) and published at `https://gitslice.io/blogs/<slug>`.
 
 ## Creating a new post
 
@@ -31,39 +29,24 @@ Required YAML frontmatter fields (validated in CI):
 
 ## Audience: users, not us
 
-The blog is written for people who use Gitslice. Describe what a feature
-does for them, how to use it, and what to expect. Do not describe how we run
-or build the service:
+Write for people who use Gitslice (what a feature does, how to use it, and what to expect), not how we build or run the service:
 
-- No hosting or infrastructure: Cloud Run, Cloudflare Workers, R2, Neon,
-  Cloud Build, instances, CPU throttling, scale to zero, and so on.
-- No server internals: internal endpoints and self requests, queues, leases,
-  migrations, table names, cache directories, package or file paths in our
-  source, and design doc numbers.
-- Keep user-visible behavior: commands, settings, limits, retry schedules,
-  error messages, what is pushed or stored, and security guarantees a user
-  relies on (stated as guarantees, not as how they are implemented).
+- **No hosting or infrastructure:** Cloud Run, Cloudflare Workers, R2, Neon, Cloud Build, instances, CPU throttling, scale to zero, etc.
+- **No server internals:** internal endpoints/self-requests, queues, leases, migrations, table names, cache directories, internal source paths, or design doc numbers.
+- **Keep user-visible behavior:** commands, settings, limits, retry schedules, error messages, what is pushed/stored, and security guarantees (stated as guarantees, not implementation).
 
-If a detail only makes sense to someone reading our source, it belongs in
-`docs/design/`, not in a post. Before landing, reread the post as a user would and
-cut anything they can't act on.
+Details that only make sense to someone reading our source belong in `docs/design/`, not a post; cut anything a user cannot act on.
 
 ## Style and reusable visual blocks
 
-Plain, direct sentences; numbered `##` sections; code blocks for commands.
-Every fenced block names its language (`bash`, `yaml`, `go`, ...) so it is
-highlighted; add `title=<file>` after the language to label a file
-(`yaml title=.gitslice/config.yaml`). Link to the docs (`/doc/...`) for
-reference material instead of repeating it.
+Use plain, direct sentences, numbered `##` sections, and fenced code blocks with an explicit language (`bash`, `yaml`, `go`, ...; append `title=<file>` to label a file, e.g. `yaml title=.gitslice/config.yaml`). Link to `/doc/...` for reference material instead of repeating it.
 
-For consistent, light/dark-theme-aware visuals without hand-coding SVGs, use:
+For consistent, theme-aware visuals without hand-coding SVGs, use:
 
 - ```` ```mermaid ```` — flowcharts and architecture diagrams.
-- ```` ```metrics ```` — responsive KPI stat cards (`title`, `items: [{ label, value, detail, accent }]`). Use strictly for **quantitative numbers, measurements, or counts** (e.g. `42 / 42`, `35.6 MiB`, `-49.1%`, `865x`, `3 Tiers`) — never for feature lists, CLI flags, or prose phrases (use plain bullets, ```` ```compare ````, or ```` ```mermaid ```` instead).
+- ```` ```metrics ```` — KPI stat cards (`title`, `items: [{ label, value, detail, accent }]`) strictly for **quantitative numbers, measurements, or counts** (e.g. `42 / 42`, `35.6 MiB`, `-49.1%`, `865x`, `3 Tiers`) — never for feature lists, CLI flags, or prose phrases (use bullets, ```` ```compare ````, or ```` ```mermaid ```` instead).
 - ```` ```bar-chart ```` — proportional horizontal bar chart (`title`, `subtitle`, `scale: linear|log`, `items: [{ label, value, display, highlight, note }]`).
 - ```` ```callout ```` — highlighted callout (`type: note|tip|warning|benchmark`, `title`, `body`).
 - ```` ```compare ```` — structured comparison table (`title`, `columns`, `rows`).
 
-`renderPost.ts` renders posts on the server, and `renderPost.test.ts` enforces
-frontmatter, SEO lengths, `/doc/...` links, image alt text, internal-term
-rules, and 1200×630 PNG thumbnails in CI.
+`renderPost.ts` renders posts on the server; `renderPost.test.ts` enforces frontmatter, SEO lengths, `/doc/...` links, image alt text, internal-term rules, and 1200×630 PNG thumbnails in CI.

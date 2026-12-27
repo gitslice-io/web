@@ -7,7 +7,7 @@ Scoped rules and commands for the Gitslice TanStack Start / Vite / Nitro SSR web
 - **Always use `pnpm`** (pinned `pnpm@11.5.0`, `pnpm-lock.yaml`). Never run `npm` or commit `package-lock.json`.
 - `src/routes/` — routed pages; `src/routes/doc/` holds docs pages + `docData.ts` + `cliReferenceData.ts`; `src/routes/changeset-detail/` holds changeset detail panels; `src/routes/blog/content/` holds blog markdown posts.
 - `src/components/` — shared UI components.
-- `src/api/types.ts` — re-exports domain API types from `src/api/types/*.ts`.
+- `src/api/types.ts` — proto-derived domain API types (type-only imports from `src/gen/proto/core/v1/*_pb` via `./generated`).
 - `src/gen/` & `src/routes/doc/configReferenceData.generated.ts` — generated Connect/Protobuf-ES v2 stubs and config reference data from `gitslice/src/proto/{core,config}/v1/*.proto` (never edit by hand; regenerate via `make proto` from the sibling `gitslice/src/` slice — see `gitslice/src/.agents/skills/proto-change/SKILL.md`).
 - `public/vendor/` & `.output/` — copied vendor assets (`scripts/copy-vendor.mjs` via `predev`/`prebuild`) and Nitro build output; do not hand-edit or search inside them.
 
@@ -55,7 +55,7 @@ TZ=UTC pnpm exec vitest run src/routes/blog/renderPost.test.ts
   - Public blog posts (`src/routes/blog/content/`) must use user-facing language — `renderPost.test.ts` rejects internal infra terms (`Cloud Run`, `Cloudflare Workers`, `Cloud Build`, `scale to zero`) and broken doc links.
 - **Testing & container gotchas:**
   - Re-run timed-out Vitest UI tests sequentially/in isolation under CPU contention (inject DOM targets for Node-env listener tests).
-  - In Podman CI containers, clean up any `/deps/node_modules` symlink on exit (`trap 'rm -f node_modules' EXIT`); on the host use `corepack pnpm install --frozen-lockfile --prefer-offline`.
+  - In Podman CI containers, clean up any `/deps/node_modules` symlink on exit (`trap 'rm -f node_modules' EXIT`); on the host use `corepack pnpm install --frozen-lockfile --prefer-offline` inside `web/` (or `corepack pnpm@11.5.0 --dir web install --frozen-lockfile --prefer-offline` from repo root to avoid `ERR_PNPM_BAD_PM_VERSION`).
 
 ## Playwright E2E Scripts
 
