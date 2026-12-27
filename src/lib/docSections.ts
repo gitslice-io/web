@@ -2,6 +2,7 @@ export type DocSection =
   | "start"
   | "concepts"
   | "agents"
+  | "events"
   | "lazy"
   | "search"
   | "automations"

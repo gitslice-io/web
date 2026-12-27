@@ -121,7 +121,10 @@ export function RunnersDoc() {
             own read permissions — exposing a shared runner for CI execution never grants it
             visibility into private slice events. Local socket clients must also match the runner&apos;s
             server address and token fingerprint; otherwise the CLI transparently falls back to a
-            direct authenticated <InlineCode>WatchEvents</InlineCode> stream.
+            direct authenticated <InlineCode>WatchEvents</InlineCode> stream. See{" "}
+            <DocLink section="events">Real-Time Events</DocLink> for the full{" "}
+            <InlineCode>WatchEvent</InlineCode> catalog, durable{" "}
+            <InlineCode>seq:&lt;N&gt;</InlineCode> cursor replay, and local socket details.
           </BulletPoint>
         </ul>
         <CommandBlock label="Runner daemon modes" lang="bash">{`# Default for coding agents & workstations: event push listener only (no Docker needed)

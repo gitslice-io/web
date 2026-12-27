@@ -181,8 +181,11 @@ gs auto watch --inbox --changeset <id> --kind changeset.approved,changeset.ci_ap
 # Optional: if the agent's host has Docker/Podman and should also provide CI compute:
 gs runner install --account <account> --label ci --name agent-ci`}</CommandBlock>
         <p>
-          See the <DocLink section="runners">Runners documentation</DocLink> for runner daemon
-          architecture, security isolation, and label-first CI pool registration.
+          See <DocLink section="events">Real-Time Events</DocLink> for all{" "}
+          <InlineCode>WatchEvent</InlineCode> kinds, <InlineCode>seq:&lt;N&gt;</InlineCode> cursor
+          guarantees, and <InlineCode>gs auto watch</InlineCode> patterns, or the{" "}
+          <DocLink section="runners">Runners documentation</DocLink> for runner daemon architecture,
+          security isolation, and label-first CI pool registration.
         </p>
       </DocSectionCard>
 

@@ -177,6 +177,34 @@ export const docNavGroups: DocNavGroup[] = [
         ]
       },
       {
+        id: "events",
+        groupId: "workspaces-agents",
+        groupTitle: "Workspaces & agents",
+        title: "Real-Time Events",
+        seoTitle: "Real-Time Events & Push Streaming",
+        description:
+          "Unified NotificationService.WatchEvents HTTP/2 push streaming, local runner-events.sock multiplexing, zero-token gs auto watch, and durable seq:<N> delivery guarantees.",
+        toc: [
+          { id: "overview", title: "Overview & architecture" },
+          { id: "agent-quickstart", title: "Quick start for coding agents" },
+          { id: "watch-events", title: "Subscription targets & WatchEvent kinds" },
+          { id: "reliability", title: "Reliability & delivery guarantees" },
+          { id: "local-socket-security", title: "Local Unix socket & security" }
+        ],
+        faq: [
+          {
+            question: "Do coding agents need Docker or Podman to receive push events?",
+            answer:
+              "No. Start gs runner start --events-only (or gs runner install --events-only) for a lightweight push-event multiplexer over ~/.gitslice/runner-events.sock with zero container runtime requirement and zero CI execution. Even without a runner daemon, gs auto watch, gs submit, and gs land --wait fall back transparently to direct NotificationService.WatchEvents streaming."
+          },
+          {
+            question: "How does Gitslice avoid silently dropping events on reconnects or proxy timeouts?",
+            answer:
+              "Every domain transition records a durable monotonic sequence number in domain_events, and each WatchEvent emits a seq:<N> cursor. Clients pass since_cursor on reconnect or socket failover to replay missed transitions cleanly, receive explicit resync frames if a slow consumer falls behind retention, and stay alive across edge proxies via 20-second heartbeats and 30-second storage reconciles."
+          }
+        ]
+      },
+      {
         id: "search",
         groupId: "workspaces-agents",
         groupTitle: "Workspaces & agents",
@@ -373,6 +401,7 @@ export function normalizeSection(value: string | undefined): DocSection {
   if (
     value === "concepts" ||
     value === "agents" ||
+    value === "events" ||
     value === "lazy" ||
     value === "search" ||
     value === "automations" ||

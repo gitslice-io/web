@@ -262,6 +262,7 @@ describe("DocPage", () => {
     expect(screen.getByText(/gs cs status \[changeset\] \[--watch\] \| gs cs explain \[changeset\]/)).toBeInTheDocument();
     expect(screen.getByText(/gs cs apply <changeset> \[--patchset n\|id\] \[--exclude <glob>\]\.\.\. \[--3way\]/)).toBeInTheDocument();
     expect(screen.getByText(/gs auto logs.*--tail <n>.*--failures/)).toBeInTheDocument();
+    expect(screen.getByText(/gs auto watch \[changeset\].*--direct.*--inbox/)).toBeInTheDocument();
     expect(screen.getByText(/gs auto rerun \[--changeset <id>\].*--reland \[--wait \| --no-watch\]/)).toBeInTheDocument();
     expect(screen.getByText(/gs agent enroll --account <acct> --name <name>/)).toBeInTheDocument();
     expect(screen.getByText("gs reorder <cs1> <cs2> [cs3...]")).toBeInTheDocument();
@@ -545,6 +546,31 @@ describe("DocPage", () => {
 
     fireEvent.keyDown(searchInput, { key: "Escape" });
     expect(searchInput).toHaveValue("");
+  });
+
+  it("documents Real-Time Events (/doc/events): WatchEvents kinds, runner-events.sock, durable seq cursors, and zero-token gs auto watch", async () => {
+    params.current = { section: "events" };
+    render(<DocPage />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Real-Time Events" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Overview & architecture" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Quick start for coding agents" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Subscription targets & WatchEvent kinds" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Reliability & delivery guarantees" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Local Unix socket & security" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "since_cursor" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "notification.updated" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "resync" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "run.log" })).toBeInTheDocument();
+    const watchCode = Array.from(document.querySelectorAll("code")).find((el) =>
+      el.textContent?.includes("gs auto watch --changeset <id> --direct --fail-fast")
+    );
+    expect(watchCode).toBeDefined();
+    expect(watchCode?.textContent).toContain("gs runner start --events-only");
+    expect(watchCode?.textContent).toContain(
+      "gs auto watch --inbox --changeset <id> --kind changeset.approved,changeset.ci_approved --once --json"
+    );
+    expect(screen.getAllByText(/domain_events/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/GITSLICE_RUNNER_EVENTS_SOCK/).length).toBeGreaterThan(0);
   });
 
   it("preloads target doc sections on pointerdown and switches synchronously without a Suspense flash", async () => {

@@ -10,6 +10,7 @@ const docSectionImporters: Record<DocSection, () => Promise<ComponentType>> = {
   start: () => import("./StartHereDoc").then((m) => m.StartHereDoc),
   concepts: () => import("./ConceptsDoc").then((m) => m.ConceptsDoc),
   agents: () => import("./AgentsDoc").then((m) => m.AgentsDoc),
+  events: () => import("./EventsDoc").then((m) => m.EventsDoc),
   lazy: () => import("./LazyWorkspacesDoc").then((m) => m.LazyWorkspacesDoc),
   search: () => import("./SearchDoc").then((m) => m.SearchDoc),
   automations: () => import("./AutomationsDoc").then((m) => m.AutomationsDoc),
