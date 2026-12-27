@@ -50,10 +50,6 @@ items:
     value: "6 Lines"
     detail: "Zero user tokens, zero folder secrets, zero custom container base images"
     accent: violet
-  - label: Unified Surfaces
-    value: "Web · CLI · MCP"
-    detail: "File View, Unified/Split Diffs, gs codeintel, and 3 semantic MCP tools"
-    accent: amber
 ```
 
 ## 1. Three-tier semantic linking (with zero persistent LSP servers)

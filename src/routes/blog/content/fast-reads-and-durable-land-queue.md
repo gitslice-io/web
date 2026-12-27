@@ -24,28 +24,12 @@ highlights:
 
 When a team scales from five coding agents to hundreds of concurrent workspaces and ephemeral CI runners, the bottleneck moves fast. First it is local disk space; then it is cold build times; and right after that, it is **object read bandwidth** and **landing queue reliability** under bursty traffic.
 
-We just shipped three foundational reliability and scale upgrades across the Gitslice CLI, runners, and self-hosted server: an end-to-end edge read data plane with automatic failover, direct disk streaming for large uploads, and a durable multi-replica `gs land` queue with read-replica support.
+We just shipped four foundational reliability and scale upgrades across the Gitslice CLI, runners, and self-hosted server:
 
-```metrics
-title: Scale & reliability upgrades now on by default
-items:
-  - label: Cold object reads
-    value: "Edge + fallback"
-    detail: "Compressed binary batches with automatic gRPC circuit breaker"
-    accent: emerald
-  - label: Large file uploads
-    value: "> 4 MiB streamed"
-    detail: "Streams uncached files directly from disk without extra cache copies"
-    accent: sky
-  - label: Landing durability
-    value: "Multi-replica"
-    detail: "gs land survives server restarts across Postgres or MySQL/TiDB"
-    accent: violet
-  - label: Read scaling
-    value: "Read-replica ready"
-    detail: "Pure read queries offload cleanly while writes stay on primary"
-    accent: amber
-```
+- **Edge object reads with automatic fallback:** Cold blob and chunk downloads stream in compressed batches from the edge read path, with an automatic circuit breaker back to standard gRPC.
+- **Direct disk streaming for `> 4 MiB` uploads:** Large uncached files stream straight from disk without duplicating them into the local object cache.
+- **Durable multi-replica `gs land` queue:** Queued landings persist across server restarts and rolling deploys on PostgreSQL or MySQL/TiDB.
+- **Opt-in read-replica offloading:** Pure read-only queries scale horizontally to a read replica while all write transactions stay strictly on the primary database.
 
 ## 1. Zero-egress edge reads across every client path
 

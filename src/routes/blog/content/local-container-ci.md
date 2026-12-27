@@ -37,28 +37,14 @@ To understand why we designed user-uploaded CI this way — reproducible at both
 
 Traditional CI treats a repository as one flat bucket: one global workflow folder at the root, one remote queue that re-runs everything on every push, and one binary assumption that your workstation can never produce trustworthy verification signal.
 
-That model starts to crack in large repositories and falls apart completely when teams work with stacked changesets and dozens of parallel coding agents. Gitslice builds CI around five different principles:
+That model starts to crack in large repositories and falls apart completely when teams work with stacked changesets and dozens of parallel coding agents. At a glance, Gitslice's CI model rests on four core properties:
 
-```metrics
-title: The five pillars of Gitslice CI
-items:
-  - label: Scope
-    value: Per-folder
-    detail: .gitslice/automations.yaml inherited by path
-    accent: emerald
-  - label: Reproducibility
-    value: Image + Tree
-    detail: Same Dockerfile & clean CoW snapshot locally and remotely
-    accent: sky
-  - label: Trust source
-    value: Landed main
-    detail: Policy, Dockerfile, and base overlap verified against main
-    accent: amber
-  - label: Redundancy
-    value: Zero reruns
-    detail: Reused on identical restacks, disjoint base moves & local runs
-    accent: violet
-```
+- **Per-folder scope:** `.gitslice/automations.yaml` lives next to the code and inherits by path.
+- **Image + tree reproducibility:** Local and remote checks share the same `.gitslice/Dockerfile` and a clean copy-on-write snapshot.
+- **Trust anchored on landed `main`:** Policy, Dockerfile digests, and base-commit overlap are always verified against `main`.
+- **Zero redundant reruns:** Passing results carry forward across identical restacks, disjoint base moves, and verified local container runs.
+
+In practice, those properties translate into five design principles:
 
 1. **CI belongs next to the code it checks.** Every folder can declare its own `.gitslice/automations.yaml` and `.gitslice/Dockerfile`. Changes only trigger the automations covering the paths they actually touch, and subdirectories inherit ancestor rules automatically. See [Automations & CI](/doc/automations).
 2. **One container and one clean workspace boundary for local and remote runs.** Matching the container image is only half of reproducibility; matching the *files* mounted into `/workspace` is the other half. Pairing `<folder>/.gitslice/Dockerfile` with an isolated copy-on-write snapshot of your Gitslice workspace makes "it passed locally" mean "it passed inside the team's pinned build image against the exact tree that `gs create` will upload."

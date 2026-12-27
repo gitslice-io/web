@@ -59,7 +59,7 @@ reference material instead of repeating it.
 For consistent, light/dark-theme-aware visuals without hand-coding SVGs, use:
 
 - ```` ```mermaid ```` — flowcharts and architecture diagrams.
-- ```` ```metrics ```` — responsive KPI stat cards (`title`, `items: [{ label, value, detail, accent }]`).
+- ```` ```metrics ```` — responsive KPI stat cards (`title`, `items: [{ label, value, detail, accent }]`). Use strictly for **quantitative numbers, measurements, or counts** (e.g. `42 / 42`, `35.6 MiB`, `-49.1%`, `865x`, `3 Tiers`) — never for feature lists, CLI flags, or prose phrases (use plain bullets, ```` ```compare ````, or ```` ```mermaid ```` instead).
 - ```` ```bar-chart ```` — proportional horizontal bar chart (`title`, `subtitle`, `scale: linear|log`, `items: [{ label, value, display, highlight, note }]`).
 - ```` ```callout ```` — highlighted callout (`type: note|tip|warning|benchmark`, `title`, `body`).
 - ```` ```compare ```` — structured comparison table (`title`, `columns`, `rows`).

@@ -24,24 +24,11 @@ highlights:
 
 Most version-control CLIs were designed for a human skimming terminal output—not a coding agent paying for every line in its context window. When an agent hits a red check or a blocked changeset, three things usually go wrong: it dumps 4,000 lines of passing test output into context to find a 10-line failure, it guesses which approval or secret gate is blocking submission, or it burns extra turns juggling opaque CI run IDs just to retry a flake.
 
-We just shipped a focused set of CLI ergonomics improvements across `gs cs`, `gs land`, `gs auto`, and `gs hooks` to make the inner loop fast, predictable, and token-efficient for both humans and coding agents.
+We just shipped a focused set of CLI ergonomics improvements across `gs cs`, `gs land`, `gs auto`, and `gs hooks` to make the inner loop fast, predictable, and token-efficient for both humans and coding agents:
 
-```metrics
-title: New agent-friendly CLI workflows
-items:
-  - label: Failure-only CI logs
-    value: "--failures"
-    detail: "Strips INFO/DEBUG/PASS noise and prints failing stanzas"
-    accent: emerald
-  - label: Compact JSON
-    value: "--brief"
-    detail: "Omits full file_edits and read/write sets while keeping changed_paths"
-    accent: sky
-  - label: Flaky-check recovery
-    value: "--retry-failed"
-    detail: "Reruns failed checks and re-queues gs land in one command"
-    accent: amber
-```
+- **Failure-only CI logs (`--failures`):** Strips `INFO`, `DEBUG`, and `PASS` noise to print only the failing test, compiler, or panic stanzas.
+- **Compact JSON (`--brief`):** Drops verbose `file_edits` and read/write sets from `gs cs show --json` while keeping `changed_paths` and full readiness details.
+- **One-step flaky-check recovery (`--retry-failed`):** Reruns failed checks and re-queues `gs land` in a single command.
 
 ## 1. Unified readiness checklists with exact `fix:` commands
 

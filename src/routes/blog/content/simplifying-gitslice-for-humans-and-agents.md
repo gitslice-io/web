@@ -24,28 +24,12 @@ highlights:
 
 Most developer tools accumulate ceremony as they grow. Every capability adds another YAML file to remember, another CLI verb to explain in onboarding docs, and another pre-flight command to teach your coding agents.
 
-Over the past few releases we went in the opposite direction. Instead of adding new flags on top of old abstractions, we simplified Gitslice's day-to-day surface across workspaces, config, landing, and agent onboarding — keeping the underlying storage, AST merge, and CI guarantees intact while cutting the concepts a developer or coding agent has to carry in its head.
+Over the past few releases we went in the opposite direction. Instead of adding new flags on top of old abstractions, we simplified Gitslice's day-to-day surface across workspaces, config, landing, and agent onboarding — keeping the underlying storage, AST merge, and CI guarantees intact while cutting the concepts a developer or coding agent has to carry in its head:
 
-```metrics
-title: What changed in the simplified workflow
-items:
-  - label: Repo config files
-    value: "8 -> 1"
-    detail: "Unified .gitslice/config.yaml (optional split automations)"
-    accent: emerald
-  - label: Daily CLI verbs
-    value: "gs push / gs land"
-    detail: "Replaces create/modify/submit as the primary flow"
-    accent: sky
-  - label: Single-path layout
-    value: "Flat at ./"
-    detail: "No extra account/folder nesting by default"
-    accent: violet
-  - label: Pre-edit coordination
-    value: "Implicit"
-    detail: "Automatic draft overlap warnings replace gs intent"
-    accent: amber
-```
+- **One repo config file:** Consolidates eight `.gitslice/*.yaml` files into a single `.gitslice/config.yaml` (with optional split workflow files).
+- **Two daily CLI verbs:** `gs push` and queue-first `gs land` cover opening revisions, stacking, and merging with Git-familiar muscle memory.
+- **Flat single-path workspaces:** Files check out directly at `./` so editors, tests, and agents start at the project root immediately.
+- **Zero-ceremony overlap awareness:** Automatic draft overlap warnings remove the manual `gs intent` lock protocol before editing.
 
 ## 1. Flat single-path workspaces by default
 
