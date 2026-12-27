@@ -38,9 +38,11 @@ export function OidcAccountMenu() {
         return;
       }
       const rect = triggerRef.current.getBoundingClientRect();
+      const menuWidth = Math.min(256, Math.max(0, window.innerWidth - 16));
+      const maxRight = Math.max(8, window.innerWidth - menuWidth - 8);
       setPos({
-        top: rect.bottom + 8,
-        right: Math.max(8, window.innerWidth - rect.right)
+        top: Math.round(rect.bottom + 8),
+        right: Math.round(Math.min(Math.max(8, window.innerWidth - rect.right), maxRight))
       });
     };
     measure();
@@ -63,6 +65,7 @@ export function OidcAccountMenu() {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);
+        triggerRef.current?.focus();
       }
     };
     const handleScroll = (event: Event) => {

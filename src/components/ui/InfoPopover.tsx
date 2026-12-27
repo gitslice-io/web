@@ -44,14 +44,34 @@ function supportsCssPositionArea(): boolean {
   );
 }
 
+function isPanelCurrentlyOpen(panel: HTMLElement): boolean {
+  if (panel.dataset.fallbackOpen === "true") {
+    return true;
+  }
+  try {
+    return panel.matches(":popover-open");
+  } catch {
+    return false;
+  }
+}
+
+function clearPanelPosition(panel: HTMLElement) {
+  delete panel.dataset.positioned;
+  delete panel.dataset.side;
+}
+
 function positionPanelNearTrigger(trigger: HTMLElement, panel: HTMLElement) {
   void computePosition(trigger, panel, {
     placement: "bottom-start",
     strategy: "fixed",
     middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })]
-  }).then(({ x, y }) => {
+  }).then(({ x, y, placement }) => {
+    if (!isPanelCurrentlyOpen(panel)) {
+      return;
+    }
     panel.style.setProperty("--info-popover-top", `${Math.round(y)}px`);
     panel.style.setProperty("--info-popover-left", `${Math.round(x)}px`);
+    panel.dataset.side = placement.startsWith("top") ? "top" : "bottom";
     panel.dataset.positioned = "true";
   });
 }
@@ -143,7 +163,7 @@ export function InfoPopover({
       if (nextOpen && !supportsCssPositionArea() && triggerRef.current) {
         positionPanelNearTrigger(triggerRef.current, panel);
       } else if (!nextOpen) {
-        delete panel.dataset.positioned;
+        clearPanelPosition(panel);
       }
     };
 
@@ -155,16 +175,25 @@ export function InfoPopover({
 
   // Reposition fallback-anchored popovers on viewport/ancestor resize or scroll while open.
   useEffect(() => {
+    const panel = panelRef.current;
     if (!open || supportsCssPositionArea()) {
+      if (!open && panel) {
+        clearPanelPosition(panel);
+      }
       return;
     }
     const trigger = triggerRef.current;
-    const panel = panelRef.current;
     if (!trigger || !panel) {
       return;
     }
 
-    return autoUpdate(trigger, panel, () => positionPanelNearTrigger(trigger, panel));
+    const stopAutoUpdate = autoUpdate(trigger, panel, () =>
+      positionPanelNearTrigger(trigger, panel)
+    );
+    return () => {
+      stopAutoUpdate();
+      clearPanelPosition(panel);
+    };
   }, [open]);
 
   // Fallback dismiss behavior (outside click + Escape) when native Popover API is unavailable.

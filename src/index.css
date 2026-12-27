@@ -231,6 +231,12 @@ dialog::backdrop {
 }
 
 @supports not (position-area: block-end) {
+  [popover].info-popover-panel:not([data-positioned="true"]) {
+    opacity: 0;
+    pointer-events: none;
+    animation: none;
+  }
+
   [popover].info-popover-panel[data-positioned="true"] {
     position: fixed;
     inset: var(--info-popover-top, auto) auto auto var(--info-popover-left, auto);
