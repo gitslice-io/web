@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ReadinessStrip, summarizeChecksAndAutomations } from "./ReadinessStrip";
@@ -14,6 +14,33 @@ const apiMock = vi.hoisted(() => ({
 
 vi.mock("../../api/useApi", () => ({
   useApi: () => apiMock.current
+}));
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({
+    children,
+    params,
+    to,
+    ...rest
+  }: {
+    children: ReactNode;
+    params?: Record<string, string>;
+    to?: string;
+    className?: string;
+    title?: string;
+  }) => {
+    const href =
+      to === "/runs/$runId" && params?.runId
+        ? `/runs/${params.runId}`
+        : to === "/cs/$id" && params?.id
+          ? `/cs/${params.id}`
+          : "#";
+    return (
+      <a href={href} {...rest}>
+        {children}
+      </a>
+    );
+  }
 }));
 
 function renderWithQuery(element: ReactElement) {

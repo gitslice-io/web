@@ -49,6 +49,16 @@ describe("anti-flicker layout and preloading routing", () => {
       "/app",
       "/app/slices/$account/$slice/settings"
     ]);
+    expect(router.matchRoutes("/runs/arun_01abc").map((m) => m.routeId)).toEqual([
+      "__root__",
+      "/publicApp",
+      "/publicApp/runs/$runId"
+    ]);
+    expect(router.matchRoutes("/runs/run_01xyz").map((m) => m.routeId)).toEqual([
+      "__root__",
+      "/publicApp",
+      "/publicApp/runs/$runId"
+    ]);
   });
 
   it("parses SSR preference cookies safely for slice sort and active account", () => {

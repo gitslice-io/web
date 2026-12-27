@@ -43,6 +43,9 @@ function resolveScroller(containerRef?: RefObject<HTMLElement | null>): HTMLElem
   return document.scrollingElement ?? document.documentElement;
 }
 
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
 export function useStickToBottomScroll({
   containerRef,
   observeResizeRef,
@@ -65,7 +68,7 @@ export function useStickToBottomScroll({
   }, [containerRef]);
 
   // Pin to bottom on new content before paint when the reader is parked at the bottom.
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!stickToBottomRef.current) {
       return;
     }
@@ -77,7 +80,7 @@ export function useStickToBottomScroll({
   }, pinDeps);
 
   // Restore scroll position when older content is prepended above the viewport.
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (prependAnchorRef.current == null) {
       return;
     }

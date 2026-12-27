@@ -33,7 +33,12 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
     className?: string;
     title?: string;
   }) => {
-    const href = to === "/cs/$id" && params?.id ? `/cs/${params.id}` : "#";
+    const href =
+      to === "/cs/$id" && params?.id
+        ? `/cs/${params.id}`
+        : to === "/runs/$runId" && params?.runId
+          ? `/runs/${params.runId}`
+          : "#";
     return (
       <a href={href} {...rest}>
         {children}
@@ -243,6 +248,10 @@ describe("FolderPolicyDrawer", () => {
         inputs: { version: "v1.4.2", region: "europe-west1", dry_run: "true" }
       })
     );
+
+    // Modal offers immediate navigation to /runs/<id> after starting a manual run.
+    const openRunLink = await screen.findByRole("link", { name: /Open run/ });
+    expect(openRunLink).toHaveAttribute("href", "/runs/trun_bash_1");
   });
 
   it("summarizes uses and steps actions and renders Run buttons only for manual automations", async () => {
@@ -350,6 +359,7 @@ describe("FolderPolicyDrawer", () => {
       listAutomationRunLogs: vi.fn().mockResolvedValue({
         logs: [{ id: "log_1", stream: "stdout", chunk: "pushed changesets\n" }]
       }),
+      rerunAutomationRun: vi.fn().mockResolvedValue({ id: "arun_agent_2" }),
       runAutomation: vi.fn()
     } as unknown as ApiClient;
     apiMock.current = api;
@@ -361,6 +371,14 @@ describe("FolderPolicyDrawer", () => {
     const cs2Link = screen.getByRole("link", { name: /9988776655/ });
     expect(cs1Link).toHaveAttribute("href", "/cs/abcdef1234");
     expect(cs2Link).toHaveAttribute("href", "/cs/9988776655");
+
+    // AutomationRunRow surfaces a permalink to /runs/<id> and a Rerun action.
+    const openRunLink = screen.getByRole("link", { name: /Open run/ });
+    expect(openRunLink).toHaveAttribute("href", "/runs/arun_agent_1");
+    fireEvent.click(screen.getByRole("button", { name: "Rerun" }));
+    await waitFor(() =>
+      expect(api.rerunAutomationRun).toHaveBeenCalledWith({ runId: "arun_agent_1" })
+    );
 
     // Expanding the run log also renders clickable links in the Outputs bar.
     fireEvent.click(screen.getByRole("button", { name: /succeeded/i }));

@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { ReactElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RpcError } from "../../api/rpcError";
@@ -15,6 +15,34 @@ const apiMock = vi.hoisted(() => ({
 
 vi.mock("../../api/useApi", () => ({
   useApi: () => apiMock.current
+}));
+
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  Link: ({
+    children,
+    params,
+    to,
+    ...rest
+  }: {
+    children: ReactNode;
+    params?: Record<string, string>;
+    to?: string;
+    className?: string;
+    title?: string;
+  }) => {
+    const href =
+      to === "/runs/$runId" && params?.runId
+        ? `/runs/${params.runId}`
+        : to === "/cs/$id" && params?.id
+          ? `/cs/${params.id}`
+          : "#";
+    return (
+      <a href={href} {...rest}>
+        {children}
+      </a>
+    );
+  }
 }));
 
 function renderWithQuery(element: ReactElement) {
@@ -158,6 +186,13 @@ describe("AutomationsChecksPanel", () => {
     expect(await screen.findByText("gitslice/web/ci")).toBeInTheDocument();
     expect(screen.getByText("gitslice/web/build")).toBeInTheDocument();
     expect(screen.getByText("1 automation · 1 check")).toBeInTheDocument();
+
+    // Both automation and nested check surface canonical /runs/<id> permalinks.
+    const openRunHrefs = screen
+      .getAllByRole("link", { name: /Open run/ })
+      .map((el) => el.getAttribute("href"));
+    expect(openRunHrefs).toContain("/runs/arun_web");
+    expect(openRunHrefs).toContain("/runs/chk_build");
 
     // Skipped 0-check automation is summarized in a collapsed footer until expanded.
     expect(screen.getByText(/1 skipped automation/)).toBeInTheDocument();

@@ -39,13 +39,16 @@ import {
   accountSlicesQuery
 } from "../queries/accounts";
 import { authStatusKey, authStatusQuery } from "../queries/auth";
+import { automationRunQuery } from "../queries/automations";
 import { changesetsListQuery } from "../queries/changesets";
+import { checkRunQuery } from "../queries/checks";
 import { issueCommentsQuery, issueDetailQuery, issuesListQuery } from "../queries/issues";
 import { releasesListQuery } from "../queries/releases";
 import { runnerStatsQuery, type RunnerStatsWindow } from "../queries/runners";
 import { codeSearchQuery } from "../queries/search";
 import { sliceGitMirrorQuery, sliceRefQuery } from "../queries/slices";
 import { parseStatusTab } from "../lib/changesetFilters";
+import { classifyRunId } from "../lib/checkStatus";
 import { appRoute, lookupOrNotFound, publicAppRoute } from "./layouts";
 import { loadChangesetDetail } from "./loaders/changesetDetailLoader";
 import { loadReaderPage } from "./loaders/readerLoader";
@@ -98,6 +101,7 @@ const lazyPages = {
   PricingPage: lazyRouteComponent(() => import("./PricingPage"), "PricingPage"),
   PrivacyPage: lazyRouteComponent(() => import("./PrivacyPage"), "PrivacyPage"),
   ReaderPage: lazyRouteComponent(() => import("./ReaderPage"), "ReaderPage"),
+  RunDetailPage: lazyRouteComponent(() => import("./RunDetailPage"), "RunDetailPage"),
   RunnerStatsPage: lazyRouteComponent(() => import("./RunnerStatsPage"), "RunnerStatsPage"),
   SearchPage: lazyRouteComponent(() => import("./SearchPage"), "SearchPage"),
   SecurityPage: lazyRouteComponent(() => import("./SecurityPage"), "SecurityPage"),
@@ -401,6 +405,39 @@ const runnerStatsRoute = createRoute({
   },
   head: () => noIndexHead("Runner stats"),
   component: lazyPages.RunnerStatsPage
+});
+
+const runDetailRoute = createRoute({
+  getParentRoute: () => publicAppRoute,
+  path: "runs/$runId",
+  loader: async ({ context, params }) => {
+    const runId = (params.runId ?? "").trim();
+    if (!runId) return;
+    const kind = classifyRunId(runId);
+    if (!import.meta.env.SSR) {
+      const clientApi = context.getClientApi?.();
+      if (!clientApi) return;
+      if (kind === "check") {
+        void context.queryClient.prefetchQuery(checkRunQuery(clientApi, runId));
+      } else {
+        void context.queryClient.prefetchQuery(automationRunQuery(clientApi, runId));
+      }
+      return;
+    }
+    try {
+      const { createServerApiClient } = await import("../api/serverApi");
+      const api = await createServerApiClient();
+      const work =
+        kind === "check"
+          ? context.queryClient.prefetchQuery(checkRunQuery(api, runId))
+          : context.queryClient.prefetchQuery(automationRunQuery(api, runId));
+      await raceWithBudget(work.catch(() => undefined), SSR_INITIAL_BUDGET_MS);
+    } catch {
+      // The component keeps client-side load/error handling.
+    }
+  },
+  head: ({ params }) => noIndexHead(`Run ${params.runId}`),
+  component: lazyPages.RunDetailPage
 });
 
 const accountRoute = createRoute({
@@ -836,7 +873,7 @@ const routeTree = rootRoute.addChildren([
     claimsRoute, docRoute.addChildren([docIndexRoute, docSectionRoute]), blogsRoute, blogPostRoute,
     securityRoute, pricingRoute, changelogRoute, statusRoute, aboutRoute, privacyRoute, termsRoute,
     connectGitHubRoute,
-    accountRoute, sliceDetailRoute, sliceIssuesRoute, sliceIssueDetailRoute, sliceReleasesRoute, changesetsRoute, changesetShortRoute, searchRoute
+    accountRoute, sliceDetailRoute, sliceIssuesRoute, sliceIssueDetailRoute, sliceReleasesRoute, changesetsRoute, changesetShortRoute, runDetailRoute, searchRoute
   ])
 ]);
 

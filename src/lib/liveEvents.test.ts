@@ -13,6 +13,7 @@ import type {
   WatchEventsRequest
 } from "../api/types";
 import {
+  automationRunKey,
   automationRunStepsKey,
   automationRunsOfKey,
   automationRunsOfKeyPrefix
@@ -30,6 +31,7 @@ import {
   automationRunLogsKey,
   automationRunsAllKeyPrefix,
   automationRunsKey,
+  checkRunKey,
   checkRunsKeyPrefix
 } from "../queries/checks";
 import { workInboxKeyPrefix } from "../queries/inbox";
@@ -777,6 +779,7 @@ describe("LiveEvents direct QueryClient patching", () => {
     expect(invalidatedKeys).toContainEqual(workInboxKeyPrefix);
     // Runners, automation runs/steps/artifacts, and logs
     expect(invalidatedKeys).toContainEqual(runnersKey);
+    expect(invalidatedKeys).toContainEqual(automationRunKey("arun_parent"));
     expect(invalidatedKeys).toContainEqual(automationRunStepsKey("arun_parent"));
     expect(invalidatedKeys).toContainEqual(automationRunsAllKeyPrefix);
     expect(invalidatedKeys).toContainEqual(automationRunArtifactsKey("arun_parent"));
@@ -896,5 +899,58 @@ describe("LiveEvents direct QueryClient patching", () => {
 
     manager.destroy();
     vi.useRealTimers();
+  });
+
+  it("patches single automationRun and checkRun detail caches in place and preserves queueReason when still queued", () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(automationRunKey("arun_detail_1"), {
+      id: "arun_detail_1",
+      status: "queued",
+      queueReason: "Waiting for online runner matching linux-amd64"
+    });
+    queryClient.setQueryData(checkRunKey("run_detail_1"), {
+      id: "run_detail_1",
+      checkName: "web/build",
+      status: "queued"
+    });
+
+    // Live watch event omits queueReason while run stays queued -> preserved.
+    expect(
+      patchAutomationRunCache(queryClient, {
+        id: "arun_detail_1",
+        status: "queued"
+      })
+    ).toBe(true);
+    expect(queryClient.getQueryData(automationRunKey("arun_detail_1"))).toEqual({
+      id: "arun_detail_1",
+      status: "queued",
+      queueReason: "Waiting for online runner matching linux-amd64"
+    });
+
+    // Transitioning to running updates detail cache directly.
+    expect(
+      patchAutomationRunCache(queryClient, {
+        id: "arun_detail_1",
+        status: "running"
+      })
+    ).toBe(true);
+    expect(queryClient.getQueryData(automationRunKey("arun_detail_1"))).toEqual({
+      id: "arun_detail_1",
+      status: "running"
+    });
+
+    // Check detail cache patches directly.
+    expect(
+      patchCheckRunCache(queryClient, {
+        id: "run_detail_1",
+        checkName: "web/build",
+        status: "passed"
+      })
+    ).toBe(true);
+    expect(queryClient.getQueryData(checkRunKey("run_detail_1"))).toEqual({
+      id: "run_detail_1",
+      checkName: "web/build",
+      status: "passed"
+    });
   });
 });

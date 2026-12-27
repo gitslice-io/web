@@ -1,7 +1,9 @@
+import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useState, type FormEvent } from "react";
 
 import type { AutomationDefinition } from "../../api/types";
-import { Button } from "../../components/ui/Button";
+import { Button, buttonClassName } from "../../components/ui/Button";
+import { CopyButton } from "../../components/ui/CopyButton";
 import { ModalDialog } from "../../components/ui/ModalDialog";
 import { Select } from "../../components/ui/Select";
 
@@ -14,6 +16,7 @@ export interface RunAutomationModalProps {
   onSubmit(inputs: Record<string, string>): void;
   open: boolean;
   resolvedRef?: string;
+  startedRunId?: string;
 }
 
 export function manualAccessLabel(automation: AutomationDefinition): string {
@@ -42,7 +45,8 @@ export function RunAutomationModal({
   onClose,
   onSubmit,
   open,
-  resolvedRef
+  resolvedRef,
+  startedRunId
 }: RunAutomationModalProps) {
   const baseId = useId();
   const specs = automation.inputs ?? [];
@@ -144,8 +148,44 @@ export function RunAutomationModal({
           ) : null}
         </>
       }
-      title="Run automation"
+      title={startedRunId ? "Run started" : "Run automation"}
     >
+      {startedRunId ? (
+        <div className="grid gap-4 px-4 py-4">
+          <div
+            className="rounded-md border border-emerald-200 bg-emerald-50/70 px-3 py-3 text-xs text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-100"
+            role="status"
+          >
+            <p className="font-semibold">Queued run for {automation.id}</p>
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <code className="rounded bg-white/80 px-2 py-0.5 font-mono text-xs text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100">
+                {startedRunId}
+              </code>
+              <CopyButton
+                ariaLabel={`Copy run ID ${startedRunId}`}
+                copiedLabel="Copied"
+                label="Copy ID"
+                size="xs"
+                value={startedRunId}
+                variant="secondary"
+              />
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-3 dark:border-zinc-800">
+            <Button onClick={onClose} size="sm" type="button" variant="secondary">
+              View inline
+            </Button>
+            <Link
+              className={buttonClassName({ size: "sm", variant: "primary" })}
+              onClick={onClose}
+              params={{ runId: startedRunId }}
+              to="/runs/$runId"
+            >
+              Open run ↗
+            </Link>
+          </div>
+        </div>
+      ) : (
       <form className="grid gap-4 px-4 py-4" onSubmit={handleSubmit}>
             <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-950">
               <div className="flex flex-wrap items-center gap-1.5">
@@ -279,6 +319,7 @@ export function RunAutomationModal({
               </Button>
             </div>
           </form>
+      )}
     </ModalDialog>
   );
 }

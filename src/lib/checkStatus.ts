@@ -24,6 +24,22 @@ export function isFinalAutomationStatus(status?: string) {
   return finalAutomationStatuses.has((status ?? "").toLowerCase());
 }
 
+export type RunIdKind = "automation" | "check" | "unknown";
+
+export function classifyRunId(runId?: string): RunIdKind {
+  const trimmed = (runId ?? "").trim();
+  if (!trimmed) {
+    return "unknown";
+  }
+  if (trimmed.startsWith("arun_") || trimmed.startsWith("trun_")) {
+    return "automation";
+  }
+  if (trimmed.startsWith("run_") || trimmed.startsWith("chk_")) {
+    return "check";
+  }
+  return "unknown";
+}
+
 export function sortCheckRuns(runs: CheckRun[]) {
   return [...runs].sort((left, right) => {
     const leftName = left.checkName ?? "";

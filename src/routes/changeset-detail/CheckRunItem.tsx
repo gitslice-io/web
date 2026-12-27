@@ -1,22 +1,24 @@
+import { Link } from "@tanstack/react-router";
+
 import type { CheckRun } from "../../api/types";
 import type { ApiClient } from "../../api/useApi";
-import { cn } from "../../lib/cn";
-import { formatRelativeTime } from "../../lib/time";
-import { CheckRunLogTail, AutomationCheckDetails } from "./CheckRunLogTail";
-import { getRunTimingStats } from "./runStats";
-import { RunStatsBadges } from "./RunStatsBadges";
 import {
-  checkStatusClass,
-  checkStatusDotClass,
-  formatProvenanceLabel,
-  humanizeCheckStatus,
+  CheckStatusBadge,
+  ProvenanceTag,
+  queuedOfflineDaemonMessage
+} from "../../components/automations/RunBadges";
+import { cn } from "../../lib/cn";
+import {
   isTerminalCheckStatus,
   isUserUploadedProvenance,
-  normalizeCheckStatus,
-  normalizeProvenance,
   safeDetailsUrl,
   shouldShowExitCode
 } from "../../lib/checkStatus";
+import { CheckRunLogTail, AutomationCheckDetails } from "./CheckRunLogTail";
+import { getRunTimingStats } from "./runStats";
+import { RunStatsBadges } from "./RunStatsBadges";
+
+export { CheckStatusBadge, ProvenanceTag, queuedOfflineDaemonMessage };
 
 interface CheckRunItemProps {
   api: ApiClient;
@@ -114,6 +116,15 @@ export function CheckRunItem({
               Details
             </a>
           ) : null}
+          {runId ? (
+            <Link
+              className="text-xs font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
+              params={{ runId }}
+              to="/runs/$runId"
+            >
+              Open run ↗
+            </Link>
+          ) : null}
           <button
             className="text-xs font-medium text-slate-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
             disabled={!runId}
@@ -143,55 +154,4 @@ export function CheckRunItem({
       ) : null}
     </div>
   );
-}
-
-export function CheckStatusBadge({ status }: { status?: string }) {
-  const normalized = normalizeCheckStatus(status);
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold md:py-1 md:text-xs",
-        checkStatusClass(normalized)
-      )}
-      title={normalized}
-    >
-      <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", checkStatusDotClass(normalized))} />
-      {humanizeCheckStatus(normalized)}
-    </span>
-  );
-}
-
-export function ProvenanceTag({ provenance }: { provenance?: string }) {
-  const normalized = normalizeProvenance(provenance);
-  const userUploaded = isUserUploadedProvenance(provenance);
-  return (
-    <span
-      className={cn(
-        "rounded-md border px-2 py-0.5 text-[11px] font-semibold tracking-normal md:py-1 md:text-xs",
-        userUploaded
-          ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
-          : "border-slate-200 bg-white text-slate-600 uppercase dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400"
-      )}
-      title={
-        userUploaded
-          ? "User-uploaded local container run (ran locally via .gitslice/Dockerfile)"
-          : `provenance: ${normalized}`
-      }
-    >
-      {formatProvenanceLabel(provenance)}
-    </span>
-  );
-}
-
-export function queuedOfflineDaemonMessage(run: CheckRun) {
-  if (
-    normalizeCheckStatus(run.status) !== "queued" ||
-    !run.daemonId ||
-    run.daemonOnline ||
-    !run.daemonLastSeenAt
-  ) {
-    return "";
-  }
-  const daemon = run.daemonName || run.daemonId;
-  return `Waiting for ${daemon}, offline, last seen ${formatRelativeTime(run.daemonLastSeenAt)}`;
 }

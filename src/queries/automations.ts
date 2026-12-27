@@ -4,6 +4,8 @@ import type { ApiClient } from "../api/useApi";
 
 export const folderPolicyKeyPrefix = ["folderPolicy"] as const;
 export const folderPolicyKey = (folder: string) => [...folderPolicyKeyPrefix, folder] as const;
+export const automationRunKeyPrefix = ["automationRun"] as const;
+export const automationRunKey = (runId: string) => [...automationRunKeyPrefix, runId] as const;
 export const automationRunStepsKey = (runId: string) => ["automationRunSteps", runId] as const;
 export const automationRunsOfKeyPrefix = ["automationRunsOf"] as const;
 export const automationRunsOfKey = (account: string, automationId?: string) =>
@@ -13,6 +15,13 @@ export function folderPolicyQuery(api: Pick<ApiClient, "getFolderPolicy">, folde
   return queryOptions({
     queryKey: folderPolicyKey(folder),
     queryFn: () => api.getFolderPolicy({ path: folder })
+  });
+}
+
+export function automationRunQuery(api: Pick<ApiClient, "getAutomationRun">, runId: string) {
+  return queryOptions({
+    queryKey: automationRunKey(runId),
+    queryFn: () => api.getAutomationRun({ runId })
   });
 }
 

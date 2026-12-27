@@ -29,10 +29,13 @@ import {
   automationRunLogsKey,
   automationRunsAllKeyPrefix,
   automationRunsKey,
+  checkRunKey,
+  checkRunKeyPrefix,
   checkRunsAllKeyPrefix,
   checkRunsKeyPrefix
 } from "../queries/checks";
 import {
+  automationRunKey,
   automationRunStepsKey,
   automationRunsOfKeyPrefix
 } from "../queries/automations";
@@ -350,8 +353,15 @@ export function patchCheckRunCache(
   if (!csId && !runId) {
     return false;
   }
-  const queries = queryClient.getQueryCache().findAll({ queryKey: checkRunsAllKeyPrefix });
   let patched = false;
+  if (runId) {
+    const detailKey = checkRunKey(runId);
+    if (queryClient.getQueryData<CheckRun>(detailKey)) {
+      queryClient.setQueryData<CheckRun>(detailKey, checkRun);
+      patched = true;
+    }
+  }
+  const queries = queryClient.getQueryCache().findAll({ queryKey: checkRunsAllKeyPrefix });
   for (const query of queries) {
     const key = query.queryKey;
     const cachedCsId = typeof key[1] === "string" ? key[1] : "";
@@ -391,6 +401,20 @@ export function patchAutomationRunCache(
   const runId = (run.id ?? "").trim();
   const parentRunId = (run.parentRunId ?? "").trim();
   let patched = false;
+
+  // 0. Single automation run detail cache: ["automationRun", runId]
+  if (runId) {
+    const detailKey = automationRunKey(runId);
+    const prevDetail = queryClient.getQueryData<AutomationRun>(detailKey);
+    if (prevDetail) {
+      const mergedRun: AutomationRun =
+        (run.status ?? "").toLowerCase() === "queued" && !run.queueReason && prevDetail.queueReason
+          ? { ...run, queueReason: prevDetail.queueReason }
+          : run;
+      queryClient.setQueryData<AutomationRun>(detailKey, mergedRun);
+      patched = true;
+    }
+  }
 
   // 1. Changeset-level automation runs cache: ["automationRuns", changesetId]
   if (csId) {
@@ -1052,6 +1076,7 @@ export class LiveEventsManager {
         csId,
         checkRunsKeyPrefix(csId)
       );
+      this.scheduleInvalidation(checkRunKeyPrefix);
       this.scheduleMatchingChangesetScopedInvalidation(
         automationRunsAllKeyPrefix,
         csId,
@@ -1088,6 +1113,7 @@ export class LiveEventsManager {
     }
 
     for (const runId of scope.automationRunIds) {
+      this.scheduleInvalidation(automationRunKey(runId));
       this.scheduleInvalidation(automationRunStepsKey(runId));
       this.scheduleInvalidation(automationRunsAllKeyPrefix);
       this.scheduleInvalidation(automationRunsOfKeyPrefix);

@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
 import type { AutomationRun, CheckRun } from "../../api/types";
@@ -80,14 +81,23 @@ function PreviousAttemptsSection({
                     ) : null}
                   </div>
                   {prevId ? (
-                    <button
-                      aria-expanded={logOpen}
-                      className="text-xs font-medium text-slate-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-                      onClick={() => onToggleAutomationLog(prevId)}
-                      type="button"
-                    >
-                      {logOpen ? "Hide log" : "View log"}
-                    </button>
+                    <div className="flex items-center gap-2.5">
+                      <Link
+                        className="text-xs font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
+                        params={{ runId: prevId }}
+                        to="/runs/$runId"
+                      >
+                        Open run ↗
+                      </Link>
+                      <button
+                        aria-expanded={logOpen}
+                        className="text-xs font-medium text-slate-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                        onClick={() => onToggleAutomationLog(prevId)}
+                        type="button"
+                      >
+                        {logOpen ? "Hide log" : "View log"}
+                      </button>
+                    </div>
                   ) : null}
                 </div>
                 {prev.error ? (
@@ -283,6 +293,15 @@ function MergedAutomationCheckRow({
               Details
             </a>
           ) : null}
+          {id || checkId ? (
+            <Link
+              className="text-xs font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
+              params={{ runId: id || checkId }}
+              to="/runs/$runId"
+            >
+              Open run ↗
+            </Link>
+          ) : null}
           <button
             className="text-xs font-medium text-slate-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
             disabled={!checkId && !id}
@@ -443,6 +462,15 @@ function NestedAutomationGroupRow({
         </button>
 
         <div className="flex items-center gap-2 md:justify-end">
+          {id ? (
+            <Link
+              className="text-xs font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
+              params={{ runId: id }}
+              to="/runs/$runId"
+            >
+              Open run ↗
+            </Link>
+          ) : null}
           <button
             className="text-xs font-medium text-slate-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
             onClick={() => onToggleAutomationLog(id)}

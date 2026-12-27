@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "../../lib/cn";
 
-export type AlertTone = "neutral" | "error" | "success";
+export type AlertTone = "neutral" | "info" | "warning" | "error" | "success";
 
 export interface AlertProps {
   children?: ReactNode;
@@ -14,6 +14,10 @@ export interface AlertProps {
 const toneClasses: Record<AlertTone, string> = {
   error:
     "border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 text-rose-900 dark:text-rose-200",
+  info:
+    "border-sky-200 dark:border-sky-900/60 bg-sky-50 dark:bg-sky-950/30 text-sky-900 dark:text-sky-200",
+  warning:
+    "border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 text-amber-950 dark:text-amber-200",
   success:
     "border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200",
   neutral:
@@ -29,7 +33,7 @@ export function Alert({
   return (
     <div
       className={cn("rounded-lg border p-4 text-sm", toneClasses[tone], className)}
-      role={tone === "error" ? "alert" : tone === "success" ? "status" : undefined}
+      role={tone === "error" ? "alert" : tone === "success" || tone === "warning" || tone === "info" ? "status" : undefined}
     >
       {title ? <p className="font-semibold">{title}</p> : null}
       {children ? <div className={cn(title && "mt-1", "leading-6")}>{children}</div> : null}

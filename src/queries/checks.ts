@@ -6,12 +6,24 @@ import type { ApiClient } from "../api/useApi";
 // Check runs and automation runs of a changeset, plus automation run logs. Written by
 // the SSR loader and polled by their panels; reruns invalidate by the prefixes.
 
+export const checkRunKeyPrefix = ["checkRun"] as const;
+export const checkRunKey = (runId: string) => [...checkRunKeyPrefix, runId] as const;
 export const checkRunsAllKeyPrefix = ["checkRuns"] as const;
 export const checkRunsKeyPrefix = (changesetId: string) => ["checkRuns", changesetId] as const;
 export const automationRunsAllKeyPrefix = ["automationRuns"] as const;
 export const automationRunsKey = (changesetId: string) => ["automationRuns", changesetId] as const;
 export const automationRunLogsKey = (runId: string) => ["automationRunLogs", runId] as const;
 export const automationRunArtifactsKey = (runId: string) => ["automationRunArtifacts", runId] as const;
+
+const AUTOMATION_LOG_PAGE_SIZE = 1000;
+const MAX_AUTOMATION_LOG_PAGES = 50;
+
+export function checkRunQuery(api: Pick<ApiClient, "getCheckRun">, runId: string) {
+  return queryOptions({
+    queryKey: checkRunKey(runId),
+    queryFn: () => api.getCheckRun({ runId })
+  });
+}
 
 export function checkRunsQuery(api: Pick<ApiClient, "listCheckRuns">, changesetId: string, patchsetId: string) {
   return queryOptions({
@@ -30,7 +42,27 @@ export function automationRunsQuery(api: Pick<ApiClient, "listAutomationRuns">, 
 export function automationRunLogsQuery(api: Pick<ApiClient, "listAutomationRunLogs">, runId: string) {
   return queryOptions({
     queryKey: automationRunLogsKey(runId),
-    queryFn: async (): Promise<AutomationRunLog[]> => (await api.listAutomationRunLogs({ runId, afterSeq: "0" })).logs ?? []
+    queryFn: async (): Promise<AutomationRunLog[]> => {
+      const all: AutomationRunLog[] = [];
+      let afterSeq = "0";
+      for (let pageIndex = 0; pageIndex < MAX_AUTOMATION_LOG_PAGES; pageIndex += 1) {
+        const resp = await api.listAutomationRunLogs({ runId, afterSeq });
+        const page = resp.logs ?? [];
+        if (page.length === 0) {
+          break;
+        }
+        all.push(...page);
+        if (page.length < AUTOMATION_LOG_PAGE_SIZE) {
+          break;
+        }
+        const lastSeq = page[page.length - 1]?.seq ?? "";
+        if (!lastSeq || lastSeq === afterSeq) {
+          break;
+        }
+        afterSeq = lastSeq;
+      }
+      return all;
+    }
   });
 }
 
