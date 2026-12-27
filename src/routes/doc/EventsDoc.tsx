@@ -9,320 +9,351 @@ import {
   PageHeader
 } from "./DocParts";
 
-const subscriptionTargetRows: Array<[string, string, string]> = [
+const watchFlagRows: Array<[string, string]> = [
   [
-    "changeset_ids",
-    "repeated string",
-    "Changeset IDs to watch for check runs, automation runs, and status transitions (capped at 64 merged explicit targets per stream)."
+    "[changeset]",
+    "Optional changeset ID or handle to watch (defaults to your active workspace changeset)."
   ],
   [
-    "automation_run_ids",
-    "repeated string",
-    "Specific automation run IDs (including child pipeline step runs) to watch for status and output transitions."
+    "--changeset <id>",
+    "Watch checks and automations (or with --inbox, filter notifications) for a specific changeset."
   ],
   [
-    "slice_refs",
-    "repeated SliceRef",
-    "Slice references (account + slice) to watch for slice-scoped changesets, reviews, issues, releases, git mirrors, and automations (capped at 16)."
+    "--run <id>",
+    "Watch a single automation run (arun_...) or check run (run_...) until it finishes."
   ],
   [
-    "account_runners",
-    "repeated string",
-    "Account slugs to watch for runner online/offline transitions, metadata updates, and job activity for accounts the caller can read (capped at 8)."
+    "--event <kind>",
+    "Filter watched automation runs by trigger event (for example, push for post-merge deploys)."
   ],
   [
-    "log_run_ids",
-    "repeated string",
-    "Automation or check run IDs to stream incremental live log chunks (run.log) for (capped at 8)."
+    "--fail-fast",
+    "Exit non-zero immediately on the first failed check or automation run instead of waiting for remaining runs."
   ],
   [
-    "include_inbox",
-    "bool",
-    "Streams persisted inbox notifications delivered to the caller (approvals, CI approvals, external CI requests, landings, read updates)."
+    "--inbox",
+    "Stream your live inbox notifications instead of waiting on check or automation runs."
   ],
   [
-    "include_snapshot",
-    "bool",
-    "WatchEventsRequest only: emits an initial snapshot of watched resources immediately before streaming subsequent live transitions."
+    "--kind <kinds>",
+    "With --inbox, filter notifications by kind (repeatable or comma-separated, e.g. changeset.approved,changeset.ci_approved)."
   ],
   [
-    "since_cursor",
-    "string",
-    "Opaque monotonic cursor (seq:<N>) from a prior WatchEvent.cursor for lossless replay across reconnects and local socket failovers."
+    "--once",
+    "With --inbox, exit 0 immediately after the first matching notification arrives."
+  ],
+  [
+    "--timeout <duration>",
+    "Maximum time to wait before timing out (default 30m0s; pass 0 for no timeout)."
+  ],
+  [
+    "--json",
+    "Emit machine-readable JSON output (a summary object for run watches, or one JSON object per line for --inbox)."
+  ],
+  [
+    "--direct",
+    "Bypass the local runner socket and connect directly to Gitslice for this command."
   ]
 ];
 
-const watchEventKindRows: Array<[string, string, string]> = [
-  [
-    "changeset.updated",
-    "changeset_ids / slice_refs",
-    "Changeset status, patchset, approval, or landing transition on a watched changeset or slice."
-  ],
-  [
-    "check.updated",
-    "changeset_ids",
-    "Check run queued, running, passed, failed, errored, or canceled transition with the latest CheckRun payload."
-  ],
-  [
-    "automation.updated",
-    "changeset_ids / automation_run_ids / slice_refs",
-    "Automation or pipeline step run status transition with the latest AutomationRun payload."
-  ],
-  [
-    "review.updated",
-    "changeset_ids / slice_refs",
-    "Code-review decision, comment, or review thread update on a watched changeset or slice."
-  ],
-  [
-    "issue.updated",
-    "slice_refs",
-    "Issue creation, status/label edit, assignment, claim, or comment update on a watched slice."
-  ],
-  [
-    "release.updated",
-    "slice_refs",
-    "Release creation, tag publish, or asset update on a watched slice."
-  ],
-  [
-    "mirror.updated",
-    "slice_refs",
-    "Git mirror push, follower sync, or error-state update for a watched slice."
-  ],
-  [
-    "runner.updated",
-    "account_runners",
-    "Authorized runner online/offline, label, metadata, or capacity update with the latest AgentDaemon snapshot."
-  ],
-  [
-    "notification.created",
-    "include_inbox",
-    "New persisted inbox notification (changeset.approved, changeset.ci_approved, changeset.submitted, or changeset.ci_approval_needed)."
-  ],
-  [
-    "notification.updated",
-    "include_inbox",
-    "Inbox notification read-state or actionable-state update (including mark-all-read invalidations)."
-  ],
-  [
-    "run.log",
-    "log_run_ids",
-    "Incremental live log text chunk (log_chunk) with monotonic log_offset for a running check or automation."
-  ],
-  [
-    "snapshot",
-    "include_snapshot",
-    "Initial resource snapshot emitted at stream startup before waiting for live transitions."
-  ],
-  [
-    "resync",
-    "control frame",
-    "Explicit recovery signal when a consumer overflows or its cursor falls behind retention; triggers a clean state refresh from storage."
-  ],
-  [
-    "heartbeat",
-    "control frame (every 20s)",
-    "Keepalive frame emitted every 20 seconds so edge and reverse proxies never drop idle streams with HTTP 524 timeouts."
-  ]
+const inboxKindRows: Array<[string, string]> = [
+  ["changeset.approved", "A reviewer approved the changeset."],
+  ["changeset.ci_approved", "A maintainer approved CI (and secrets) for an external or contributor patchset."],
+  ["changeset.changes_requested", "A reviewer requested changes on the changeset."],
+  ["changeset.commented", "Someone left a review comment on the changeset."],
+  ["changeset.submitted", "The changeset landed."],
+  ["changeset.ci_approval_needed", "A contributor or external changeset is waiting for maintainer CI approval."]
 ];
 
-const securityBoundaryRows: Array<[string, string]> = [
-  [
-    "Socket path & permissions",
-    "~/.gitslice/runner-events.sock created with mode 0600 inside a 0700 directory. Override with --events-socket <path|none> or GITSLICE_RUNNER_EVENTS_SOCK."
-  ],
-  [
-    "Credential matching",
-    "Local CLI watchers verify the runner's target server address and match the credential token via constant-time fingerprint comparison; mismatches transparently fall back to a direct WatchEvents stream."
-  ],
-  [
-    "Principal-only authorization",
-    "Every WatchEvents and SubscribeEvents target is authorized strictly against the connecting principal's own read permissions. Exposing a shared CI runner (exposed_to) never elevates read visibility into private slice events."
-  ],
-  [
-    "Account-scoped runner signals",
-    "Cross-replica runner dispatch and cancellation signals (RunnerJobReady, CancelAutomationRun) are strictly account-scoped so multi-tenant traffic never leaks across accounts."
-  ]
+const mentalModelSteps = [
+  {
+    title: "Instant push from Gitslice",
+    description:
+      "Changes to checks, automations, changesets, reviews, issues, releases, runners, and your inbox are streamed to connected clients right away instead of waiting for a poll interval."
+  },
+  {
+    title: "Shared local connection (optional)",
+    description:
+      "When a local runner (gs runner start or gs runner start --events-only) is running, gs reuses its persistent connection over ~/.gitslice/runner-events.sock. If the runner isn't running, disconnects, or is signed in as a different account or server, gs transparently connects directly."
+  },
+  {
+    title: "Automatic reconnect & catch-up",
+    description:
+      "If your network blips, your laptop wakes from sleep, or a background browser tab becomes active again, Gitslice automatically reconnects and catches up on missed updates without duplicating notifications."
+  }
+];
+
+const troubleshootingItems = [
+  {
+    question: "Why didn't gs auto watch use my local runner?",
+    answer:
+      "gs only shares ~/.gitslice/runner-events.sock when the running listener is signed in to the same Gitslice server and account. If you switched accounts, re-authenticated after starting the runner, or passed --direct, gs connects directly instead. Restart the runner (or check gs runner status) to share its connection again."
+  },
+  {
+    question: "What if my connection drops mid-wait?",
+    answer:
+      "You don't need to restart your command. If your Wi-Fi blips, your laptop sleeps, or the local runner restarts, gs automatically reconnects (or fails over to a direct connection) and catches up on updates that happened while you were disconnected."
+  },
+  {
+    question: "Do I need Docker or Podman for --events-only?",
+    answer:
+      "No. gs runner start --events-only (and gs runner install --events-only) runs as a lightweight event listener only—it requires no container runtime and never executes CI jobs."
+  }
 ];
 
 export function EventsDoc() {
   return (
     <div>
       <PageHeader
-        description="Unified real-time push event streaming over HTTP/2 Connect & gRPC, local runner-events.sock multiplexing, zero-token blocking with gs auto watch, and durable seq:<N> delivery guarantees."
+        description="Get instant push updates for CI checks, deploys, code reviews, and inbox notifications—so you never need sleep loops in scripts or coding agents."
         section="events"
         title="Real-Time Events"
       />
 
-      <DocSectionCard id="overview" title="Overview & architecture">
+      <DocSectionCard id="overview" title="Why real-time events">
         <p>
-          Gitslice delivers live CI, automation, review, inbox, slice, and runner transitions over a
-          single unified streaming architecture—so coding agents never need polling loops and
-          browser tabs never open redundant polling timers.
+          Stop polling CI checks, deploys, and code reviews with <InlineCode>sleep</InlineCode>{" "}
+          loops. Gitslice pushes updates the instant state changes—keeping the web UI live
+          automatically and letting CLI users and coding agents block at{" "}
+          <span className="font-semibold text-zinc-950 dark:text-zinc-50">zero tokens</span> until
+          work finishes or a human responds.
         </p>
         <ul className="space-y-2.5">
-          <BulletPoint label="Unified NotificationService.WatchEvents stream:">
-            A single server-streaming RPC over HTTP/2 Connect and gRPC carries typed domain updates,
-            live <InlineCode>run.log</InlineCode> chunks, and control frames (
-            <InlineCode>snapshot</InlineCode>, <InlineCode>heartbeat</InlineCode>,{" "}
-            <InlineCode>resync</InlineCode>) for both the web UI and the CLI.
+          <BulletPoint label="Zero-token waiting for coding agents:">
+            Block in a single command (<InlineCode>gs auto watch</InlineCode>,{" "}
+            <InlineCode>gs land --wait</InlineCode>, or <InlineCode>gs submit</InlineCode>) and wake
+            immediately when a check fails, a deploy finishes, or a reviewer approves—without
+            burning LLM turns on repeated status checks.
           </BulletPoint>
-          <BulletPoint label="Web UI single-tab LiveEventsProvider:">
-            In the browser, <InlineCode>LiveEventsProvider</InlineCode> merges every active view&apos;s
-            watch scope into one multiplexed <InlineCode>WatchEvents</InlineCode> stream per tab,
-            debouncing scope changes, patching React Query caches directly on push events, and
-            falling back to 15-second polling only while a stream is degraded.
+          <BulletPoint label="Faster failure feedback:">
+            Fail fast on the first red check with the failing log tail printed right to your
+            terminal so you can fix and re-push immediately instead of waiting out the rest of a
+            test matrix.
           </BulletPoint>
-          <BulletPoint label="Local runner multiplexing (~/.gitslice/runner-events.sock):">
-            A running <InlineCode>gs runner</InlineCode> daemon (either{" "}
-            <InlineCode>--events-only</InlineCode> or a full CI runner) maintains one persistent
-            authenticated bidirectional <InlineCode>RunnerService.Connect</InlineCode> stream. Local
-            CLI commands (<InlineCode>gs auto watch</InlineCode>,{" "}
-            <InlineCode>gs submit</InlineCode>, <InlineCode>gs land --wait</InlineCode>) dial{" "}
-            <InlineCode>~/.gitslice/runner-events.sock</InlineCode> and multiplex their
-            subscriptions (<InlineCode>SubscribeEvents</InlineCode> &rarr;{" "}
-            <InlineCode>EventNotice</InlineCode>) over that single upstream connection—waking a
-            detached standby CI runner automatically and falling back transparently to direct{" "}
-            <InlineCode>WatchEvents</InlineCode> whenever no matching runner is available.
+          <BulletPoint label="Always-live web UI:">
+            Browser tabs stay up to date automatically as checks, reviews, issues, releases, runners,
+            live logs, and notifications change—no manual refresh required.
           </BulletPoint>
         </ul>
       </DocSectionCard>
 
-      <DocSectionCard id="agent-quickstart" title="Quick start for coding agents">
-        <p>
-          Start the lightweight <InlineCode>--events-only</InlineCode> daemon once per workstation
-          or agent sandbox (no Docker or Podman required; it never executes CI jobs), then use{" "}
-          <InlineCode>gs auto watch</InlineCode>, <InlineCode>gs land --wait</InlineCode>, or{" "}
-          <InlineCode>gs submit</InlineCode> to block at{" "}
-          <span className="font-semibold text-zinc-950 dark:text-zinc-50">zero LLM tokens</span>{" "}
-          until an actionable transition arrives:
-        </p>
-        <CommandBlock label="agent push-event setup and watch workflows" lang="bash">{`# 1. Start the lightweight push-event daemon (zero Docker/Podman needed)
+      <DocSectionCard id="quick-start" title="Quick start (60 seconds)">
+        <ul className="space-y-2.5">
+          <BulletPoint label="Works out of the box:">
+            <InlineCode>gs auto watch</InlineCode>, <InlineCode>gs submit</InlineCode>, and{" "}
+            <InlineCode>gs land --wait</InlineCode> already use live push automatically—no extra
+            setup required.
+          </BulletPoint>
+          <BulletPoint label="Recommended for coding agents (one shared connection):">
+            Start a lightweight listener once with{" "}
+            <InlineCode>gs runner start --events-only</InlineCode> (or install it as a background
+            service with <InlineCode>gs runner install --events-only --name my-events</InlineCode>).
+            No Docker or Podman is needed, and it never runs CI jobs. Every local{" "}
+            <InlineCode>gs</InlineCode> command automatically shares that single connection and
+            falls back seamlessly to a direct connection if the listener isn&apos;t running. If you
+            already run a CI runner with <InlineCode>gs runner start</InlineCode>, it already
+            provides this.
+          </BulletPoint>
+        </ul>
+        <CommandBlock label="real-time events quick start" lang="bash">{`# Works immediately with zero setup:
+gs auto watch --fail-fast
+
+# Recommended for coding agents — share one persistent connection (no Docker/Podman needed):
 gs runner start --events-only
-# Or install it as a persistent user service (systemd on Linux, launchd on macOS):
-gs runner install --events-only --name agent-events
 
-# 2. Wait for pre-merge CI checks; exit non-zero immediately with failing log tails
-gs auto watch --changeset <id> --fail-fast --json
-
-# 3. Wait for a specific automation run (arun_...) or check run (run_...)
-gs auto watch --run <run-id> --fail-fast
-
-# 4. Wait for post-merge deploy automations triggered on push
-gs auto watch <changeset-id> --event push
-
-# 5. Block at zero tokens until a human approves or approves CI
-gs auto watch --inbox --changeset <id> --kind changeset.approved,changeset.ci_approved --once --json
-
-# 6. Bypass the local runner socket and connect directly to WatchEvents
-gs auto watch --changeset <id> --direct --fail-fast
-
-# 7. Enqueue in the durable land queue and stream live check progress until landed or evicted
-gs land <changeset-id> --wait
-# Or direct submit (watches required checks and publish by default):
-gs submit <changeset-id>`}</CommandBlock>
-        <ul className="space-y-2.5">
-          <BulletPoint label="Deterministic exit codes & timeouts:">
-            <InlineCode>gs auto watch</InlineCode> exits <InlineCode>0</InlineCode> when all watched
-            runs pass (or when <InlineCode>--inbox --once</InlineCode> receives a matching
-            notification) and exits non-zero with failing log tails on failure. The default{" "}
-            <InlineCode>--timeout</InlineCode> is <InlineCode>30m0s</InlineCode> (pass{" "}
-            <InlineCode>--timeout 0</InlineCode> for no timeout).
-          </BulletPoint>
-          <BulletPoint label="Pair with failure-only logs:">
-            When a multi-check matrix fails under <InlineCode>--fail-fast</InlineCode>, pull compact
-            failure stanzas without <InlineCode>INFO</InlineCode>/<InlineCode>PASS</InlineCode>{" "}
-            noise using <InlineCode>gs auto logs --changeset &lt;id&gt; --failures</InlineCode>.
-          </BulletPoint>
-        </ul>
+# Or install as a persistent background user service (systemd on Linux, launchd on macOS):
+gs runner install --events-only --name my-events`}</CommandBlock>
       </DocSectionCard>
 
-      <DocSectionCard id="watch-events" title="Subscription targets & WatchEvent kinds">
+      <DocSectionCard id="workflows" title="Everyday workflows">
         <p>
-          <InlineCode>NotificationService.WatchEvents</InlineCode> (direct stream) and{" "}
-          <InlineCode>RunnerService.Connect</InlineCode> (<InlineCode>SubscribeEvents</InlineCode>{" "}
-          over the runner stream) share the same subscription model:
+          Use <InlineCode>gs auto watch</InlineCode> to wait on CI checks, post-merge deploys,
+          individual runs, or human approvals without writing polling loops.
         </p>
+
+        <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
+          Wait for CI checks &amp; fail fast with logs
+        </h3>
+        <CommandBlock label="wait for CI checks with fail-fast" lang="bash">{`gs auto watch --fail-fast
+gs auto watch <cs> --fail-fast --json`}</CommandBlock>
+        <p>
+          Exits <InlineCode>0</InlineCode> once all watched checks pass, and exits non-zero
+          immediately on the first failure with the failing log tail printed so you or your agent
+          can fix the issue and re-push right away. For compact failure excerpts across a full check
+          matrix, pair it with{" "}
+          <InlineCode>gs auto logs --changeset &lt;cs&gt; --failures</InlineCode>.
+        </p>
+
+        <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
+          Wait for post-merge deploys
+        </h3>
+        <CommandBlock label="wait for post-merge deploy automations" lang="bash">{`gs auto watch <cs> --event push`}</CommandBlock>
+
+        <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
+          Watch a single check or automation run
+        </h3>
+        <CommandBlock label="watch a specific check or automation run" lang="bash">{`gs auto watch --run <arun_...|run_...>`}</CommandBlock>
+
+        <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
+          Wait for human review or CI approval (agent handoff)
+        </h3>
+        <CommandBlock label="wait for inbox approval notification" lang="bash">{`gs auto watch --inbox --changeset <cs> \\
+  --kind changeset.approved,changeset.ci_approved --once --json`}</CommandBlock>
+        <p>
+          Instead of looping on <InlineCode>sleep</InlineCode> and burning tokens while a reviewer
+          is away, this command blocks at{" "}
+          <span className="font-semibold text-zinc-950 dark:text-zinc-50">zero LLM tokens</span> and
+          exits <InlineCode>0</InlineCode> the instant a matching inbox notification arrives (add{" "}
+          <InlineCode>changeset.changes_requested</InlineCode> to wake on requested changes too):
+        </p>
+        <CommandBlock label="inbox watch JSON output example" lang="json">{`{
+  "id": "notif_01j...",
+  "kind": "changeset.approved",
+  "actor": "alice",
+  "title": "alice approved #42",
+  "changeset_id": "cs_...",
+  "href": "/cs/42",
+  "created_at": "2026-12-27T07:15:00Z"
+}`}</CommandBlock>
+
+        <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
+          Automatic speedup in gs submit and gs land --wait
+        </h3>
+        <p>
+          Both <InlineCode>gs submit</InlineCode> (which waits for required checks and publishing by
+          default) and <InlineCode>gs land --wait</InlineCode> listen for live check updates
+          automatically, so landing progresses as soon as checks turn green.
+        </p>
+
+        <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
+          Useful flags
+        </h3>
         <DocTable
-          ariaLabel="WatchEvents subscription fields"
+          ariaLabel="gs auto watch flags"
           firstColMono
-          head={["Field", "Type", "Purpose"]}
-          rows={subscriptionTargetRows}
+          head={["Flag", "What it does"]}
+          rows={watchFlagRows}
         />
+
+        <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
+          Inbox --kind values
+        </h3>
+        <DocTable
+          ariaLabel="Inbox notification kinds"
+          firstColMono
+          head={["Notification kind", "When it fires"]}
+          rows={inboxKindRows}
+        />
+      </DocSectionCard>
+
+      <DocSectionCard id="how-it-works" title="How it works">
+        <ol className="mt-2 space-y-5">
+          {mentalModelSteps.map((step, index) => (
+            <li className="flex gap-3.5 text-[0.9375rem] leading-7" key={step.title}>
+              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-xs font-semibold tabular-nums text-white dark:bg-zinc-100 dark:text-zinc-950">
+                {index + 1}
+              </span>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
+                  {step.title}
+                </h3>
+                <p className="mt-1 text-slate-600 dark:text-zinc-400">{step.description}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+
+        <div className="mt-5 rounded-lg border border-sky-200/80 bg-sky-50/70 p-4 text-sm leading-6 text-slate-700 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-zinc-300">
+          <p className="font-semibold text-zinc-950 dark:text-zinc-50">
+            Live Web UI — automatic, no setup needed
+          </p>
+          <p className="mt-1">
+            Open Gitslice browser tabs stay up to date automatically as checks, reviews, issues,
+            releases, runners, and live logs update—and notification unread badges stay synced
+            across open tabs with no manual refresh.
+          </p>
+        </div>
+      </DocSectionCard>
+
+      <DocSectionCard id="scripting-and-api" title="Scripting & custom integrations">
+        <p>
+          <span className="font-semibold text-zinc-950 dark:text-zinc-50">
+            Recommended for scripts &amp; agent hooks:
+          </span>{" "}
+          pipe <InlineCode>gs auto watch --inbox --json</InlineCode> (newline-delimited JSON
+          stream) or capture <InlineCode>gs auto watch --fail-fast --json</InlineCode> (summary
+          JSON) directly from shell scripts, CI glue, or agent hooks:
+        </p>
+        <CommandBlock label="stream inbox events as NDJSON" lang="bash">{`# Stream incoming approvals and landings as newline-delimited JSON (NDJSON)
+gs auto watch --inbox --kind changeset.approved,changeset.submitted --json \\
+  | jq -r '"\\(.kind)\\t\\(.changeset_id)\\t\\(.title)"'`}</CommandBlock>
+
+        <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
+          Direct API (bots &amp; IDE plugins)
+        </h3>
+        <p>
+          For custom bots, dashboards, or IDE plugins, call the{" "}
+          <InlineCode>NotificationService.WatchEvents</InlineCode> streaming RPC (gRPC or Connect).
+          Pass the resources you care about (<InlineCode>changeset_ids</InlineCode>,{" "}
+          <InlineCode>automation_run_ids</InlineCode>, <InlineCode>slice_refs</InlineCode>,{" "}
+          <InlineCode>account_runners</InlineCode>, <InlineCode>log_run_ids</InlineCode>, or{" "}
+          <InlineCode>include_inbox</InlineCode>), and pass the last received{" "}
+          <InlineCode>cursor</InlineCode> back as <InlineCode>since_cursor</InlineCode> if you
+          reconnect so you catch up cleanly without missing events.
+        </p>
+      </DocSectionCard>
+
+      <DocSectionCard id="privacy-and-troubleshooting" title="Permissions, privacy & troubleshooting">
+        <ul className="space-y-2.5">
+          <BulletPoint label="Scoped strictly to your identity:">
+            You only ever see events for slices and accounts you can already read, and only your own
+            inbox notifications. Exposing a CI runner to another team&apos;s slice (
+            <InlineCode>gs runner expose</InlineCode>) never exposes their private events to local
+            watchers.
+          </BulletPoint>
+          <BulletPoint label="Private local socket:">
+            <InlineCode>~/.gitslice/runner-events.sock</InlineCode> is readable only by your OS
+            user (<InlineCode>0600</InlineCode>), verifies your server and token before sharing a
+            connection, and can be overridden with{" "}
+            <InlineCode>GITSLICE_RUNNER_EVENTS_SOCK</InlineCode> (or bypassed per command with{" "}
+            <InlineCode>--direct</InlineCode>).
+          </BulletPoint>
+        </ul>
+
+        <h3 className="pt-3 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
+          Quick troubleshooting
+        </h3>
+        <div className="mt-2 grid gap-3">
+          {troubleshootingItems.map((item) => (
+            <article
+              className="rounded-lg border border-slate-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"
+              key={item.question}
+            >
+              <h4 className="text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
+                {item.question}
+              </h4>
+              <p className="mt-1.5 text-sm leading-6 text-slate-600 dark:text-zinc-400">
+                {item.answer}
+              </p>
+            </article>
+          ))}
+        </div>
+
         <p className="pt-2">
-          Every non-heartbeat <InlineCode>WatchEvent</InlineCode> includes a monotonic{" "}
-          <InlineCode>cursor</InlineCode> (<InlineCode>seq:&lt;N&gt;</InlineCode>), RFC 3339 UTC{" "}
-          <InlineCode>timestamp</InlineCode>, and typed payload for its <InlineCode>kind</InlineCode>
-          :
-        </p>
-        <DocTable
-          ariaLabel="WatchEvent kinds"
-          firstColMono
-          head={["Event kind", "Scope", "Description"]}
-          rows={watchEventKindRows}
-        />
-      </DocSectionCard>
-
-      <DocSectionCard id="reliability" title="Reliability & delivery guarantees">
-        <p>
-          Real-time delivery is treated as a wakeup accelerator on top of durable storage—never as a
-          fire-and-forget channel that can silently drop transitions:
-        </p>
-        <ul className="space-y-2.5">
-          <BulletPoint label="Storage as source of truth & durable seq:<N> cursors:">
-            Every domain state transition writes a strictly monotonic sequence number in{" "}
-            <InlineCode>domain_events</InlineCode> (retained for 7 days). Clients persist the latest{" "}
-            <InlineCode>seq:&lt;N&gt;</InlineCode> cursor and send{" "}
-            <InlineCode>since_cursor</InlineCode> on reconnect, scope change, or runner-socket
-            failover so missed transitions replay cleanly in order without wall-clock skew bugs.
-          </BulletPoint>
-          <BulletPoint label="Explicit resync recovery:">
-            If a slow consumer overflows its live buffer or reconnects with a cursor older than
-            retention, the server emits an explicit <InlineCode>resync</InlineCode> frame instead of
-            silently advancing past gaps. Both <InlineCode>LiveEventsProvider</InlineCode> and{" "}
-            <InlineCode>gs auto watch</InlineCode> handle <InlineCode>resync</InlineCode> by
-            refreshing watched state from storage before resuming.
-          </BulletPoint>
-          <BulletPoint label="20s heartbeats & 30s safety reconcile:">
-            Streams emit <InlineCode>heartbeat</InlineCode> keepalives every 20 seconds to prevent
-            idle <InlineCode>HTTP 524</InlineCode> proxy timeouts, while server watch sessions run a
-            30-second storage reconcile pass alongside push wakeups and only advance internal{" "}
-            <InlineCode>seen*</InlineCode> delivery state after a frame send succeeds.
-          </BulletPoint>
-          <BulletPoint label="Slow-subscriber eviction & inbox deduplication:">
-            On <InlineCode>~/.gitslice/runner-events.sock</InlineCode>, the runner syncs upstream
-            subscriptions before writing its <InlineCode>OK</InlineCode> handshake and evicts slow
-            local subscribers on buffer overflow instead of dropping frames. The CLI automatically
-            fails over to direct <InlineCode>WatchEvents</InlineCode> from its last{" "}
-            <InlineCode>seq:&lt;N&gt;</InlineCode> cursor, and{" "}
-            <InlineCode>gs auto watch --inbox</InlineCode> deduplicates notifications by ID across
-            reconnects.
-          </BulletPoint>
-        </ul>
-      </DocSectionCard>
-
-      <DocSectionCard id="local-socket-security" title="Local Unix socket & security">
-        <p>
-          Multiplexing local CLI watchers through a shared runner daemon stays strictly isolated per
-          user, per credential, and per account:
-        </p>
-        <DocTable
-          ariaLabel="Local Unix socket and authorization guarantees"
-          head={["Guarantee", "Behavior"]}
-          rows={securityBoundaryRows}
-        />
-        <p>
-          The local socket uses single-reader bounded-line framing so early frames arriving right
-          after the handshake are never lost, plus 30-second keepalive pings so wedged connections
-          are detected and failed over automatically. For full CI runner installation, standby
-          behavior, and container execution, see the{" "}
+          Ready to set up a persistent background listener or self-hosted CI compute? See the{" "}
           <DocLink section="runners">Runners documentation</DocLink> and{" "}
           <DocLink section="agents">Agents guide</DocLink>.
         </p>
-        <div className="mt-4">
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <NextDocCard
-            description="Configure the runner daemon for push events, self-hosted CI pools, and sandboxed agent jobs."
+            description="Install the background event listener or run self-hosted containerized CI checks."
             section="runners"
             title="Runners"
+          />
+          <NextDocCard
+            description="Connect coding agents with scoped keys, safe roles, and zero-polling workflows."
+            section="agents"
+            title="Agents"
           />
         </div>
       </DocSectionCard>

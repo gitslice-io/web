@@ -548,29 +548,47 @@ describe("DocPage", () => {
     expect(searchInput).toHaveValue("");
   });
 
-  it("documents Real-Time Events (/doc/events): WatchEvents kinds, runner-events.sock, durable seq cursors, and zero-token gs auto watch", async () => {
+  it("documents Real-Time Events (/doc/events) as a practical developer-facing guide without internal plumbing jargon", async () => {
     params.current = { section: "events" };
     render(<DocPage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Real-Time Events" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Overview & architecture" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Quick start for coding agents" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Subscription targets & WatchEvent kinds" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Reliability & delivery guarantees" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Local Unix socket & security" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "since_cursor" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "notification.updated" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "resync" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "run.log" })).toBeInTheDocument();
-    const watchCode = Array.from(document.querySelectorAll("code")).find((el) =>
-      el.textContent?.includes("gs auto watch --changeset <id> --direct --fail-fast")
-    );
-    expect(watchCode).toBeDefined();
-    expect(watchCode?.textContent).toContain("gs runner start --events-only");
-    expect(watchCode?.textContent).toContain(
-      "gs auto watch --inbox --changeset <id> --kind changeset.approved,changeset.ci_approved --once --json"
-    );
-    expect(screen.getAllByText(/domain_events/).length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { level: 2, name: "Why real-time events" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Quick start (60 seconds)" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Everyday workflows" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "How it works" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Scripting & custom integrations" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Permissions, privacy & troubleshooting" })
+    ).toBeInTheDocument();
+
+    // Verified CLI flags and inbox notification kinds
+    expect(screen.getByRole("cell", { name: "--fail-fast" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "--direct" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "changeset.approved" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "changeset.ci_approved" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "changeset.changes_requested" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "changeset.commented" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "changeset.submitted" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "changeset.ci_approval_needed" })).toBeInTheDocument();
+
+    // Practical copy-paste commands
+    const allCodeText = Array.from(document.querySelectorAll("code"))
+      .map((el) => el.textContent ?? "")
+      .join("\n");
+    expect(allCodeText).toContain("gs runner start --events-only");
+    expect(allCodeText).toContain("gs auto watch --fail-fast");
+    expect(allCodeText).toContain("gs auto watch <cs> --event push");
+    expect(allCodeText).toContain("gs auto watch --run <arun_...|run_...>");
+    expect(allCodeText).toContain("--kind changeset.approved,changeset.ci_approved --once --json");
     expect(screen.getAllByText(/GITSLICE_RUNNER_EVENTS_SOCK/).length).toBeGreaterThan(0);
+
+    // Internal backend plumbing must not leak into user-facing docs
+    expect(screen.queryByText(/domain_events/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/LiveEventsProvider/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/WatchHub/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/SubscribeEvents/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/EventNotice/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/HTTP 524/)).not.toBeInTheDocument();
   });
 
   it("preloads target doc sections on pointerdown and switches synchronously without a Suspense flash", async () => {

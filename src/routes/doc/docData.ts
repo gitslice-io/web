@@ -181,26 +181,32 @@ export const docNavGroups: DocNavGroup[] = [
         groupId: "workspaces-agents",
         groupTitle: "Workspaces & agents",
         title: "Real-Time Events",
-        seoTitle: "Real-Time Events & Push Streaming",
+        seoTitle: "Real-Time Events & Live Push Notifications",
         description:
-          "Unified NotificationService.WatchEvents HTTP/2 push streaming, local runner-events.sock multiplexing, zero-token gs auto watch, and durable seq:<N> delivery guarantees.",
+          "Get instant push updates for CI checks, deploys, code reviews, and inbox notifications—so you never need sleep loops in scripts or coding agents.",
         toc: [
-          { id: "overview", title: "Overview & architecture" },
-          { id: "agent-quickstart", title: "Quick start for coding agents" },
-          { id: "watch-events", title: "Subscription targets & WatchEvent kinds" },
-          { id: "reliability", title: "Reliability & delivery guarantees" },
-          { id: "local-socket-security", title: "Local Unix socket & security" }
+          { id: "overview", title: "Why real-time events" },
+          { id: "quick-start", title: "Quick start" },
+          { id: "workflows", title: "Everyday workflows" },
+          { id: "how-it-works", title: "How it works" },
+          { id: "scripting-and-api", title: "Scripting & API" },
+          { id: "privacy-and-troubleshooting", title: "Permissions & troubleshooting" }
         ],
         faq: [
           {
-            question: "Do coding agents need Docker or Podman to receive push events?",
+            question: "Do I need Docker or Podman to use real-time events?",
             answer:
-              "No. Start gs runner start --events-only (or gs runner install --events-only) for a lightweight push-event multiplexer over ~/.gitslice/runner-events.sock with zero container runtime requirement and zero CI execution. Even without a runner daemon, gs auto watch, gs submit, and gs land --wait fall back transparently to direct NotificationService.WatchEvents streaming."
+              "No. gs auto watch, gs submit, and gs land --wait work out of the box with no setup. If you want local commands to share one persistent connection, run gs runner start --events-only (or gs runner install --events-only)—it requires no Docker or Podman and never executes CI jobs."
           },
           {
-            question: "How does Gitslice avoid silently dropping events on reconnects or proxy timeouts?",
+            question: "What happens if my connection drops while gs auto watch is waiting?",
             answer:
-              "Every domain transition records a durable monotonic sequence number in domain_events, and each WatchEvent emits a seq:<N> cursor. Clients pass since_cursor on reconnect or socket failover to replay missed transitions cleanly, receive explicit resync frames if a slow consumer falls behind retention, and stay alive across edge proxies via 20-second heartbeats and 30-second storage reconciles."
+              "Gitslice automatically reconnects and catches up on missed updates without duplicating notifications. If a local runner daemon restarts or disconnects mid-wait, gs transparently fails over to a direct connection so your command keeps running."
+          },
+          {
+            question: "How do coding agents wait for human review or CI approval without burning tokens?",
+            answer:
+              "Run gs auto watch --inbox --changeset <cs> --kind changeset.approved,changeset.ci_approved --once --json. The command blocks in the shell at zero LLM tokens and exits 0 with structured JSON the instant a matching approval arrives."
           }
         ]
       },
