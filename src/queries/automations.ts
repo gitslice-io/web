@@ -17,10 +17,14 @@ export const automationRunKey = (runId: string) => [...automationRunKeyPrefix, r
 export const automationRunStepsKey = (runId: string) => ["automationRunSteps", runId] as const;
 
 export const automationRunsOfKeyPrefix = ["automationRunsOf"] as const;
+export const automationRunsOfAccountKeyPrefix = (account: string) =>
+  [...automationRunsOfKeyPrefix, account] as const;
 export const automationRunsOfKey = (account: string, automationId?: string) =>
   [...automationRunsOfKeyPrefix, account, automationId] as const;
 
 export const workflowsCatalogKeyPrefix = ["workflowsCatalog"] as const;
+export const accountWorkflowsCatalogAccountKeyPrefix = (account: string) =>
+  [...workflowsCatalogKeyPrefix, "account", account] as const;
 export const accountWorkflowsCatalogKey = (account: string, includeDisabled = true) =>
   [...workflowsCatalogKeyPrefix, "account", account, includeDisabled] as const;
 export const sliceRelatedWorkflowsKey = (account: string, slice: string, includeDisabled = false) =>
@@ -40,6 +44,8 @@ export interface WorkflowRunsFeedFilters {
 }
 
 export const workflowRunsFeedKeyPrefix = ["workflowRunsFeed"] as const;
+export const workflowRunsFeedAccountKeyPrefix = (account: string) =>
+  [...workflowRunsFeedKeyPrefix, account] as const;
 export const workflowRunsFeedKey = (filters: WorkflowRunsFeedFilters) =>
   [
     ...workflowRunsFeedKeyPrefix,

@@ -248,4 +248,106 @@ describe("AutomationRunLog component", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "View log" })[0]);
     expect(await screen.findByText(/running unit tests/)).toBeInTheDocument();
   });
+
+  it("renders declared pipeline_steps including skipped steps with skip_reason and pending steps without child runs", async () => {
+    apiMock.current = {
+      listAutomationRunLogs: vi.fn().mockResolvedValue({ logs: [] }),
+      listAutomationRuns: vi.fn().mockResolvedValue({
+        runs: [
+          {
+            id: "arun_child_build",
+            parentRunId: "arun_pipe_decl",
+            stepIndex: 1,
+            stepId: "build",
+            action: "bash",
+            status: "failed",
+            error: "build failed"
+          }
+        ]
+      })
+    };
+
+    renderWithQuery(
+      <AutomationRunLog
+        run={{
+          id: "arun_pipe_decl",
+          automationId: "ops/release",
+          action: "steps",
+          status: "failed",
+          pipelineSteps: [
+            {
+              index: 1,
+              id: "build",
+              name: "Build bundle",
+              condition: "success",
+              status: "failed",
+              childRunId: "arun_child_build",
+              action: "bash"
+            },
+            {
+              index: 2,
+              id: "deploy",
+              name: "Deploy prod",
+              condition: "success",
+              status: "skipped",
+              skipReason: "skipped because a previous step failed (if: success)",
+              action: "http"
+            },
+            {
+              index: 3,
+              id: "notify",
+              name: "Notify team",
+              condition: "always",
+              status: "pending",
+              action: "http"
+            }
+          ]
+        }}
+      />
+    );
+
+    expect(await screen.findByText("Pipeline steps (3)")).toBeInTheDocument();
+    expect(screen.getByText("1 skipped")).toBeInTheDocument();
+    expect(screen.getByText("Build bundle")).toBeInTheDocument();
+    expect(screen.getByText("Deploy prod")).toBeInTheDocument();
+    expect(screen.getByText("Skipped")).toBeInTheDocument();
+    expect(
+      screen.getByText("skipped because a previous step failed (if: success)")
+    ).toBeInTheDocument();
+    expect(screen.getByText("Notify team")).toBeInTheDocument();
+    expect(screen.getByText("Pending")).toBeInTheDocument();
+    expect(screen.getByText("if: always")).toBeInTheDocument();
+
+    // Only step 1 has a child run link; skipped and pending steps do not render broken links.
+    const stepLinks = screen.getAllByRole("link", { name: /Open step/ });
+    expect(stepLinks).toHaveLength(1);
+    expect(stepLinks[0]).toHaveAttribute("href", "/runs/arun_child_build");
+  });
+
+  it("renders stderr log chunks with distinct stream styling while preserving plain text for copy", async () => {
+    apiMock.current = {
+      listAutomationRunLogs: vi.fn().mockResolvedValue({
+        logs: [
+          { seq: "1", stream: "stdout", chunk: "starting check...\n" },
+          { seq: "2", stream: "stderr", chunk: "fatal: missing env\n" }
+        ]
+      }),
+      listAutomationRunArtifacts: vi.fn().mockResolvedValue({ artifacts: [] })
+    };
+
+    renderWithQuery(
+      <AutomationRunLog
+        run={{
+          id: "arun_streams",
+          automationId: "web/test",
+          status: "failed",
+          action: "bash"
+        }}
+      />
+    );
+
+    const pre = (await screen.findByText(/starting check/)).closest("pre")!;
+    expect(pre.querySelector('[data-stream="stdout"]')).toHaveTextContent("starting check...");
+    expect(pre.querySelector('[data-stream="stderr"]')).toHaveTextContent("fatal: missing env");
+  });
 });

@@ -22,7 +22,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file proto/core/v1/notification.proto.
  */
 export const file_proto_core_v1_notification: GenFile = /*@__PURE__*/
-  fileDesc("CiBwcm90by9jb3JlL3YxL25vdGlmaWNhdGlvbi5wcm90bxIQZ2l0c2xpY2UuY29yZS52MSKGAgoMTm90aWZpY2F0aW9uEgoKAmlkGAEgASgJEgwKBGtpbmQYAiABKAkSGAoQYWN0b3Jfc3ViamVjdF9pZBgDIAEoCRIWCg5hY3Rvcl91c2VybmFtZRgEIAEoCRINCgV0aXRsZRgFIAEoCRIMCgRib2R5GAYgASgJEgwKBGhyZWYYByABKAkSFAoMY2hhbmdlc2V0X2lkGAggASgJEhMKC3BhdGNoc2V0X2lkGAkgASgJEg8KB2FjY291bnQYCiABKAkSEAoIc2xpY2VfaWQYCyABKAkSDAoEcmVhZBgMIAEoCBIPCgdyZWFkX2F0GA0gASgJEhIKCmNyZWF0ZWRfYXQYDiABKAkiXAoYTGlzdE5vdGlmaWNhdGlvbnNSZXF1ZXN0EhMKC3VucmVhZF9vbmx5GAEgASgIEg0KBWxpbWl0GAIgASgFEhwKFGluY2x1ZGVfYWN0aW9uX2l0ZW1zGAMgASgIIvwBChlMaXN0Tm90aWZpY2F0aW9uc1Jlc3BvbnNlEjUKDW5vdGlmaWNhdGlvbnMYASADKAsyHi5naXRzbGljZS5jb3JlLnYxLk5vdGlmaWNhdGlvbhIUCgx1bnJlYWRfY291bnQYAiABKAUSNgoOcGVuZGluZ19jbGFpbXMYAyADKAsyHi5naXRzbGljZS5jb3JlLnYxLlBlbmRpbmdDbGFpbRJAChNwZW5kaW5nX2ludml0YXRpb25zGAQgAygLMiMuZ2l0c2xpY2UuY29yZS52MS5BY2NvdW50SW52aXRhdGlvbhIYChBhY3Rpb25hYmxlX2NvdW50GAUgASgFIikKG01hcmtOb3RpZmljYXRpb25SZWFkUmVxdWVzdBIKCgJpZBgBIAEoCSIhCh9NYXJrQWxsTm90aWZpY2F0aW9uc1JlYWRSZXF1ZXN0IjkKIE1hcmtBbGxOb3RpZmljYXRpb25zUmVhZFJlc3BvbnNlEhUKDXVwZGF0ZWRfY291bnQYASABKAMi7AEKEldhdGNoRXZlbnRzUmVxdWVzdBIVCg1jaGFuZ2VzZXRfaWRzGAEgAygJEhoKEmF1dG9tYXRpb25fcnVuX2lkcxgCIAMoCRIVCg1pbmNsdWRlX2luYm94GAMgASgIEhgKEGluY2x1ZGVfc25hcHNob3QYBCABKAgSLgoKc2xpY2VfcmVmcxgFIAMoCzIaLmdpdHNsaWNlLmNvcmUudjEuU2xpY2VSZWYSFwoPYWNjb3VudF9ydW5uZXJzGAYgAygJEhMKC2xvZ19ydW5faWRzGAcgAygJEhQKDHNpbmNlX2N1cnNvchgIIAEoCSLnAwoKV2F0Y2hFdmVudBIMCgRraW5kGAEgASgJEhEKCXRpbWVzdGFtcBgCIAEoCRIUCgxjaGFuZ2VzZXRfaWQYAyABKAkSDgoGcnVuX2lkGAQgASgJEg8KB3N1bW1hcnkYBSABKAkSLQoJY2hlY2tfcnVuGAYgASgLMhouZ2l0c2xpY2UuY29yZS52MS5DaGVja1J1bhI3Cg5hdXRvbWF0aW9uX3J1bhgHIAEoCzIfLmdpdHNsaWNlLmNvcmUudjEuQXV0b21hdGlvblJ1bhIuCgljaGFuZ2VzZXQYCCABKAsyGy5naXRzbGljZS5jb3JlLnYxLkNoYW5nZXNldBI0Cgxub3RpZmljYXRpb24YCSABKAsyHi5naXRzbGljZS5jb3JlLnYxLk5vdGlmaWNhdGlvbhIOCgZjdXJzb3IYCiABKAkSKQoFc2xpY2UYCyABKAsyGi5naXRzbGljZS5jb3JlLnYxLlNsaWNlUmVmEg8KB2FjY291bnQYDCABKAkSEQoJZW50aXR5X2lkGA0gASgJEi0KBnJ1bm5lchgOIAEoCzIdLmdpdHNsaWNlLmNvcmUudjEuQWdlbnREYWVtb24SEQoJbG9nX2NodW5rGA8gASgJEhIKCmxvZ19vZmZzZXQYECABKAMywwMKE05vdGlmaWNhdGlvblNlcnZpY2USbAoRTGlzdE5vdGlmaWNhdGlvbnMSKi5naXRzbGljZS5jb3JlLnYxLkxpc3ROb3RpZmljYXRpb25zUmVxdWVzdBorLmdpdHNsaWNlLmNvcmUudjEuTGlzdE5vdGlmaWNhdGlvbnNSZXNwb25zZRJlChRNYXJrTm90aWZpY2F0aW9uUmVhZBItLmdpdHNsaWNlLmNvcmUudjEuTWFya05vdGlmaWNhdGlvblJlYWRSZXF1ZXN0Gh4uZ2l0c2xpY2UuY29yZS52MS5Ob3RpZmljYXRpb24SgQEKGE1hcmtBbGxOb3RpZmljYXRpb25zUmVhZBIxLmdpdHNsaWNlLmNvcmUudjEuTWFya0FsbE5vdGlmaWNhdGlvbnNSZWFkUmVxdWVzdBoyLmdpdHNsaWNlLmNvcmUudjEuTWFya0FsbE5vdGlmaWNhdGlvbnNSZWFkUmVzcG9uc2USUwoLV2F0Y2hFdmVudHMSJC5naXRzbGljZS5jb3JlLnYxLldhdGNoRXZlbnRzUmVxdWVzdBocLmdpdHNsaWNlLmNvcmUudjEuV2F0Y2hFdmVudDABQitaKWdpdHNsaWNlLmlvL2dpdHNsaWNlL3Byb3RvL2NvcmUvdjE7Y29yZXYxYgZwcm90bzM", [file_proto_core_v1_auth, file_proto_core_v1_automation, file_proto_core_v1_changeset, file_proto_core_v1_check, file_proto_core_v1_common, file_proto_core_v1_runner_types]);
+  fileDesc("CiBwcm90by9jb3JlL3YxL25vdGlmaWNhdGlvbi5wcm90bxIQZ2l0c2xpY2UuY29yZS52MSKGAgoMTm90aWZpY2F0aW9uEgoKAmlkGAEgASgJEgwKBGtpbmQYAiABKAkSGAoQYWN0b3Jfc3ViamVjdF9pZBgDIAEoCRIWCg5hY3Rvcl91c2VybmFtZRgEIAEoCRINCgV0aXRsZRgFIAEoCRIMCgRib2R5GAYgASgJEgwKBGhyZWYYByABKAkSFAoMY2hhbmdlc2V0X2lkGAggASgJEhMKC3BhdGNoc2V0X2lkGAkgASgJEg8KB2FjY291bnQYCiABKAkSEAoIc2xpY2VfaWQYCyABKAkSDAoEcmVhZBgMIAEoCBIPCgdyZWFkX2F0GA0gASgJEhIKCmNyZWF0ZWRfYXQYDiABKAkiXAoYTGlzdE5vdGlmaWNhdGlvbnNSZXF1ZXN0EhMKC3VucmVhZF9vbmx5GAEgASgIEg0KBWxpbWl0GAIgASgFEhwKFGluY2x1ZGVfYWN0aW9uX2l0ZW1zGAMgASgIIvwBChlMaXN0Tm90aWZpY2F0aW9uc1Jlc3BvbnNlEjUKDW5vdGlmaWNhdGlvbnMYASADKAsyHi5naXRzbGljZS5jb3JlLnYxLk5vdGlmaWNhdGlvbhIUCgx1bnJlYWRfY291bnQYAiABKAUSNgoOcGVuZGluZ19jbGFpbXMYAyADKAsyHi5naXRzbGljZS5jb3JlLnYxLlBlbmRpbmdDbGFpbRJAChNwZW5kaW5nX2ludml0YXRpb25zGAQgAygLMiMuZ2l0c2xpY2UuY29yZS52MS5BY2NvdW50SW52aXRhdGlvbhIYChBhY3Rpb25hYmxlX2NvdW50GAUgASgFIikKG01hcmtOb3RpZmljYXRpb25SZWFkUmVxdWVzdBIKCgJpZBgBIAEoCSIhCh9NYXJrQWxsTm90aWZpY2F0aW9uc1JlYWRSZXF1ZXN0IjkKIE1hcmtBbGxOb3RpZmljYXRpb25zUmVhZFJlc3BvbnNlEhUKDXVwZGF0ZWRfY291bnQYASABKAMiiwMKEldhdGNoRXZlbnRzUmVxdWVzdBIVCg1jaGFuZ2VzZXRfaWRzGAEgAygJEhoKEmF1dG9tYXRpb25fcnVuX2lkcxgCIAMoCRIVCg1pbmNsdWRlX2luYm94GAMgASgIEhgKEGluY2x1ZGVfc25hcHNob3QYBCABKAgSLgoKc2xpY2VfcmVmcxgFIAMoCzIaLmdpdHNsaWNlLmNvcmUudjEuU2xpY2VSZWYSFwoPYWNjb3VudF9ydW5uZXJzGAYgAygJEhMKC2xvZ19ydW5faWRzGAcgAygJEhQKDHNpbmNlX2N1cnNvchgIIAEoCRJMCg1sb2dfYWZ0ZXJfc2VxGAkgAygLMjUuZ2l0c2xpY2UuY29yZS52MS5XYXRjaEV2ZW50c1JlcXVlc3QuTG9nQWZ0ZXJTZXFFbnRyeRIbChNhY2NvdW50X2F1dG9tYXRpb25zGAogAygJGjIKEExvZ0FmdGVyU2VxRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgDOgI4ASLLBAoKV2F0Y2hFdmVudBIMCgRraW5kGAEgASgJEhEKCXRpbWVzdGFtcBgCIAEoCRIUCgxjaGFuZ2VzZXRfaWQYAyABKAkSDgoGcnVuX2lkGAQgASgJEg8KB3N1bW1hcnkYBSABKAkSLQoJY2hlY2tfcnVuGAYgASgLMhouZ2l0c2xpY2UuY29yZS52MS5DaGVja1J1bhI3Cg5hdXRvbWF0aW9uX3J1bhgHIAEoCzIfLmdpdHNsaWNlLmNvcmUudjEuQXV0b21hdGlvblJ1bhIuCgljaGFuZ2VzZXQYCCABKAsyGy5naXRzbGljZS5jb3JlLnYxLkNoYW5nZXNldBI0Cgxub3RpZmljYXRpb24YCSABKAsyHi5naXRzbGljZS5jb3JlLnYxLk5vdGlmaWNhdGlvbhIOCgZjdXJzb3IYCiABKAkSKQoFc2xpY2UYCyABKAsyGi5naXRzbGljZS5jb3JlLnYxLlNsaWNlUmVmEg8KB2FjY291bnQYDCABKAkSEQoJZW50aXR5X2lkGA0gASgJEi0KBnJ1bm5lchgOIAEoCzIdLmdpdHNsaWNlLmNvcmUudjEuQWdlbnREYWVtb24SEQoJbG9nX2NodW5rGA8gASgJEhIKCmxvZ19vZmZzZXQYECABKAMSGQoRbG9nX3NvdXJjZV9ydW5faWQYESABKAkSFwoPbG9nX3NvdXJjZV9raW5kGBIgASgJEhoKEmxvZ19zb3VyY2VfYXR0ZW1wdBgTIAEoBRISCgpsb2dfc3RyZWFtGBQgASgJMsMDChNOb3RpZmljYXRpb25TZXJ2aWNlEmwKEUxpc3ROb3RpZmljYXRpb25zEiouZ2l0c2xpY2UuY29yZS52MS5MaXN0Tm90aWZpY2F0aW9uc1JlcXVlc3QaKy5naXRzbGljZS5jb3JlLnYxLkxpc3ROb3RpZmljYXRpb25zUmVzcG9uc2USZQoUTWFya05vdGlmaWNhdGlvblJlYWQSLS5naXRzbGljZS5jb3JlLnYxLk1hcmtOb3RpZmljYXRpb25SZWFkUmVxdWVzdBoeLmdpdHNsaWNlLmNvcmUudjEuTm90aWZpY2F0aW9uEoEBChhNYXJrQWxsTm90aWZpY2F0aW9uc1JlYWQSMS5naXRzbGljZS5jb3JlLnYxLk1hcmtBbGxOb3RpZmljYXRpb25zUmVhZFJlcXVlc3QaMi5naXRzbGljZS5jb3JlLnYxLk1hcmtBbGxOb3RpZmljYXRpb25zUmVhZFJlc3BvbnNlElMKC1dhdGNoRXZlbnRzEiQuZ2l0c2xpY2UuY29yZS52MS5XYXRjaEV2ZW50c1JlcXVlc3QaHC5naXRzbGljZS5jb3JlLnYxLldhdGNoRXZlbnQwAUIrWilnaXRzbGljZS5pby9naXRzbGljZS9wcm90by9jb3JlL3YxO2NvcmV2MWIGcHJvdG8z", [file_proto_core_v1_auth, file_proto_core_v1_automation, file_proto_core_v1_changeset, file_proto_core_v1_check, file_proto_core_v1_common, file_proto_core_v1_runner_types]);
 
 /**
  * @generated from message gitslice.core.v1.Notification
@@ -35,7 +35,9 @@ export type Notification = Message<"gitslice.core.v1.Notification"> & {
 
   /**
    * "changeset.approved", "changeset.ci_approved", "changeset.submitted",
-   * or "changeset.ci_approval_needed".
+   * "changeset.ci_approval_needed", "changeset.commented",
+   * "changeset.changes_requested", "automation.run.failed",
+   * "automation.run.succeeded", or "automation.run.recovered".
    *
    * @generated from field: string kind = 2;
    */
@@ -287,6 +289,22 @@ export type WatchEventsRequest = Message<"gitslice.core.v1.WatchEventsRequest"> 
    * @generated from field: string since_cursor = 8;
    */
   sinceCursor: string;
+
+  /**
+   * Optional per-run log resume cursors (watched run_id -> last consumed log seq)
+   * so reconnects resume contiguously from each watched log's high-water mark.
+   *
+   * @generated from field: map<string, int64> log_after_seq = 9;
+   */
+  logAfterSeq: { [key: string]: bigint };
+
+  /**
+   * Account slugs to watch for top-level automation run creations and status
+   * transitions for accounts/folders the caller is authorized to read (max 8).
+   *
+   * @generated from field: repeated string account_automations = 10;
+   */
+  accountAutomations: string[];
 };
 
 /**
@@ -301,9 +319,10 @@ export const WatchEventsRequestSchema: GenMessage<WatchEventsRequest> = /*@__PUR
  */
 export type WatchEvent = Message<"gitslice.core.v1.WatchEvent"> & {
   /**
-   * Event kind: "heartbeat", "snapshot", "check.updated",
-   * "automation.updated", "changeset.updated", "notification.created",
-   * "review.updated", "issue.updated", "release.updated", "mirror.updated",
+   * Event kind: "heartbeat", "snapshot", "resync", "check.updated",
+   * "automation.updated", "account.automations.updated", "changeset.updated",
+   * "notification.created", "notification.updated", "review.updated",
+   * "issue.updated", "release.updated", "mirror.updated",
    * "runner.updated", or "run.log".
    *
    * @generated from field: string kind = 1;
@@ -400,6 +419,34 @@ export type WatchEvent = Message<"gitslice.core.v1.WatchEvent"> & {
    * @generated from field: int64 log_offset = 16;
    */
   logOffset: bigint;
+
+  /**
+   * Authoritative log source run ID for "run.log" events (e.g. arun_... or linked check run_...).
+   *
+   * @generated from field: string log_source_run_id = 17;
+   */
+  logSourceRunId: string;
+
+  /**
+   * Authoritative log source kind for "run.log" events: "automation" or "check".
+   *
+   * @generated from field: string log_source_kind = 18;
+   */
+  logSourceKind: string;
+
+  /**
+   * Authoritative log source attempt number (e.g. check attempt) for "run.log" events.
+   *
+   * @generated from field: int32 log_source_attempt = 19;
+   */
+  logSourceAttempt: number;
+
+  /**
+   * Output stream for "run.log" events: "stdout" or "stderr".
+   *
+   * @generated from field: string log_stream = 20;
+   */
+  logStream: string;
 };
 
 /**

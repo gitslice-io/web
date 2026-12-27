@@ -248,6 +248,7 @@ export type AutomationRunSummary = NormalizedMessage<AutomationProto.AutomationR
 export type AutomationDefinition = NormalizedMessage<AutomationProto.AutomationDefinition>;
 export type AutomationUsesAction = NormalizedMessage<AutomationProto.AutomationUsesAction>;
 export type AutomationStepDefinition = NormalizedMessage<AutomationProto.AutomationStepDefinition>;
+export type AutomationPipelineStep = NormalizedMessage<AutomationProto.AutomationPipelineStep>;
 export type AutomationFileProblem = NormalizedMessage<AutomationProto.AutomationFileProblem>;
 export type AutomationRun = NormalizedMessage<AutomationProto.AutomationRun>;
 export type AutomationRunLog = NormalizedMessage<AutomationProto.AutomationRunLog>;

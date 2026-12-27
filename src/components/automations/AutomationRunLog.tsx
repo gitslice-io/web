@@ -2,20 +2,30 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import type { AutomationRun, AutomationRunLog as AutomationRunLogEntry } from "../../api/types";
+import type {
+  AutomationPipelineStep,
+  AutomationRun,
+  AutomationRunLog as AutomationRunLogEntry
+} from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { isFinalAutomationStatus } from "../../lib/checkStatus";
 import { cn } from "../../lib/cn";
 import { getErrorMessage } from "../../lib/errors";
-import type { RunLogEvent } from "../../lib/liveEvents";
+import {
+  mergeAccumulatedRunLogs,
+  normalizeLogStream,
+  type AccumulatedRunLogEntry,
+  type LogSubscriptionPriority
+} from "../../lib/liveEvents";
 import { shortChangesetId } from "../../lib/objectId";
 import { useStickToBottomScroll } from "../../lib/useStickToBottomScroll";
 import { automationRunStepsQuery } from "../../queries/automations";
 import { automationRunLogsQuery } from "../../queries/checks";
 import {
   LIVE_EVENTS_FALLBACK_POLL_MS,
+  useAccumulatedRunLogs,
   useLiveEventsStatus,
-  useRunLogListener,
+  useLogSubscriptionStatus,
   useWatchScope
 } from "../LiveEventsProvider";
 import { CopyButton } from "../ui/CopyButton";
@@ -24,66 +34,184 @@ import { downloadTextFile, LiveElapsedDuration } from "./RunBadges";
 
 export { isFinalAutomationStatus };
 
-function parsePositiveSeq(raw: string | undefined): number | null {
-  if (!raw) {
-    return null;
-  }
-  const n = Number(raw);
-  return Number.isFinite(n) && n > 0 ? n : null;
+/**
+ * Merges durable log entries (`cached`) with live push chunks (`buffered`)
+ * using the unified sequence- and source-aware log accumulator.
+ */
+export function mergeAutomationRunLogs(
+  cached: readonly AccumulatedRunLogEntry[] | undefined,
+  buffered: readonly AccumulatedRunLogEntry[]
+): AccumulatedRunLogEntry[] {
+  return mergeAccumulatedRunLogs(cached, buffered);
+}
+
+export interface PipelineStepRow {
+  key: string;
+  stepNum: number;
+  label: string;
+  stepId: string;
+  action: string;
+  condition: string;
+  status: string;
+  skipReason: string;
+  childRunId: string;
+  childRun?: AutomationRun;
 }
 
 /**
- * Merges durable log entries (`cached`) with live push chunks (`buffered`).
- * - Positive numeric sequences are deduplicated and ordered strictly ascending.
- * - Provisional unsequenced chunks (`seq` missing or `"0"`) are preserved while
- *   no sequenced durable rows have arrived yet (avoiding silent drops when the
- *   initial snapshot returns `[]`), and superseded once durable sequenced rows
- *   reconcile.
+ * Combines declared `AutomationRun.pipelineSteps` (including `skipped` and
+ * `pending` steps that have no child run yet) with hydrated child
+ * `AutomationRun` records so pipeline views always display every step.
  */
-export function mergeAutomationRunLogs(
-  cached: readonly AutomationRunLogEntry[] | undefined,
-  buffered: readonly AutomationRunLogEntry[]
-): AutomationRunLogEntry[] {
-  const bySeq = new Map<number, AutomationRunLogEntry>();
-  const cachedUnsequenced: AutomationRunLogEntry[] = [];
+export function buildPipelineStepRows(
+  declared: readonly AutomationPipelineStep[] | undefined,
+  childRuns: readonly AutomationRun[] | undefined
+): PipelineStepRow[] {
+  const children = childRuns ?? [];
+  if (!declared || declared.length === 0) {
+    return children.map((child, idx) => {
+      const sid = (child.id ?? "").trim();
+      const stepNum = (child.stepIndex ?? 0) > 0 ? (child.stepIndex as number) : idx + 1;
+      const stepId = (child.stepId ?? "").trim();
+      return {
+        key: sid || `step-${stepNum}`,
+        stepNum,
+        label: stepId || `step_${stepNum}`,
+        stepId,
+        action: (child.action ?? "").trim(),
+        condition: "",
+        status: (child.status ?? "queued").toLowerCase(),
+        skipReason: "",
+        childRunId: sid,
+        childRun: child
+      };
+    });
+  }
 
-  for (const entry of cached ?? []) {
-    const seq = parsePositiveSeq(entry.seq);
-    if (seq !== null) {
-      if (!bySeq.has(seq)) {
-        bySeq.set(seq, entry);
-      }
-    } else if (entry.chunk) {
-      cachedUnsequenced.push(entry);
+  const byId = new Map<string, AutomationRun>();
+  const byIndex = new Map<number, AutomationRun>();
+  const byStepId = new Map<string, AutomationRun>();
+  for (const child of children) {
+    if (child.id) {
+      byId.set(child.id, child);
+    }
+    if ((child.stepIndex ?? 0) > 0 && !byIndex.has(child.stepIndex!)) {
+      byIndex.set(child.stepIndex!, child);
+    }
+    if (child.stepId && !byStepId.has(child.stepId)) {
+      byStepId.set(child.stepId, child);
     }
   }
 
-  const hasDurableSequenced = bySeq.size > 0;
-  const unsequencedSignatures = new Set(
-    cachedUnsequenced.map((e) => `${e.createdAt ?? ""}\0${e.chunk ?? ""}`)
-  );
-  const bufferedUnsequenced: AutomationRunLogEntry[] = [];
+  const matchedChildIds = new Set<string>();
+  const sortedDeclared = declared
+    .slice()
+    .sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
 
-  for (const entry of buffered) {
-    const seq = parsePositiveSeq(entry.seq);
-    if (seq !== null) {
-      if (!bySeq.has(seq)) {
-        bySeq.set(seq, entry);
-      }
-    } else if (entry.chunk && !hasDurableSequenced) {
-      const sig = `${entry.createdAt ?? ""}\0${entry.chunk}`;
-      if (!unsequencedSignatures.has(sig)) {
-        unsequencedSignatures.add(sig);
-        bufferedUnsequenced.push(entry);
-      }
+  const rows: PipelineStepRow[] = sortedDeclared.map((decl, idx) => {
+    const stepNum = (decl.index ?? 0) > 0 ? (decl.index as number) : idx + 1;
+    const declChildId = (decl.childRunId ?? "").trim();
+    const declId = (decl.id ?? "").trim();
+    const child =
+      (declChildId ? byId.get(declChildId) : undefined) ??
+      byIndex.get(stepNum) ??
+      (declId ? byStepId.get(declId) : undefined);
+
+    if (child?.id) {
+      matchedChildIds.add(child.id);
+    }
+    const childRunId = (child?.id || declChildId).trim();
+    const status = (child?.status || decl.status || "pending").toLowerCase();
+    const stepId = declId || (child?.stepId ?? "").trim();
+    const label = (decl.name || stepId || `step_${stepNum}`).trim();
+    const action = (child?.action || decl.action || "").trim();
+    const childRun: AutomationRun | undefined =
+      child ??
+      (childRunId
+        ? {
+            id: childRunId,
+            stepIndex: stepNum,
+            stepId: stepId || label,
+            action,
+            status
+          }
+        : undefined);
+
+    return {
+      key: childRunId || `declared-${stepNum}-${stepId || idx}`,
+      stepNum,
+      label,
+      stepId,
+      action,
+      condition: (decl.condition ?? "").trim(),
+      status,
+      skipReason: (decl.skipReason ?? "").trim(),
+      childRunId,
+      childRun
+    };
+  });
+
+  // Append any child runs not covered by declared steps (defensive fallback).
+  for (const child of children) {
+    const sid = (child.id ?? "").trim();
+    if (sid && matchedChildIds.has(sid)) {
+      continue;
+    }
+    const stepNum = (child.stepIndex ?? 0) > 0 ? (child.stepIndex as number) : rows.length + 1;
+    const stepId = (child.stepId ?? "").trim();
+    rows.push({
+      key: sid || `extra-${stepNum}`,
+      stepNum,
+      label: stepId || `step_${stepNum}`,
+      stepId,
+      action: (child.action ?? "").trim(),
+      condition: "",
+      status: (child.status ?? "queued").toLowerCase(),
+      skipReason: "",
+      childRunId: sid,
+      childRun: child
+    });
+  }
+
+  return rows;
+}
+
+interface LogRenderSegment {
+  stream: "stdout" | "stderr";
+  text: string;
+}
+
+function buildLogRenderSegments(entries: readonly AutomationRunLogEntry[]): {
+  segments: LogRenderSegment[];
+  hasStderr: boolean;
+  plainText: string;
+} {
+  if (entries.length === 0) {
+    return { segments: [], hasStderr: false, plainText: "" };
+  }
+  const segments: LogRenderSegment[] = [];
+  let hasStderr = false;
+  let plainText = "";
+
+  for (const entry of entries) {
+    const chunk = entry.chunk ?? "";
+    if (!chunk) {
+      continue;
+    }
+    plainText += chunk;
+    const stream = normalizeLogStream(entry.stream);
+    if (stream === "stderr") {
+      hasStderr = true;
+    }
+    const last = segments[segments.length - 1];
+    if (last && last.stream === stream) {
+      last.text += chunk;
+    } else {
+      segments.push({ stream, text: chunk });
     }
   }
 
-  const sequenced = Array.from(bySeq.entries())
-    .sort(([a], [b]) => a - b)
-    .map(([, entry]) => entry);
-
-  return [...sequenced, ...cachedUnsequenced, ...bufferedUnsequenced];
+  return { segments, hasStderr, plainText };
 }
 
 /** Extracts deduplicated created changeset IDs from automation run outputs. */
@@ -173,61 +301,53 @@ export interface AutomationRunLogProps {
   hideOutputs?: boolean;
   maxLogHeightClassName?: string;
   showArtifacts?: boolean;
+  /** Admission priority against the shared 8-log stream cap (default: "normal"). */
+  priority?: LogSubscriptionPriority;
 }
 
 // AutomationRunLog shows a run's log (and child pipeline steps for action === "steps"),
-// streaming live log chunks and status updates via LiveEvents with degraded fallback
-// polling when disconnected.
+// streaming live log chunks via the single sequence- and source-aware LiveEvents
+// accumulator with per-target 8-log admission accounting and bounded fallback polling.
 export function AutomationRunLog({
   run,
   hideOutputs = false,
   maxLogHeightClassName = "max-h-96",
-  showArtifacts = true
+  showArtifacts = true,
+  priority = "normal"
 }: AutomationRunLogProps) {
   const api = useApi();
   const runId = run.id ?? "";
   const isPipeline = run.action === "steps";
   const isActive = Boolean(runId) && !isFinalAutomationStatus(run.status);
   const [openStepId, setOpenStepId] = useState("");
-  const [bufferedLogs, setBufferedLogs] = useState<AutomationRunLogEntry[]>([]);
   const [showJumpToBottom, setShowJumpToBottom] = useState(false);
   const preRef = useRef<HTMLPreElement | null>(null);
   const { connected: liveConnected } = useLiveEventsStatus();
+  const logStatus = useLogSubscriptionStatus(runId);
 
   useEffect(() => {
-    setBufferedLogs([]);
     setShowJumpToBottom(false);
+    setOpenStepId("");
   }, [runId]);
 
   useWatchScope({
     automationRunIds: runId ? [runId] : [],
     logRunIds: isActive ? [runId] : [],
+    logPriority: priority,
     enabled: isActive
   });
 
-  const handleLiveLogChunk = useCallback((event: RunLogEvent) => {
-    if (!event.chunk) {
-      return;
-    }
-    setBufferedLogs((prev) => {
-      const seq = parsePositiveSeq(event.offset);
-      if (seq !== null && prev.some((entry) => parsePositiveSeq(entry.seq) === seq)) {
-        return prev;
-      }
-      return [
-        ...prev,
-        {
-          chunk: event.chunk,
-          ...(event.offset ? { seq: event.offset } : {}),
-          ...(event.timestamp ? { createdAt: event.timestamp } : {})
-        }
-      ];
-    });
-  }, []);
+  // Only suppress log fallback polling when BOTH the stream is connected AND
+  // this runId was actually admitted into the 8-log stream cap.
+  const logIsLive = isActive && logStatus.isLive;
+  const logOverflowed = isActive && logStatus.overflow;
 
-  useRunLogListener(runId, handleLiveLogChunk, isActive);
-
-  const pollInterval = !isActive
+  const logPollInterval = !isActive
+    ? false
+    : logIsLive
+      ? false
+      : LIVE_EVENTS_FALLBACK_POLL_MS;
+  const stepsPollInterval = !isActive
     ? false
     : liveConnected
       ? false
@@ -236,32 +356,17 @@ export function AutomationRunLog({
   const logsQuery = useQuery({
     ...automationRunLogsQuery(api, runId),
     enabled: Boolean(runId),
-    refetchInterval: pollInterval
+    refetchInterval: logPollInterval
   });
   const stepsQuery = useQuery({
     ...automationRunStepsQuery(api, runId),
     enabled: Boolean(runId && isPipeline),
-    refetchInterval: pollInterval
+    refetchInterval: stepsPollInterval
   });
 
-  // Drop provisional unsequenced buffered chunks once durable sequenced rows arrive.
-  useEffect(() => {
-    const durable = logsQuery.data;
-    if (!durable || !durable.some((entry) => parsePositiveSeq(entry.seq) !== null)) {
-      return;
-    }
-    setBufferedLogs((prev) => {
-      const next = prev.filter((entry) => parsePositiveSeq(entry.seq) !== null);
-      return next.length === prev.length ? prev : next;
-    });
-  }, [logsQuery.data]);
-
-  const mergedEntries = useMemo(
-    () => mergeAutomationRunLogs(logsQuery.data, bufferedLogs),
-    [bufferedLogs, logsQuery.data]
-  );
-  const text = useMemo(
-    () => mergedEntries.map((log) => log.chunk ?? "").join(""),
+  const mergedEntries = useAccumulatedRunLogs(runId, logsQuery.data);
+  const { segments, hasStderr, plainText: text } = useMemo(
+    () => buildLogRenderSegments(mergedEntries),
     [mergedEntries]
   );
 
@@ -298,7 +403,15 @@ export function AutomationRunLog({
   const outputs = hideOutputs
     ? []
     : Object.entries(run.outputs ?? {}).sort(([a], [b]) => a.localeCompare(b));
-  const steps = stepsQuery.data ?? [];
+  const stepRows = useMemo(
+    () => buildPipelineStepRows(run.pipelineSteps, stepsQuery.data),
+    [run.pipelineSteps, stepsQuery.data]
+  );
+  const hasDeclaredSteps = (run.pipelineSteps?.length ?? 0) > 0;
+  const skippedCount = useMemo(
+    () => stepRows.filter((row) => row.status === "skipped").length,
+    [stepRows]
+  );
   const isQueued = (run.status ?? "").toLowerCase() === "queued";
   const queueReason = isQueued ? (run.queueReason ?? "").trim() : "";
   const downloadFilename = `${(run.automationId || runId || "automation-run").replace(/[^a-zA-Z0-9._-]+/g, "-")}.log`;
@@ -326,59 +439,110 @@ export function AutomationRunLog({
       ) : null}
       {isPipeline ? (
         <div className="mb-2 rounded-md border border-zinc-800 bg-zinc-900/70">
-          <div className="border-b border-zinc-800 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-            Pipeline steps ({steps.length})
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+            <span>Pipeline steps ({stepRows.length})</span>
+            {skippedCount > 0 ? (
+              <span className="font-normal normal-case text-slate-400">
+                {skippedCount} skipped
+              </span>
+            ) : null}
           </div>
-          {stepsQuery.isPending ? (
+          {!hasDeclaredSteps && stepsQuery.isPending ? (
             <p className="px-3 py-2 font-mono text-xs text-slate-400">
               Loading steps...
             </p>
-          ) : steps.length === 0 ? (
+          ) : stepRows.length === 0 ? (
             <p className="px-3 py-2 font-mono text-xs text-slate-400">
               No steps started yet.
             </p>
           ) : (
             <ul className="divide-y divide-zinc-800">
-              {steps.map((step, idx) => {
-                const sid = step.id ?? "";
-                const expanded = openStepId === sid;
-                const stepNum =
-                  (step.stepIndex ?? 0) > 0 ? (step.stepIndex as number) : idx + 1;
-                const label = step.stepId || `step_${stepNum}`;
-                const stepOutputs = Object.entries(step.outputs ?? {}).sort(
+              {stepRows.map((row) => {
+                const sid = row.childRunId;
+                const step = row.childRun;
+                const canExpand = Boolean(sid && step);
+                const expanded = canExpand && openStepId === sid;
+                const stepOutputs = Object.entries(step?.outputs ?? {}).sort(
                   ([a], [b]) => a.localeCompare(b)
                 );
-                const stepStatus = (step.status ?? "").toLowerCase();
-                const stepActive = !isFinalAutomationStatus(stepStatus);
+                const stepActive =
+                  canExpand && !isFinalAutomationStatus(row.status) && row.status !== "pending";
+                const showCondition =
+                  Boolean(row.condition) && row.condition !== "success";
+
                 return (
-                  <li key={sid || `step-${stepNum}`}>
+                  <li data-step-status={row.status} key={row.key}>
                     <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs hover:bg-zinc-900">
-                      <button
-                        aria-expanded={expanded}
-                        className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-left"
-                        onClick={() => setOpenStepId(expanded ? "" : sid)}
-                        type="button"
-                      >
-                        <span className="font-mono text-slate-400">
-                          {stepNum}.
-                        </span>
-                        <span className="font-mono font-semibold text-slate-100">
-                          {label}
-                        </span>
-                        <AutomationStatusBadge status={step.status} />
-                        <span className="text-slate-400">{step.action}</span>
-                        <LiveElapsedDuration
-                          active={stepActive}
-                          className="text-[11px] text-slate-400"
-                          end={step.finishedAt}
-                          start={step.startedAt || step.createdAt}
-                        />
-                        {step.templateId ? (
-                          <span className="font-mono text-[11px] text-indigo-300">
-                            uses {step.templateId}
+                      {canExpand ? (
+                        <button
+                          aria-expanded={expanded}
+                          className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-left"
+                          onClick={() => setOpenStepId(expanded ? "" : sid)}
+                          type="button"
+                        >
+                          <span className="font-mono text-slate-400">
+                            {row.stepNum}.
                           </span>
-                        ) : null}
-                      </button>
+                          <span className="font-mono font-semibold text-slate-100">
+                            {row.label}
+                          </span>
+                          {row.stepId && row.label !== row.stepId ? (
+                            <span className="font-mono text-[11px] text-slate-500">
+                              {row.stepId}
+                            </span>
+                          ) : null}
+                          <AutomationStatusBadge status={row.status} />
+                          {row.action ? (
+                            <span className="text-slate-400">{row.action}</span>
+                          ) : null}
+                          {showCondition ? (
+                            <span className="rounded border border-zinc-700 bg-zinc-950 px-1.5 py-px font-mono text-[10px] text-slate-400">
+                              if: {row.condition}
+                            </span>
+                          ) : null}
+                          {step ? (
+                            <LiveElapsedDuration
+                              active={stepActive}
+                              className="text-[11px] text-slate-400"
+                              end={step.finishedAt}
+                              start={step.startedAt || step.createdAt}
+                            />
+                          ) : null}
+                          {step?.templateId ? (
+                            <span className="font-mono text-[11px] text-indigo-300">
+                              uses {step.templateId}
+                            </span>
+                          ) : null}
+                        </button>
+                      ) : (
+                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-left">
+                          <span className="font-mono text-slate-500">
+                            {row.stepNum}.
+                          </span>
+                          <span
+                            className={cn(
+                              "font-mono font-semibold",
+                              row.status === "skipped" ? "text-slate-400 line-through" : "text-slate-200"
+                            )}
+                          >
+                            {row.label}
+                          </span>
+                          {row.stepId && row.label !== row.stepId ? (
+                            <span className="font-mono text-[11px] text-slate-500">
+                              {row.stepId}
+                            </span>
+                          ) : null}
+                          <AutomationStatusBadge status={row.status} />
+                          {row.action ? (
+                            <span className="text-slate-500">{row.action}</span>
+                          ) : null}
+                          {showCondition ? (
+                            <span className="rounded border border-zinc-700 bg-zinc-950 px-1.5 py-px font-mono text-[10px] text-slate-400">
+                              if: {row.condition}
+                            </span>
+                          ) : null}
+                        </div>
+                      )}
                       <div className="flex shrink-0 items-center gap-3">
                         {sid ? (
                           <Link
@@ -389,16 +553,27 @@ export function AutomationRunLog({
                             Open step ↗
                           </Link>
                         ) : null}
-                        <button
-                          aria-expanded={expanded}
-                          className="text-[11px] text-slate-400 hover:text-slate-200"
-                          onClick={() => setOpenStepId(expanded ? "" : sid)}
-                          type="button"
-                        >
-                          {expanded ? "Hide log" : "View log"}
-                        </button>
+                        {canExpand ? (
+                          <button
+                            aria-expanded={expanded}
+                            className="text-[11px] text-slate-400 hover:text-slate-200"
+                            onClick={() => setOpenStepId(expanded ? "" : sid)}
+                            type="button"
+                          >
+                            {expanded ? "Hide log" : "View log"}
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-slate-500">
+                            {row.status === "skipped" ? "No run" : "Not started"}
+                          </span>
+                        )}
                       </div>
                     </div>
+                    {row.skipReason ? (
+                      <p className="px-3 pb-2 font-mono text-xs text-slate-400">
+                        {row.skipReason}
+                      </p>
+                    ) : null}
                     {stepOutputs.length > 0 ? (
                       <div className="flex flex-wrap gap-1.5 px-3 pb-2">
                         {stepOutputs.map(([k, v]) => (
@@ -406,17 +581,19 @@ export function AutomationRunLog({
                         ))}
                       </div>
                     ) : null}
-                    {step.error ? (
+                    {step?.error ? (
                       <p
                         className={cn(
                           "px-3 pb-2 font-mono text-xs",
-                          stepStatus === "canceled" ? "text-slate-400" : "text-rose-300"
+                          row.status === "canceled" ? "text-slate-400" : "text-rose-300"
                         )}
                       >
                         {step.error}
                       </p>
                     ) : null}
-                    {expanded ? <AutomationRunLog run={step} /> : null}
+                    {expanded && step ? (
+                      <AutomationRunLog priority={priority} run={step} />
+                    ) : null}
                   </li>
                 );
               })}
@@ -432,20 +609,30 @@ export function AutomationRunLog({
               <span
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-semibold",
-                  liveConnected
+                  logIsLive
                     ? "bg-emerald-400/10 text-emerald-200"
                     : "bg-amber-400/10 text-amber-200"
                 )}
+                data-log-state={logStatus.state}
                 data-testid="automation-log-live-badge"
+                title={
+                  logOverflowed
+                    ? "Maximum of 8 concurrent live log streams active; this panel is updating via fallback polling."
+                    : undefined
+                }
               >
                 <span
                   aria-hidden
                   className={cn(
                     "h-1.5 w-1.5 animate-pulse rounded-full",
-                    liveConnected ? "bg-emerald-300" : "bg-amber-300"
+                    logIsLive ? "bg-emerald-300" : "bg-amber-300"
                   )}
                 />
-                {liveConnected ? "Live" : "Live (polling)"}
+                {logIsLive
+                  ? "Live"
+                  : logOverflowed
+                    ? "Polling (stream limit)"
+                    : "Live (polling)"}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 rounded-md bg-white/10 px-2 py-0.5 text-xs font-semibold text-slate-200">
@@ -493,7 +680,19 @@ export function AutomationRunLog({
             )}
             ref={preRef}
           >
-            {text}
+            {hasStderr
+              ? segments.map((seg, idx) =>
+                  seg.stream === "stderr" ? (
+                    <span className="text-rose-300" data-stream="stderr" key={idx}>
+                      {seg.text}
+                    </span>
+                  ) : (
+                    <span data-stream="stdout" key={idx}>
+                      {seg.text}
+                    </span>
+                  )
+                )
+              : text}
           </pre>
           {showJumpToBottom ? (
             <button
@@ -525,7 +724,9 @@ export function AutomationStatusBadge({ status }: { status?: string }) {
           ? "border-sky-200 dark:border-sky-900/60 bg-sky-50 dark:bg-sky-950/30 text-sky-900 dark:text-sky-200"
           : s === "running"
             ? "border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200"
-            : "border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 text-slate-700 dark:text-zinc-300";
+            : s === "skipped"
+              ? "border-dashed border-slate-300 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-900/70 text-slate-500 dark:text-zinc-400"
+              : "border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 text-slate-700 dark:text-zinc-300";
   const dotTone =
     s === "succeeded"
       ? "bg-emerald-500"
@@ -535,7 +736,9 @@ export function AutomationStatusBadge({ status }: { status?: string }) {
           ? "animate-pulse bg-sky-500"
           : s === "running"
             ? "animate-pulse bg-amber-500"
-            : "bg-slate-400";
+            : s === "skipped"
+              ? "bg-slate-400/70"
+              : "bg-slate-400";
   const label =
     s === "timed_out" ? "Timed out" : s.charAt(0).toUpperCase() + s.slice(1);
   return (

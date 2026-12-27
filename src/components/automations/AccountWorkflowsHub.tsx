@@ -30,6 +30,11 @@ import {
   workflowRunsFeedKeyPrefix,
   workflowRunsFeedQuery
 } from "../../queries/automations";
+import {
+  LIVE_EVENTS_FALLBACK_POLL_MS,
+  useLiveEventsStatus,
+  useWatchScope
+} from "../LiveEventsProvider";
 import { SliceLoadingBlock, SliceNotice } from "../slices/SlicePageParts";
 import { Timestamp } from "../Timestamp";
 import { Alert } from "../ui/Alert";
@@ -68,6 +73,12 @@ export function AccountWorkflowsHub({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { isLoaded, isSignedIn } = useAppAuth();
+  const { connected: liveConnected } = useLiveEventsStatus();
+
+  useWatchScope({
+    accountAutomations: account ? [account] : [],
+    enabled: Boolean(isLoaded && isSignedIn && account)
+  });
 
   const [view, setView] = useState<WorkflowHubView>(initialView ?? "manual");
   const [prevInitialView, setPrevInitialView] = useState<WorkflowHubView | undefined>(initialView);
@@ -116,7 +127,20 @@ export function AccountWorkflowsHub({
       status: runsStatus || undefined,
       limit: 25
     }),
-    enabled: Boolean(isLoaded && account && view === "runs" && isSignedIn)
+    enabled: Boolean(isLoaded && account && view === "runs" && isSignedIn),
+    refetchInterval: (query) => {
+      if (liveConnected) {
+        return false;
+      }
+      const pages = query.state.data?.pages ?? [];
+      const hasActive = pages.some((page) =>
+        (page.runs ?? []).some((r) => {
+          const st = (r.status ?? "").toLowerCase();
+          return st === "queued" || st === "running" || st === "waiting";
+        })
+      );
+      return hasActive ? LIVE_EVENTS_FALLBACK_POLL_MS : false;
+    }
   });
 
   const runMutation = useMutation({
@@ -774,6 +798,15 @@ export function AccountWorkflowsHub({
                   >
                     Clear filters
                   </Button>
+                ) : null}
+                {liveConnected ? (
+                  <span
+                    className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200"
+                    data-testid="account-runs-live-pill"
+                  >
+                    <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                    Live
+                  </span>
                 ) : null}
               </div>
 

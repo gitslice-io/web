@@ -261,4 +261,69 @@ describe("NotificationCenter", () => {
     expect(await screen.findByText("alice landed #42")).toBeInTheDocument();
     expect(api.listNotifications).toHaveBeenCalledTimes(2);
   });
+
+  it("renders operational automation.run.* notifications with icons, labels, and direct /runs/<run_id> links", async () => {
+    auth.current = { authKind: "clerk", isLoaded: true, isSignedIn: true };
+    api.listNotifications.mockResolvedValue({
+      actionableCount: 3,
+      unreadCount: 3,
+      pendingClaims: [],
+      pendingInvitations: [],
+      notifications: [
+        {
+          id: "notif_run_fail",
+          kind: "automation.run.failed",
+          title: "ops/deploy failed",
+          body: "exit status 1",
+          href: "/runs/arun_fail_1",
+          read: false,
+          createdAt: new Date().toISOString()
+        },
+        {
+          id: "notif_run_ok",
+          kind: "automation.run.succeeded",
+          title: "ops/backup succeeded",
+          body: "completed in 12s",
+          href: "/runs/arun_ok_2",
+          read: false,
+          createdAt: new Date().toISOString()
+        },
+        {
+          id: "notif_run_rec",
+          kind: "automation.run.recovered",
+          title: "daily-health recovered",
+          body: "succeeded after 2 failures",
+          href: "/runs/arun_rec_3",
+          read: false,
+          createdAt: new Date().toISOString()
+        }
+      ]
+    });
+
+    renderCenter();
+
+    const trigger = await screen.findByRole("button", { name: "Notifications (3 unread or pending)" });
+    fireEvent.click(trigger);
+
+    expect(await screen.findByText("Run failed")).toBeInTheDocument();
+    expect(screen.getByText("Run succeeded")).toBeInTheDocument();
+    expect(screen.getByText("Run recovered")).toBeInTheDocument();
+
+    expect(document.querySelector('[data-notification-icon="run-failed"]')).toBeInTheDocument();
+    expect(document.querySelector('[data-notification-icon="run-succeeded"]')).toBeInTheDocument();
+    expect(document.querySelector('[data-notification-icon="run-recovered"]')).toBeInTheDocument();
+
+    expect(screen.getByRole("link", { name: /ops\/deploy failed/i })).toHaveAttribute(
+      "href",
+      "/runs/arun_fail_1"
+    );
+    expect(screen.getByRole("link", { name: /ops\/backup succeeded/i })).toHaveAttribute(
+      "href",
+      "/runs/arun_ok_2"
+    );
+    expect(screen.getByRole("link", { name: /daily-health recovered/i })).toHaveAttribute(
+      "href",
+      "/runs/arun_rec_3"
+    );
+  });
 });

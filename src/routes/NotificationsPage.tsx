@@ -5,7 +5,12 @@ import { useState } from "react";
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { useWatchScope } from "../components/LiveEventsProvider";
-import { notificationKindMeta } from "../components/NotificationCenter";
+import { NotificationKindIcon } from "../components/notification-center/NotificationKindIcon";
+import {
+  extractRunIdFromHref,
+  notificationKindMeta,
+  safeInternalHref
+} from "../components/notification-center/notificationMeta";
 import { PageHeader } from "../components/PageHeader";
 import { PendingClaims } from "../components/slices/PendingClaims";
 import { PendingInvitations } from "../components/slices/PendingInvitations";
@@ -18,13 +23,6 @@ import {
   notificationsKeyPrefix,
   notificationsQuery
 } from "../queries/notifications";
-
-function safeHref(href?: string): string {
-  if (href && href.startsWith("/") && !href.startsWith("//")) {
-    return href;
-  }
-  return "/notifications";
-}
 
 export function NotificationsPage() {
   const api = useApi();
@@ -140,18 +138,19 @@ export function NotificationsPage() {
               ? "Loading notifications..."
               : unreadOnly
                 ? "No unread notifications."
-                : "No notifications yet. Changeset approvals, CI approvals, submissions, and external CI review requests will appear here."}
+                : "No notifications yet. Changeset approvals, CI approvals, submissions, external CI review requests, and workflow run alerts will appear here."}
           </div>
         ) : (
           <ul className="overflow-hidden rounded-lg border border-slate-200 bg-white divide-y divide-slate-100 dark:border-zinc-800 dark:bg-zinc-900 dark:divide-zinc-800">
             {notifications.map((item) => {
               const meta = notificationKindMeta(item.kind);
-              const href = safeHref(item.href);
+              const href = safeInternalHref(item.href);
+              const runId = extractRunIdFromHref(item.href);
               return (
                 <li
                   className={cn(
-                    "flex flex-wrap items-start justify-between gap-3 px-4 py-3 transition",
-                    !item.read && "bg-sky-50/40 dark:bg-sky-950/15"
+                    "flex flex-wrap items-start justify-between gap-3 border-l-2 px-4 py-3 transition",
+                    !item.read ? meta.unreadRowClass : "border-l-transparent"
                   )}
                   key={item.id}
                 >
@@ -169,10 +168,11 @@ export function NotificationsPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <span
                           className={cn(
-                            "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium",
+                            "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium",
                             meta.badgeClass
                           )}
                         >
+                          <NotificationKindIcon icon={meta.icon} />
                           {meta.label}
                         </span>
                         {item.createdAt ? (
@@ -203,6 +203,20 @@ export function NotificationsPage() {
                         <p className="mt-0.5 text-sm text-slate-600 dark:text-zinc-400">
                           {item.body}
                         </p>
+                      ) : null}
+                      {runId ? (
+                        <Link
+                          className="mt-1 inline-flex items-center gap-1 font-mono text-xs font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
+                          onClick={() => {
+                            if (!item.read && item.id) {
+                              markReadMutation.mutate(item.id);
+                            }
+                          }}
+                          params={{ runId }}
+                          to="/runs/$runId"
+                        >
+                          Open run {runId} ↗
+                        </Link>
                       ) : null}
                     </div>
                   </div>

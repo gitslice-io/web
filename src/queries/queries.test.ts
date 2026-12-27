@@ -181,4 +181,50 @@ describe("query options", () => {
     });
     expect(getRef).toHaveBeenCalledWith({ account: "arvoredo" });
   });
+
+  it("pages through large completed automation and check logs beyond 1,000 entries without single-page truncation", async () => {
+    const page1 = Array.from({ length: 1000 }, (_, i) => ({
+      seq: String(i + 1),
+      stream: "stdout",
+      chunk: `line ${i + 1}\n`
+    }));
+    const page2 = Array.from({ length: 1000 }, (_, i) => ({
+      seq: String(i + 1001),
+      stream: i % 10 === 0 ? "stderr" : "stdout",
+      chunk: `line ${i + 1001}\n`
+    }));
+    const page3 = Array.from({ length: 250 }, (_, i) => ({
+      seq: String(i + 2001),
+      stream: "stdout",
+      chunk: `line ${i + 2001}\n`
+    }));
+
+    const listAutomationRunLogs = vi
+      .fn()
+      .mockResolvedValueOnce({ logs: page1 })
+      .mockResolvedValueOnce({ logs: page2 })
+      .mockResolvedValueOnce({ logs: page3 });
+
+    const api = { listAutomationRunLogs } as unknown as ApiClient;
+    const logs = await run<Array<{ seq?: string; chunk?: string }>>(
+      automationRunLogsQuery(api, "arun_large_check")
+    );
+
+    expect(logs).toHaveLength(2250);
+    expect(logs[0]?.seq).toBe("1");
+    expect(logs[2249]?.seq).toBe("2250");
+    expect(listAutomationRunLogs).toHaveBeenCalledTimes(3);
+    expect(listAutomationRunLogs).toHaveBeenNthCalledWith(1, {
+      runId: "arun_large_check",
+      afterSeq: "0"
+    });
+    expect(listAutomationRunLogs).toHaveBeenNthCalledWith(2, {
+      runId: "arun_large_check",
+      afterSeq: "1000"
+    });
+    expect(listAutomationRunLogs).toHaveBeenNthCalledWith(3, {
+      runId: "arun_large_check",
+      afterSeq: "2000"
+    });
+  });
 });

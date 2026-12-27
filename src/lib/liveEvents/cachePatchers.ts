@@ -23,6 +23,12 @@ import {
 import { notificationsKeyPrefix } from "../../queries/notifications";
 import { runnersKey } from "../../queries/runners";
 import { shortChangesetId } from "../objectId";
+import {
+  appendLiveChunkToAccumulator,
+  createEmptyRunLogAccumulator,
+  reconcileDurableLogsInAccumulator,
+  type AccumulatedRunLogEntry
+} from "./logAccumulator";
 
 export function matchesChangesetId(a: string | undefined, b: string | undefined): boolean {
   const left = (a ?? "").trim();
@@ -188,10 +194,17 @@ export function patchAutomationRunCache(
     const detailKey = automationRunKey(runId);
     const prevDetail = queryClient.getQueryData<AutomationRun>(detailKey);
     if (prevDetail) {
-      const mergedRun: AutomationRun =
+      let mergedRun: AutomationRun =
         (run.status ?? "").toLowerCase() === "queued" && !run.queueReason && prevDetail.queueReason
           ? { ...run, queueReason: prevDetail.queueReason }
           : run;
+      if (
+        (!mergedRun.pipelineSteps || mergedRun.pipelineSteps.length === 0) &&
+        prevDetail.pipelineSteps &&
+        prevDetail.pipelineSteps.length > 0
+      ) {
+        mergedRun = { ...mergedRun, pipelineSteps: prevDetail.pipelineSteps };
+      }
       queryClient.setQueryData<AutomationRun>(detailKey, mergedRun);
       patched = true;
     }
@@ -337,58 +350,73 @@ export function patchRunnerCache(
   return patched;
 }
 
-function numericSeq(raw: string | undefined): number {
-  if (!raw) {
-    return Number.NaN;
-  }
-  const parsed = Number(raw);
-  return Number.isFinite(parsed) ? parsed : Number.NaN;
+export interface PatchRunLogMeta {
+  stream?: string;
+  sourceRunId?: string;
+  sourceKind?: string;
+  sourceAttempt?: number;
 }
 
 /**
- * Appends a live log chunk into the cached AutomationRunLog[] entry, deduplicating by seq/offset.
+ * Appends a live log chunk into the cached AutomationRunLog[] entry using the
+ * unified sequence- and source-aware log accumulator (deduplicating by seq,
+ * preserving stdout/stderr stream metadata, and resetting cleanly when source
+ * identity/attempt advances).
  */
 export function patchRunLogCache(
   queryClient: QueryClient,
   runId: string,
   chunk: string,
   offset?: string,
-  timestamp?: string
+  timestamp?: string,
+  meta?: PatchRunLogMeta
 ): boolean {
   const trimmedRunId = runId.trim();
   if (!trimmedRunId || !chunk) {
     return false;
   }
   const key = automationRunLogsKey(trimmedRunId);
-  const prev = queryClient.getQueryData<AutomationRunLog[]>(key);
+  const prev = queryClient.getQueryData<AccumulatedRunLogEntry[]>(key);
   if (!Array.isArray(prev)) {
     return false;
   }
-  const seq = (offset ?? "").trim();
-  if (seq && seq !== "0" && prev.some((entry) => entry.seq === seq)) {
+
+  let acc = createEmptyRunLogAccumulator();
+  if (prev.length > 0) {
+    // Reconstruct bound source from any existing source-tagged entry in cache.
+    const lastTagged = [...prev]
+      .reverse()
+      .find((entry) => entry.sourceRunId || entry.sourceKind || (entry.sourceAttempt ?? 0) > 0);
+    if (lastTagged) {
+      acc = {
+        ...acc,
+        hasBoundSource: true,
+        source: {
+          sourceRunId: (lastTagged.sourceRunId ?? "").trim(),
+          sourceKind: (lastTagged.sourceKind ?? "").trim().toLowerCase(),
+          sourceAttempt:
+            typeof lastTagged.sourceAttempt === "number" && lastTagged.sourceAttempt > 0
+              ? Math.trunc(lastTagged.sourceAttempt)
+              : 0
+        }
+      };
+    }
+    acc = reconcileDurableLogsInAccumulator(acc, prev);
+  }
+
+  const result = appendLiveChunkToAccumulator(acc, {
+    chunk,
+    offset: (offset ?? "").trim(),
+    timestamp: timestamp ?? "",
+    stream: meta?.stream,
+    sourceRunId: meta?.sourceRunId,
+    sourceKind: meta?.sourceKind,
+    sourceAttempt: meta?.sourceAttempt
+  });
+  if (!result.changed) {
     return false;
   }
 
-  const nextEntry: AutomationRunLog = {
-    chunk,
-    ...(seq ? { seq } : {}),
-    ...(timestamp ? { createdAt: timestamp } : {})
-  };
-  const next = [...prev, nextEntry];
-
-  const seqNum = numericSeq(seq);
-  const lastSeqNum = prev.length > 0 ? numericSeq(prev[prev.length - 1]?.seq) : Number.NaN;
-  if (Number.isFinite(seqNum) && Number.isFinite(lastSeqNum) && seqNum < lastSeqNum) {
-    next.sort((a, b) => {
-      const aNum = numericSeq(a.seq);
-      const bNum = numericSeq(b.seq);
-      if (Number.isFinite(aNum) && Number.isFinite(bNum)) {
-        return aNum - bNum;
-      }
-      return 0;
-    });
-  }
-
-  queryClient.setQueryData<AutomationRunLog[]>(key, next);
+  queryClient.setQueryData<AutomationRunLog[]>(key, result.state.snapshot);
   return true;
 }

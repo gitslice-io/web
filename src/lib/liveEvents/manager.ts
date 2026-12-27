@@ -1,7 +1,16 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
-import type { WatchEvent, WatchEventsRequest } from "../../api/types";
+import type { AutomationRunLog, WatchEvent, WatchEventsRequest } from "../../api/types";
+import { automationRunLogsKey } from "../../queries/checks";
 import { dispatchWatchEvent, invalidateWatchedScopes } from "./eventRouter";
+import {
+  appendLiveChunkToAccumulator,
+  createEmptyRunLogAccumulator,
+  EMPTY_RUN_LOG_SNAPSHOT,
+  reconcileDurableLogsInAccumulator,
+  type AccumulatedRunLogEntry,
+  type RunLogAccumulatorState
+} from "./logAccumulator";
 import {
   DEFAULT_HIDDEN_PAUSE_MS,
   DEFAULT_INVALIDATION_DEBOUNCE_MS,
@@ -10,15 +19,20 @@ import {
   DEFAULT_RECONNECT_MAX_MS,
   DEFAULT_SCOPE_DEBOUNCE_MS,
   isWatchScopeEmpty,
-  mergeWatchScopes,
+  mergeWatchScopesWithAdmission,
   normalizeWatchScope,
   serializeWatchScope,
   type LiveEventsClient,
+  type LogSourceCursor,
+  type LogSubscriptionState,
+  type MergedWatchScopeAdmission,
   type NormalizedWatchScope,
   type RunLogEvent,
   type RunLogListener,
   type WatchScope
 } from "./scope";
+
+const MAX_RETAINED_LOG_ACCUMULATORS = 64;
 
 export interface LiveEventsManagerOptions {
   queryClient: QueryClient;
@@ -40,6 +54,18 @@ export interface LiveEventsManagerOptions {
   attachBrowserListeners?: boolean;
 }
 
+function setsEqual(a: ReadonlySet<string>, b: readonly string[]): boolean {
+  if (a.size !== b.length) {
+    return false;
+  }
+  for (const item of b) {
+    if (!a.has(item)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export class LiveEventsManager {
   private readonly queryClient: QueryClient;
   private api: LiveEventsClient | undefined;
@@ -57,7 +83,12 @@ export class LiveEventsManager {
   private readonly scopes = new Map<symbol, NormalizedWatchScope>();
   private readonly statusListeners = new Set<() => void>();
   private readonly runLogListeners = new Map<string, Set<RunLogListener>>();
+  private readonly runLogStoreListeners = new Map<string, Set<() => void>>();
+  private readonly runLogAccumulators = new Map<string, RunLogAccumulatorState>();
   private readonly pendingInvalidations = new Map<string, QueryKey>();
+
+  private admittedLogRunIds = new Set<string>();
+  private droppedLogRunIds = new Set<string>();
 
   private enabled = false;
   private authSessionKey = "";
@@ -189,8 +220,149 @@ export class LiveEventsManager {
     return this.lastCursor;
   }
 
+  public getMergedScopeWithAdmission(): MergedWatchScopeAdmission {
+    return mergeWatchScopesWithAdmission(this.scopes.values());
+  }
+
   public getMergedScope(): NormalizedWatchScope {
-    return mergeWatchScopes(this.scopes.values());
+    return this.getMergedScopeWithAdmission().scope;
+  }
+
+  /** Returns true iff `runId` is currently admitted within the 8-log stream cap. */
+  public isLogRunAdmitted(runId: string): boolean {
+    const trimmed = runId.trim();
+    return Boolean(trimmed && this.admittedLogRunIds.has(trimmed));
+  }
+
+  /** Returns true iff `runId` is requested for logs but overflowed past the 8-log cap. */
+  public isLogRunOverflowed(runId: string): boolean {
+    const trimmed = runId.trim();
+    return Boolean(trimmed && this.droppedLogRunIds.has(trimmed));
+  }
+
+  public getAdmittedLogRunIds(): string[] {
+    return Array.from(this.admittedLogRunIds);
+  }
+
+  public getDroppedLogRunIds(): string[] {
+    return Array.from(this.droppedLogRunIds);
+  }
+
+  /** Per-target live log subscription health used by log panels to decide live vs fallback polling. */
+  public getLogSubscriptionState(runId: string): LogSubscriptionState {
+    const trimmed = runId.trim();
+    if (!trimmed) {
+      return "unsubscribed";
+    }
+    if (this.admittedLogRunIds.has(trimmed)) {
+      return this.connected ? "live" : "connecting";
+    }
+    if (this.droppedLogRunIds.has(trimmed)) {
+      return "overflow";
+    }
+    return "unsubscribed";
+  }
+
+  /** Returns the tracked `(sourceRunId, sourceKind, sourceAttempt, seq)` high-water cursor for a run. */
+  public getLogCursor(runId: string): LogSourceCursor | undefined {
+    const trimmed = runId.trim();
+    if (!trimmed) {
+      return undefined;
+    }
+    const acc = this.runLogAccumulators.get(trimmed);
+    if (!acc || (!acc.hasBoundSource && acc.highWaterSeq <= 0)) {
+      return undefined;
+    }
+    return {
+      sourceRunId: acc.source.sourceRunId,
+      sourceKind: acc.source.sourceKind,
+      sourceAttempt: acc.source.sourceAttempt,
+      seq: acc.highWaterSeq
+    };
+  }
+
+  /** Builds the `log_after_seq` request map for reconnect resume across admitted log targets. */
+  public getLogAfterSeqMap(runIds?: readonly string[]): Record<string, string> {
+    const ids = runIds ?? this.getAdmittedLogRunIds();
+    const out: Record<string, string> = {};
+    for (const rawId of ids) {
+      const id = rawId.trim();
+      if (!id) {
+        continue;
+      }
+      const acc = this.runLogAccumulators.get(id);
+      if (acc && acc.highWaterSeq > 0) {
+        out[id] = String(acc.highWaterSeq);
+      }
+    }
+    return out;
+  }
+
+  public resetLogCursor(runId: string): void {
+    const trimmed = runId.trim();
+    if (!trimmed || !this.runLogAccumulators.has(trimmed)) {
+      return;
+    }
+    this.runLogAccumulators.delete(trimmed);
+    this.notifyRunLogStoreListeners(trimmed);
+  }
+
+  public getAccumulatedRunLogs(runId: string): AccumulatedRunLogEntry[] {
+    const trimmed = runId.trim();
+    if (!trimmed) {
+      return EMPTY_RUN_LOG_SNAPSHOT;
+    }
+    return this.runLogAccumulators.get(trimmed)?.snapshot ?? EMPTY_RUN_LOG_SNAPSHOT;
+  }
+
+  /**
+   * Reconciles durable `ListAutomationRunLogs` rows into the single per-run
+   * accumulator so durable catch-up, live push chunks, and `log_after_seq`
+   * high-water marks share one authoritative sequence & source model.
+   */
+  public reconcileDurableLogs(
+    runId: string,
+    durable: readonly AutomationRunLog[] | undefined
+  ): AccumulatedRunLogEntry[] {
+    const trimmed = runId.trim();
+    if (!trimmed) {
+      return EMPTY_RUN_LOG_SNAPSHOT;
+    }
+    if (!durable || durable.length === 0) {
+      return this.getAccumulatedRunLogs(trimmed);
+    }
+    const prev = this.runLogAccumulators.get(trimmed) ?? createEmptyRunLogAccumulator();
+    const next = reconcileDurableLogsInAccumulator(prev, durable);
+    if (next !== prev) {
+      this.runLogAccumulators.set(trimmed, next);
+      this.pruneIdleAccumulators();
+      this.notifyRunLogStoreListeners(trimmed);
+    }
+    return next.snapshot;
+  }
+
+  public subscribeRunLogStore(runId: string, listener: () => void): () => void {
+    const trimmed = runId.trim();
+    if (!trimmed) {
+      return () => undefined;
+    }
+    let set = this.runLogStoreListeners.get(trimmed);
+    if (!set) {
+      set = new Set();
+      this.runLogStoreListeners.set(trimmed, set);
+    }
+    set.add(listener);
+    return () => {
+      const current = this.runLogStoreListeners.get(trimmed);
+      if (!current) {
+        return;
+      }
+      current.delete(listener);
+      if (current.size === 0) {
+        this.runLogStoreListeners.delete(trimmed);
+        this.pruneIdleAccumulators();
+      }
+    };
   }
 
   public subscribeStatus(listener: () => void): () => void {
@@ -236,6 +408,7 @@ export class LiveEventsManager {
     } else {
       this.scopes.set(id, normalized);
     }
+    this.refreshAdmissionState();
     this.reconcileScope();
   }
 
@@ -244,6 +417,7 @@ export class LiveEventsManager {
       return;
     }
     this.scopes.delete(id);
+    this.refreshAdmissionState();
     this.reconcileScope();
   }
 
@@ -275,6 +449,14 @@ export class LiveEventsManager {
     this.authSessionKey = authSessionKey;
     if (sessionChanged) {
       this.lastCursor = "";
+      const hadAccumulators = this.runLogAccumulators.size > 0;
+      const affectedRunIds = Array.from(this.runLogAccumulators.keys());
+      this.runLogAccumulators.clear();
+      if (hadAccumulators) {
+        for (const runId of affectedRunIds) {
+          this.notifyRunLogStoreListeners(runId);
+        }
+      }
     }
     if (!enabled) {
       this.stopAll(false);
@@ -300,8 +482,12 @@ export class LiveEventsManager {
     this.destroyed = true;
     this.stopAll(true);
     this.scopes.clear();
+    this.admittedLogRunIds.clear();
+    this.droppedLogRunIds.clear();
+    this.runLogAccumulators.clear();
     this.statusListeners.clear();
     this.runLogListeners.clear();
+    this.runLogStoreListeners.clear();
     this.detachListeners();
   }
 
@@ -316,8 +502,88 @@ export class LiveEventsManager {
       queryClient: this.queryClient,
       getMergedScope: () => this.getMergedScope(),
       scheduleInvalidation: (queryKey) => this.scheduleInvalidation(queryKey),
+      handleRunLog: (payload) => this.handleRunLog(payload),
       notifyRunLogListeners: (payload) => this.notifyRunLogListeners(payload)
     });
+  }
+
+  private handleRunLog(payload: RunLogEvent): boolean {
+    const trimmed = payload.runId.trim();
+    if (!trimmed || !payload.chunk) {
+      return false;
+    }
+    let acc = this.runLogAccumulators.get(trimmed);
+    const key = automationRunLogsKey(trimmed);
+    const cached = this.queryClient.getQueryData<AutomationRunLog[]>(key);
+    if (!acc) {
+      acc = createEmptyRunLogAccumulator();
+      if (Array.isArray(cached) && cached.length > 0) {
+        acc = reconcileDurableLogsInAccumulator(acc, cached);
+      }
+    }
+
+    const result = appendLiveChunkToAccumulator(acc, payload);
+    if (result.ignoredStale) {
+      return false;
+    }
+    if (!result.changed) {
+      return true;
+    }
+
+    this.runLogAccumulators.set(trimmed, result.state);
+    this.pruneIdleAccumulators();
+    if (Array.isArray(cached)) {
+      this.queryClient.setQueryData<AutomationRunLog[]>(key, result.state.snapshot);
+    }
+    this.notifyRunLogStoreListeners(trimmed);
+    return true;
+  }
+
+  private pruneIdleAccumulators(): void {
+    if (this.runLogAccumulators.size <= MAX_RETAINED_LOG_ACCUMULATORS) {
+      return;
+    }
+    for (const runId of this.runLogAccumulators.keys()) {
+      if (this.runLogAccumulators.size <= MAX_RETAINED_LOG_ACCUMULATORS) {
+        break;
+      }
+      if (
+        this.admittedLogRunIds.has(runId) ||
+        this.droppedLogRunIds.has(runId) ||
+        this.runLogStoreListeners.has(runId)
+      ) {
+        continue;
+      }
+      this.runLogAccumulators.delete(runId);
+    }
+  }
+
+  private refreshAdmissionState(): void {
+    const { admittedLogRunIds, droppedLogRunIds } = this.getMergedScopeWithAdmission();
+    const admittedChanged = !setsEqual(this.admittedLogRunIds, admittedLogRunIds);
+    const droppedChanged = !setsEqual(this.droppedLogRunIds, droppedLogRunIds);
+    if (!admittedChanged && !droppedChanged) {
+      return;
+    }
+    this.admittedLogRunIds = new Set(admittedLogRunIds);
+    this.droppedLogRunIds = new Set(droppedLogRunIds);
+    this.notifyStatusListeners();
+  }
+
+  private notifyStatusListeners(): void {
+    for (const listener of this.statusListeners) {
+      listener();
+    }
+  }
+
+  private notifyRunLogStoreListeners(runId: string): void {
+    const listeners = this.runLogStoreListeners.get(runId);
+    if (!listeners || listeners.size === 0) {
+      return;
+    }
+    for (const listener of listeners) {
+      listener();
+    }
   }
 
   private notifyRunLogListeners(payload: RunLogEvent): void {
@@ -358,9 +624,7 @@ export class LiveEventsManager {
       return;
     }
     this.connected = next;
-    for (const listener of this.statusListeners) {
-      listener();
-    }
+    this.notifyStatusListeners();
   }
 
   private reconcileScope(force = false): void {
@@ -389,7 +653,11 @@ export class LiveEventsManager {
       this.setConnected(false);
       return;
     }
-    if (!force && nextSig === this.activeScopeSignature && (this.activeController || this.reconnectTimer)) {
+    if (
+      !force &&
+      nextSig === this.activeScopeSignature &&
+      (this.activeController || this.reconnectTimer)
+    ) {
       return;
     }
 
@@ -436,15 +704,18 @@ export class LiveEventsManager {
     const controller = new AbortController();
     this.activeController = controller;
 
+    const logAfterSeq = this.getLogAfterSeqMap(scope.logRunIds);
     const request: WatchEventsRequest = {
       changesetIds: scope.changesetIds,
       automationRunIds: scope.automationRunIds,
       sliceRefs: scope.sliceRefs,
       accountRunners: scope.accountRunners,
+      accountAutomations: scope.accountAutomations,
       logRunIds: scope.logRunIds,
       includeInbox: scope.includeInbox,
       includeSnapshot: true,
-      ...(this.lastCursor ? { sinceCursor: this.lastCursor } : {})
+      ...(this.lastCursor ? { sinceCursor: this.lastCursor } : {}),
+      ...(Object.keys(logAfterSeq).length > 0 ? { logAfterSeq } : {})
     };
 
     void this.consumeStream(watchEvents, request, controller);

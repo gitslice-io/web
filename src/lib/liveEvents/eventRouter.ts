@@ -2,9 +2,14 @@ import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
 import type { WatchEvent } from "../../api/types";
 import {
+  accountWorkflowsCatalogAccountKeyPrefix,
   automationRunKey,
   automationRunStepsKey,
-  automationRunsOfKeyPrefix
+  automationRunsOfAccountKeyPrefix,
+  automationRunsOfKeyPrefix,
+  workflowRunsFeedAccountKeyPrefix,
+  workflowRunsFeedKeyPrefix,
+  workflowsCatalogKeyPrefix
 } from "../../queries/automations";
 import {
   accountChangesetsListKeyPrefix,
@@ -55,6 +60,7 @@ export interface WatchEventDispatchContext {
   getMergedScope: () => NormalizedWatchScope;
   scheduleInvalidation: (queryKey: QueryKey) => void;
   notifyRunLogListeners: (event: RunLogEvent) => void;
+  handleRunLog?: (event: RunLogEvent) => boolean | void;
 }
 
 function scheduleChangesetDetailInvalidation(
@@ -149,6 +155,12 @@ export function invalidateWatchedScopes(
     scheduleInvalidation(runnersKey);
   }
 
+  for (const account of scope.accountAutomations) {
+    scheduleInvalidation(workflowRunsFeedAccountKeyPrefix(account));
+    scheduleInvalidation(accountWorkflowsCatalogAccountKeyPrefix(account));
+    scheduleInvalidation(automationRunsOfAccountKeyPrefix(account));
+  }
+
   for (const runId of scope.automationRunIds) {
     scheduleInvalidation(automationRunKey(runId));
     scheduleInvalidation(automationRunStepsKey(runId));
@@ -234,6 +246,32 @@ export function dispatchWatchEvent(event: WatchEvent, ctx: WatchEventDispatchCon
       return;
     }
 
+    case "account.automations.updated": {
+      // Patch exact-match detail / changeset / card caches in place, but NEVER
+      // blindly insert unrelated runs into filtered, cursor-paginated feed
+      // caches — schedule debounced invalidations for the account's runs feed
+      // and catalog summary (lastRun badges) instead.
+      if (event.automationRun) {
+        patchAutomationRunCache(queryClient, event.automationRun, event.changesetId);
+        if (
+          event.automationRun.id &&
+          isFinalAutomationStatus(event.automationRun.status) &&
+          queryClient.getQueryState(automationRunArtifactsKey(event.automationRun.id))
+        ) {
+          scheduleInvalidation(automationRunArtifactsKey(event.automationRun.id));
+        }
+      }
+      const account = (event.account || event.automationRun?.account || "").trim();
+      if (account) {
+        scheduleInvalidation(workflowRunsFeedAccountKeyPrefix(account));
+        scheduleInvalidation(accountWorkflowsCatalogAccountKeyPrefix(account));
+      } else {
+        scheduleInvalidation(workflowRunsFeedKeyPrefix);
+        scheduleInvalidation(workflowsCatalogKeyPrefix);
+      }
+      return;
+    }
+
     case "runner.updated": {
       if (event.runner) {
         patchRunnerCache(queryClient, event.runner, event.account);
@@ -251,13 +289,39 @@ export function dispatchWatchEvent(event: WatchEvent, ctx: WatchEventDispatchCon
         return;
       }
       if (chunk) {
-        patchRunLogCache(queryClient, runId, chunk, offset, event.timestamp);
-        ctx.notifyRunLogListeners({
+        const stream = (event.logStream ?? "").trim();
+        const sourceRunId = (event.logSourceRunId ?? "").trim();
+        const sourceKind = (event.logSourceKind ?? "").trim();
+        const sourceAttempt =
+          typeof event.logSourceAttempt === "number" &&
+          Number.isFinite(event.logSourceAttempt) &&
+          event.logSourceAttempt > 0
+            ? Math.trunc(event.logSourceAttempt)
+            : 0;
+        const payload: RunLogEvent = {
           runId,
           chunk,
           offset,
-          timestamp: event.timestamp ?? ""
-        });
+          timestamp: event.timestamp ?? "",
+          ...(stream ? { stream } : {}),
+          ...(sourceRunId ? { sourceRunId } : {}),
+          ...(sourceKind ? { sourceKind } : {}),
+          ...(sourceAttempt > 0 ? { sourceAttempt } : {})
+        };
+        let accepted = true;
+        if (ctx.handleRunLog) {
+          accepted = ctx.handleRunLog(payload) !== false;
+        } else {
+          patchRunLogCache(queryClient, runId, chunk, offset, event.timestamp, {
+            stream,
+            sourceRunId,
+            sourceKind,
+            sourceAttempt
+          });
+        }
+        if (accepted) {
+          ctx.notifyRunLogListeners(payload);
+        }
       }
       return;
     }

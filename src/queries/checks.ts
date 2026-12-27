@@ -15,8 +15,69 @@ export const automationRunsKey = (changesetId: string) => ["automationRuns", cha
 export const automationRunLogsKey = (runId: string) => ["automationRunLogs", runId] as const;
 export const automationRunArtifactsKey = (runId: string) => ["automationRunArtifacts", runId] as const;
 
-const AUTOMATION_LOG_PAGE_SIZE = 1000;
+export const AUTOMATION_LOG_PAGE_SIZE = 1000;
 const MAX_AUTOMATION_LOG_PAGES = 50;
+
+function parsePositiveBigIntSeq(raw: string | undefined): bigint | null {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed || !/^\d+$/.test(trimmed)) {
+    return null;
+  }
+  const value = BigInt(trimmed);
+  return value > 0n ? value : null;
+}
+
+/**
+ * Pages through durable `ListAutomationRunLogs` until exhausted (up to
+ * `MAX_AUTOMATION_LOG_PAGES` pages of 1,000 entries), deduplicating positive
+ * sequence numbers and advancing `afterSeq` strictly monotonically so large
+ * completed automation or linked check logs are never truncated at page 1.
+ */
+export async function fetchAutomationRunLogs(
+  api: Pick<ApiClient, "listAutomationRunLogs">,
+  runId: string,
+  initialAfterSeq = "0"
+): Promise<AutomationRunLog[]> {
+  const all: AutomationRunLog[] = [];
+  const seenSeqs = new Set<string>();
+  let afterSeq = (initialAfterSeq ?? "0").trim() || "0";
+  let currentHigh = parsePositiveBigIntSeq(afterSeq) ?? 0n;
+
+  for (let pageIndex = 0; pageIndex < MAX_AUTOMATION_LOG_PAGES; pageIndex += 1) {
+    const resp = await api.listAutomationRunLogs({ runId, afterSeq });
+    const page = resp.logs ?? [];
+    if (page.length === 0) {
+      break;
+    }
+
+    let pageMax = currentHigh;
+    for (const entry of page) {
+      const parsed = parsePositiveBigIntSeq(entry.seq);
+      if (parsed !== null) {
+        const key = parsed.toString();
+        if (seenSeqs.has(key)) {
+          continue;
+        }
+        seenSeqs.add(key);
+        if (parsed > pageMax) {
+          pageMax = parsed;
+        }
+      }
+      all.push(entry);
+    }
+
+    if (page.length < AUTOMATION_LOG_PAGE_SIZE) {
+      break;
+    }
+    if (pageMax <= currentHigh) {
+      break;
+    }
+    currentHigh = pageMax;
+    afterSeq = pageMax.toString();
+  }
+
+  return all;
+}
 
 export function checkRunQuery(api: Pick<ApiClient, "getCheckRun">, runId: string) {
   return queryOptions({
@@ -42,27 +103,7 @@ export function automationRunsQuery(api: Pick<ApiClient, "listAutomationRuns">, 
 export function automationRunLogsQuery(api: Pick<ApiClient, "listAutomationRunLogs">, runId: string) {
   return queryOptions({
     queryKey: automationRunLogsKey(runId),
-    queryFn: async (): Promise<AutomationRunLog[]> => {
-      const all: AutomationRunLog[] = [];
-      let afterSeq = "0";
-      for (let pageIndex = 0; pageIndex < MAX_AUTOMATION_LOG_PAGES; pageIndex += 1) {
-        const resp = await api.listAutomationRunLogs({ runId, afterSeq });
-        const page = resp.logs ?? [];
-        if (page.length === 0) {
-          break;
-        }
-        all.push(...page);
-        if (page.length < AUTOMATION_LOG_PAGE_SIZE) {
-          break;
-        }
-        const lastSeq = page[page.length - 1]?.seq ?? "";
-        if (!lastSeq || lastSeq === afterSeq) {
-          break;
-        }
-        afterSeq = lastSeq;
-      }
-      return all;
-    }
+    queryFn: () => fetchAutomationRunLogs(api, runId, "0")
   });
 }
 

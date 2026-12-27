@@ -3,7 +3,12 @@ import { Link } from "@tanstack/react-router";
 import type { AccountInvitation, Notification, PendingClaim } from "../../api/types";
 import { cn } from "../../lib/cn";
 import { formatFullTime, formatRelativeTime } from "../../lib/time";
-import { notificationKindMeta, safeInternalHref } from "./notificationMeta";
+import { NotificationKindIcon } from "./NotificationKindIcon";
+import {
+  extractRunIdFromHref,
+  notificationKindMeta,
+  safeInternalHref
+} from "./notificationMeta";
 
 export function ClaimActionRow({
   claim,
@@ -113,15 +118,14 @@ export function NotificationItemRow({
 }) {
   const meta = notificationKindMeta(item.kind);
   const href = safeInternalHref(item.href);
+  const runId = extractRunIdFromHref(item.href);
 
   return (
     <li>
       <Link
         className={cn(
           "block border-l-2 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-zinc-800/60",
-          !item.read
-            ? "border-l-sky-500 bg-sky-50/45 dark:bg-sky-950/25"
-            : "border-l-transparent"
+          !item.read ? meta.unreadRowClass : "border-l-transparent"
         )}
         onClick={onSelect}
         to={href as never}
@@ -138,10 +142,11 @@ export function NotificationItemRow({
             <div className="flex items-center justify-between gap-2">
               <span
                 className={cn(
-                  "inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-medium",
+                  "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium",
                   meta.badgeClass
                 )}
               >
+                <NotificationKindIcon icon={meta.icon} />
                 {meta.label}
               </span>
               {item.createdAt ? (
@@ -165,6 +170,11 @@ export function NotificationItemRow({
             {item.body ? (
               <p className="mt-0.5 line-clamp-2 text-xs text-slate-600 dark:text-zinc-400">
                 {item.body}
+              </p>
+            ) : null}
+            {runId ? (
+              <p className="mt-1 font-mono text-[11px] text-sky-700 dark:text-sky-300">
+                Open run {runId} ↗
               </p>
             ) : null}
           </div>

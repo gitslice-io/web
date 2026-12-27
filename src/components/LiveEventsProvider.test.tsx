@@ -460,4 +460,133 @@ describe("LiveEventsProvider & UI integration", () => {
     expect(watchEvents).not.toHaveBeenCalled();
     expect(screen.getByTestId("live-status")).toHaveTextContent("disconnected");
   });
+
+  it("enforces 8-log admission control so a 9th active AutomationRunLog is NOT silently marked live and keeps fallback polling", async () => {
+    const { watchEvents, streams } = createControlledWatchEvents();
+    const listAutomationRunLogs = vi.fn().mockImplementation(({ runId }: { runId: string }) =>
+      Promise.resolve({
+        logs: [{ seq: "1", chunk: `log for ${runId}\n` }]
+      })
+    );
+    apiMock.current = {
+      watchEvents,
+      listAutomationRunLogs
+    };
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } }
+    });
+
+    const runs = Array.from({ length: 9 }, (_, i) => ({
+      id: `arun_panel_${i + 1}`,
+      status: "running",
+      action: "bash"
+    }));
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <LiveEventsProvider>
+          {runs.map((run) => (
+            <div data-testid={`wrap-${run.id}`} key={run.id}>
+              <AutomationRunLog run={run} />
+            </div>
+          ))}
+        </LiveEventsProvider>
+      </QueryClientProvider>
+    );
+
+    await flushTimersAndMicrotasks(120);
+    expect(watchEvents).toHaveBeenCalledTimes(1);
+    // Only 8 log run IDs admitted to the stream; 9th is NOT admitted!
+    expect(streams[0].request.logRunIds).toHaveLength(8);
+    expect(streams[0].request.logRunIds).not.toContain("arun_panel_9");
+
+    await act(async () => {
+      streams[0].push({ kind: "snapshot", cursor: "c_admit_1" });
+      for (let i = 0; i < 6; i += 1) {
+        await Promise.resolve();
+      }
+    });
+
+    const badges = screen.getAllByTestId("automation-log-live-badge");
+    expect(badges).toHaveLength(9);
+    // Panels 1..8 are live; panel 9 explicitly shows overflow polling state!
+    for (let i = 0; i < 8; i += 1) {
+      expect(badges[i]).toHaveTextContent("Live");
+      expect(badges[i]).toHaveAttribute("data-log-state", "live");
+    }
+    expect(badges[8]).toHaveTextContent("Polling (stream limit)");
+    expect(badges[8]).toHaveAttribute("data-log-state", "overflow");
+
+    // Advance 15s fallback poll interval: ONLY panel 9 refetches; panels 1..8 do ZERO polling!
+    listAutomationRunLogs.mockClear();
+    await flushTimersAndMicrotasks(LIVE_EVENTS_FALLBACK_POLL_MS + 100);
+    expect(listAutomationRunLogs).toHaveBeenCalledTimes(1);
+    expect(listAutomationRunLogs).toHaveBeenCalledWith({
+      runId: "arun_panel_9",
+      afterSeq: "0"
+    });
+  });
+
+  it("handles resync durable catch-up without dropping newer live chunks or stderr stream metadata", async () => {
+    const { watchEvents, streams } = createControlledWatchEvents();
+    const listAutomationRunLogs = vi
+      .fn()
+      .mockResolvedValueOnce({
+        logs: [{ seq: "1", stream: "stdout", chunk: "line 1\n" }]
+      })
+      .mockResolvedValueOnce({
+        logs: [
+          { seq: "1", stream: "stdout", chunk: "line 1\n" },
+          { seq: "2", stream: "stderr", chunk: "missed gap error\n" },
+          { seq: "3", stream: "stdout", chunk: "line 3\n" }
+        ]
+      });
+    apiMock.current = {
+      watchEvents,
+      listAutomationRunLogs
+    };
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } }
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <LiveEventsProvider>
+          <AutomationRunLog run={{ id: "arun_gap", status: "running", action: "bash" }} />
+        </LiveEventsProvider>
+      </QueryClientProvider>
+    );
+
+    await flushTimersAndMicrotasks(120);
+    expect(listAutomationRunLogs).toHaveBeenCalledTimes(1);
+
+    // Live stream delivers seq 4 ahead of a resync that fills missing seq 2-3.
+    await act(async () => {
+      streams[0].push({ kind: "snapshot", cursor: "c1" });
+      streams[0].push({
+        kind: "run.log",
+        runId: "arun_gap",
+        logChunk: "live line 4\n",
+        logOffset: "4",
+        logStream: "stdout",
+        cursor: "c2"
+      });
+      streams[0].push({ kind: "resync", cursor: "c3" });
+      for (let i = 0; i < 6; i += 1) {
+        await Promise.resolve();
+      }
+    });
+
+    // Wait for 150ms debounced resync invalidation to refetch durable logs and flush React Query notifyManager.
+    await flushTimersAndMicrotasks(200);
+    await flushTimersAndMicrotasks(20);
+    expect(listAutomationRunLogs).toHaveBeenCalledTimes(2);
+
+    const pre = screen.getByText(/line 1/).closest("pre")!;
+    expect(pre.textContent).toBe("line 1\nmissed gap error\nline 3\nlive line 4\n");
+    const stderrSpan = pre.querySelector('[data-stream="stderr"]');
+    expect(stderrSpan).toHaveTextContent("missed gap error");
+  });
 });

@@ -15,6 +15,7 @@ import {
   WorkflowProblemsBanner
 } from "../components/automations/WorkflowBadges";
 import { Breadcrumb, type Crumb } from "../components/Breadcrumb";
+import { useWatchScope } from "../components/LiveEventsProvider";
 import { PageHeader } from "../components/PageHeader";
 import { SliceLoadingBlock, SliceNotice } from "../components/slices/SlicePageParts";
 import { Timestamp } from "../components/Timestamp";
@@ -76,6 +77,11 @@ export function WorkflowDetailPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [runsStatus, setRunsStatus] = useState("");
   const [runsEventKind, setRunsEventKind] = useState("");
+
+  useWatchScope({
+    accountAutomations: account ? [account] : [],
+    enabled: Boolean(isLoaded && isSignedIn && account)
+  });
 
   const folderQuery = useQuery({
     ...folderDefinedAutomationsQuery(api, definingFolder, true),

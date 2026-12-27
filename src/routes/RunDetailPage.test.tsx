@@ -421,4 +421,72 @@ describe("RunDetailPage", () => {
       "/runs/arun_orig_7"
     );
   });
+
+  it("renders declared pipeline_steps (including skipped and pending steps) on a pipeline RunDetailPage", async () => {
+    routerMock.runId = "arun_pipe_detail";
+    apiMock.current = {
+      getAutomationRun: vi.fn().mockResolvedValue({
+        id: "arun_pipe_detail",
+        account: "gitslice",
+        automationId: "ops/release-pipeline",
+        folder: "/gitslice/ops",
+        action: "steps",
+        eventKind: "manual",
+        status: "failed",
+        createdAt: "2026-12-27T10:00:00Z",
+        startedAt: "2026-12-27T10:00:01Z",
+        finishedAt: "2026-12-27T10:00:25Z",
+        pipelineSteps: [
+          {
+            index: 1,
+            id: "test",
+            name: "Run tests",
+            condition: "success",
+            status: "failed",
+            childRunId: "arun_step_test",
+            action: "bash"
+          },
+          {
+            index: 2,
+            id: "deploy",
+            name: "Deploy release",
+            condition: "success",
+            status: "skipped",
+            skipReason: "skipped because a previous step failed (if: success)",
+            action: "bash"
+          }
+        ]
+      }),
+      listAutomationRuns: vi.fn().mockResolvedValue({
+        runs: [
+          {
+            id: "arun_step_test",
+            parentRunId: "arun_pipe_detail",
+            stepIndex: 1,
+            stepId: "test",
+            action: "bash",
+            status: "failed",
+            error: "unit test failed"
+          }
+        ]
+      }),
+      listAutomationRunLogs: vi.fn().mockResolvedValue({ logs: [] }),
+      listAutomationRunArtifacts: vi.fn().mockResolvedValue({ artifacts: [] })
+    };
+
+    renderWithQuery(<RunDetailPage />);
+
+    expect(await screen.findByRole("heading", { name: "ops/release-pipeline" })).toBeInTheDocument();
+    expect(await screen.findByText("Pipeline steps (2)")).toBeInTheDocument();
+    expect(screen.getByText("Run tests")).toBeInTheDocument();
+    expect(screen.getByText("Deploy release")).toBeInTheDocument();
+    expect(screen.getByText("Skipped")).toBeInTheDocument();
+    expect(
+      screen.getByText("skipped because a previous step failed (if: success)")
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Open step/ })).toHaveAttribute(
+      "href",
+      "/runs/arun_step_test"
+    );
+  });
 });

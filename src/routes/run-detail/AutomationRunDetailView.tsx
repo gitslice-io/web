@@ -537,6 +537,7 @@ export function AutomationRunDetailView({
         <AutomationRunLog
           hideOutputs={outputs.length > 0}
           maxLogHeightClassName="max-h-[70vh]"
+          priority="foreground"
           run={run}
         />
       </section>

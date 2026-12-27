@@ -10,23 +10,31 @@ import {
   type ReactNode
 } from "react";
 
+import type { AutomationRunLog } from "../api/types";
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import {
+  createEmptyRunLogAccumulator,
+  EMPTY_RUN_LOG_SNAPSHOT,
   LIVE_EVENTS_FALLBACK_POLL_MS,
   LiveEventsManager,
   normalizeWatchScope,
+  reconcileDurableLogsInAccumulator,
   serializeWatchScope,
+  type AccumulatedRunLogEntry,
+  type LogSubscriptionState,
   type RunLogListener,
   type WatchScope
 } from "../lib/liveEvents";
 
-export { LIVE_EVENTS_FALLBACK_POLL_MS, type WatchScope };
+export { LIVE_EVENTS_FALLBACK_POLL_MS, type LogSubscriptionState, type WatchScope };
 
 const LiveEventsContext = createContext<LiveEventsManager | null>(null);
 
 const NOOP_UNSUBSCRIBE = () => undefined;
 const SERVER_DISCONNECTED = () => false;
+const SERVER_UNSUBSCRIBED = (): LogSubscriptionState => "unsubscribed";
+const SERVER_EMPTY_LOGS = (): AccumulatedRunLogEntry[] => EMPTY_RUN_LOG_SNAPSHOT;
 
 /**
  * Mounts a single per-tab multiplexed `NotificationService.watchEvents` stream
@@ -136,6 +144,102 @@ export function useLiveEventsStatus(): { connected: boolean } {
     SERVER_DISCONNECTED
   );
   return { connected };
+}
+
+/**
+ * Returns per-run log admission and live push health against the shared 8-log
+ * subscription cap so overflowed panels never falsely assume they are live and
+ * automatically retain bounded fallback polling.
+ */
+export function useLogSubscriptionStatus(runId: string): {
+  connected: boolean;
+  admitted: boolean;
+  overflow: boolean;
+  isLive: boolean;
+  state: LogSubscriptionState;
+} {
+  const manager = useContext(LiveEventsContext);
+  const trimmed = runId.trim();
+
+  const connected = useSyncExternalStore(
+    (onStoreChange) => (manager ? manager.subscribeStatus(onStoreChange) : NOOP_UNSUBSCRIBE),
+    () => (manager ? manager.isConnected() : false),
+    SERVER_DISCONNECTED
+  );
+
+  const state = useSyncExternalStore(
+    (onStoreChange) => (manager ? manager.subscribeStatus(onStoreChange) : NOOP_UNSUBSCRIBE),
+    () => (manager && trimmed ? manager.getLogSubscriptionState(trimmed) : "unsubscribed"),
+    SERVER_UNSUBSCRIBED
+  );
+
+  return useMemo(
+    () => ({
+      connected,
+      admitted: state === "live" || state === "connecting",
+      overflow: state === "overflow",
+      isLive: state === "live",
+      state
+    }),
+    [connected, state]
+  );
+}
+
+/**
+ * Subscribes a component to the single sequence- and source-aware log
+ * accumulator for `runId`, reconciling durable query snapshots with live push
+ * chunks in one place (zero dual buffering).
+ */
+export function useAccumulatedRunLogs(
+  runId: string,
+  durableLogs: readonly AutomationRunLog[] | undefined
+): AccumulatedRunLogEntry[] {
+  const manager = useContext(LiveEventsContext);
+  const trimmed = runId.trim();
+  const lastReconciledRef = useRef<readonly AutomationRunLog[] | undefined>(undefined);
+
+  useEffect(() => {
+    if (!manager || !trimmed || !durableLogs || durableLogs.length === 0) {
+      return;
+    }
+    if (durableLogs === manager.getAccumulatedRunLogs(trimmed)) {
+      lastReconciledRef.current = durableLogs;
+      return;
+    }
+    lastReconciledRef.current = durableLogs;
+    manager.reconcileDurableLogs(trimmed, durableLogs);
+  }, [durableLogs, manager, trimmed]);
+
+  const liveSnapshot = useSyncExternalStore(
+    (onStoreChange) =>
+      manager && trimmed ? manager.subscribeRunLogStore(trimmed, onStoreChange) : NOOP_UNSUBSCRIBE,
+    () => (manager && trimmed ? manager.getAccumulatedRunLogs(trimmed) : EMPTY_RUN_LOG_SNAPSHOT),
+    SERVER_EMPTY_LOGS
+  );
+
+  return useMemo(() => {
+    if (!durableLogs || durableLogs.length === 0) {
+      return liveSnapshot;
+    }
+    if (!manager || !trimmed) {
+      return reconcileDurableLogsInAccumulator(createEmptyRunLogAccumulator(), durableLogs)
+        .snapshot;
+    }
+    if (liveSnapshot === durableLogs || lastReconciledRef.current === durableLogs) {
+      return liveSnapshot.length > 0
+        ? liveSnapshot
+        : reconcileDurableLogsInAccumulator(createEmptyRunLogAccumulator(), durableLogs).snapshot;
+    }
+    if (liveSnapshot.length === 0) {
+      return reconcileDurableLogsInAccumulator(createEmptyRunLogAccumulator(), durableLogs)
+        .snapshot;
+    }
+    // Combine on the first paint when durableLogs arrived before the effect reconciled into manager.
+    let acc = createEmptyRunLogAccumulator();
+    acc = reconcileDurableLogsInAccumulator(acc, liveSnapshot);
+    acc = reconcileDurableLogsInAccumulator(acc, durableLogs);
+    return acc.snapshot;
+  }, [durableLogs, liveSnapshot, manager, trimmed]);
 }
 
 /**

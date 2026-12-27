@@ -13,10 +13,14 @@ import type {
   WatchEventsRequest
 } from "../api/types";
 import {
+  accountWorkflowsCatalogAccountKeyPrefix,
   automationRunKey,
   automationRunStepsKey,
+  automationRunsOfAccountKeyPrefix,
   automationRunsOfKey,
-  automationRunsOfKeyPrefix
+  automationRunsOfKeyPrefix,
+  workflowRunsFeedAccountKeyPrefix,
+  workflowRunsFeedKey
 } from "../queries/automations";
 import {
   accountChangesetsListKeyPrefix,
@@ -50,6 +54,7 @@ import { sliceGitMirrorKey } from "../queries/slices";
 import {
   LiveEventsManager,
   mergeWatchScopes,
+  mergeWatchScopesWithAdmission,
   normalizeWatchScope,
   patchAutomationRunCache,
   patchCheckRunCache,
@@ -172,6 +177,7 @@ describe("liveEvents scope normalization & merging", () => {
         { account: "acme", slice: "web" }
       ],
       accountRunners: ["acme", "beta"],
+      accountAutomations: [],
       logRunIds: ["arun_9"],
       includeInbox: true
     });
@@ -187,6 +193,7 @@ describe("liveEvents scope normalization & merging", () => {
           slice: `s_${String(i).padStart(2, "0")}`
         })),
         accountRunners: Array.from({ length: 12 }, (_, i) => `org_${String(i).padStart(2, "0")}`),
+        accountAutomations: Array.from({ length: 12 }, (_, i) => `acct_${String(i).padStart(2, "0")}`),
         logRunIds: Array.from({ length: 12 }, (_, i) => `run_${String(i).padStart(2, "0")}`)
       })
     ]);
@@ -196,7 +203,31 @@ describe("liveEvents scope normalization & merging", () => {
     expect(merged.changesetIds.length + merged.automationRunIds.length).toBe(64);
     expect(merged.sliceRefs).toHaveLength(16);
     expect(merged.accountRunners).toHaveLength(8);
+    expect(merged.accountAutomations).toHaveLength(8);
     expect(merged.logRunIds).toHaveLength(8);
+  });
+
+  it("enforces explicit 8-log admission accounting, prioritizes foreground targets, and preserves existing slots on 9th normal subscriber", () => {
+    const normalSlots = Array.from({ length: 8 }, (_, i) =>
+      normalizeWatchScope({ logRunIds: [`arun_n${i + 1}`] })
+    );
+    const ninthNormal = normalizeWatchScope({ logRunIds: ["arun_0_ninth"] });
+
+    // Adding a 9th normal scope must NOT silently evict an existing slot even if alphabetically earlier.
+    const withNinth = mergeWatchScopesWithAdmission([...normalSlots, ninthNormal]);
+    expect(withNinth.admittedLogRunIds).toHaveLength(8);
+    expect(withNinth.admittedLogRunIds).not.toContain("arun_0_ninth");
+    expect(withNinth.droppedLogRunIds).toEqual(["arun_0_ninth"]);
+
+    // Adding a foreground scope prioritizes foreground ahead of normal slots.
+    const fgSlot = normalizeWatchScope({
+      logRunIds: ["arun_fg_primary"],
+      logPriority: "foreground"
+    });
+    const withFg = mergeWatchScopesWithAdmission([...normalSlots, ninthNormal, fgSlot]);
+    expect(withFg.admittedLogRunIds).toHaveLength(8);
+    expect(withFg.admittedLogRunIds).toContain("arun_fg_primary");
+    expect(withFg.droppedLogRunIds).toEqual(["arun_0_ninth", "arun_n8"]);
   });
 });
 
@@ -243,6 +274,7 @@ describe("LiveEventsManager stream lifecycle", () => {
       automationRunIds: [],
       sliceRefs: [{ account: "gitslice", slice: "web" }],
       accountRunners: [],
+      accountAutomations: [],
       logRunIds: [],
       includeInbox: true,
       includeSnapshot: true
@@ -270,6 +302,7 @@ describe("LiveEventsManager stream lifecycle", () => {
       automationRunIds: [],
       sliceRefs: [],
       accountRunners: [],
+      accountAutomations: [],
       logRunIds: [],
       includeInbox: true,
       includeSnapshot: true,
@@ -952,5 +985,198 @@ describe("LiveEvents direct QueryClient patching", () => {
       checkName: "web/build",
       status: "passed"
     });
+  });
+
+  it("tracks per-run (source, attempt, seq) high-water marks, sends logAfterSeq on reconnect, and resets cursor cleanly on source attempt change", async () => {
+    vi.useFakeTimers();
+    const queryClient = new QueryClient();
+    const { watchEvents, streams } = createControlledWatchEvents();
+    const manager = new LiveEventsManager({
+      queryClient,
+      api: { watchEvents },
+      reconnectBaseMs: 1_000,
+      reconnectMaxMs: 4_000,
+      jitterRatio: 0,
+      attachBrowserListeners: false
+    });
+    manager.setEnabled(true, "clerk:user_1");
+    manager.setScope(Symbol("run"), {
+      automationRunIds: ["arun_retry"],
+      logRunIds: ["arun_retry"],
+      logPriority: "foreground"
+    });
+
+    vi.advanceTimersByTime(100);
+    expect(watchEvents).toHaveBeenCalledTimes(1);
+    expect(streams[0].request.logAfterSeq).toBeUndefined();
+    expect(manager.isLogRunAdmitted("arun_retry")).toBe(true);
+
+    // Attempt 1 delivers stdout + stderr chunks up to seq 12.
+    streams[0].push({
+      kind: "run.log",
+      runId: "arun_retry",
+      logChunk: "attempt 1 out\n",
+      logOffset: "10",
+      logStream: "stdout",
+      logSourceRunId: "run_chk_attempt1",
+      logSourceKind: "check",
+      logSourceAttempt: 1,
+      cursor: "seq:10"
+    });
+    streams[0].push({
+      kind: "run.log",
+      runId: "arun_retry",
+      logChunk: "attempt 1 err\n",
+      logOffset: "12",
+      logStream: "stderr",
+      logSourceRunId: "run_chk_attempt1",
+      logSourceKind: "check",
+      logSourceAttempt: 1,
+      cursor: "seq:12"
+    });
+    await flushMicrotasks();
+
+    expect(manager.getLogCursor("arun_retry")).toEqual({
+      sourceRunId: "run_chk_attempt1",
+      sourceKind: "check",
+      sourceAttempt: 1,
+      seq: 12
+    });
+    expect(manager.getAccumulatedRunLogs("arun_retry")).toEqual([
+      {
+        chunk: "attempt 1 out\n",
+        seq: "10",
+        stream: "stdout",
+        sourceRunId: "run_chk_attempt1",
+        sourceKind: "check",
+        sourceAttempt: 1
+      },
+      {
+        chunk: "attempt 1 err\n",
+        seq: "12",
+        stream: "stderr",
+        sourceRunId: "run_chk_attempt1",
+        sourceKind: "check",
+        sourceAttempt: 1
+      }
+    ]);
+
+    // Disconnect -> reconnect sends logAfterSeq: { arun_retry: "12" }!
+    streams[0].fail(new Error("transient drop"));
+    await flushMicrotasks();
+    vi.advanceTimersByTime(1_000);
+    expect(watchEvents).toHaveBeenCalledTimes(2);
+    expect(streams[1].request.logAfterSeq).toEqual({ arun_retry: "12" });
+
+    // Linked check retries on attempt 2 with a fresh sequence space starting at seq 1.
+    streams[1].push({
+      kind: "run.log",
+      runId: "arun_retry",
+      logChunk: "attempt 2 fresh\n",
+      logOffset: "1",
+      logStream: "stdout",
+      logSourceRunId: "run_chk_attempt2",
+      logSourceKind: "check",
+      logSourceAttempt: 2,
+      cursor: "seq:13"
+    });
+    // Late stale chunk from attempt 1 must be ignored and never rewind cursor!
+    streams[1].push({
+      kind: "run.log",
+      runId: "arun_retry",
+      logChunk: "stale attempt 1\n",
+      logOffset: "99",
+      logStream: "stdout",
+      logSourceRunId: "run_chk_attempt1",
+      logSourceKind: "check",
+      logSourceAttempt: 1,
+      cursor: "seq:14"
+    });
+    await flushMicrotasks();
+
+    expect(manager.getLogCursor("arun_retry")).toEqual({
+      sourceRunId: "run_chk_attempt2",
+      sourceKind: "check",
+      sourceAttempt: 2,
+      seq: 1
+    });
+    expect(manager.getAccumulatedRunLogs("arun_retry").map((e) => e.chunk)).toEqual([
+      "attempt 2 fresh\n"
+    ]);
+
+    // Next reconnect sends logAfterSeq: { arun_retry: "1" }, NOT old attempt 1's "12" or stale "99"!
+    streams[1].fail(new Error("drop 2"));
+    await flushMicrotasks();
+    vi.advanceTimersByTime(1_000);
+    expect(watchEvents).toHaveBeenCalledTimes(3);
+    expect(streams[2].request.logAfterSeq).toEqual({ arun_retry: "1" });
+
+    manager.destroy();
+    vi.useRealTimers();
+  });
+
+  it("handles account.automations.updated and resync via debounced account invalidation without blindly mutating filtered feed caches", async () => {
+    vi.useFakeTimers();
+    const queryClient = new QueryClient();
+    const filteredFeedKey = workflowRunsFeedKey({
+      account: "gitslice",
+      status: "failed",
+      limit: 25
+    });
+    const initialPages = {
+      pages: [{ runs: [{ id: "arun_existing_failed", status: "failed" }], nextCursor: "" }],
+      pageParams: [""]
+    };
+    queryClient.setQueryData(filteredFeedKey, initialPages);
+
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
+    const { watchEvents, streams } = createControlledWatchEvents();
+    const manager = new LiveEventsManager({
+      queryClient,
+      api: { watchEvents },
+      invalidationDebounceMs: 150,
+      attachBrowserListeners: false
+    });
+    manager.setEnabled(true, "clerk:user_1");
+    manager.setScope(Symbol("hub"), { accountAutomations: ["gitslice"] });
+
+    vi.advanceTimersByTime(100);
+    expect(watchEvents).toHaveBeenCalledTimes(1);
+    expect(streams[0].request.accountAutomations).toEqual(["gitslice"]);
+
+    // Incoming succeeded run must NOT be inserted into a `status: "failed"` filtered feed cache.
+    streams[0].push({
+      kind: "account.automations.updated",
+      account: "gitslice",
+      runId: "arun_succeeded_unrelated",
+      cursor: "seq:200",
+      automationRun: {
+        id: "arun_succeeded_unrelated",
+        account: "gitslice",
+        automationId: "web/build",
+        status: "succeeded"
+      }
+    });
+    await flushMicrotasks();
+
+    expect(queryClient.getQueryData(filteredFeedKey)).toEqual(initialPages);
+
+    // Debounced invalidations fire for the account's runs feed & catalog summaries.
+    vi.advanceTimersByTime(150);
+    const invalidatedKeys = invalidateSpy.mock.calls.map((call) => call[0]?.queryKey);
+    expect(invalidatedKeys).toContainEqual(workflowRunsFeedAccountKeyPrefix("gitslice"));
+    expect(invalidatedKeys).toContainEqual(accountWorkflowsCatalogAccountKeyPrefix("gitslice"));
+
+    // Resync invalidates accountAutomations scopes too.
+    invalidateSpy.mockClear();
+    manager.applyEvent({ kind: "resync", cursor: "seq:201" });
+    vi.advanceTimersByTime(150);
+    const resyncKeys = invalidateSpy.mock.calls.map((call) => call[0]?.queryKey);
+    expect(resyncKeys).toContainEqual(workflowRunsFeedAccountKeyPrefix("gitslice"));
+    expect(resyncKeys).toContainEqual(accountWorkflowsCatalogAccountKeyPrefix("gitslice"));
+    expect(resyncKeys).toContainEqual(automationRunsOfAccountKeyPrefix("gitslice"));
+
+    manager.destroy();
+    vi.useRealTimers();
   });
 });
