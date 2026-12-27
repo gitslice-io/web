@@ -18,7 +18,12 @@ import {
 import { createPortal } from "react-dom";
 
 import { cn } from "../../lib/cn";
-import { MobileOverlayScrim, POPOVER_SURFACE_CLASS, topLayerPortalContainer } from "./OverlaySurface";
+import {
+  MobileOverlayScrim,
+  POPOVER_ENTER_CLASS,
+  POPOVER_SURFACE_BASE_CLASS,
+  topLayerPortalContainer
+} from "./OverlaySurface";
 
 export interface SelectMenuOption<T extends string = string> {
   value: T;
@@ -98,6 +103,9 @@ export function SelectMenu<T extends string>({
     },
     placement: align === "left" ? "bottom-start" : "bottom-end",
     strategy: "fixed",
+    // Position with top/left so `.surface-popover-enter`'s transform keyframes
+    // animate in place instead of overriding Floating UI's translate(x, y).
+    transform: false,
     whileElementsMounted: autoUpdate,
     middleware: [
       offset(4),
@@ -376,17 +384,19 @@ export function SelectMenu<T extends string>({
                 aria-labelledby={ariaLabel ? undefined : ariaLabelledBy ?? baseId}
                 className={cn(
                   "fixed z-[100] max-h-72 w-max max-w-[min(28rem,calc(100vw-1rem))] overflow-y-auto p-1 outline-none",
-                  POPOVER_SURFACE_CLASS
+                  POPOVER_SURFACE_BASE_CLASS,
+                  isPositioned && POPOVER_ENTER_CLASS
                 )}
                 data-side={placement.startsWith("top") ? "top" : "bottom"}
                 id={listboxId}
                 onKeyDown={onListKeyDown}
                 ref={setListRef}
                 role="listbox"
-                style={{
-                  ...floatingStyles,
-                  opacity: isPositioned ? 1 : 0
-                }}
+                style={
+                  isPositioned
+                    ? floatingStyles
+                    : { ...floatingStyles, opacity: 0, pointerEvents: "none" }
+                }
                 tabIndex={-1}
               >
                 {options.map((option, index) => {

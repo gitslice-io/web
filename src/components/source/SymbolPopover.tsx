@@ -20,7 +20,11 @@ import type {
 } from "../../api/types";
 import { cn } from "../../lib/cn";
 import { ModalDialog } from "../ui/ModalDialog";
-import { POPOVER_SURFACE_CLASS, topLayerPortalContainer } from "../ui/OverlaySurface";
+import {
+  POPOVER_ENTER_CLASS,
+  POPOVER_SURFACE_BASE_CLASS,
+  topLayerPortalContainer
+} from "../ui/OverlaySurface";
 import { preloadHoverMarkdownDeps } from "./symbol-popover/HoverMarkdown";
 import {
   SymbolHeaderBadges,
@@ -83,6 +87,9 @@ export function SymbolPopover({
     open: open && !isMobile,
     placement: "bottom-start",
     strategy: "fixed",
+    // Position with top/left so `.surface-popover-enter`'s transform keyframes
+    // animate in place instead of overriding Floating UI's translate(x, y).
+    transform: false,
     whileElementsMounted: autoUpdate,
     middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })]
   });
@@ -227,16 +234,18 @@ export function SymbolPopover({
       aria-label={`Symbol details for ${titleText}`}
       className={cn(
         "fixed z-[100] flex max-h-[min(32rem,calc(100dvh-1.5rem))] w-[min(29rem,calc(100vw-1rem))] flex-col overflow-hidden border border-slate-200/90 dark:border-zinc-700/90",
-        POPOVER_SURFACE_CLASS
+        POPOVER_SURFACE_BASE_CLASS,
+        isPositioned && POPOVER_ENTER_CLASS
       )}
       data-side={placement.startsWith("top") ? "top" : "bottom"}
       data-testid="symbol-popover"
       ref={setPopoverRef}
       role="dialog"
-      style={{
-        ...floatingStyles,
-        opacity: isPositioned ? 1 : 0
-      }}
+      style={
+        isPositioned
+          ? floatingStyles
+          : { ...floatingStyles, opacity: 0, pointerEvents: "none" }
+      }
     >
       <div className="flex shrink-0 items-start justify-between gap-2 border-b border-slate-200/90 px-3.5 py-2.5 dark:border-zinc-800">
         <div className="min-w-0 flex-1">

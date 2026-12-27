@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -145,6 +145,53 @@ describe("SelectMenu", () => {
     fireEvent.pointerDown(labelText);
     fireEvent.mouseDown(labelText);
     expect(screen.getByRole("listbox")).toBeInTheDocument();
+  });
+
+  it("positions listbox via top/left instead of transform so enter keyframes do not snap to 0,0", async () => {
+    const origClientWidth = Object.getOwnPropertyDescriptor(document.documentElement, "clientWidth");
+    const origClientHeight = Object.getOwnPropertyDescriptor(document.documentElement, "clientHeight");
+    Object.defineProperty(document.documentElement, "clientWidth", { configurable: true, value: 1024 });
+    Object.defineProperty(document.documentElement, "clientHeight", { configurable: true, value: 768 });
+
+    try {
+      render(<Harness />);
+      const trigger = screen.getByRole("combobox", { name: "Issue status" });
+      trigger.getBoundingClientRect = () =>
+        ({
+          x: 180,
+          y: 260,
+          top: 260,
+          left: 180,
+          right: 300,
+          bottom: 296,
+          width: 120,
+          height: 36,
+          toJSON: () => ({})
+        }) as DOMRect;
+
+      fireEvent.click(trigger);
+      const listbox = screen.getByRole("listbox", { name: "Issue status" });
+      expect(listbox).not.toHaveClass("surface-popover-enter");
+      expect(listbox.style.transform).toBe("");
+
+      await waitFor(() => {
+        expect(listbox).toHaveClass("surface-popover-enter");
+      });
+      expect(listbox.style.transform).toBe("");
+      expect(parseFloat(listbox.style.top)).toBe(300);
+      expect(parseFloat(listbox.style.left)).toBe(180);
+    } finally {
+      if (origClientWidth) {
+        Object.defineProperty(document.documentElement, "clientWidth", origClientWidth);
+      } else {
+        Reflect.deleteProperty(document.documentElement, "clientWidth");
+      }
+      if (origClientHeight) {
+        Object.defineProperty(document.documentElement, "clientHeight", origClientHeight);
+      } else {
+        Reflect.deleteProperty(document.documentElement, "clientHeight");
+      }
+    }
   });
 });
 

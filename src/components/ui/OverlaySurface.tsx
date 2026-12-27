@@ -1,8 +1,12 @@
 // Shared elevation surface classes and mobile scrim for floating popovers and
 // dropdown menus so overlays feel consistently layered across every page.
 
-export const POPOVER_SURFACE_CLASS =
-  "surface-popover surface-popover-enter rounded-xl bg-white dark:bg-zinc-900";
+export const POPOVER_SURFACE_BASE_CLASS =
+  "surface-popover rounded-xl bg-white dark:bg-zinc-900";
+
+export const POPOVER_ENTER_CLASS = "surface-popover-enter";
+
+export const POPOVER_SURFACE_CLASS = `${POPOVER_SURFACE_BASE_CLASS} ${POPOVER_ENTER_CLASS}`;
 
 /**
  * Returns the portal target for floating overlays (`SelectMenu`, `PortalMenu`,

@@ -8,6 +8,7 @@ import {
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -18,9 +19,12 @@ import { createPortal } from "react-dom";
 import { cn } from "../../lib/cn";
 import {
   MobileOverlayScrim,
-  POPOVER_SURFACE_CLASS,
+  POPOVER_ENTER_CLASS,
+  POPOVER_SURFACE_BASE_CLASS,
   topLayerPortalContainer
 } from "./OverlaySurface";
+
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 export interface PortalMenuRenderTriggerProps {
   open: boolean;
@@ -54,11 +58,14 @@ export function PortalMenu({
     onOpenChange: setOpen,
     placement: align === "left" ? "bottom-start" : "bottom-end",
     strategy: "fixed",
+    // Position with top/left so `.surface-popover-enter`'s transform keyframes
+    // animate in place instead of overriding Floating UI's translate(x, y).
+    transform: false,
     whileElementsMounted: autoUpdate,
     middleware: [offset(4), flip({ padding: 8 }), shift({ padding: 8 })]
   });
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     refs.setReference(triggerRef.current);
   }, [open, refs]);
 
@@ -171,16 +178,18 @@ export function PortalMenu({
               <div
                 className={cn(
                   "fixed z-[100] max-w-[calc(100vw-1rem)]",
-                  POPOVER_SURFACE_CLASS,
+                  POPOVER_SURFACE_BASE_CLASS,
+                  isPositioned && POPOVER_ENTER_CLASS,
                   panelClassName
                 )}
                 data-side={side}
                 ref={setMenuRef}
                 role="menu"
-                style={{
-                  ...floatingStyles,
-                  opacity: isPositioned ? 1 : 0
-                }}
+                style={
+                  isPositioned
+                    ? floatingStyles
+                    : { ...floatingStyles, opacity: 0, pointerEvents: "none" }
+                }
               >
                 {typeof children === "function" ? children({ close }) : children}
               </div>

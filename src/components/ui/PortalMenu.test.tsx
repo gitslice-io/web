@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { Alert } from "./Alert";
@@ -129,6 +129,72 @@ describe("PortalMenu", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(document.activeElement).toBe(trigger);
+  });
+
+  it("positions via top/left (not transform) and defers enter animation until positioned", async () => {
+    const origClientWidth = Object.getOwnPropertyDescriptor(document.documentElement, "clientWidth");
+    const origClientHeight = Object.getOwnPropertyDescriptor(document.documentElement, "clientHeight");
+    Object.defineProperty(document.documentElement, "clientWidth", { configurable: true, value: 1024 });
+    Object.defineProperty(document.documentElement, "clientHeight", { configurable: true, value: 768 });
+
+    try {
+      render(
+        <PortalMenu
+          renderTrigger={({ open, ref, toggle }) => (
+            <button aria-expanded={open} onClick={toggle} ref={ref} type="button">
+              Anchored trigger
+            </button>
+          )}
+        >
+          <button role="menuitem" type="button">
+            Item
+          </button>
+        </PortalMenu>
+      );
+
+      const trigger = screen.getByRole("button", { name: "Anchored trigger" });
+      trigger.getBoundingClientRect = () =>
+        ({
+          x: 300,
+          y: 220,
+          top: 220,
+          left: 300,
+          right: 332,
+          bottom: 252,
+          width: 32,
+          height: 32,
+          toJSON: () => ({})
+        }) as DOMRect;
+
+      fireEvent.click(trigger);
+      const menu = screen.getByRole("menu");
+
+      // Before Floating UI resolves coordinates, the enter animation must not run
+      // (its keyframes animate opacity and would reveal the menu at 0,0).
+      expect(menu).not.toHaveClass("surface-popover-enter");
+      expect(menu.style.transform).toBe("");
+
+      await waitFor(() => {
+        expect(menu).toHaveClass("surface-popover-enter");
+      });
+
+      // Must anchor with top/left rather than transform: translate(...) so
+      // `.surface-popover-enter`'s transform keyframes animate in place.
+      expect(menu.style.transform).toBe("");
+      expect(parseFloat(menu.style.top)).toBe(256);
+      expect(parseFloat(menu.style.left)).toBeGreaterThan(200);
+    } finally {
+      if (origClientWidth) {
+        Object.defineProperty(document.documentElement, "clientWidth", origClientWidth);
+      } else {
+        Reflect.deleteProperty(document.documentElement, "clientWidth");
+      }
+      if (origClientHeight) {
+        Object.defineProperty(document.documentElement, "clientHeight", origClientHeight);
+      } else {
+        Reflect.deleteProperty(document.documentElement, "clientHeight");
+      }
+    }
   });
 });
 

@@ -272,4 +272,45 @@ describe("SymbolPopover", () => {
     expect(within(nativeDialog as HTMLElement).getByText("Precise")).toBeInTheDocument();
     expect(within(nativeDialog as HTMLElement).getByRole("button", { name: "Close" })).toBeInTheDocument();
   });
+
+  it("positions desktop popover via top/left instead of transform so enter keyframes stay anchored", async () => {
+    const origClientWidth = Object.getOwnPropertyDescriptor(document.documentElement, "clientWidth");
+    const origClientHeight = Object.getOwnPropertyDescriptor(document.documentElement, "clientHeight");
+    Object.defineProperty(document.documentElement, "clientWidth", { configurable: true, value: 1280 });
+    Object.defineProperty(document.documentElement, "clientHeight", { configurable: true, value: 800 });
+
+    try {
+      render(
+        <SymbolPopover
+          anchor={DEFAULT_ANCHOR}
+          data={sampleResponse()}
+          isLoading={false}
+          onClose={vi.fn()}
+          onJumpToLocation={vi.fn()}
+        />
+      );
+
+      const popover = screen.getByTestId("symbol-popover");
+      expect(popover.style.transform).toBe("");
+
+      await waitFor(() => {
+        expect(popover).toHaveClass("surface-popover-enter");
+      });
+
+      expect(popover.style.transform).toBe("");
+      expect(parseFloat(popover.style.top)).toBe(146);
+      expect(parseFloat(popover.style.left)).toBe(200);
+    } finally {
+      if (origClientWidth) {
+        Object.defineProperty(document.documentElement, "clientWidth", origClientWidth);
+      } else {
+        Reflect.deleteProperty(document.documentElement, "clientWidth");
+      }
+      if (origClientHeight) {
+        Object.defineProperty(document.documentElement, "clientHeight", origClientHeight);
+      } else {
+        Reflect.deleteProperty(document.documentElement, "clientHeight");
+      }
+    }
+  });
 });
