@@ -161,6 +161,39 @@ export function configFileSliceLink(
   };
 }
 
+export function sliceHandleLink(
+  handle?: string,
+  fallbackAccount?: string
+): {
+  to: "/slices/$account/$slice";
+  params: { account: string; slice: string };
+  label: string;
+} | null {
+  const trimmed = (handle ?? "").trim().replace(/^\/+|\/+$/g, "");
+  if (!trimmed) {
+    return null;
+  }
+  const parts = trimmed.split("/").filter(Boolean);
+  if (parts.length === 2) {
+    const [account, slice] = parts;
+    return {
+      to: "/slices/$account/$slice",
+      params: { account, slice },
+      label: `${account}/${slice}`
+    };
+  }
+  const cleanFallback = (fallbackAccount ?? "").trim().replace(/^\/+|\/+$/g, "");
+  if (parts.length === 1 && cleanFallback) {
+    const [slice] = parts;
+    return {
+      to: "/slices/$account/$slice",
+      params: { account: cleanFallback, slice },
+      label: `${cleanFallback}/${slice}`
+    };
+  }
+  return null;
+}
+
 const WEEKDAY_NAMES: Record<string, string> = {
   "0": "Sundays",
   "1": "Mondays",

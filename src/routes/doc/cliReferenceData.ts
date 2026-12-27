@@ -386,17 +386,20 @@ export const commandGroups: CommandGroup[] = [
     id: "automations",
     title: "Automations",
     commands: [
-      ["gs auto ls [folder]", "List checks and automations that apply at a folder (its own and ancestor folders)."],
-      ["gs auto validate [file|dir] [--local | --offline]", "Validate .gitslice/config.yaml and .gitslice/automations/*.yaml syntax, expressions, script and build.dockerfile paths, and runtime policies before uploading."],
+      ["gs auto ls [folder] [--all] [--account <acct>] [--on <trigger>] [--slice <acct/slice>] [--search <q>]", "List checks and workflows at a folder, or browse the full account catalog with --all (filter by trigger, slice, or search text). gs workflow is a full alias for gs auto."],
+      ["gs auto validate [file|dir] [--local | --offline]", "Validate .gitslice/config.yaml, .gitslice/workflows/*.yaml, and .gitslice/automations/*.yaml syntax, expressions, script and build.dockerfile paths, and runtime policies before uploading."],
       ["gs auto inspect <uses-ref>", "Inspect a reusable automation template's inputs, secret slots, network hosts, commit, and available tags."],
-      ["gs auto runs --changeset <id> [--event push] [--watch] [--limit 1..200]", "List (or live-watch with --watch) automation runs for a changeset (or --automation, --account, --event), newest first."],
-      ["gs auto show <arun_...|run_...>", "Inspect status, clickable /runs/<id> URL (web_url in JSON), actor attribution, inputs, template provenance, queue/setup/exec metrics, cache hits, outputs, and pipeline steps for an automation or check run."],
+      ["gs auto runs --changeset <id> [--event push] [--watch] [--limit 1..200]", "List (or push-watch live with --watch) automation runs for a changeset (or --automation, --account, --event, --status), newest first."],
+      ["gs auto show <arun_...|run_...>", "Inspect status, clickable /runs/<id> URL (web_url in JSON), bound slice & pinned commit provenance, actor attribution, inputs, template provenance, queue/setup/exec metrics, cache hits, outputs, and pipeline steps for an automation or check run."],
       [
-        "gs auto logs <run-id> | --changeset <id> [automation] [--follow] [--tail <n>] [--failures] [--grep <pat>] [--context <n>]",
-        "Print, filter, or stream an automation or check run's stdout/stderr log output (including pipeline child steps, --follow --json NDJSON streaming, automatic following of collapsed/superseded runs, keepalive heartbeats, and reconnect; exits non-zero when a followed check run fails). Pass --failures to extract failing test, compiler, panic, and error stanzas without INFO/PASS noise, composable with --grep, --context, --tail, and --json."
+        "gs auto logs <run-id> | --changeset <id> [automation] [--follow] [--jsonl] [--tail <n>] [--failures] [--grep <pat>] [--context <n>]",
+        "Print, filter, or push-stream an automation or check run's stdout/stderr log output (including pipeline child steps, --follow/-f live server push with gap-free reconnect replay, --jsonl streaming JSON lines, automatic following of collapsed/superseded runs, and non-zero exit when a followed check run fails). Pass --failures to extract failing test, compiler, panic, and error stanzas without INFO/PASS noise, composable with --grep, --context, --tail, and --json."
       ],
       ["gs auto watch [changeset] [--run <id>] [--event push] [--fail-fast] [--direct] [--inbox [--changeset <id>] [--kind <kind>...] [--once]] [--timeout 30m]", "Watch CI checks, post-merge automation/deploy runs, a specific run (pass --run <id> or a bare positional arun_.../run_... ID), or filtered live inbox notifications via server push (reusing ~/.gitslice/runner-events.sock when available, or pass --direct to bypass the local runner socket and connect directly to WatchEvents); exits 0 on pass and non-zero with log tails on failure."],
-      ["gs auto run <id> [-i k=v] [--yes] [-f] [--json]", "Invoke a manual automation with typed inputs, optional confirmation, clickable /runs/<id> URL (web_url in JSON), and live log streaming (with --follow --json, waits for completion and emits the final run JSON)."],
+      ["gs auto run <id> [-i k=v] [--yes] [-f] [--jsonl] [--json]", "Invoke a manual workflow with typed inputs, optional confirmation, clickable /runs/<id> URL (web_url in JSON), and push-driven live log streaming (-f/--follow; pass --jsonl for streaming JSON lines or --json for one final run document)."],
+      ["gs auto grant-slice <automation-id> --slice <account>/<slice>", "Approve an explicit cross-folder slice: binding for a privileged workflow (account admin only)."],
+      ["gs auto revoke-slice <automation-id> --slice <account>/<slice>", "Revoke an existing cross-folder slice: binding grant (account admin only)."],
+      ["gs auto slice-grants [--account <acct>] [--automation <id>]", "List active slice-binding grants for an account or workflow."],
       [
         "gs auto rerun [--changeset <id>] <run-id|check-or-automation> | --failed [--reland [--wait | --no-watch] [--watch-timeout 15m]]",
         "Rerun a finished check or automation by name (basename or path suffix) or explicit run ID, or rerun all --failed checks and automations on a changeset (prints clickable /runs/<id> URLs and emits web_url in JSON; works outside any workspace when --changeset <id> or a positional changeset is passed). Pass --reland to enqueue the changeset in the land queue afterward, optionally with --wait or --watch-timeout <dur> (implies --wait) / --no-watch."

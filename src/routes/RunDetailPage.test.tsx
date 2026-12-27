@@ -489,4 +489,40 @@ describe("RunDetailPage", () => {
       "/runs/arun_step_test"
     );
   });
+
+  it("renders Stage 4 slice-binding provenance: clickable target_slice_handle link and pinned_commit_id", async () => {
+    routerMock.runId = "arun_bound_1";
+    apiMock.current = {
+      getAutomationRun: vi.fn().mockResolvedValue({
+        id: "arun_bound_1",
+        account: "gitslice",
+        automationId: "ops/release-bundle",
+        folder: "/gitslice/ops",
+        action: "bash",
+        eventKind: "push",
+        status: "succeeded",
+        targetSliceId: "slc_web_1",
+        targetSliceHandle: "gitslice/web",
+        targetSliceVersion: "4",
+        checkoutPrefixes: ["/gitslice/web", "/gitslice/shared"],
+        checkoutScopeHash: "sha256:scope1234567890",
+        pinnedCommitId: "sha256:deadbeef12345678",
+        createdAt: "2026-12-27T10:00:00Z",
+        startedAt: "2026-12-27T10:00:01Z",
+        finishedAt: "2026-12-27T10:00:15Z"
+      }),
+      listAutomationRunLogs: vi.fn().mockResolvedValue({ logs: [] }),
+      listAutomationRunArtifacts: vi.fn().mockResolvedValue({ artifacts: [] })
+    };
+
+    renderWithQuery(<RunDetailPage />);
+
+    expect(await screen.findByRole("heading", { name: "ops/release-bundle" })).toBeInTheDocument();
+    const sliceLink = screen.getByRole("link", { name: "slice gitslice/web" });
+    expect(sliceLink).toHaveAttribute("href", "/slices/gitslice/web");
+    expect(sliceLink).toHaveAttribute("title", "Bound slice gitslice/web (v4)");
+    const pinnedCommit = screen.getByTestId("run-pinned-commit");
+    expect(pinnedCommit).toHaveTextContent("pinned deadbee");
+    expect(pinnedCommit).toHaveAttribute("title", "Pinned commit sha256:deadbeef12345678");
+  });
 });

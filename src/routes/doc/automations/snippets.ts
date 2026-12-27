@@ -53,6 +53,25 @@ export const officialTemplateRows: Array<[string, string]> = [
   ]
 ];
 
+export const STANDALONE_WORKFLOW_SNIPPET = `# ops/.gitslice/workflows/deploy-web.yaml  (ID: ops/deploy-web)
+version: 1
+display_name: "Deploy Web App"
+description: Build and deploy the web slice from main or on demand
+slice: acme/web                         # optional multi-folder slice binding (grant with gs auto grant-slice)
+on: [push, manual]
+paths: ["**"]
+manual:
+  roles: [admin, writer]
+secrets: [CLOUDFLARE_API_TOKEN]
+concurrency_group: prod-web
+concurrency: collapse-queued
+timeout: 10m
+action:
+  bash:
+    runs_on: [prod-vm]
+    working_dir: web
+    run: ./scripts/deploy.sh`;
+
 export const AUTOMATIONS_YAML_SNIPPET = `version: 1
 automations:
   deploy-staging:
@@ -357,18 +376,23 @@ automations:
 
 export const INSPECT_RUN_CLI_SNIPPET = `gs ci [--stream] [--cpus <n>] [--memory <size>]          # run applicable changeset checks locally (prints failure tails)
 gs ci logs [check] [--all] [--tail n]                    # inspect saved logs from the last local gs ci run
-gs auto ls [folder]                                      # automations applying at a folder
-gs auto validate [file|dir]                              # validate .gitslice/config.yaml automations before uploading
+gs auto ls --all [--account <acct>] [--on manual|schedule|push] [--slice <acct/slice>] [--search <q>] # browse account catalog
+gs workflow ls --all --on manual                         # gs workflow is an alias for gs auto
+gs auto validate [file|dir]                              # validate .gitslice/config.yaml and .gitslice/workflows/*.yaml
 gs auto inspect //acme/platform/templates/deploy-cloudrun # inspect a reusable template & tags
-gs auto runs --changeset <id> [--event push]             # runs for a changeset (or --automation, --account)
-gs auto show <arun_...|run_...>                          # run status, /runs/<id> URL, outputs, and pipeline steps
+gs auto runs --changeset <id> [--event push] [--watch]   # list or live-watch runs (--automation, --account, --status)
+gs auto show <arun_...|run_...>                          # run status, /runs/<id> URL, bound slice, outputs, and pipeline steps
 gs browse <arun_...|run_...>                             # open canonical /runs/<id> page in the browser
+gs auto run <id> -i version=v1.4.2 --yes -f [--jsonl]    # start a manual workflow, print /runs/<id>, and push-stream live logs
+gs auto logs -f <arun_...|run_...> [--jsonl]             # push-stream live logs (with reconnect replay & pipeline child steps)
 gs auto logs --changeset <id> [automation] --follow      # stream logs by changeset (follows collapsed runs)
 gs auto logs <run-id> --failures --tail 80               # extract failing stanzas or tail/grep by run ID
 gs auto watch <arun_...|run_...>                         # watch a single automation or check run directly
 gs auto watch --changeset <id> [--event push] --fail-fast # watch checks or post-merge deploys via push events
 gs auto watch --inbox --changeset <id> --kind changeset.approved,changeset.ci_approved --once --json # wait for approval push event
-gs auto run <id> -i version=v1.4.2 --yes --follow        # invoke a manual automation and follow logs
+gs auto grant-slice <automation-id> --slice <acct/slice> # approve a privileged cross-folder slice: binding (account admin)
+gs auto slice-grants [--account <acct>] [--automation <id>] # list active slice-binding grants
+gs auto revoke-slice <automation-id> --slice <acct/slice> # revoke a slice-binding grant
 gs auto rerun --changeset <id> <check-or-automation>     # rerun by name or run ID (works outside a workspace)
 gs auto rerun --changeset <id> --failed --reland --wait  # rerun all failed runs and watch landing
 gs auto allow [changeset]                                # allow folder secrets on a contributor patchset

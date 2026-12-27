@@ -68,8 +68,16 @@ export const agentActionFieldRows: Array<[string, string]> = [
 
 export const fieldRows: Array<[string, string]> = [
   [
+    "display_name",
+    "Optional human-friendly title shown in the Account Workflows Hub and workflow detail pages while keeping the canonical <folder>/<name> ID stable."
+  ],
+  [
     "description",
-    "Short summary shown in the folder policy drawer, Run modal, and CLI."
+    "Short summary shown in the Account Workflows Hub, folder policy drawer, Run modal, and gs auto ls."
+  ],
+  [
+    "slice",
+    "Optional target <account>/<slice> binding for standalone or non-gating workflows that trigger on changes across a multi-folder slice and check out the bound slice pinned to the event commit. Privileged cross-folder bindings require account-admin approval via gs auto grant-slice."
   ],
   [
     "on",

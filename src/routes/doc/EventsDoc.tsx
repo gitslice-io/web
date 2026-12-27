@@ -62,7 +62,10 @@ const inboxKindRows: Array<[string, string]> = [
   ["changeset.changes_requested", "A reviewer requested changes on the changeset."],
   ["changeset.commented", "Someone left a review comment on the changeset."],
   ["changeset.submitted", "The changeset landed."],
-  ["changeset.ci_approval_needed", "A contributor or external changeset is waiting for maintainer CI approval."]
+  ["changeset.ci_approval_needed", "A contributor or external changeset is waiting for maintainer CI approval."],
+  ["automation.run.failed", "A manual run, scheduled workflow, or post-merge deploy failed (links directly to /runs/<id>)."],
+  ["automation.run.succeeded", "A manual workflow run you triggered finished successfully (links to /runs/<id>)."],
+  ["automation.run.recovered", "A previously failing scheduled workflow succeeded again (links to /runs/<id>)."]
 ];
 
 const mentalModelSteps = [
@@ -140,9 +143,12 @@ export function EventsDoc() {
       <DocSectionCard id="quick-start" title="Quick start (60 seconds)">
         <ul className="space-y-2.5">
           <BulletPoint label="Works out of the box:">
-            <InlineCode>gs auto watch</InlineCode>, <InlineCode>gs submit</InlineCode>, and{" "}
-            <InlineCode>gs land --wait</InlineCode> already use live push automatically—no extra
-            setup required.
+            <InlineCode>gs auto watch</InlineCode>, <InlineCode>gs auto run -f</InlineCode>,{" "}
+            <InlineCode>gs auto logs -f</InlineCode>, <InlineCode>gs auto runs --watch</InlineCode>,{" "}
+            <InlineCode>gs submit</InlineCode>, and <InlineCode>gs land --wait</InlineCode> all use
+            live push automatically—no extra setup required (and{" "}
+            <InlineCode>gs workflow</InlineCode> works as an alias for{" "}
+            <InlineCode>gs auto</InlineCode>).
           </BulletPoint>
           <BulletPoint label="Recommended for coding agents (one shared connection):">
             Start a lightweight listener once with{" "}
@@ -195,6 +201,27 @@ gs auto watch <cs> --fail-fast --json`}</CommandBlock>
         <CommandBlock label="watch a specific check or automation run" lang="bash">{`gs auto watch --run <arun_...|run_...>
 # Or pass the run ID directly as a positional argument:
 gs auto watch <arun_...|run_...>`}</CommandBlock>
+
+        <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
+          Follow manual runs, live logs &amp; account activity
+        </h3>
+        <CommandBlock label="follow manual runs, logs, and account runs via push" lang="bash">{`# Start a manual workflow, print its /runs/<id> URL, and stream live logs over push
+gs auto run <workflow-id> -f
+# Or stream newline-delimited JSON events (use --json for one final summary document)
+gs workflow run <workflow-id> -f --jsonl
+
+# Attach to any active automation, pipeline, or check run with gap-free log replay
+gs auto logs -f <arun_...|run_...>
+
+# Watch recent workflow runs across an account (live feed matching /accounts/<account>?tab=workflows)
+gs auto runs --account <account> --watch`}</CommandBlock>
+        <p>
+          <InlineCode>gs auto run -f</InlineCode> and <InlineCode>gs auto logs -f</InlineCode>{" "}
+          receive log chunks directly over server push (including child steps of multi-step
+          pipelines), automatically catching up without duplicates if your connection reconnects.
+          Open the printed <InlineCode>/runs/&lt;id&gt;</InlineCode> URL at any time to view the
+          same live log stream, artifacts, bound slice, and Cancel/Rerun controls in the browser.
+        </p>
 
         <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
           Wait for human review or CI approval (agent handoff)
@@ -270,9 +297,11 @@ gs auto watch <arun_...|run_...>`}</CommandBlock>
             Live Web UI — automatic, no setup needed
           </p>
           <p className="mt-1">
-            Open Gitslice browser tabs stay up to date automatically as checks, reviews, issues,
-            releases, runners, and live logs update—and notification unread badges stay synced
-            across open tabs with no manual refresh.
+            Open Gitslice browser tabs—including canonical <InlineCode>/runs/&lt;id&gt;</InlineCode>{" "}
+            pages and the <InlineCode>/accounts/&lt;account&gt;?tab=workflows</InlineCode> hub—stay
+            up to date automatically as checks, workflow runs, reviews, issues, releases, runners,
+            and live logs update, and notification unread badges stay synced across open tabs with
+            no manual refresh.
           </p>
         </div>
       </DocSectionCard>
@@ -298,10 +327,11 @@ gs auto watch --inbox --kind changeset.approved,changeset.submitted --json \\
           <InlineCode>NotificationService.WatchEvents</InlineCode> streaming RPC (gRPC or Connect).
           Pass the resources you care about (<InlineCode>changeset_ids</InlineCode>,{" "}
           <InlineCode>automation_run_ids</InlineCode>, <InlineCode>slice_refs</InlineCode>,{" "}
-          <InlineCode>account_runners</InlineCode>, <InlineCode>log_run_ids</InlineCode>, or{" "}
-          <InlineCode>include_inbox</InlineCode>), and pass the last received{" "}
-          <InlineCode>cursor</InlineCode> back as <InlineCode>since_cursor</InlineCode> if you
-          reconnect so you catch up cleanly without missing events.
+          <InlineCode>account_runners</InlineCode>, <InlineCode>account_automations</InlineCode>,{" "}
+          <InlineCode>log_run_ids</InlineCode>, or <InlineCode>include_inbox</InlineCode>), and
+          pass the last received <InlineCode>cursor</InlineCode> back as{" "}
+          <InlineCode>since_cursor</InlineCode> (plus per-run <InlineCode>log_after_seq</InlineCode>{" "}
+          cursors for active logs) if you reconnect so you catch up cleanly without missing events.
         </p>
       </DocSectionCard>
 

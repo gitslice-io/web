@@ -1,0 +1,22 @@
+# Serve an earlier version of the web app (gitslice.io).
+version: 1
+description: Serve an earlier version of the web app (gitslice.io); the next deploy-web or push to main moves it back
+on: [manual]
+inputs:
+  version:
+    type: string
+    description: Worker version id of gitslice-web-production (deploy-web and the Cloudflare dashboard list them)
+    required: true
+    pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+manual:
+  roles: [admin, writer]
+  confirm: "Send all gitslice.io traffic to this version?"
+secrets: [CLOUDFLARE_API_TOKEN]
+concurrency_group: prod-web
+timeout: 5m
+action:
+  bash:
+    runs_on: ["prod-vm"]
+    checkout: folder
+    env: {OP: rollback-web}
+    script: ops/deploy-web.sh

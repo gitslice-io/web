@@ -24,7 +24,7 @@ import { getErrorMessage } from "../../lib/errors";
 import { shortChangesetId, shortHash } from "../../lib/objectId";
 import { formatDepotPath } from "../../lib/repoPaths";
 import { getRunTimingStats } from "../../lib/runStats";
-import { configFileSliceLink, workflowRouteParams } from "../../lib/workflows";
+import { configFileSliceLink, sliceHandleLink, workflowRouteParams } from "../../lib/workflows";
 import { automationRunKey, automationRunsOfKeyPrefix } from "../../queries/automations";
 import { automationRunsAllKeyPrefix, checkRunsQuery } from "../../queries/checks";
 import { KeyValueSection, LiveStatusPill } from "./RunDetailShared";
@@ -117,6 +117,7 @@ export function AutomationRunDetailView({
       : "") ||
     (run.runnerDaemonId ? run.runnerDaemonId : primaryDaemon?.daemonName || "");
   const configLink = configFileSliceLink(run.account ?? "", run.configFile, run.definitionCommitId);
+  const targetSliceLink = sliceHandleLink(run.targetSliceHandle, run.account);
   const previewCsHandle = shortChangesetId(run.previewChangesetId ?? "");
 
   const crumbs: Crumb[] = [{ label: "Home", to: "/" }];
@@ -367,6 +368,37 @@ export function AutomationRunDetailView({
                   {shortHash(run.commitId, 7)}
                 </span>
               ) : null}
+              {run.pinnedCommitId ? (
+                <span
+                  className="inline-flex items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-px font-mono text-[11px] text-slate-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                  data-testid="run-pinned-commit"
+                  title={`Pinned commit ${run.pinnedCommitId}`}
+                >
+                  pinned {shortHash(run.pinnedCommitId, 7)}
+                </span>
+              ) : null}
+              {targetSliceLink ? (
+                <Link
+                  className="inline-flex items-center gap-1 rounded border border-sky-200 bg-sky-50 px-1.5 py-px font-mono text-[11px] font-medium text-sky-800 hover:bg-sky-100 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-200 dark:hover:bg-sky-950/70"
+                  data-testid="run-target-slice-link"
+                  params={targetSliceLink.params}
+                  title={
+                    run.targetSliceVersion
+                      ? `Bound slice ${targetSliceLink.label} (v${run.targetSliceVersion})`
+                      : `Bound slice ${targetSliceLink.label}`
+                  }
+                  to={targetSliceLink.to}
+                >
+                  slice {targetSliceLink.label}
+                </Link>
+              ) : run.targetSliceHandle ? (
+                <span
+                  className="rounded border border-slate-200 bg-slate-50 px-1.5 py-px font-mono text-[11px] text-slate-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+                  data-testid="run-target-slice-label"
+                >
+                  slice {run.targetSliceHandle}
+                </span>
+              ) : null}
               {run.targetRef ? (
                 <span className="truncate font-mono text-[11px] text-slate-500 dark:text-zinc-400" title={run.targetRef}>
                   {run.targetRef}
@@ -391,7 +423,13 @@ export function AutomationRunDetailView({
                   def {shortHash(run.definitionCommitId, 7)}
                 </span>
               ) : null}
-              {!csHandle && !run.commitId && !run.targetRef && !run.configFile && !run.definitionCommitId ? (
+              {!csHandle &&
+              !run.commitId &&
+              !run.pinnedCommitId &&
+              !run.targetSliceHandle &&
+              !run.targetRef &&
+              !run.configFile &&
+              !run.definitionCommitId ? (
                 <span className="text-slate-400">—</span>
               ) : null}
             </div>

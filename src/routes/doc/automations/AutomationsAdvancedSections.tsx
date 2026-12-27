@@ -104,13 +104,37 @@ export function InspectAndRunSection() {
         {INSPECT_RUN_CLI_SNIPPET}
       </CommandBlock>
       <p>
+        Discover workflows across your whole account with{" "}
+        <InlineCode>gs auto ls --all</InlineCode> (filter by <InlineCode>--on manual</InlineCode>,{" "}
+        <InlineCode>--on schedule</InlineCode>, <InlineCode>--slice</InlineCode>, or{" "}
+        <InlineCode>--search</InlineCode>) or use the <InlineCode>gs workflow</InlineCode> alias
+        for any <InlineCode>gs auto</InlineCode> subcommand. In the web UI, browse everything in
+        the{" "}
+        <span className="font-semibold text-zinc-950 dark:text-zinc-50">
+          Account Workflows Hub
+        </span>{" "}
+        (<InlineCode>/accounts/&lt;account&gt;?tab=workflows</InlineCode>).
+      </p>
+      <p>
         Every automation run (<InlineCode>arun_...</InlineCode>) and check run (
-        <InlineCode>run_...</InlineCode>) has a canonical web permalink at{" "}
-        <InlineCode>/runs/&lt;id&gt;</InlineCode> with live streaming logs, artifacts, inputs and
-        outputs, pipeline step links, and Cancel/Rerun controls (printed by{" "}
-        <InlineCode>gs auto run</InlineCode>/<InlineCode>show</InlineCode>/
+        <InlineCode>run_...</InlineCode>) has a canonical live web permalink at{" "}
+        <InlineCode>/runs/&lt;id&gt;</InlineCode> with real-time push logs, artifacts, inputs and
+        outputs, bound slice and pinned commit provenance, pipeline step links, and Cancel/Rerun
+        controls (printed by <InlineCode>gs auto run</InlineCode>/<InlineCode>show</InlineCode>/
         <InlineCode>rerun</InlineCode> and openable directly via{" "}
-        <InlineCode>gs browse &lt;run-id&gt;</InlineCode>).
+        <InlineCode>gs browse &lt;run-id&gt;</InlineCode>). Both{" "}
+        <InlineCode>gs auto run -f</InlineCode> and <InlineCode>gs auto logs -f</InlineCode> (as
+        well as <InlineCode>gs auto runs --watch</InlineCode>) stream over instant server push with
+        automatic reconnect and gap-free replay—pass <InlineCode>--jsonl</InlineCode> for streaming
+        newline-delimited JSON or <InlineCode>--json</InlineCode> for a single final JSON summary.
+      </p>
+      <p>
+        For non-gating workflows that declare a cross-folder <InlineCode>slice:</InlineCode>{" "}
+        binding with secrets, <InlineCode>runs_on</InlineCode>, or agent writes, an account admin
+        authorizes execution with{" "}
+        <InlineCode>gs auto grant-slice &lt;automation-id&gt; --slice &lt;account&gt;/&lt;slice&gt;</InlineCode>{" "}
+        and can audit or revoke approvals with <InlineCode>gs auto slice-grants</InlineCode> and{" "}
+        <InlineCode>gs auto revoke-slice</InlineCode>.
       </p>
       <p>
         By default, an <InlineCode>http</InlineCode> automation ends when its endpoint accepts the

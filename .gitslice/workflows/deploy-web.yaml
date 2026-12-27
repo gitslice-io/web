@@ -1,0 +1,17 @@
+# Build the web app from main and deploy it to gitslice.io.
+version: 1
+description: Build the web app from main and deploy it to gitslice.io (on each landing that changes //gitslice/web, or by hand)
+on: [push, manual]
+paths: ["**"]
+manual:
+  roles: [admin, writer]
+secrets: [CLOUDFLARE_API_TOKEN]
+concurrency_group: prod-web
+concurrency: collapse-queued
+timeout: 10m
+action:
+  bash:
+    runs_on: ["prod-vm"]
+    checkout: folder
+    env: {OP: deploy-web}
+    script: ops/deploy-web.sh

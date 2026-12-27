@@ -267,6 +267,11 @@ export type ListAutomationRunLogsRequest = NormalizedRequest<AutomationProto.Lis
 export type ListAutomationRunLogsResponse = NormalizedMessage<AutomationProto.ListAutomationRunLogsResponse>;
 export type InspectAutomationTemplateRequest = NormalizedRequest<AutomationProto.InspectAutomationTemplateRequest>;
 export type InspectAutomationTemplateResponse = NormalizedMessage<AutomationProto.InspectAutomationTemplateResponse>;
+export type AutomationSliceBindingGrant = NormalizedMessage<AutomationProto.AutomationSliceBindingGrant>;
+export type ApproveAutomationSliceBindingRequest = NormalizedRequest<AutomationProto.ApproveAutomationSliceBindingRequest>;
+export type RevokeAutomationSliceBindingRequest = NormalizedRequest<AutomationProto.RevokeAutomationSliceBindingRequest>;
+export type ListAutomationSliceBindingsRequest = NormalizedRequest<AutomationProto.ListAutomationSliceBindingsRequest>;
+export type ListAutomationSliceBindingsResponse = NormalizedMessage<AutomationProto.ListAutomationSliceBindingsResponse>;
 
 // Code intelligence
 export type CodeIntelPrecision = "precise" | "precise_mapped" | "heuristic";

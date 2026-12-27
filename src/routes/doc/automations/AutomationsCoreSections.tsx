@@ -14,6 +14,7 @@ import {
 import {
   AUTOMATIONS_YAML_SNIPPET,
   DIRECT_EGRESS_MIGRATION_SNIPPET,
+  STANDALONE_WORKFLOW_SNIPPET,
   UNIFIED_CI_SNIPPET
 } from "./snippets";
 
@@ -21,20 +22,56 @@ export function HowAutomationsWorkSection() {
   return (
     <DocSectionCard id="how-automations-work" title="How automations work">
       <ul className="space-y-2.5">
-        <BulletPoint label="Committed beside your code in .gitslice/config.yaml:">
-          Put <InlineCode>checks:</InlineCode> and <InlineCode>automations:</InlineCode> in a
-          folder&apos;s unified <InlineCode>.gitslice/config.yaml</InlineCode> (or split large
-          suites into <InlineCode>.gitslice/automations/*.yaml</InlineCode>).
-          Changes in that folder or below it evaluate its rules and those of every ancestor
-          folder, regardless of which slice authored the change. Inspect effective automations,
-          checks, owners, and secrets with <InlineCode>gs policy</InlineCode> or the folder{" "}
+        <BulletPoint label="Checks in .gitslice/config.yaml, standalone workflows in .gitslice/workflows/<name>.yaml:">
+          Keep folder CI <InlineCode>checks:</InlineCode> (with shared{" "}
+          <InlineCode>defaults:</InlineCode> and <InlineCode>services:</InlineCode>) in{" "}
+          <InlineCode>.gitslice/config.yaml</InlineCode>, and author standalone workflows—deploys,
+          scheduled jobs, and manual runbooks—one per file under{" "}
+          <InlineCode>.gitslice/workflows/&lt;name&gt;.yaml</InlineCode>. Each workflow file uses
+          its filename stem as its canonical ID (<InlineCode>&lt;folder&gt;/&lt;name&gt;</InlineCode>,
+          or <InlineCode>&lt;name&gt;</InlineCode> at the account root), supports an optional{" "}
+          <InlineCode>display_name</InlineCode>, and is self-contained (it never inherits sibling{" "}
+          <InlineCode>config.yaml</InlineCode> defaults or a neighboring{" "}
+          <InlineCode>.gitslice/Dockerfile</InlineCode>). Legacy <InlineCode>automations:</InlineCode>{" "}
+          entries in <InlineCode>.gitslice/config.yaml</InlineCode> and{" "}
+          <InlineCode>.gitslice/automations/*.yaml</InlineCode> remain fully supported. Inspect
+          effective checks, owners, and secrets for any folder with <InlineCode>gs policy</InlineCode>{" "}
+          or the folder{" "}
           <span className="font-semibold text-zinc-950 dark:text-zinc-50">Policy</span> drawer in
           the web UI.
         </BulletPoint>
-        <BulletPoint label="Browse workflows:">
-          Open Automations on a slice to search workflows by name, filter by trigger and inspect
-          recent runs. For a nested folder, choose Policy, then Browse automations. Open Access
-          to compare your account and slice roles. The server checks permissions for each action.
+        <BulletPoint label="Account Workflows Hub & canonical /runs/<id> URLs:">
+          Open the{" "}
+          <span className="font-semibold text-zinc-950 dark:text-zinc-50">
+            Account Workflows Hub
+          </span>{" "}
+          at <InlineCode>/accounts/&lt;account&gt;?tab=workflows</InlineCode> to browse every
+          workflow you can access across the account—organized into{" "}
+          <span className="font-semibold text-zinc-950 dark:text-zinc-50">Scheduled</span>,{" "}
+          <span className="font-semibold text-zinc-950 dark:text-zinc-50">Manual</span>,{" "}
+          <span className="font-semibold text-zinc-950 dark:text-zinc-50">Triggered</span>,{" "}
+          <span className="font-semibold text-zinc-950 dark:text-zinc-50">Checks</span>, and{" "}
+          <span className="font-semibold text-zinc-950 dark:text-zinc-50">Recent Runs</span>—or
+          inspect a single workflow at{" "}
+          <InlineCode>/accounts/&lt;account&gt;/workflows/&lt;id&gt;</InlineCode>. Every execution
+          opens at a permanent, live-updating <InlineCode>/runs/&lt;id&gt;</InlineCode> URL (for
+          both <InlineCode>arun_...</InlineCode> workflow runs and{" "}
+          <InlineCode>run_...</InlineCode> check runs). You can also browse slice-related workflows
+          and effective checks from any slice&apos;s Automations tab, or discover them in the CLI
+          with <InlineCode>gs auto ls --all</InlineCode> (or the{" "}
+          <InlineCode>gs workflow</InlineCode> alias).
+        </BulletPoint>
+        <BulletPoint label="Explicit multi-folder slice: bindings:">
+          A non-gating workflow can set <InlineCode>slice: &lt;account&gt;/&lt;slice&gt;</InlineCode>{" "}
+          to trigger on changes across any path in that slice and check out the bound slice pinned
+          to the exact triggering commit. When a workflow uses secrets,{" "}
+          <InlineCode>runs_on</InlineCode> runners, or agent writes across folders outside its own
+          defining folder, an account admin must explicitly authorize the binding with{" "}
+          <InlineCode>gs auto grant-slice &lt;automation-id&gt; --slice &lt;account&gt;/&lt;slice&gt;</InlineCode>{" "}
+          (and re-approve if the slice&apos;s paths expand). Inspect or revoke grants with{" "}
+          <InlineCode>gs auto slice-grants</InlineCode> and{" "}
+          <InlineCode>gs auto revoke-slice</InlineCode>. Required CI checks cannot set{" "}
+          <InlineCode>slice:</InlineCode>.
         </BulletPoint>
         <BulletPoint label="Secure manual runbooks:">
           Add <InlineCode>manual</InlineCode> to <InlineCode>on</InlineCode> with typed{" "}
@@ -69,7 +106,24 @@ export function HowAutomationsWorkSection() {
 
 export function AutomationsYamlSection() {
   return (
-    <DocSectionCard id="automations-yaml" title="Write checks & automations in .gitslice/config.yaml">
+    <DocSectionCard id="automations-yaml" title="Write checks & workflows (.gitslice/config.yaml & .gitslice/workflows/*.yaml)">
+      <p>
+        Author standalone deploys, scheduled jobs, and manual runbooks as self-contained files
+        under <InlineCode>.gitslice/workflows/&lt;name&gt;.yaml</InlineCode> (one workflow per
+        file, no top-level <InlineCode>automations:</InlineCode> wrapper), and keep folder CI
+        checks in <InlineCode>.gitslice/config.yaml</InlineCode>:
+      </p>
+      <CommandBlock
+        label="standalone workflow file example"
+        lang="yaml"
+        title="ops/.gitslice/workflows/deploy-web.yaml"
+      >
+        {STANDALONE_WORKFLOW_SNIPPET}
+      </CommandBlock>
+      <p>
+        You can also define multiple automations together under{" "}
+        <InlineCode>automations:</InlineCode> in <InlineCode>.gitslice/config.yaml</InlineCode>:
+      </p>
       <CommandBlock
         label="config.yaml automations example"
         lang="yaml"
@@ -192,7 +246,10 @@ export function CheckActionsSection() {
           <InlineCode>exclude</InlineCode>, <InlineCode>memory</InlineCode>, and{" "}
           <InlineCode>cpus</InlineCode> can be shared under <InlineCode>defaults:</InlineCode>{" "}
           (also inherited by sibling <InlineCode>.gitslice/automations/*.yaml</InlineCode> split
-          files alongside <InlineCode>services:</InlineCode>) or overridden per automation (explicit{" "}
+          files alongside <InlineCode>services:</InlineCode>, whereas standalone{" "}
+          <InlineCode>.gitslice/workflows/*.yaml</InlineCode> files are intentionally self-contained
+          and never inherit <InlineCode>config.yaml</InlineCode> defaults or neighboring{" "}
+          <InlineCode>.gitslice/Dockerfile</InlineCode>) or overridden per automation (explicit{" "}
           <InlineCode>runs_on</InlineCode> jobs do not inherit container{" "}
           <InlineCode>defaults</InlineCode>). <InlineCode>paths</InlineCode>,{" "}
           <InlineCode>working_dir</InlineCode>, <InlineCode>include</InlineCode>, and{" "}

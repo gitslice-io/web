@@ -1,8 +1,8 @@
 import "@testing-library/jest-dom/vitest";
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { pillars as landingPillars } from "./landing/landingData";
 import { docNavGroups, docSections } from "./doc/docData";
@@ -39,6 +39,10 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 describe("DocPage", () => {
+  beforeAll(() => {
+    configure({ asyncUtilTimeout: 5000 });
+  });
+
   afterEach(() => {
     cleanup();
     locationHash.current = "";
@@ -217,7 +221,25 @@ describe("DocPage", () => {
     expect(screen.getByText(/Bash automations on Cloudflare Containers/)).toBeInTheDocument();
     expect(screen.getAllByText(/collapse-queued/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/wait_for_callback: true/).length).toBeGreaterThan(0);
-  });
+    // Stage 1-4 workflows, Account Workflows Hub, canonical /runs/<id>, discovery, push logs, and slice: grants
+    const fieldsTable = screen.getByRole("region", { name: "config.yaml automation fields" });
+    expect(within(fieldsTable).getByRole("cell", { name: "display_name" })).toBeInTheDocument();
+    expect(within(fieldsTable).getByRole("cell", { name: "slice" })).toBeInTheDocument();
+    const articleText = document.querySelector("article")?.textContent ?? "";
+    expect(articleText).toContain(".gitslice/workflows/<name>.yaml");
+    expect(articleText).toContain("/accounts/<account>?tab=workflows");
+    expect(articleText).toContain("/runs/<id>");
+    expect(articleText).toContain("gs auto ls --all");
+    expect(articleText).toContain("gs workflow");
+    expect(articleText).toContain("gs auto grant-slice");
+    expect(articleText).toContain("gs auto run -f");
+    expect(articleText).toContain("gs auto logs -f");
+    // Internal DB tables and package paths must not leak into user-facing docs
+    expect(articleText).not.toContain("automation_slice_grants");
+    expect(articleText).not.toContain("automation_definitions");
+    expect(articleText).not.toContain("automationspec");
+    expect(articleText).not.toContain("TriggerProjector");
+  }, 15_000);
 
   it("documents Search & Code Intel (/doc/search and /doc/codeintel alias): query syntax, 3-tier SCIP setup, monorepos, and MCP", async () => {
     params.current = { section: "codeintel" };
@@ -583,7 +605,13 @@ describe("DocPage", () => {
     expect(allCodeText).toContain("gs auto watch --fail-fast");
     expect(allCodeText).toContain("gs auto watch <cs> --event push");
     expect(allCodeText).toContain("gs auto watch --run <arun_...|run_...>");
+    expect(allCodeText).toContain("gs auto run <workflow-id> -f");
+    expect(allCodeText).toContain("gs auto logs -f <arun_...|run_...>");
+    expect(allCodeText).toContain("gs auto runs --account <account> --watch");
     expect(allCodeText).toContain("--kind changeset.approved,changeset.ci_approved --once --json");
+    expect(screen.getByRole("cell", { name: "automation.run.failed" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "automation.run.succeeded" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "automation.run.recovered" })).toBeInTheDocument();
     expect(screen.getAllByText(/GITSLICE_RUNNER_EVENTS_SOCK/).length).toBeGreaterThan(0);
 
     // Internal backend plumbing must not leak into user-facing docs
@@ -593,6 +621,8 @@ describe("DocPage", () => {
     expect(screen.queryByText(/SubscribeEvents/)).not.toBeInTheDocument();
     expect(screen.queryByText(/EventNotice/)).not.toBeInTheDocument();
     expect(screen.queryByText(/HTTP 524/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/automation_slice_grants/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/clusterbus/)).not.toBeInTheDocument();
   });
 
   it("preloads target doc sections on pointerdown and switches synchronously without a Suspense flash", async () => {

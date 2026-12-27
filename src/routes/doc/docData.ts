@@ -256,10 +256,10 @@ export const docNavGroups: DocNavGroup[] = [
         groupId: "delivery-security",
         groupTitle: "Delivery & security",
         title: "Automations & CI",
-        description: "Define CI checks, Dockerfile builds, sidecar services, bash containers, BYOA agent automations, JS workers, webhooks, templates, pipelines, and SCIP code-intel uploads in .gitslice/config.yaml.",
+        description: "Define CI checks in .gitslice/config.yaml and standalone workflows in .gitslice/workflows/<name>.yaml, browse the Account Workflows Hub, follow live /runs/<id> streams, bind multi-folder slices, and run on self-hosted runners or hosted containers.",
         toc: [
           { id: "how-automations-work", title: "How automations work" },
-          { id: "automations-yaml", title: "Write checks & automations in config.yaml" },
+          { id: "automations-yaml", title: "Write checks & workflows" },
           { id: "bash-containers", title: "Bash containers" },
           { id: "check-actions", title: "CI checks, builds & services" },
           { id: "code-intelligence", title: "Code intelligence (SCIP uploads)" },
