@@ -71,6 +71,20 @@ afterEach(() => {
 });
 
 describe("NotificationsPage", () => {
+  it("keeps failed credentials actionable even with no unread activity", async () => {
+    apiMock.current = {
+      listNotifications: vi.fn().mockResolvedValue({
+        mirrorAlerts: [{ slice: { account: "team", slice: "app" }, reason: "authentication" }]
+      })
+    };
+    renderPage();
+    expect(await screen.findByText(/Check the mirror credentials/)).toBeInTheDocument();
+    expect(screen.getByText("team/app")).toBeInTheDocument();
+    expect(screen.queryByText(/No notifications yet/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Compare files" })).toBeNull();
+    expect(apiMock.current.listNotifications).toHaveBeenCalledWith(expect.objectContaining({ includeActionItems: true }));
+  });
+
   it("renders automation.run.* operational notifications with distinct badges, icons, and direct /runs/<run_id> links", async () => {
     const markNotificationRead = vi.fn().mockResolvedValue({ id: "n_fail", read: true });
     apiMock.current = {

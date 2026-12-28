@@ -191,10 +191,11 @@ export function NotificationCenter() {
   const notifications = inboxQuery.data?.notifications ?? [];
   const pendingClaims = inboxQuery.data?.pendingClaims ?? [];
   const pendingInvitations = inboxQuery.data?.pendingInvitations ?? [];
+  const mirrorAlerts = inboxQuery.data?.mirrorAlerts ?? [];
   const unreadCount = inboxQuery.data?.unreadCount ?? 0;
   const actionableCount =
     inboxQuery.data?.actionableCount ??
-    unreadCount + pendingClaims.length + pendingInvitations.length;
+    unreadCount + pendingClaims.length + pendingInvitations.length + mirrorAlerts.length;
   const personalAccount = memberships.find((m) => m.kind === "personal")?.account ?? "";
 
   const actionError =
@@ -278,6 +279,7 @@ export function NotificationCenter() {
               (respondInvitationMutation.variables?.username ?? "") ===
                 (forAgent ? invitee : "")
             }
+            mirrorAlerts={mirrorAlerts}
             notifications={notifications}
             onAcceptClaim={(claim) => acceptClaimMutation.mutate(claim)}
             onClose={() => setOpen(false)}

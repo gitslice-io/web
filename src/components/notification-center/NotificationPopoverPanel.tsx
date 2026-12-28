@@ -1,8 +1,9 @@
+import { MirrorAlerts } from "./MirrorAlerts";
 import { Link } from "@tanstack/react-router";
 import type { RefObject } from "react";
 import { createPortal } from "react-dom";
 
-import type { AccountInvitation, Notification, PendingClaim } from "../../api/types";
+import type { AccountInvitation, MirrorAlert, Notification, PendingClaim } from "../../api/types";
 import { cn } from "../../lib/cn";
 import { getErrorMessage } from "../slices/SlicePageParts";
 import { MobileOverlayScrim, POPOVER_SURFACE_CLASS } from "../ui/OverlaySurface";
@@ -27,6 +28,7 @@ interface NotificationPopoverPanelProps {
   isMarkAllReadPending: boolean;
   isAcceptClaimPending(claim: PendingClaim): boolean;
   isRespondInvitationPending(account: string, invitee: string, forAgent: boolean): boolean;
+  mirrorAlerts?: readonly MirrorAlert[];
   notifications: readonly Notification[];
   onAcceptClaim(claim: PendingClaim): void;
   onClose(): void;
@@ -48,6 +50,7 @@ export function NotificationPopoverPanel({
   isMarkAllReadPending,
   isAcceptClaimPending,
   isRespondInvitationPending,
+  mirrorAlerts = [],
   notifications,
   onAcceptClaim,
   onClose,
@@ -65,7 +68,7 @@ export function NotificationPopoverPanel({
     return null;
   }
 
-  const hasActionItems = pendingClaims.length > 0 || pendingInvitations.length > 0;
+  const hasActionItems = mirrorAlerts.length > 0 || pendingClaims.length > 0 || pendingInvitations.length > 0;
   const hasAnyItems = hasActionItems || notifications.length > 0;
 
   return createPortal(
@@ -124,6 +127,11 @@ export function NotificationPopoverPanel({
               <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
                 Action needed
               </p>
+              {mirrorAlerts.length ? (
+                <div className="mt-2">
+                  <MirrorAlerts alerts={mirrorAlerts} onClose={onClose} />
+                </div>
+              ) : null}
               <ul className="mt-2 space-y-2">
                 {pendingClaims.map((claim) => (
                   <ClaimActionRow

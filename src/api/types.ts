@@ -90,6 +90,7 @@ export type SearchCodeResponse = NormalizedMessage<RepositoryProto.SearchCodeRes
 export type Slice = NormalizedMessage<SliceProto.Slice>;
 export type SliceDefinition = NormalizedMessage<SliceProto.SliceDefinition>;
 export type SliceGitMirror = NormalizedMessage<SliceProto.SliceGitMirror>;
+export type ReconcileSliceGitMirrorResponse = NormalizedMessage<SliceProto.ReconcileSliceGitMirrorResponse>;
 export type SliceMember = NormalizedMessage<SliceProto.SliceMember>;
 export type SliceGroupMember = NormalizedMessage<SliceProto.SliceGroupMember>;
 export type SharedSlice = NormalizedMessage<SliceProto.SharedSlice>;
@@ -105,6 +106,7 @@ export type SetSliceCIDaemonRequest = NormalizedRequest<SliceProto.SetSliceCIDae
 export type SetSliceDescriptionRequest = NormalizedRequest<SliceProto.SetSliceDescriptionRequest>;
 export type SetSliceMergeOnSubmitRequest = NormalizedRequest<SliceProto.SetSliceMergeOnSubmitRequest>;
 export type SetSliceGitMirrorRequest = NormalizedRequest<SliceProto.SetSliceGitMirrorRequest>;
+export type ReconcileSliceGitMirrorRequest = NormalizedRequest<SliceProto.ReconcileSliceGitMirrorRequest>;
 export type ListSliceMembersResponse = NormalizedMessage<SliceProto.ListSliceMembersResponse>;
 export type ListSharedSlicesResponse = NormalizedMessage<SliceProto.ListSharedSlicesResponse>;
 export type ListSliceSecretsRequest = NormalizedRequest<SliceProto.ListSliceSecretsRequest>;
@@ -179,6 +181,7 @@ export type ApprovePatchsetCIRequest = NormalizedRequest<CheckProto.ApprovePatch
 export type ApprovePatchsetCIResponse = NormalizedMessage<CheckProto.ApprovePatchsetCIResponse>;
 
 // Notifications & live events
+export type MirrorAlert = NormalizedMessage<NotificationProto.MirrorAlert>;
 export type Notification = NormalizedMessage<NotificationProto.Notification>;
 export type ListNotificationsRequest = NormalizedRequest<NotificationProto.ListNotificationsRequest>;
 export type ListNotificationsResponse = NormalizedMessage<NotificationProto.ListNotificationsResponse>;

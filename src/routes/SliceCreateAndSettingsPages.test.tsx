@@ -89,6 +89,66 @@ describe("slice creation and settings route pages", () => {
     expectHealthy(consoleError);
   });
 
+  function renderDivergedMirror() {
+    authMock.current = { isLoaded: true, isSignedIn: true };
+    const reconcile = vi.fn();
+    apiMock.current = {
+      ...makeSlicePagesApi(),
+      getSliceGitMirror: vi.fn().mockResolvedValue({
+        mode: "push", url: "https://example.com/project.git", branch: "main",
+        lastPushedCommit: "abcdef1234567890", pending: true, diverged: true, lastError: "diverged"
+      }),
+      reconcileSliceGitMirror: reconcile
+    };
+    renderSliceRoute(<SliceSettingsPage />);
+    return reconcile;
+  }
+
+  it("requires a fresh comparison and confirmation before reconciling", async () => {
+    const reconcile = renderDivergedMirror();
+    const match = {
+      treesMatch: true, previewId: "snapshot", remoteCommits: 9, branch: "main",
+      remoteHead: "abc1234", nativeCommit: "sha256:def1234", url: "https://example.com/project.git"
+    };
+    reconcile.mockResolvedValueOnce(match).mockResolvedValueOnce(match);
+    fireEvent.click(await screen.findByRole("button", { name: "Compare files" }));
+    expect(await screen.findByText("Files match")).toBeInTheDocument();
+    expect(screen.queryByText("Syncing")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Push now" })).toBeInTheDocument();
+    expect(reconcile).toHaveBeenCalledWith({ slice: { account: "nic", slice: "home" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(reconcile).toHaveBeenCalledTimes(1);
+    fireEvent.click(await screen.findByRole("button", { name: "Compare files" }));
+    let resolveApply!: (value: { markerCommit: string }) => void;
+    reconcile.mockImplementationOnce(
+      () => new Promise((resolve) => {
+        resolveApply = resolve;
+      })
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Reconcile mirror" }));
+    expect(await screen.findByRole("button", { name: "Reconciling…" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+    resolveApply({ markerCommit: "1234567890" });
+    expect(await screen.findByText(/Mirror verification queued/)).toBeInTheDocument();
+    expect(reconcile).toHaveBeenLastCalledWith({
+      slice: { account: "nic", slice: "home" }, apply: true, previewId: "snapshot"
+    });
+  });
+
+  it("blocks reconciliation for different files and discards stale confirmations", async () => {
+    const reconcile = renderDivergedMirror();
+    reconcile.mockResolvedValueOnce({ treesMatch: false, remoteCommits: 1 })
+      .mockResolvedValueOnce({ treesMatch: true, previewId: "snapshot", remoteCommits: 1 })
+      .mockRejectedValueOnce(new Error("Compare files again"));
+    fireEvent.click(await screen.findByRole("button", { name: "Compare files" }));
+    expect(await screen.findByText("Files differ")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reconcile mirror" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Compare files" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Reconcile mirror" }));
+    expect(await screen.findByText(/Compare files again/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reconcile mirror" })).not.toBeInTheDocument();
+  });
+
   it("renders links to file-backed config and updates visibility from settings", async () => {
     authMock.current = { isLoaded: true, isSignedIn: true };
     const api = makeSlicePagesApi();

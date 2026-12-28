@@ -134,6 +134,24 @@ describe("home, account, and organization route pages", () => {
     expectHealthy(consoleError);
   });
 
+  it("shows failed mirrors on the home inbox even without open changesets", async () => {
+    authMock.current = { isLoaded: true, isSignedIn: true };
+    const api = makeSlicePagesApi();
+    api.listChangesets.mockResolvedValue({ changesets: [] });
+    apiMock.current = {
+      ...api,
+      listNotifications: vi.fn().mockResolvedValue({
+        mirrorAlerts: [{ slice: { account: "nic", slice: "studio" }, reason: "sync_failed" }]
+      })
+    };
+    renderSliceRoute(<HomePage />);
+    const inbox = await screen.findByRole("region", { name: "Needs your attention" });
+    expect(await within(inbox).findByText("nic/studio")).toBeInTheDocument();
+    expect(within(inbox).getByRole("link", { name: /Review mirror/ }))
+      .toHaveAttribute("href", "/slices/nic/studio/settings#git-mirror");
+    expect(within(inbox).queryByText(/All caught up/)).toBeNull();
+  });
+
   it("shows shared work and the full unread count for users with only a personal home slice", async () => {
     authMock.current = { isLoaded: true, isSignedIn: true };
     const api = makeSlicePagesApi();

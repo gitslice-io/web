@@ -1,3 +1,4 @@
+import { MirrorAlerts } from "../notification-center/MirrorAlerts";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
@@ -305,6 +306,7 @@ export function WorkInboxPanel() {
     enabled: Boolean(effectiveAccount)
   });
 
+  const mirrorAlerts = inboxNotificationsQuery.data?.mirrorAlerts ?? [];
   const unreadNotifications = useMemo(
     () => (inboxNotificationsQuery.data?.notifications ?? []).filter((item) => !item.read),
     [inboxNotificationsQuery.data?.notifications]
@@ -370,6 +372,7 @@ export function WorkInboxPanel() {
     !slicesErrored &&
     !inboxNotificationsQuery.isLoading &&
     !unreadNotifications.length &&
+    !mirrorAlerts.length &&
     !shared.data?.length &&
     !(slicesQuery.data ?? []).some((slice) => !isHomeSlice(slice)) &&
     classified.length === 0;
@@ -399,6 +402,11 @@ export function WorkInboxPanel() {
         </div>
       </div>
 
+      {mirrorAlerts.length ? (
+        <div className="px-4 py-3">
+          <MirrorAlerts alerts={mirrorAlerts} />
+        </div>
+      ) : null}
       <NotificationStrip notifications={unreadNotifications} unreadCount={inboxNotificationsQuery.data?.unreadCount} />
 
       {isLoading ? (
@@ -428,7 +436,7 @@ export function WorkInboxPanel() {
         </div>
       ) : isBrandNewUser ? (
         <OnboardingQuickStartCard account={effectiveAccount} />
-      ) : classified.length === 0 ? (
+      ) : !classified.length && mirrorAlerts.length ? null : classified.length === 0 ? (
         <p className="px-4 py-4 text-sm text-slate-600 dark:text-zinc-400">
           All caught up — no open changesets across your slices.
         </p>

@@ -22,7 +22,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file proto/core/v1/notification.proto.
  */
 export const file_proto_core_v1_notification: GenFile = /*@__PURE__*/
-  fileDesc("CiBwcm90by9jb3JlL3YxL25vdGlmaWNhdGlvbi5wcm90bxIQZ2l0c2xpY2UuY29yZS52MSKGAgoMTm90aWZpY2F0aW9uEgoKAmlkGAEgASgJEgwKBGtpbmQYAiABKAkSGAoQYWN0b3Jfc3ViamVjdF9pZBgDIAEoCRIWCg5hY3Rvcl91c2VybmFtZRgEIAEoCRINCgV0aXRsZRgFIAEoCRIMCgRib2R5GAYgASgJEgwKBGhyZWYYByABKAkSFAoMY2hhbmdlc2V0X2lkGAggASgJEhMKC3BhdGNoc2V0X2lkGAkgASgJEg8KB2FjY291bnQYCiABKAkSEAoIc2xpY2VfaWQYCyABKAkSDAoEcmVhZBgMIAEoCBIPCgdyZWFkX2F0GA0gASgJEhIKCmNyZWF0ZWRfYXQYDiABKAkiXAoYTGlzdE5vdGlmaWNhdGlvbnNSZXF1ZXN0EhMKC3VucmVhZF9vbmx5GAEgASgIEg0KBWxpbWl0GAIgASgFEhwKFGluY2x1ZGVfYWN0aW9uX2l0ZW1zGAMgASgIIvwBChlMaXN0Tm90aWZpY2F0aW9uc1Jlc3BvbnNlEjUKDW5vdGlmaWNhdGlvbnMYASADKAsyHi5naXRzbGljZS5jb3JlLnYxLk5vdGlmaWNhdGlvbhIUCgx1bnJlYWRfY291bnQYAiABKAUSNgoOcGVuZGluZ19jbGFpbXMYAyADKAsyHi5naXRzbGljZS5jb3JlLnYxLlBlbmRpbmdDbGFpbRJAChNwZW5kaW5nX2ludml0YXRpb25zGAQgAygLMiMuZ2l0c2xpY2UuY29yZS52MS5BY2NvdW50SW52aXRhdGlvbhIYChBhY3Rpb25hYmxlX2NvdW50GAUgASgFIikKG01hcmtOb3RpZmljYXRpb25SZWFkUmVxdWVzdBIKCgJpZBgBIAEoCSIhCh9NYXJrQWxsTm90aWZpY2F0aW9uc1JlYWRSZXF1ZXN0IjkKIE1hcmtBbGxOb3RpZmljYXRpb25zUmVhZFJlc3BvbnNlEhUKDXVwZGF0ZWRfY291bnQYASABKAMiiwMKEldhdGNoRXZlbnRzUmVxdWVzdBIVCg1jaGFuZ2VzZXRfaWRzGAEgAygJEhoKEmF1dG9tYXRpb25fcnVuX2lkcxgCIAMoCRIVCg1pbmNsdWRlX2luYm94GAMgASgIEhgKEGluY2x1ZGVfc25hcHNob3QYBCABKAgSLgoKc2xpY2VfcmVmcxgFIAMoCzIaLmdpdHNsaWNlLmNvcmUudjEuU2xpY2VSZWYSFwoPYWNjb3VudF9ydW5uZXJzGAYgAygJEhMKC2xvZ19ydW5faWRzGAcgAygJEhQKDHNpbmNlX2N1cnNvchgIIAEoCRJMCg1sb2dfYWZ0ZXJfc2VxGAkgAygLMjUuZ2l0c2xpY2UuY29yZS52MS5XYXRjaEV2ZW50c1JlcXVlc3QuTG9nQWZ0ZXJTZXFFbnRyeRIbChNhY2NvdW50X2F1dG9tYXRpb25zGAogAygJGjIKEExvZ0FmdGVyU2VxRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgDOgI4ASLLBAoKV2F0Y2hFdmVudBIMCgRraW5kGAEgASgJEhEKCXRpbWVzdGFtcBgCIAEoCRIUCgxjaGFuZ2VzZXRfaWQYAyABKAkSDgoGcnVuX2lkGAQgASgJEg8KB3N1bW1hcnkYBSABKAkSLQoJY2hlY2tfcnVuGAYgASgLMhouZ2l0c2xpY2UuY29yZS52MS5DaGVja1J1bhI3Cg5hdXRvbWF0aW9uX3J1bhgHIAEoCzIfLmdpdHNsaWNlLmNvcmUudjEuQXV0b21hdGlvblJ1bhIuCgljaGFuZ2VzZXQYCCABKAsyGy5naXRzbGljZS5jb3JlLnYxLkNoYW5nZXNldBI0Cgxub3RpZmljYXRpb24YCSABKAsyHi5naXRzbGljZS5jb3JlLnYxLk5vdGlmaWNhdGlvbhIOCgZjdXJzb3IYCiABKAkSKQoFc2xpY2UYCyABKAsyGi5naXRzbGljZS5jb3JlLnYxLlNsaWNlUmVmEg8KB2FjY291bnQYDCABKAkSEQoJZW50aXR5X2lkGA0gASgJEi0KBnJ1bm5lchgOIAEoCzIdLmdpdHNsaWNlLmNvcmUudjEuQWdlbnREYWVtb24SEQoJbG9nX2NodW5rGA8gASgJEhIKCmxvZ19vZmZzZXQYECABKAMSGQoRbG9nX3NvdXJjZV9ydW5faWQYESABKAkSFwoPbG9nX3NvdXJjZV9raW5kGBIgASgJEhoKEmxvZ19zb3VyY2VfYXR0ZW1wdBgTIAEoBRISCgpsb2dfc3RyZWFtGBQgASgJMsMDChNOb3RpZmljYXRpb25TZXJ2aWNlEmwKEUxpc3ROb3RpZmljYXRpb25zEiouZ2l0c2xpY2UuY29yZS52MS5MaXN0Tm90aWZpY2F0aW9uc1JlcXVlc3QaKy5naXRzbGljZS5jb3JlLnYxLkxpc3ROb3RpZmljYXRpb25zUmVzcG9uc2USZQoUTWFya05vdGlmaWNhdGlvblJlYWQSLS5naXRzbGljZS5jb3JlLnYxLk1hcmtOb3RpZmljYXRpb25SZWFkUmVxdWVzdBoeLmdpdHNsaWNlLmNvcmUudjEuTm90aWZpY2F0aW9uEoEBChhNYXJrQWxsTm90aWZpY2F0aW9uc1JlYWQSMS5naXRzbGljZS5jb3JlLnYxLk1hcmtBbGxOb3RpZmljYXRpb25zUmVhZFJlcXVlc3QaMi5naXRzbGljZS5jb3JlLnYxLk1hcmtBbGxOb3RpZmljYXRpb25zUmVhZFJlc3BvbnNlElMKC1dhdGNoRXZlbnRzEiQuZ2l0c2xpY2UuY29yZS52MS5XYXRjaEV2ZW50c1JlcXVlc3QaHC5naXRzbGljZS5jb3JlLnYxLldhdGNoRXZlbnQwAUIrWilnaXRzbGljZS5pby9naXRzbGljZS9wcm90by9jb3JlL3YxO2NvcmV2MWIGcHJvdG8z", [file_proto_core_v1_auth, file_proto_core_v1_automation, file_proto_core_v1_changeset, file_proto_core_v1_check, file_proto_core_v1_common, file_proto_core_v1_runner_types]);
+  fileDesc("CiBwcm90by9jb3JlL3YxL25vdGlmaWNhdGlvbi5wcm90bxIQZ2l0c2xpY2UuY29yZS52MSKGAgoMTm90aWZpY2F0aW9uEgoKAmlkGAEgASgJEgwKBGtpbmQYAiABKAkSGAoQYWN0b3Jfc3ViamVjdF9pZBgDIAEoCRIWCg5hY3Rvcl91c2VybmFtZRgEIAEoCRINCgV0aXRsZRgFIAEoCRIMCgRib2R5GAYgASgJEgwKBGhyZWYYByABKAkSFAoMY2hhbmdlc2V0X2lkGAggASgJEhMKC3BhdGNoc2V0X2lkGAkgASgJEg8KB2FjY291bnQYCiABKAkSEAoIc2xpY2VfaWQYCyABKAkSDAoEcmVhZBgMIAEoCBIPCgdyZWFkX2F0GA0gASgJEhIKCmNyZWF0ZWRfYXQYDiABKAkiXAoYTGlzdE5vdGlmaWNhdGlvbnNSZXF1ZXN0EhMKC3VucmVhZF9vbmx5GAEgASgIEg0KBWxpbWl0GAIgASgFEhwKFGluY2x1ZGVfYWN0aW9uX2l0ZW1zGAMgASgIIrICChlMaXN0Tm90aWZpY2F0aW9uc1Jlc3BvbnNlEjUKDW5vdGlmaWNhdGlvbnMYASADKAsyHi5naXRzbGljZS5jb3JlLnYxLk5vdGlmaWNhdGlvbhIUCgx1bnJlYWRfY291bnQYAiABKAUSNgoOcGVuZGluZ19jbGFpbXMYAyADKAsyHi5naXRzbGljZS5jb3JlLnYxLlBlbmRpbmdDbGFpbRJAChNwZW5kaW5nX2ludml0YXRpb25zGAQgAygLMiMuZ2l0c2xpY2UuY29yZS52MS5BY2NvdW50SW52aXRhdGlvbhIYChBhY3Rpb25hYmxlX2NvdW50GAUgASgFEjQKDW1pcnJvcl9hbGVydHMYBiADKAsyHS5naXRzbGljZS5jb3JlLnYxLk1pcnJvckFsZXJ0Il0KC01pcnJvckFsZXJ0EikKBXNsaWNlGAEgASgLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIOCgZyZWFzb24YAiABKAkSEwoLY2FuX2NvbXBhcmUYAyABKAgiKQobTWFya05vdGlmaWNhdGlvblJlYWRSZXF1ZXN0EgoKAmlkGAEgASgJIiEKH01hcmtBbGxOb3RpZmljYXRpb25zUmVhZFJlcXVlc3QiOQogTWFya0FsbE5vdGlmaWNhdGlvbnNSZWFkUmVzcG9uc2USFQoNdXBkYXRlZF9jb3VudBgBIAEoAyKLAwoSV2F0Y2hFdmVudHNSZXF1ZXN0EhUKDWNoYW5nZXNldF9pZHMYASADKAkSGgoSYXV0b21hdGlvbl9ydW5faWRzGAIgAygJEhUKDWluY2x1ZGVfaW5ib3gYAyABKAgSGAoQaW5jbHVkZV9zbmFwc2hvdBgEIAEoCBIuCgpzbGljZV9yZWZzGAUgAygLMhouZ2l0c2xpY2UuY29yZS52MS5TbGljZVJlZhIXCg9hY2NvdW50X3J1bm5lcnMYBiADKAkSEwoLbG9nX3J1bl9pZHMYByADKAkSFAoMc2luY2VfY3Vyc29yGAggASgJEkwKDWxvZ19hZnRlcl9zZXEYCSADKAsyNS5naXRzbGljZS5jb3JlLnYxLldhdGNoRXZlbnRzUmVxdWVzdC5Mb2dBZnRlclNlcUVudHJ5EhsKE2FjY291bnRfYXV0b21hdGlvbnMYCiADKAkaMgoQTG9nQWZ0ZXJTZXFFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAM6AjgBIssECgpXYXRjaEV2ZW50EgwKBGtpbmQYASABKAkSEQoJdGltZXN0YW1wGAIgASgJEhQKDGNoYW5nZXNldF9pZBgDIAEoCRIOCgZydW5faWQYBCABKAkSDwoHc3VtbWFyeRgFIAEoCRItCgljaGVja19ydW4YBiABKAsyGi5naXRzbGljZS5jb3JlLnYxLkNoZWNrUnVuEjcKDmF1dG9tYXRpb25fcnVuGAcgASgLMh8uZ2l0c2xpY2UuY29yZS52MS5BdXRvbWF0aW9uUnVuEi4KCWNoYW5nZXNldBgIIAEoCzIbLmdpdHNsaWNlLmNvcmUudjEuQ2hhbmdlc2V0EjQKDG5vdGlmaWNhdGlvbhgJIAEoCzIeLmdpdHNsaWNlLmNvcmUudjEuTm90aWZpY2F0aW9uEg4KBmN1cnNvchgKIAEoCRIpCgVzbGljZRgLIAEoCzIaLmdpdHNsaWNlLmNvcmUudjEuU2xpY2VSZWYSDwoHYWNjb3VudBgMIAEoCRIRCgllbnRpdHlfaWQYDSABKAkSLQoGcnVubmVyGA4gASgLMh0uZ2l0c2xpY2UuY29yZS52MS5BZ2VudERhZW1vbhIRCglsb2dfY2h1bmsYDyABKAkSEgoKbG9nX29mZnNldBgQIAEoAxIZChFsb2dfc291cmNlX3J1bl9pZBgRIAEoCRIXCg9sb2dfc291cmNlX2tpbmQYEiABKAkSGgoSbG9nX3NvdXJjZV9hdHRlbXB0GBMgASgFEhIKCmxvZ19zdHJlYW0YFCABKAkywwMKE05vdGlmaWNhdGlvblNlcnZpY2USbAoRTGlzdE5vdGlmaWNhdGlvbnMSKi5naXRzbGljZS5jb3JlLnYxLkxpc3ROb3RpZmljYXRpb25zUmVxdWVzdBorLmdpdHNsaWNlLmNvcmUudjEuTGlzdE5vdGlmaWNhdGlvbnNSZXNwb25zZRJlChRNYXJrTm90aWZpY2F0aW9uUmVhZBItLmdpdHNsaWNlLmNvcmUudjEuTWFya05vdGlmaWNhdGlvblJlYWRSZXF1ZXN0Gh4uZ2l0c2xpY2UuY29yZS52MS5Ob3RpZmljYXRpb24SgQEKGE1hcmtBbGxOb3RpZmljYXRpb25zUmVhZBIxLmdpdHNsaWNlLmNvcmUudjEuTWFya0FsbE5vdGlmaWNhdGlvbnNSZWFkUmVxdWVzdBoyLmdpdHNsaWNlLmNvcmUudjEuTWFya0FsbE5vdGlmaWNhdGlvbnNSZWFkUmVzcG9uc2USUwoLV2F0Y2hFdmVudHMSJC5naXRzbGljZS5jb3JlLnYxLldhdGNoRXZlbnRzUmVxdWVzdBocLmdpdHNsaWNlLmNvcmUudjEuV2F0Y2hFdmVudDABQitaKWdpdHNsaWNlLmlvL2dpdHNsaWNlL3Byb3RvL2NvcmUvdjE7Y29yZXYxYgZwcm90bzM", [file_proto_core_v1_auth, file_proto_core_v1_automation, file_proto_core_v1_changeset, file_proto_core_v1_check, file_proto_core_v1_common, file_proto_core_v1_runner_types]);
 
 /**
  * @generated from message gitslice.core.v1.Notification
@@ -126,8 +126,7 @@ export type ListNotificationsRequest = Message<"gitslice.core.v1.ListNotificatio
   limit: number;
 
   /**
-   * When true, also returns live pending agent claims and pending organization
-   * invitations so the top-bar notification center needs only one RPC.
+   * Include pending claims, invitations and current mirror alerts for the inbox.
    *
    * @generated from field: bool include_action_items = 3;
    */
@@ -166,11 +165,18 @@ export type ListNotificationsResponse = Message<"gitslice.core.v1.ListNotificati
   pendingInvitations: AccountInvitation[];
 
   /**
-   * Total badge count: unread_count + pending_claims + pending_invitations.
+   * Unread activity plus each live action item, including mirror alerts.
    *
    * @generated from field: int32 actionable_count = 5;
    */
   actionableCount: number;
+
+  /**
+   * One live item per affected push mirror for account owners and admins.
+   *
+   * @generated from field: repeated gitslice.core.v1.MirrorAlert mirror_alerts = 6;
+   */
+  mirrorAlerts: MirrorAlert[];
 };
 
 /**
@@ -179,6 +185,37 @@ export type ListNotificationsResponse = Message<"gitslice.core.v1.ListNotificati
  */
 export const ListNotificationsResponseSchema: GenMessage<ListNotificationsResponse> = /*@__PURE__*/
   messageDesc(file_proto_core_v1_notification, 2);
+
+/**
+ * @generated from message gitslice.core.v1.MirrorAlert
+ */
+export type MirrorAlert = Message<"gitslice.core.v1.MirrorAlert"> & {
+  /**
+   * @generated from field: gitslice.core.v1.SliceRef slice = 1;
+   */
+  slice?: SliceRef | undefined;
+
+  /**
+   * "diverged", "authentication" or "sync_failed". Never includes Git stderr.
+   *
+   * @generated from field: string reason = 2;
+   */
+  reason: string;
+
+  /**
+   * Comparison requires a known previous push and a fresh server-side check.
+   *
+   * @generated from field: bool can_compare = 3;
+   */
+  canCompare: boolean;
+};
+
+/**
+ * Describes the message gitslice.core.v1.MirrorAlert.
+ * Use `create(MirrorAlertSchema)` to create a new message.
+ */
+export const MirrorAlertSchema: GenMessage<MirrorAlert> = /*@__PURE__*/
+  messageDesc(file_proto_core_v1_notification, 3);
 
 /**
  * @generated from message gitslice.core.v1.MarkNotificationReadRequest
@@ -195,7 +232,7 @@ export type MarkNotificationReadRequest = Message<"gitslice.core.v1.MarkNotifica
  * Use `create(MarkNotificationReadRequestSchema)` to create a new message.
  */
 export const MarkNotificationReadRequestSchema: GenMessage<MarkNotificationReadRequest> = /*@__PURE__*/
-  messageDesc(file_proto_core_v1_notification, 3);
+  messageDesc(file_proto_core_v1_notification, 4);
 
 /**
  * @generated from message gitslice.core.v1.MarkAllNotificationsReadRequest
@@ -208,7 +245,7 @@ export type MarkAllNotificationsReadRequest = Message<"gitslice.core.v1.MarkAllN
  * Use `create(MarkAllNotificationsReadRequestSchema)` to create a new message.
  */
 export const MarkAllNotificationsReadRequestSchema: GenMessage<MarkAllNotificationsReadRequest> = /*@__PURE__*/
-  messageDesc(file_proto_core_v1_notification, 4);
+  messageDesc(file_proto_core_v1_notification, 5);
 
 /**
  * @generated from message gitslice.core.v1.MarkAllNotificationsReadResponse
@@ -225,7 +262,7 @@ export type MarkAllNotificationsReadResponse = Message<"gitslice.core.v1.MarkAll
  * Use `create(MarkAllNotificationsReadResponseSchema)` to create a new message.
  */
 export const MarkAllNotificationsReadResponseSchema: GenMessage<MarkAllNotificationsReadResponse> = /*@__PURE__*/
-  messageDesc(file_proto_core_v1_notification, 5);
+  messageDesc(file_proto_core_v1_notification, 6);
 
 /**
  * @generated from message gitslice.core.v1.WatchEventsRequest
@@ -312,7 +349,7 @@ export type WatchEventsRequest = Message<"gitslice.core.v1.WatchEventsRequest"> 
  * Use `create(WatchEventsRequestSchema)` to create a new message.
  */
 export const WatchEventsRequestSchema: GenMessage<WatchEventsRequest> = /*@__PURE__*/
-  messageDesc(file_proto_core_v1_notification, 6);
+  messageDesc(file_proto_core_v1_notification, 7);
 
 /**
  * @generated from message gitslice.core.v1.WatchEvent
@@ -454,7 +491,7 @@ export type WatchEvent = Message<"gitslice.core.v1.WatchEvent"> & {
  * Use `create(WatchEventSchema)` to create a new message.
  */
 export const WatchEventSchema: GenMessage<WatchEvent> = /*@__PURE__*/
-  messageDesc(file_proto_core_v1_notification, 7);
+  messageDesc(file_proto_core_v1_notification, 8);
 
 /**
  * NotificationService serves the unified user inbox: persisted activity

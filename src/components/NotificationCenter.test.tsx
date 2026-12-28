@@ -25,6 +25,7 @@ const selection = vi.hoisted(() => ({
 }));
 const api = vi.hoisted(() => ({
   acceptClaim: vi.fn(),
+  reconcileSliceGitMirror: vi.fn(),
   listNotifications: vi.fn(),
   markAllNotificationsRead: vi.fn(),
   markNotificationRead: vi.fn(),
@@ -185,6 +186,33 @@ describe("NotificationCenter", () => {
       expect(api.markNotificationRead).toHaveBeenCalledWith({ id: "notif_1" })
     );
     expect(screen.queryByRole("dialog", { name: "Notification center" })).not.toBeInTheDocument();
+  });
+
+  it("shows one live mirror action and requires confirmation before writing", async () => {
+    auth.current = { authKind: "clerk", isLoaded: true, isSignedIn: true };
+    const slice = { account: "alice", slice: "studio" };
+    const alert = { slice, reason: "diverged", canCompare: true };
+    api.listNotifications.mockResolvedValue({ mirrorAlerts: [alert], actionableCount: 1 });
+    api.reconcileSliceGitMirror
+      .mockResolvedValueOnce({ treesMatch: true, remoteCommits: 9, branch: "main", previewId: "snapshot" })
+      .mockImplementationOnce(async () => {
+        api.listNotifications.mockResolvedValue({ mirrorAlerts: [], actionableCount: 0 });
+        return { markerCommit: "abc123" };
+      });
+    renderCenter();
+    fireEvent.click(await screen.findByRole("button", { name: /Notifications .*1 unread or pending/ }));
+    expect(await screen.findByText("alice/studio")).toBeInTheDocument();
+    expect(screen.queryByText("Mark all read")).not.toBeInTheDocument();
+    expect(api.reconcileSliceGitMirror).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Compare files" }));
+    expect(await screen.findByText("Files match")).toBeInTheDocument();
+    expect(api.reconcileSliceGitMirror).toHaveBeenCalledWith({ slice });
+    fireEvent.click(screen.getByRole("button", { name: "Reconcile mirror" }));
+    expect(await screen.findByText("You're all caught up.")).toBeInTheDocument();
+    expect(api.reconcileSliceGitMirror).toHaveBeenLastCalledWith({
+      slice, apply: true, previewId: "snapshot"
+    });
+    expect(screen.getByRole("button", { name: "Notifications" })).toBeInTheDocument();
   });
 
   it("closes the popover when Escape is pressed", async () => {

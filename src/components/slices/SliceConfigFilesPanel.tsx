@@ -15,13 +15,14 @@ import {
 import { Timestamp } from "../Timestamp";
 import { Button } from "../ui/Button";
 import { CopyButton } from "../ui/CopyButton";
+import { MirrorReconciliation } from "./MirrorReconciliation";
 import { SliceNotice, getErrorMessage } from "./SlicePageParts";
 
 /**
  * Links-only configuration summary for file-backed slice & folder settings
  * (docs/design/43_file_backed_slice_config.md). Configuration edits happen in
  * version-controlled .gitslice/ YAML files; this panel links directly to each
- * governing file and surfaces read-only Git mirror sync status + Push now.
+ * governing file and surfaces Git mirror status and recovery actions.
  */
 export function SliceConfigFilesPanel({
   canManageAccountSettings,
@@ -71,6 +72,7 @@ export function SliceConfigFilesPanel({
   });
 
   const mirror = mirrorQuery.data ?? null;
+  const canCompare = mirror?.mode !== "follow" && mirror?.diverged && mirror.lastPushedCommit;
 
   const pushMutation = useMutation({
     mutationFn: () => {
@@ -201,14 +203,14 @@ export function SliceConfigFilesPanel({
             {getErrorMessage(mirrorQuery.error)}
           </SliceNotice>
         ) : mirror ? (
-          <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm shadow-slate-200/50 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-black/50">
+          <div id="git-mirror" className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm shadow-slate-200/50 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-black/50">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
                     Git mirror ({mirror.mode || "push"})
                   </h3>
-                  {mirror.pending ? (
+                  {mirror.pending && !mirror.lastError ? (
                     <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">
                       Syncing
                     </span>
@@ -257,7 +259,12 @@ export function SliceConfigFilesPanel({
                     : "Push now"}
               </Button>
             </div>
-            {mirror.lastError ? (
+            {canCompare && settingsSlice ? (
+              <MirrorReconciliation
+                key={[account, sliceName, mirror.url, mirror.branch, mirror.lastPushedCommit].join(":")}
+                slice={settingsSlice}
+              />
+            ) : mirror.lastError ? (
               <div className="mt-3">
                 <SliceNotice title="Last mirror sync error" tone="error">
                   {mirror.lastError}

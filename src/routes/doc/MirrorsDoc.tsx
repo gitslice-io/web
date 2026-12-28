@@ -307,9 +307,20 @@ gs slice mirror set acme/app --mode follow \\
         <p>
           The mirror only fast-forwards the remote branch. If someone commits directly to the remote
           or its tree diverges from the slice, the push stops with an explicit error and never
-          overwrites remote commits. To recover, decide whether to bring those remote commits into
-          Gitslice as a changeset, reset the remote branch to the last mirrored commit, and run{" "}
-          <InlineCode>gs slice mirror push</InlineCode>.
+          overwrites remote commits. Account owners and admins see an alert in the bell, home
+          inbox and slice overview when the branch diverges or the Git host refuses access.
+          Other failures appear after three unsuccessful retries. A successful push clears the alert.
+        </p>
+        <p>
+          When a previously synced branch diverges, choose <strong>Compare files</strong> in
+          the inbox or in slice settings. Comparing leaves the remote untouched.
+        </p>
+        <p>
+          If the files match and the branch still contains the last synced commit, choose{" "}
+          <strong>Reconcile mirror</strong>. Gitslice adds one empty commit to the remote branch
+          to record the shared snapshot. This preserves existing commits and may trigger CI.
+          If the files differ, review the remote edits, land the changes in Gitslice, then compare
+          again. Use follow mode if you plan to keep committing directly to GitHub.
         </p>
         <p>
           To prevent accidental writes on the mirror, protect the branch on the host. On GitHub, a

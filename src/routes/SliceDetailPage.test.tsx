@@ -491,6 +491,27 @@ describe("slice detail route page", () => {
     });
   });
 
+  it("shows the current mirror problem only on an administered slice", async () => {
+    authMock.current = { isLoaded: true, isSignedIn: true };
+    const listNotifications = vi.fn().mockResolvedValue({
+      mirrorAlerts: [
+        { slice: { account: "other", slice: "home" }, reason: "authentication" },
+        { slice: { account: "nic", slice: "home" }, reason: "diverged" }
+      ]
+    });
+    apiMock.current.listNotifications = listNotifications;
+    renderSliceRoute(<SliceDetailPage />);
+    expect(await screen.findByText(/remote branch has diverged/)).toBeInTheDocument();
+    expect(screen.queryByText(/denied access/)).toBeNull();
+    cleanup();
+    listNotifications.mockClear();
+    selectionMock.current = { ...selectionMock.current, memberships: [{ account: "nic", kind: "org", role: "writer" }] };
+    renderSliceRoute(<SliceDetailPage />);
+    await screen.findByLabelText("Directory actions");
+    expect(screen.queryByText(/remote branch has diverged/)).toBeNull();
+    expect(listNotifications).not.toHaveBeenCalled();
+  });
+
   it("offers editing and settings only to those the slice's account allows", async () => {
     authMock.current = { isLoaded: true, isSignedIn: true };
     renderSliceRoute(<SliceDetailPage />);

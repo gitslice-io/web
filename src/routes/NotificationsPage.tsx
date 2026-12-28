@@ -1,3 +1,4 @@
+import { MirrorAlerts } from "../components/notification-center/MirrorAlerts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -33,7 +34,7 @@ export function NotificationsPage() {
   useWatchScope({ includeInbox: true, enabled });
 
   const query = useQuery({
-    ...notificationsQuery(api, { unreadOnly, includeActionItems: false, limit: 100 }),
+    ...notificationsQuery(api, { unreadOnly, includeActionItems: true, limit: 100 }),
     enabled,
     placeholderData: () =>
       !unreadOnly ? queryClient.getQueryData(notificationsKey(false, true, 25)) : undefined
@@ -53,6 +54,7 @@ export function NotificationsPage() {
     }
   });
 
+  const mirrorAlerts = query.data?.mirrorAlerts ?? [];
   const notifications = query.data?.notifications ?? [];
   const unreadCount = query.data?.unreadCount ?? 0;
   const mutationError = markReadMutation.error ?? markAllReadMutation.error;
@@ -113,6 +115,7 @@ export function NotificationsPage() {
       />
 
       <div className="mt-2 grid gap-6">
+        <MirrorAlerts alerts={mirrorAlerts} />
         <PendingClaims />
         <PendingInvitations />
 
@@ -132,7 +135,7 @@ export function NotificationsPage() {
           >
             Could not load notifications: {getErrorMessage(query.error)}
           </div>
-        ) : notifications.length === 0 ? (
+        ) : !notifications.length && mirrorAlerts.length ? null : notifications.length === 0 ? (
           <div className="rounded-lg border border-dashed border-slate-300 bg-white p-6 text-sm text-slate-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
             {query.isPending
               ? "Loading notifications..."

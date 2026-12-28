@@ -1,3 +1,4 @@
+import { MirrorBanner } from "../components/notification-center/MirrorAlerts";
 import { lazy, Suspense, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -380,6 +381,9 @@ function SliceCodePage() {
           sliceRef={sliceRef}
         />
 
+        {slicePermissions.isAccountAdmin && !slice.archived && !at && sliceRef ? (
+          <MirrorBanner slice={sliceRef} />
+        ) : null}
         {slice.description ? (
           <SliceDescription
             className={cn(
