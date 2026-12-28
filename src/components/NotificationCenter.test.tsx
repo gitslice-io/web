@@ -25,7 +25,10 @@ const selection = vi.hoisted(() => ({
 }));
 const api = vi.hoisted(() => ({
   acceptClaim: vi.fn(),
+  dismissSliceGitMirrorAlert: vi.fn(),
+  pushSliceGitMirror: vi.fn(),
   reconcileSliceGitMirror: vi.fn(),
+  setSliceGitMirrorPaused: vi.fn(),
   listNotifications: vi.fn(),
   markAllNotificationsRead: vi.fn(),
   markNotificationRead: vi.fn(),
@@ -213,6 +216,64 @@ describe("NotificationCenter", () => {
       slice, apply: true, previewId: "snapshot"
     });
     expect(screen.getByRole("button", { name: "Notifications" })).toBeInTheDocument();
+  });
+
+  it("lets users dismiss, pause, clear comparison errors, and push when already syncable", async () => {
+    auth.current = { authKind: "clerk", isLoaded: true, isSignedIn: true };
+    const slice = { account: "alice", slice: "cli" };
+    const alert = { slice, reason: "diverged", canCompare: true };
+    api.listNotifications.mockResolvedValue({ mirrorAlerts: [alert], actionableCount: 1 });
+    api.reconcileSliceGitMirror
+      .mockRejectedValueOnce(new Error("could not compare the mirror"))
+      .mockResolvedValueOnce({ state: "already_syncable", branch: "main", treesMatch: true });
+    api.pushSliceGitMirror.mockResolvedValue({ slice, pending: true });
+    api.dismissSliceGitMirrorAlert.mockImplementationOnce(async () => {
+      api.listNotifications.mockResolvedValue({ mirrorAlerts: [], actionableCount: 0 });
+      return { slice, alertDismissed: true };
+    });
+
+    renderCenter();
+    fireEvent.click(await screen.findByRole("button", { name: /Notifications .*1 unread or pending/ }));
+    expect(await screen.findByText("alice/cli")).toBeInTheDocument();
+
+    // Comparison error is dismissible instead of stuck forever.
+    fireEvent.click(screen.getByRole("button", { name: "Compare files" }));
+    expect(await screen.findByText(/could not compare the mirror/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Clear error" }));
+    await waitFor(() =>
+      expect(screen.queryByText(/could not compare the mirror/i)).not.toBeInTheDocument()
+    );
+
+    // Already-syncable branch offers direct Push now.
+    fireEvent.click(screen.getByRole("button", { name: "Compare files" }));
+    expect(await screen.findByText("Branch is ready to sync")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Push now" }));
+    expect(await screen.findByText(/Push queued/i)).toBeInTheDocument();
+    expect(api.pushSliceGitMirror).toHaveBeenCalledWith({ slice });
+
+    // Dismissing removes the alert from the inbox.
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss alert for alice/cli" }));
+    expect(await screen.findByText("You're all caught up.")).toBeInTheDocument();
+    expect(api.dismissSliceGitMirrorAlert).toHaveBeenCalledWith({ slice });
+  });
+
+  it("lets users pause a failing mirror directly from the notification bell", async () => {
+    auth.current = { authKind: "clerk", isLoaded: true, isSignedIn: true };
+    const slice = { account: "alice", slice: "server" };
+    api.listNotifications.mockResolvedValue({
+      mirrorAlerts: [{ slice, reason: "authentication", canCompare: false }],
+      actionableCount: 1
+    });
+    api.setSliceGitMirrorPaused.mockImplementationOnce(async () => {
+      api.listNotifications.mockResolvedValue({ mirrorAlerts: [], actionableCount: 0 });
+      return { slice, paused: true };
+    });
+
+    renderCenter();
+    fireEvent.click(await screen.findByRole("button", { name: /Notifications .*1 unread or pending/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Pause mirror for alice/server" }));
+    expect(await screen.findByText("You're all caught up.")).toBeInTheDocument();
+    expect(api.setSliceGitMirrorPaused).toHaveBeenCalledWith({ slice, paused: true });
   });
 
   it("closes the popover when Escape is pressed", async () => {

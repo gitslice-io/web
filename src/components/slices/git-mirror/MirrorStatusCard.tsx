@@ -4,6 +4,7 @@ import { cn } from "../../../lib/cn";
 import { Timestamp } from "../../Timestamp";
 
 export function MirrorStatusCard({ mirror }: { mirror: SliceGitMirror }) {
+  const paused = Boolean(mirror.paused);
   const failing = Boolean(mirror.lastError);
   const isFollow = mirror.mode === "follow";
   return (
@@ -12,22 +13,33 @@ export function MirrorStatusCard({ mirror }: { mirror: SliceGitMirror }) {
         <span
           className={cn(
             "mr-2 inline-block size-2 rounded-full align-middle",
-            failing ? "bg-rose-500" : mirror.pending ? "bg-amber-500" : "bg-emerald-500"
+            paused
+              ? "bg-slate-400 dark:bg-zinc-500"
+              : failing
+                ? "bg-rose-500"
+                : mirror.pending
+                  ? "bg-amber-500"
+                  : "bg-emerald-500"
           )}
         />
         <span className="font-medium">
-          {failing
-            ? isFollow
-              ? "Sync failing"
-              : "Push failing"
-            : mirror.pending
+          {paused
+            ? "Paused"
+            : failing
               ? isFollow
-                ? "Sync pending"
-                : "Push pending"
-              : "Up to date"}
+                ? "Sync failing"
+                : "Push failing"
+              : mirror.pending
+                ? isFollow
+                  ? "Sync pending"
+                  : "Push pending"
+                : "Up to date"}
         </span>
         {isFollow ? (
           <span className="ml-1.5 text-xs text-slate-500 dark:text-zinc-400">(following Git)</span>
+        ) : null}
+        {mirror.alertDismissed && !paused ? (
+          <span className="ml-1.5 text-xs text-slate-500 dark:text-zinc-400">(alert dismissed)</span>
         ) : null}
         {mirror.lastPushedCommit ? (
           <>
@@ -136,7 +148,7 @@ export function MirrorStatusCard({ mirror }: { mirror: SliceGitMirror }) {
                     ) : null}
                   </div>
                   {taskFailing ? (
-                    <p className="whitespace-pre-wrap break-words pl-3 font-mono text-[11px] text-rose-700 dark:text-rose-300">
+                    <p className="whitespace-pre-wrap break-words pl-3 font-mono text-2xs text-rose-700 dark:text-rose-300">
                       {task.lastError}
                       {task.nextAttemptAt ? (
                         <span className="font-sans">

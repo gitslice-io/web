@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import type { SliceRef } from "../../api/types";
 import { useApi } from "../../api/useApi";
+import { notificationsKeyPrefix } from "../../queries/notifications";
 import { sliceSecretsQuery } from "../../queries/secrets";
 import {
   sliceGitMirrorKey,
@@ -15,6 +16,7 @@ import {
   useWatchScope
 } from "../LiveEventsProvider";
 import { InfoPopover } from "../ui/InfoPopover";
+import { MirrorReconciliation } from "./MirrorReconciliation";
 import { SliceLoadingBlock, SliceNotice, SlicePanel, getErrorMessage } from "./SlicePageParts";
 import { MirrorConfigForm } from "./git-mirror/MirrorConfigForm";
 import { MirrorStatusCard } from "./git-mirror/MirrorStatusCard";
@@ -106,6 +108,23 @@ export function SliceGitMirrorPanel({ slice }: { slice: SliceRef }) {
     },
     onError
   });
+  const togglePaused = useMutation({
+    mutationFn: (paused: boolean) => api.setSliceGitMirrorPaused({ slice, paused }),
+    onSuccess: async (saved, paused) => {
+      setError("");
+      setMessage(
+        paused
+          ? "Mirror paused. Automatic syncing and alerts stopped."
+          : "Mirror resumed. Sync queued."
+      );
+      queryClient.setQueryData(queryKey, saved);
+      await Promise.all([
+        refresh(),
+        queryClient.invalidateQueries({ queryKey: notificationsKeyPrefix })
+      ]);
+    },
+    onError
+  });
   const remove = useMutation({
     mutationFn: () => api.deleteSliceGitMirror({ slice }),
     onSuccess: async () => {
@@ -113,14 +132,17 @@ export function SliceGitMirrorPanel({ slice }: { slice: SliceRef }) {
       setError("");
       setMessage("Mirroring stopped. The remote keeps what it has.");
       queryClient.setQueryData(queryKey, null);
-      await refresh();
+      await Promise.all([
+        refresh(),
+        queryClient.invalidateQueries({ queryKey: notificationsKeyPrefix })
+      ]);
     },
     onError: (err) => {
       setRemoving(false);
       onError(err);
     }
   });
-  const busy = save.isPending || push.isPending || remove.isPending;
+  const busy = save.isPending || push.isPending || togglePaused.isPending || remove.isPending;
   const secretNames = collectMirrorSecretNames(secretsQuery.data, draft);
   const changed = JSON.stringify(draft) !== JSON.stringify(draftOf(mirror));
 
@@ -156,10 +178,18 @@ export function SliceGitMirrorPanel({ slice }: { slice: SliceRef }) {
       ) : (
         <>
           {mirror ? <MirrorStatusCard mirror={mirror} /> : null}
+          {mirror && mirror.mode !== "follow" && mirror.diverged ? (
+            <MirrorReconciliation
+              key={[slice.account, slice.slice, mirror.url, mirror.branch, mirror.lastPushedCommit].join(":")}
+              paused={Boolean(mirror.paused)}
+              slice={slice}
+            />
+          ) : null}
           <MirrorConfigForm
             busy={busy}
             changed={changed}
             draft={draft}
+            isPausePending={togglePaused.isPending}
             isPushPending={push.isPending}
             isSavePending={save.isPending}
             mirror={mirror}
@@ -167,6 +197,7 @@ export function SliceGitMirrorPanel({ slice }: { slice: SliceRef }) {
             onPush={() => push.mutate()}
             onRequestRemove={() => setRemoving(true)}
             onSubmit={submit}
+            onTogglePaused={() => togglePaused.mutate(!mirror?.paused)}
             secretNames={secretNames}
             slice={slice}
           />

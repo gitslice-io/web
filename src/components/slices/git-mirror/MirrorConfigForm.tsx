@@ -13,12 +13,14 @@ interface MirrorConfigFormProps {
   busy: boolean;
   changed: boolean;
   draft: MirrorDraft;
+  isPausePending?: boolean;
   isPushPending: boolean;
   isSavePending: boolean;
   mirror: SliceGitMirror | null;
   onChangeDraft(next: MirrorDraft): void;
   onPush(): void;
   onRequestRemove(): void;
+  onTogglePaused?: () => void;
   onSubmit(event: FormEvent): void;
   secretNames: readonly string[];
   slice: SliceRef;
@@ -28,12 +30,14 @@ export function MirrorConfigForm({
   busy,
   changed,
   draft,
+  isPausePending = false,
   isPushPending,
   isSavePending,
   mirror,
   onChangeDraft,
   onPush,
   onRequestRemove,
+  onTogglePaused,
   onSubmit,
   secretNames,
   slice
@@ -275,9 +279,24 @@ export function MirrorConfigForm({
         </Button>
         {mirror ? (
           <>
-            <Button disabled={busy} onClick={onPush}>
-              {isPushPending ? "Queuing..." : mirror.mode === "follow" ? "Sync now" : "Push now"}
-            </Button>
+            {mirror.paused ? (
+              onTogglePaused ? (
+                <Button disabled={busy} onClick={onTogglePaused} variant="secondary">
+                  {isPausePending ? "Resuming..." : "Resume mirror"}
+                </Button>
+              ) : null
+            ) : (
+              <>
+                <Button disabled={busy} onClick={onPush}>
+                  {isPushPending ? "Queuing..." : mirror.mode === "follow" ? "Sync now" : "Push now"}
+                </Button>
+                {onTogglePaused ? (
+                  <Button disabled={busy} onClick={onTogglePaused} variant="ghost">
+                    {isPausePending ? "Pausing..." : "Pause"}
+                  </Button>
+                ) : null}
+              </>
+            )}
             <Button disabled={busy} onClick={onRequestRemove} variant="danger">
               Stop mirroring
             </Button>

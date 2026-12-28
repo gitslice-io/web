@@ -203,7 +203,7 @@ export type MirrorAlert = Message<"gitslice.core.v1.MirrorAlert"> & {
   reason: string;
 
   /**
-   * Comparison requires a known previous push and a fresh server-side check.
+   * True when a fresh server-side comparison is available (push divergence).
    *
    * @generated from field: bool can_compare = 3;
    */

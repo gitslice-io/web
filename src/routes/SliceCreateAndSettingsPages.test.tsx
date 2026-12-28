@@ -149,6 +149,74 @@ describe("slice creation and settings route pages", () => {
     expect(screen.queryByRole("button", { name: "Reconcile mirror" })).not.toBeInTheDocument();
   });
 
+  it("supports confirmed overwrite sync and pause/resume on a rewritten diverged mirror", async () => {
+    authMock.current = { isLoaded: true, isSignedIn: true };
+    const reconcile = vi.fn()
+      .mockResolvedValueOnce({
+        state: "history_rewritten",
+        treesMatch: false,
+        overwritePreviewId: "ow_snapshot",
+        branch: "main",
+        url: "https://example.com/project.git",
+        remoteHead: "deadbeef1234",
+        nativeCommit: "sha256:cafe00001111",
+        lastPushedCommit: "111122223333"
+      })
+      .mockResolvedValueOnce({ markerCommit: "999988887777" });
+    const setPaused = vi.fn()
+      .mockResolvedValueOnce({
+        mode: "push", url: "https://example.com/project.git", branch: "main",
+        diverged: true, paused: true, lastError: "diverged"
+      })
+      .mockResolvedValueOnce({
+        mode: "push", url: "https://example.com/project.git", branch: "main",
+        diverged: false, paused: false, pending: true
+      });
+    const getMirror = vi.fn().mockResolvedValue({
+      mode: "push", url: "https://example.com/project.git", branch: "main",
+      diverged: true, lastError: "diverged"
+    });
+    apiMock.current = {
+      ...makeSlicePagesApi(),
+      getSliceGitMirror: getMirror,
+      reconcileSliceGitMirror: reconcile,
+      setSliceGitMirrorPaused: setPaused
+    };
+    renderSliceRoute(<SliceSettingsPage />);
+
+    // Compare works even without lastPushedCommit and offers confirmed overwrite.
+    fireEvent.click(await screen.findByRole("button", { name: "Compare files" }));
+    expect(await screen.findByText("Files differ")).toBeInTheDocument();
+    expect(screen.getByText(/Remote history on/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Overwrite remote files…" }));
+    expect(await screen.findByText("Overwrite remote files to match Gitslice?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Overwrite remote files" }));
+    expect(await screen.findByText(/Mirror verification queued/)).toBeInTheDocument();
+    expect(reconcile).toHaveBeenLastCalledWith({
+      slice: { account: "nic", slice: "home" },
+      apply: true,
+      previewId: "ow_snapshot",
+      mode: "overwrite"
+    });
+
+    // Pause and resume toggle cleanly.
+    getMirror.mockResolvedValueOnce({
+      mode: "push", url: "https://example.com/project.git", branch: "main",
+      diverged: true, paused: true, lastError: "diverged"
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    expect(await screen.findByRole("button", { name: "Resume mirror" })).toBeInTheDocument();
+    expect(setPaused).toHaveBeenCalledWith({ slice: { account: "nic", slice: "home" }, paused: true });
+
+    getMirror.mockResolvedValueOnce({
+      mode: "push", url: "https://example.com/project.git", branch: "main",
+      diverged: false, paused: false, pending: true
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Resume mirror" }));
+    expect(await screen.findByRole("button", { name: "Push now" })).toBeInTheDocument();
+    expect(setPaused).toHaveBeenLastCalledWith({ slice: { account: "nic", slice: "home" }, paused: false });
+  });
+
   it("renders links to file-backed config and updates visibility from settings", async () => {
     authMock.current = { isLoaded: true, isSignedIn: true };
     const api = makeSlicePagesApi();

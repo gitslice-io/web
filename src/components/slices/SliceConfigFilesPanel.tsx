@@ -6,6 +6,7 @@ import type { Slice, SliceRef } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { shortHash } from "../../lib/objectId";
 import { formatDepotPath, normalizeDepotPathInput } from "../../lib/repoPaths";
+import { notificationsKeyPrefix } from "../../queries/notifications";
 import { sliceGitMirrorKey, sliceGitMirrorQuery } from "../../queries/slices";
 import {
   LIVE_EVENTS_FALLBACK_POLL_MS,
@@ -72,7 +73,7 @@ export function SliceConfigFilesPanel({
   });
 
   const mirror = mirrorQuery.data ?? null;
-  const canCompare = mirror?.mode !== "follow" && mirror?.diverged && mirror.lastPushedCommit;
+  const canCompare = mirror?.mode !== "follow" && Boolean(mirror?.diverged);
 
   const pushMutation = useMutation({
     mutationFn: () => {
@@ -86,7 +87,62 @@ export function SliceConfigFilesPanel({
       setPushMessage("Mirror sync queued.");
       if (settingsSlice) {
         queryClient.setQueryData(sliceGitMirrorKey(settingsSlice), updated);
-        await queryClient.invalidateQueries({ queryKey: sliceGitMirrorKey(settingsSlice) });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: sliceGitMirrorKey(settingsSlice) }),
+          queryClient.invalidateQueries({ queryKey: notificationsKeyPrefix })
+        ]);
+      }
+    },
+    onError: (err) => {
+      setPushMessage("");
+      setPushError(getErrorMessage(err));
+    }
+  });
+
+  const pauseMutation = useMutation({
+    mutationFn: (paused: boolean) => {
+      if (!settingsSlice) {
+        throw new Error("Slice reference is not available.");
+      }
+      return api.setSliceGitMirrorPaused({ slice: settingsSlice, paused });
+    },
+    onSuccess: async (updated, paused) => {
+      setPushError("");
+      setPushMessage(
+        paused
+          ? "Mirror paused. Automatic syncing and alerts stopped."
+          : "Mirror resumed. Sync queued."
+      );
+      if (settingsSlice) {
+        queryClient.setQueryData(sliceGitMirrorKey(settingsSlice), updated);
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: sliceGitMirrorKey(settingsSlice) }),
+          queryClient.invalidateQueries({ queryKey: notificationsKeyPrefix })
+        ]);
+      }
+    },
+    onError: (err) => {
+      setPushMessage("");
+      setPushError(getErrorMessage(err));
+    }
+  });
+
+  const dismissAlertMutation = useMutation({
+    mutationFn: () => {
+      if (!settingsSlice) {
+        throw new Error("Slice reference is not available.");
+      }
+      return api.dismissSliceGitMirrorAlert({ slice: settingsSlice });
+    },
+    onSuccess: async (updated) => {
+      setPushError("");
+      setPushMessage("Mirror alert dismissed from inbox.");
+      if (settingsSlice) {
+        queryClient.setQueryData(sliceGitMirrorKey(settingsSlice), updated);
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: sliceGitMirrorKey(settingsSlice) }),
+          queryClient.invalidateQueries({ queryKey: notificationsKeyPrefix })
+        ]);
       }
     },
     onError: (err) => {
@@ -210,19 +266,28 @@ export function SliceConfigFilesPanel({
                   <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-zinc-400">
                     Git mirror ({mirror.mode || "push"})
                   </h3>
-                  {mirror.pending && !mirror.lastError ? (
-                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                  {mirror.paused ? (
+                    <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-2xs font-medium text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
+                      Paused
+                    </span>
+                  ) : mirror.pending && !mirror.lastError ? (
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-2xs font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-200">
                       Syncing
                     </span>
                   ) : mirror.lastError ? (
-                    <span className="rounded-full bg-red-100 px-2 py-0.5 text-[11px] font-medium text-red-800 dark:bg-red-950 dark:text-red-200">
+                    <span className="rounded-full bg-red-100 px-2 py-0.5 text-2xs font-medium text-red-800 dark:bg-red-950 dark:text-red-200">
                       Error
                     </span>
                   ) : (
-                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-2xs font-medium text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">
                       Synced
                     </span>
                   )}
+                  {mirror.alertDismissed && !mirror.paused ? (
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-2xs font-medium text-slate-600 dark:bg-zinc-800 dark:text-zinc-400">
+                      Alert dismissed
+                    </span>
+                  ) : null}
                 </div>
                 <p className="break-all font-mono text-xs text-zinc-900 dark:text-zinc-100">
                   {mirror.url}
@@ -246,22 +311,62 @@ export function SliceConfigFilesPanel({
                   <code className="font-mono">{formatDepotPath(manifestPath)}</code>.
                 </p>
               </div>
-              <Button
-                disabled={pushMutation.isPending}
-                onClick={() => pushMutation.mutate()}
-                size="sm"
-                variant="secondary"
-              >
-                {pushMutation.isPending
-                  ? "Syncing..."
-                  : mirror.mode === "follow"
-                    ? "Sync now"
-                    : "Push now"}
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                {mirror.paused ? (
+                  <Button
+                    disabled={pauseMutation.isPending}
+                    onClick={() => pauseMutation.mutate(false)}
+                    size="sm"
+                    variant="primary"
+                  >
+                    {pauseMutation.isPending ? "Resuming..." : "Resume mirror"}
+                  </Button>
+                ) : (
+                  <>
+                    <Button
+                      disabled={pushMutation.isPending || pauseMutation.isPending}
+                      onClick={() => pushMutation.mutate()}
+                      size="sm"
+                      variant="secondary"
+                    >
+                      {pushMutation.isPending
+                        ? "Syncing..."
+                        : mirror.mode === "follow"
+                          ? "Sync now"
+                          : "Push now"}
+                    </Button>
+                    <Button
+                      disabled={pushMutation.isPending || pauseMutation.isPending}
+                      onClick={() => pauseMutation.mutate(true)}
+                      size="sm"
+                      variant="ghost"
+                    >
+                      {pauseMutation.isPending ? "Pausing..." : "Pause"}
+                    </Button>
+                    {mirror.lastError && !mirror.alertDismissed && mirror.mode !== "follow" ? (
+                      <Button
+                        disabled={dismissAlertMutation.isPending}
+                        onClick={() => dismissAlertMutation.mutate()}
+                        size="sm"
+                        variant="ghost"
+                      >
+                        {dismissAlertMutation.isPending ? "Dismissing..." : "Dismiss alert"}
+                      </Button>
+                    ) : null}
+                  </>
+                )}
+              </div>
             </div>
+            {mirror.paused ? (
+              <p className="mt-3 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400">
+                Automatic syncing and inbox alerts are paused. Your repository URL, branch, and
+                secret configuration remain saved.
+              </p>
+            ) : null}
             {canCompare && settingsSlice ? (
               <MirrorReconciliation
                 key={[account, sliceName, mirror.url, mirror.branch, mirror.lastPushedCommit].join(":")}
+                paused={Boolean(mirror.paused)}
                 slice={settingsSlice}
               />
             ) : mirror.lastError ? (

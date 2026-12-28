@@ -312,15 +312,21 @@ gs slice mirror set acme/app --mode follow \\
           Other failures appear after three unsuccessful retries. A successful push clears the alert.
         </p>
         <p>
-          When a previously synced branch diverges, choose <strong>Compare files</strong> in
-          the inbox or in slice settings. Comparing leaves the remote untouched.
+          When a push mirror diverges — including if the remote branch was force-pushed or rebased —
+          choose <strong>Compare files</strong> in the inbox or in slice settings. Comparing leaves
+          the remote untouched and checks whether the branch is already ready to sync or whether its
+          files still match Gitslice.
         </p>
         <p>
-          If the files match and the branch still contains the last synced commit, choose{" "}
-          <strong>Reconcile mirror</strong>. Gitslice adds one empty commit to the remote branch
-          to record the shared snapshot. This preserves existing commits and may trigger CI.
-          If the files differ, review the remote edits, land the changes in Gitslice, then compare
-          again. Use follow mode if you plan to keep committing directly to GitHub.
+          If the files match, choose <strong>Reconcile mirror</strong>. Gitslice adds one empty
+          commit to the remote branch to record the shared snapshot, keeping all files and existing
+          commits intact (this may trigger CI). If the files differ, you can either land the remote
+          edits in Gitslice and compare again, or choose <strong>Overwrite remote files</strong> in
+          slice settings to append a single fast-forward commit matching Gitslice&apos;s files while
+          preserving previous remote commits in Git history. You can also <strong>Dismiss</strong>{" "}
+          an inbox alert or <strong>Pause</strong> the mirror (
+          <InlineCode>gs slice mirror pause</InlineCode> /{" "}
+          <InlineCode>gs slice mirror resume</InlineCode>) without deleting its configuration.
         </p>
         <p>
           To prevent accidental writes on the mirror, protect the branch on the host. On GitHub, a

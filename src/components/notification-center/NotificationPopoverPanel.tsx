@@ -129,7 +129,7 @@ export function NotificationPopoverPanel({
               </p>
               {mirrorAlerts.length ? (
                 <div className="mt-2">
-                  <MirrorAlerts alerts={mirrorAlerts} onClose={onClose} />
+                  <MirrorAlerts alerts={mirrorAlerts} compact onClose={onClose} />
                 </div>
               ) : null}
               <ul className="mt-2 space-y-2">

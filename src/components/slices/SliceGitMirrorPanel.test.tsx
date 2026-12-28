@@ -12,6 +12,8 @@ const api = vi.hoisted(() => ({
   getSliceGitMirror: vi.fn(),
   setSliceGitMirror: vi.fn(),
   pushSliceGitMirror: vi.fn(),
+  setSliceGitMirrorPaused: vi.fn(),
+  reconcileSliceGitMirror: vi.fn(),
   deleteSliceGitMirror: vi.fn(),
   listSliceSecrets: vi.fn()
 }));
@@ -148,6 +150,31 @@ describe("SliceGitMirrorPanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Push now" }));
     expect(await screen.findByText("Push queued.")).toBeInTheDocument();
     expect(api.pushSliceGitMirror).toHaveBeenCalledWith({ slice });
+  });
+
+  it("pauses and resumes a mirror without losing configuration", async () => {
+    const active = {
+      slice,
+      url: "https://github.com/acme/app.git",
+      branch: "main",
+      tokenSecret: "GITHUB_MIRROR_TOKEN",
+      paused: false
+    };
+    const paused = { ...active, paused: true };
+    api.getSliceGitMirror.mockResolvedValue(active);
+    api.setSliceGitMirrorPaused.mockResolvedValueOnce(paused).mockResolvedValueOnce({ ...active, pending: true });
+    renderPanel();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Pause" }));
+    api.getSliceGitMirror.mockResolvedValue(paused);
+    expect(await screen.findByText("Mirror paused. Automatic syncing and alerts stopped.")).toBeInTheDocument();
+    expect(api.setSliceGitMirrorPaused).toHaveBeenCalledWith({ slice, paused: true });
+    expect(await screen.findByText("Paused")).toBeInTheDocument();
+
+    api.getSliceGitMirror.mockResolvedValue({ ...active, pending: true });
+    fireEvent.click(screen.getByRole("button", { name: "Resume mirror" }));
+    expect(await screen.findByText("Mirror resumed. Sync queued.")).toBeInTheDocument();
+    expect(api.setSliceGitMirrorPaused).toHaveBeenLastCalledWith({ slice, paused: false });
   });
 
   it("renders recent draft changeset mirror tasks and errors", async () => {
