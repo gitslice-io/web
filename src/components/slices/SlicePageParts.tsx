@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 
 import type { Slice } from "../../api/types";
-import { cn } from "../../lib/cn";
 import { getErrorMessage } from "../../lib/errors";
 import { formatDepotPath } from "../../lib/repoPaths";
 import { formatSliceRef } from "../../lib/sliceRoutes";
 import { Alert, type AlertTone } from "../ui/Alert";
+import { Badge } from "../ui/Badge";
+import { Card } from "../ui/Card";
 
 export { getErrorMessage };
 
@@ -26,10 +27,10 @@ export function SlicePageHeader({
     <div className="border-b border-slate-200 dark:border-zinc-800 pb-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-normal text-slate-500 dark:text-zinc-400">
+          <p className="text-2xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
             {eyebrow}
           </p>
-          <h1 className="mt-2 break-words text-xl font-semibold tracking-normal text-zinc-950 dark:text-zinc-50 sm:text-2xl">
+          <h1 className="mt-1.5 break-words text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-2xl">
             {title}
           </h1>
           {description ? (
@@ -51,14 +52,9 @@ interface PanelProps {
 
 export function SlicePanel({ children, className }: PanelProps) {
   return (
-    <section
-      className={cn(
-        "rounded-lg border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 shadow-sm shadow-slate-200/50 dark:shadow-black/50",
-        className
-      )}
-    >
+    <Card className={className} padding="spacious">
       {children}
-    </section>
+    </Card>
   );
 }
 
@@ -105,7 +101,7 @@ export function SliceMetadataGrid({ rows }: MetadataGridProps) {
     <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {rows.map((row) => (
         <div key={row.label}>
-          <dt className="text-xs font-semibold uppercase tracking-normal text-slate-500 dark:text-zinc-400">
+          <dt className="text-2xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
             {row.label}
           </dt>
           <dd className="mt-1 min-w-0 break-all text-sm font-medium text-zinc-950 dark:text-zinc-50">
@@ -121,23 +117,9 @@ export function VisibilityBadge({ visibility }: { visibility?: string }) {
   const isPublic = visibility === "public";
 
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-medium capitalize",
-        isPublic
-          ? "border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300"
-          : "border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 text-slate-600 dark:text-zinc-400"
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          "h-1.5 w-1.5 rounded-full",
-          isPublic ? "bg-emerald-500" : "bg-slate-400"
-        )}
-      />
+    <Badge className="capitalize" dot tone={isPublic ? "success" : "neutral"}>
       {visibility || "unspecified"}
-    </span>
+    </Badge>
   );
 }
 

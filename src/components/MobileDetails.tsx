@@ -1,4 +1,9 @@
+import { ChevronDown } from "lucide-react";
 import { createContext, useContext, type ReactNode } from "react";
+
+import { cn } from "../lib/cn";
+import { Button } from "./ui/Button";
+import { Icon } from "./ui/Icon";
 
 // On phones, a file or a changeset page starts with its details folded away
 // (breadcrumbs, paths, counts, settings) so the content comes first; one
@@ -47,19 +52,19 @@ export function MobileDetailsToggle({ className }: { className?: string }) {
     return null;
   }
   return (
-    <button
+    <Button
       aria-expanded={state.open}
-      className={[
-        "inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-2.5 py-1 text-xs font-medium text-slate-600 dark:text-zinc-400 transition hover:border-slate-300 dark:hover:border-zinc-700 hover:text-zinc-950 dark:hover:text-zinc-50 lg:hidden",
-        className ?? ""
-      ].join(" ")}
+      className={cn("shrink-0 lg:hidden", className)}
       onClick={state.toggle}
-      type="button"
+      size="sm"
+      variant="secondary"
     >
       {state.open ? "Hide details" : "Details"}
-      <span aria-hidden="true" className={state.open ? "rotate-180" : ""}>
-        ▾
-      </span>
-    </button>
+      <Icon
+        className={cn("text-slate-400 transition-transform duration-150 dark:text-zinc-500", state.open && "rotate-180")}
+        icon={ChevronDown}
+        size="xs"
+      />
+    </Button>
   );
 }

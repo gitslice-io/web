@@ -3,13 +3,21 @@ import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { X } from "lucide-react";
+
 import { useCopyToClipboard } from "../../lib/useCopyToClipboard";
+import { Badge } from "./Badge";
 import { Button } from "./Button";
+import { Card, CardHeader } from "./Card";
 import { CopyButton } from "./CopyButton";
 import { Drawer } from "./Drawer";
+import { Icon } from "./Icon";
+import { IconButton } from "./IconButton";
 import { Input } from "./Input";
 import { ModalDialog } from "./ModalDialog";
+import { PageContainer } from "./PageContainer";
 import { Select } from "./Select";
+import { Textarea } from "./Textarea";
 import { useCrudPanelState } from "./useCrudPanelState";
 
 describe("UI primitives", () => {
@@ -35,35 +43,81 @@ describe("UI primitives", () => {
 
     const secondary = screen.getByRole("button", { name: "Secondary" });
     expect(secondary).toHaveAttribute("type", "button");
-    expect(secondary.className).toContain("border-slate-200");
+    expect(secondary.className).toContain("border-slate-300");
+    expect(secondary.className).toContain("h-8");
 
     const primary = screen.getByRole("button", { name: "Primary" });
     expect(primary).toHaveAttribute("type", "submit");
     expect(primary.className).toContain("bg-zinc-950");
+    expect(primary.className).toContain("h-9");
 
     const danger = screen.getByRole("button", { name: "Danger" });
     expect(danger.className).toContain("text-rose-700");
 
     const ghost = screen.getByRole("button", { name: "Ghost" });
     expect(ghost.className).toContain("bg-transparent");
+    expect(ghost.className).toContain("h-7");
   });
 
-  it("renders Input and Select primitives with size and monospace options", () => {
+  it("renders Input, Textarea, and Select primitives with canonical heights, monospace, and invalid states", () => {
     render(
       <>
-        <Input aria-label="Mono input" monospace size="sm" />
+        <Input aria-label="Compact input" monospace size="xs" />
+        <Input aria-label="Small input" invalid size="sm" />
+        <Textarea aria-label="Bio" invalid monospace />
         <Select aria-label="Role select" size="sm">
           <option value="writer">writer</option>
         </Select>
       </>
     );
 
-    const input = screen.getByLabelText("Mono input");
-    expect(input.className).toContain("font-mono");
-    expect(input.className).toContain("h-7");
+    const compactInput = screen.getByLabelText("Compact input");
+    expect(compactInput.className).toContain("font-mono");
+    expect(compactInput.className).toContain("h-7");
+
+    const smallInput = screen.getByLabelText("Small input");
+    expect(smallInput.className).toContain("h-8");
+    expect(smallInput).toHaveAttribute("aria-invalid", "true");
+    expect(smallInput.className).toContain("border-rose-500");
+
+    const textarea = screen.getByLabelText("Bio");
+    expect(textarea).toHaveAttribute("aria-invalid", "true");
+    expect(textarea.className).toContain("font-mono");
 
     const select = screen.getByLabelText("Role select");
     expect(select.className).toContain("h-8");
+  });
+
+  it("renders Card, Badge, IconButton, Icon, and PageContainer design-system primitives", () => {
+    render(
+      <PageContainer size="narrow">
+        <Card padding="none">
+          <CardHeader
+            actions={
+              <IconButton aria-label="Dismiss card" size="sm" variant="ghost">
+                <Icon icon={X} size="sm" />
+              </IconButton>
+            }
+            description="Card summary"
+            title="Panel title"
+          />
+          <div className="p-4">
+            <Badge dot tone="success">
+              Active
+            </Badge>
+          </div>
+        </Card>
+      </PageContainer>
+    );
+
+    expect(screen.getByText("Panel title")).toBeInTheDocument();
+    expect(screen.getByText("Card summary")).toBeInTheDocument();
+    const dismiss = screen.getByRole("button", { name: "Dismiss card" });
+    expect(dismiss.className).toContain("size-8");
+    const svg = dismiss.querySelector("svg");
+    expect(svg).toHaveAttribute("aria-hidden", "true");
+    expect(svg).toHaveAttribute("stroke-width", "1.75");
+    expect(screen.getByText("Active").className).toContain("rounded-full");
   });
 });
 

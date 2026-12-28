@@ -1,8 +1,10 @@
+import { Menu } from "lucide-react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "@tanstack/react-router";
 
 import { BrandMark } from "../components/BrandMark";
 import { ThemeToggle } from "../components/ThemeToggle";
+import { Icon } from "../components/ui/Icon";
 import { PortalMenu } from "../components/ui/PortalMenu";
 import { ensureCopyCommandListener } from "../lib/copyCommand";
 import { LandingHeroTerminal } from "./LandingHeroTerminal";
@@ -146,18 +148,7 @@ export function LandingPage() {
                     ref={ref}
                     type="button"
                   >
-                    <svg
-                      aria-hidden="true"
-                      className="size-4"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="1.8"
-                      viewBox="0 0 24 24"
-                    >
-                      <path d="M4 7h16M4 12h16M4 17h16" />
-                    </svg>
+                    <Icon icon={Menu} size="sm" />
                   </button>
                 )}
               >

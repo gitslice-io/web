@@ -5,6 +5,7 @@ import {
   shift,
   useFloating
 } from "@floating-ui/react";
+import { X } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -19,6 +20,8 @@ import type {
   ResolveSymbolResponse
 } from "../../api/types";
 import { cn } from "../../lib/cn";
+import { Icon } from "../ui/Icon";
+import { IconButton } from "../ui/IconButton";
 import { ModalDialog } from "../ui/ModalDialog";
 import {
   POPOVER_ENTER_CLASS,
@@ -254,17 +257,12 @@ export function SymbolPopover({
           </div>
           {headerBadges}
         </div>
-        <button
-          aria-label="Close symbol details"
-          className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-zinc-900 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-          onClick={onClose}
-          type="button"
-        >
-          ×
-        </button>
+        <IconButton aria-label="Close symbol details" onClick={onClose} size="xs" variant="ghost">
+          <Icon icon={X} size="xs" />
+        </IconButton>
       </div>
       {body}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-200/80 bg-slate-50/70 px-3.5 py-1.5 text-[11px] text-slate-500 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-200/80 bg-slate-50/70 px-3.5 py-1.5 text-2xs text-slate-500 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400">
         <span>Cmd/Ctrl+Click jumps to definition</span>
         <span>Esc to close</span>
       </div>

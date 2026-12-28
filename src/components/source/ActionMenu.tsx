@@ -1,3 +1,7 @@
+import { Check, EllipsisVertical } from "lucide-react";
+
+import { Icon } from "../ui/Icon";
+import { IconButton } from "../ui/IconButton";
 import { PortalMenu } from "../ui/PortalMenu";
 
 export interface ActionMenuItem {
@@ -29,17 +33,17 @@ export function ActionMenu({
       align={align}
       panelClassName="max-h-[60vh] min-w-36 overflow-auto p-1"
       renderTrigger={({ open, ref, toggle }) => (
-        <button
+        <IconButton
           aria-expanded={open}
           aria-haspopup="menu"
           aria-label={label}
-          className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-lg font-semibold leading-none text-slate-700 dark:text-zinc-300 transition hover:bg-slate-50 dark:hover:bg-zinc-950 active:scale-[0.98]"
           onClick={toggle}
           ref={ref}
-          type="button"
+          size="sm"
+          variant="secondary"
         >
-          <span aria-hidden="true">⋮</span>
-        </button>
+          <Icon icon={EllipsisVertical} size="sm" />
+        </IconButton>
       )}
     >
       {({ close }) =>
@@ -51,12 +55,12 @@ export function ActionMenu({
             <button
               aria-checked={item.checked === undefined ? undefined : item.checked}
               className={[
-                "w-full whitespace-nowrap rounded px-3 py-2 text-left text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50",
+                "w-full whitespace-nowrap rounded-md px-3 py-2 text-left text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500 disabled:cursor-not-allowed disabled:opacity-50",
                 item.phoneOnly ? "block sm:hidden" : "block",
                 indent ? "pl-8" : "",
                 isDanger
                   ? "text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30"
-                  : "text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-950"
+                  : "text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800/70"
               ].join(" ")}
               disabled={item.disabled}
               key={item.label}
@@ -74,9 +78,11 @@ export function ActionMenu({
                 item.label
               ) : (
                 <span className="flex items-center gap-2">
-                  <span aria-hidden="true" className="w-3 text-center">
-                    {item.checked ? "✓" : ""}
-                  </span>
+                  <Icon
+                    className={item.checked ? "text-zinc-950 dark:text-zinc-50" : "invisible"}
+                    icon={Check}
+                    size="xs"
+                  />
                   {item.label}
                 </span>
               )}

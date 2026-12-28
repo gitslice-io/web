@@ -10,6 +10,7 @@ import { accountSecretsQuery, secretScopeSlicesKey } from "../../queries/secrets
 import { getErrorMessage } from "../slices/SlicePageParts";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
+import { Textarea } from "../ui/Textarea";
 import { Select } from "../ui/Select";
 
 // Secrets (design/33_secrets.md): values passed, as environment variables, to
@@ -232,15 +233,13 @@ export function SecretForm({
           </div>
         </div>
         {multiline ? (
-          <textarea
+          <Textarea
             autoComplete="off"
-            className={cn(
-              "min-h-[4.5rem] min-w-0 rounded-md border border-slate-300 bg-white px-3 py-2 font-mono text-base text-zinc-950 outline-none transition focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:focus:ring-zinc-700 sm:text-sm",
-              !showValue && "[-webkit-text-security:disc]"
-            )}
+            className={cn("min-h-[4.5rem]", !showValue && "[-webkit-text-security:disc]")}
             data-1p-ignore
             disabled={busy}
             id={valueId}
+            monospace
             onChange={(event) => setDraft({ ...draft, value: event.target.value })}
             placeholder={editing ? "unchanged" : ""}
             rows={3}

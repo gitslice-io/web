@@ -1,6 +1,9 @@
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { cn } from "../../lib/cn";
+import { Icon } from "../ui/Icon";
+import { IconButton } from "../ui/IconButton";
 import { ChangedFilesTree } from "./ChangedFilesTree";
 import type { DiffFile } from "./parseDiff";
 
@@ -41,49 +44,49 @@ export function MobileFileSwitcher({
 
   return (
     <div className="flex min-w-0 flex-1 items-center gap-1.5 lg:hidden">
-      <button
+      <IconButton
         aria-label="Previous file"
-        className={fileNavButtonClass(!previousFile)}
         disabled={!previousFile}
         onClick={() => {
           if (previousFile) {
             onSelectFile(previousFile.id);
           }
         }}
+        size="md"
         title="Previous file"
-        type="button"
+        variant="secondary"
       >
-        <span aria-hidden="true">◀</span>
-      </button>
+        <Icon icon={ChevronLeft} size="sm" />
+      </IconButton>
       <button
         aria-label={`Open file picker, ${active.basename}, ${
           active.index + 1
         } of ${files.length}`}
-        className="grid h-9 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-md border border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 px-2.5 text-left transition hover:bg-slate-100 dark:hover:bg-zinc-800 active:scale-[0.98]"
+        className="grid h-9 min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-md border border-slate-300 bg-slate-50 px-2.5 text-left shadow-2xs transition hover:border-slate-400 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 active:scale-[0.98] dark:border-zinc-700 dark:bg-zinc-950 dark:hover:border-zinc-600 dark:hover:bg-zinc-800"
         onClick={onOpenPicker}
         type="button"
       >
         <span className="min-w-0 truncate font-mono text-xs font-semibold text-zinc-950 dark:text-zinc-50">
           {active.basename}
         </span>
-        <span className="shrink-0 rounded bg-white dark:bg-zinc-900 px-1.5 py-0.5 font-mono text-[11px] text-slate-600 dark:text-zinc-400 shadow-sm">
+        <span className="shrink-0 rounded bg-white px-1.5 py-0.5 font-mono text-2xs tabular-nums text-slate-600 shadow-2xs dark:bg-zinc-900 dark:text-zinc-400">
           {active.index + 1} / {files.length}
         </span>
       </button>
-      <button
+      <IconButton
         aria-label="Next file"
-        className={fileNavButtonClass(!nextFile)}
         disabled={!nextFile}
         onClick={() => {
           if (nextFile) {
             onSelectFile(nextFile.id);
           }
         }}
+        size="md"
         title="Next file"
-        type="button"
+        variant="secondary"
       >
-        <span aria-hidden="true">▶</span>
-      </button>
+        <Icon icon={ChevronRight} size="sm" />
+      </IconButton>
     </div>
   );
 }
@@ -188,26 +191,9 @@ export function FilePickerSheet({
               </div>
             ) : null}
           </div>
-          <button
-            aria-label="Close file picker"
-            className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 active:scale-[0.98] dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
-            onClick={onClose}
-            type="button"
-          >
-            <svg
-              aria-hidden="true"
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              viewBox="0 0 24 24"
-            >
-              <path d="M18 6 6 18" />
-              <path d="m6 6 12 12" />
-            </svg>
-          </button>
+          <IconButton aria-label="Close file picker" onClick={onClose} size="md" variant="ghost">
+            <Icon icon={X} size="sm" />
+          </IconButton>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">
           <ChangedFilesTree
@@ -221,15 +207,6 @@ export function FilePickerSheet({
         </div>
       </div>
     </div>
-  );
-}
-
-function fileNavButtonClass(disabled: boolean) {
-  return cn(
-    "flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-semibold text-slate-700 dark:text-zinc-300 shadow-sm transition active:scale-[0.98]",
-    disabled
-      ? "cursor-not-allowed opacity-40"
-      : "hover:bg-slate-50 dark:hover:bg-zinc-950 hover:text-zinc-950 dark:hover:text-zinc-50"
   );
 }
 

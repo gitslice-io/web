@@ -30,6 +30,7 @@ import { listCodeIntelIndexesQuery } from "../queries/codeintel";
 import { sliceTagsQuery } from "../queries/tags";
 import { useSelection } from "../state/selection";
 import { CopyMoveProvider } from "./slice-detail/CopyMove";
+import { PageContainer } from "../components/ui/PageContainer";
 import { canModifyPath } from "./slice-detail/DirectoryHeader";
 import {
   ChangesetErrorToast,
@@ -225,7 +226,7 @@ function SliceCodePage() {
 
   if (!isLoaded || sliceQuery.isPending) {
     return (
-      <section className="mx-auto w-full max-w-[100rem]">
+      <PageContainer size="wide">
         <SliceTabHeader
           account={routeAccount}
           active="code"
@@ -234,35 +235,35 @@ function SliceCodePage() {
           sliceRef={routeSliceRef}
         />
         <SliceLoadingBlock />
-      </section>
+      </PageContainer>
     );
   }
 
   if (sliceQuery.isError) {
     return (
-      <section className="mx-auto w-full max-w-[100rem]">
+      <PageContainer size="wide">
         <SlicePageHeader title="Slice Home" />
-        <div className="mt-8">
+        <div className="mt-6">
           <SliceAccessNotice
             error={sliceQuery.error}
             isSignedIn={Boolean(isLoaded && isSignedIn)}
             sliceKey={`${routeAccount}/${routeSlice}`}
           />
         </div>
-      </section>
+      </PageContainer>
     );
   }
 
   if (!slice) {
     return (
-      <section className="mx-auto w-full max-w-[100rem]">
+      <PageContainer size="wide">
         <SlicePageHeader title="Slice Home" />
-        <div className="mt-8">
+        <div className="mt-6">
           <SliceNotice title="Slice not found">
             No slice was returned for {sliceRouteKey || "unknown"}.
           </SliceNotice>
         </div>
-      </section>
+      </PageContainer>
     );
   }
 

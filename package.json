@@ -36,6 +36,7 @@
     "clsx": "^2.1.1",
     "dompurify": "^3.5.1",
     "hyparquet": "^1.31.2",
+    "lucide-react": "^1.96.0",
     "marked": "^18.0.5",
     "mermaid": "^12.1.0",
     "posthog-js": "^1.404.1",

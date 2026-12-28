@@ -1,9 +1,11 @@
 import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/react";
 import * as TanstackRouter from "@tanstack/react-router";
+import { CircleHelp } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "../../lib/cn";
 import type { DocSection } from "../../lib/docSections";
+import { Icon } from "./Icon";
 
 function resolveUseRouter(): typeof TanstackRouter.useRouter | null {
   try {
@@ -253,20 +255,7 @@ export function InfoPopover({
         type="button"
         {...({ popovertarget: popoverId } as Record<string, unknown>)}
       >
-        <svg
-          aria-hidden="true"
-          className="h-4 w-4"
-          fill="none"
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth="1.75"
-          viewBox="0 0 24 24"
-        >
-          <circle cx="12" cy="12" r="9" />
-          <path d="M9.5 9.25a2.5 2.5 0 0 1 4.6 1.35c0 1.4-2.1 1.9-2.1 3.15" />
-          <circle cx="12" cy="17.25" fill="currentColor" r="0.6" stroke="none" />
-        </svg>
+        <Icon icon={CircleHelp} size="sm" />
       </button>
       <div
         className="info-popover-panel surface-popover surface-popover-enter rounded-xl bg-white px-3.5 py-2.5 text-xs leading-5 text-slate-600 dark:bg-zinc-900 dark:text-zinc-300"

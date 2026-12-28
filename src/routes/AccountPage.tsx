@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChevronRight } from "lucide-react";
 import { Suspense, lazy, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useLoaderData, useNavigate, useParams, useSearch } from "@tanstack/react-router";
 
@@ -16,7 +17,9 @@ import {
   getErrorMessage
 } from "../components/slices/SlicePageParts";
 import { Timestamp } from "../components/Timestamp";
+import { Badge } from "../components/ui/Badge";
 import { Button, buttonClassName } from "../components/ui/Button";
+import { Icon } from "../components/ui/Icon";
 import { InfoPopover } from "../components/ui/InfoPopover";
 import { canAdmin, membershipFor } from "../lib/accounts";
 import { safeDetailsUrl } from "../lib/checkStatus";
@@ -235,9 +238,7 @@ export function AccountPage() {
         <div className="flex min-w-0 items-center gap-1.5">
           <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">Slices</h2>
           {!slicesQuery.isPending && viewSlices.length > 0 && !slicesQuery.hasNextPage ? (
-            <span className="rounded-full bg-slate-100 px-1.5 py-px text-[11px] font-medium tabular-nums text-slate-600 dark:bg-zinc-800 dark:text-zinc-400">
-              {viewSlices.length}
-            </span>
+            <Badge size="sm">{viewSlices.length}</Badge>
           ) : null}
           <InfoPopover docSection="concepts" label="About Slices">
             {membership ? (
@@ -299,7 +300,7 @@ export function AccountPage() {
           share specific folders, or mirror a folder to Git.
         </SliceNotice>
       ) : (
-        <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm shadow-slate-200/50 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-black/50">
+        <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xs dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
           {viewSlices.map((slice) => {
             const routeParams = toSliceRouteParams(slice.ref);
             const name = slice.ref?.slice ?? slice.id ?? "slice";
@@ -342,12 +343,11 @@ export function AccountPage() {
                 <span className="flex shrink-0 items-center gap-2 pt-0.5">
                   <VisibilityBadge visibility={slice.definition?.visibility} />
                   {routeParams ? (
-                    <span
-                      aria-hidden="true"
-                      className="text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500 dark:text-zinc-700 dark:group-hover:text-zinc-400"
-                    >
-                      ›
-                    </span>
+                    <Icon
+                      className="text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-slate-500 dark:text-zinc-600 dark:group-hover:text-zinc-400"
+                      icon={ChevronRight}
+                      size="xs"
+                    />
                   ) : null}
                 </span>
               </>

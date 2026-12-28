@@ -1,5 +1,8 @@
 import { useState, type FormEvent } from "react";
 
+import { Button } from "../../components/ui/Button";
+import { Input } from "../../components/ui/Input";
+import { Textarea } from "../../components/ui/Textarea";
 import { ErrorBox } from "./ErrorBox";
 
 const MAX_TITLE = 200;
@@ -37,28 +40,26 @@ export function InfoEditor({
     }
   }
 
-  const field =
-    "w-full rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 px-3 py-2 text-sm text-zinc-950 dark:text-zinc-50 outline-none focus:border-slate-500 dark:focus:border-zinc-500";
-
   return (
     <form className="grid gap-3" onSubmit={(event) => void submit(event)}>
-      <label className="grid gap-1 text-xs font-medium text-slate-600 dark:text-zinc-400">
+      <label className="grid gap-1.5 text-xs font-medium text-slate-600 dark:text-zinc-400">
         Title
-        <input
+        <Input
           autoFocus
-          className={field}
+          className="w-full"
           maxLength={MAX_TITLE}
           onChange={(event) => setDraftTitle(event.target.value)}
           value={draftTitle}
         />
-        <span className="font-normal text-slate-500 dark:text-zinc-500">
+        <span className="font-normal tabular-nums text-slate-500 dark:text-zinc-500">
           One line, like a commit subject ({draftTitle.length}/{MAX_TITLE}).
         </span>
       </label>
-      <label className="grid gap-1 text-xs font-medium text-slate-600 dark:text-zinc-400">
+      <label className="grid gap-1.5 text-xs font-medium text-slate-600 dark:text-zinc-400">
         Description
-        <textarea
-          className={`${field} min-h-32 font-mono`}
+        <Textarea
+          className="min-h-32 w-full"
+          monospace
           onChange={(event) => setDraftDescription(event.target.value)}
           placeholder="What changed and why. Markdown is supported."
           value={draftDescription}
@@ -66,21 +67,17 @@ export function InfoEditor({
       </label>
       {error ? <ErrorBox message={error} /> : null}
       <div className="flex gap-2">
-        <button
-          className="rounded-md bg-zinc-950 dark:bg-zinc-50 px-3 py-1.5 text-sm font-medium text-white dark:text-zinc-950 disabled:opacity-50"
+        <Button
           disabled={!trimmed || unchanged || saving}
+          size="md"
           type="submit"
+          variant="primary"
         >
           {saving ? "Saving…" : "Save"}
-        </button>
-        <button
-          className="rounded-md border border-slate-200 dark:border-zinc-800 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-zinc-300"
-          disabled={saving}
-          onClick={onCancel}
-          type="button"
-        >
+        </Button>
+        <Button disabled={saving} onClick={onCancel} size="md" variant="secondary">
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );

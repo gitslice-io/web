@@ -1,5 +1,8 @@
+import { Ellipsis } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { Icon } from "../../components/ui/Icon";
+import { IconButton } from "../../components/ui/IconButton";
 import { PortalMenu } from "../../components/ui/PortalMenu";
 import { cn } from "../../lib/cn";
 import { useCopyToClipboard } from "../../lib/useCopyToClipboard";
@@ -25,25 +28,19 @@ export function HeaderOptionsMenu({
     <PortalMenu
       panelClassName="w-64 p-1"
       renderTrigger={({ open, ref, toggle }) => (
-        <button
+        <IconButton
           aria-expanded={open}
           aria-haspopup="menu"
           aria-label="Changeset options"
-          className={cn(
-            "inline-flex size-8 shrink-0 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50",
-            open && "bg-slate-100 text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50"
-          )}
+          className={cn(open && "bg-slate-100 text-zinc-950 dark:bg-zinc-800 dark:text-zinc-50")}
           onClick={toggle}
           ref={ref}
+          size="sm"
           title="Changeset options"
-          type="button"
+          variant="ghost"
         >
-          <svg aria-hidden="true" className="size-4" fill="currentColor" viewBox="0 0 16 16">
-            <circle cx="3" cy="8" r="1.5" />
-            <circle cx="8" cy="8" r="1.5" />
-            <circle cx="13" cy="8" r="1.5" />
-          </svg>
-        </button>
+          <Icon icon={Ellipsis} size="sm" />
+        </IconButton>
       )}
     >
       {({ close }) => (

@@ -1,5 +1,8 @@
+import { ChevronDown, X } from "lucide-react";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import type { Patchset } from "../../api/types";
+import { Icon } from "../../components/ui/Icon";
+import { IconButton } from "../../components/ui/IconButton";
 import { cn } from "../../lib/cn";
 import {
   buildPatchsetTimeline,
@@ -112,14 +115,14 @@ export function PatchsetComparePanel({
     <div className="relative">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <h2 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
+          <h2 className="text-2xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
             Versions
           </h2>
           <button
             aria-controls="patchset-timeline"
             aria-expanded={open}
             aria-haspopup="true"
-            className="inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2 py-1 text-left transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700 dark:hover:bg-zinc-800/80"
+            className="inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 text-left shadow-2xs transition hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-zinc-600 dark:hover:bg-zinc-800/80"
             onClick={() => setOpen((value) => !value)}
             ref={triggerRef}
             title="Compare versions"
@@ -151,15 +154,14 @@ export function PatchsetComparePanel({
                 className="inline-block h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-sky-500"
               />
             ) : null}
-            <span
-              aria-hidden="true"
+            <Icon
               className={cn(
-                "inline-block shrink-0 text-[10px] text-slate-400 transition-transform dark:text-zinc-500",
+                "text-slate-400 transition-transform duration-150 dark:text-zinc-500",
                 open && "rotate-180"
               )}
-            >
-              ▾
-            </span>
+              icon={ChevronDown}
+              size="xs"
+            />
           </button>
 
           {timeline.rebaseCount > 0 ? (
@@ -192,14 +194,14 @@ export function PatchsetComparePanel({
               <span className="text-xs font-semibold text-zinc-950 dark:text-zinc-50">
                 Compare versions
               </span>
-              <button
+              <IconButton
                 aria-label="Close version comparison"
-                className="inline-flex h-6 w-6 items-center justify-center rounded text-slate-400 transition hover:bg-slate-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                 onClick={() => setOpen(false)}
-                type="button"
+                size="xs"
+                variant="ghost"
               >
-                <span aria-hidden="true">×</span>
-              </button>
+                <Icon icon={X} size="xs" />
+              </IconButton>
             </div>
             <Suspense fallback={null}>
               <LazyPatchsetTimeline

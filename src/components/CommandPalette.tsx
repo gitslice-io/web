@@ -9,7 +9,11 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent
 } from "react";
+import { X } from "lucide-react";
 import { createPortal } from "react-dom";
+
+import { Icon } from "./ui/Icon";
+import { IconButton } from "./ui/IconButton";
 
 import type { AutomationDefinition, Slice } from "../api/types";
 import { useApi } from "../api/useApi";
@@ -641,26 +645,14 @@ export function CommandPalette({ open, onClose, scope }: CommandPaletteProps) {
               type="text"
               value={query}
             />
-            <button
+            <IconButton
               aria-label="Close command palette"
-              className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
               onClick={onClose}
-              type="button"
+              size="xs"
+              variant="ghost"
             >
-              <svg
-                aria-hidden="true"
-                className="size-4"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={1.8}
-                viewBox="0 0 24 24"
-              >
-                <path d="M18 6 6 18" />
-                <path d="m6 6 12 12" />
-              </svg>
-            </button>
+              <Icon icon={X} size="sm" />
+            </IconButton>
           </div>
 
           <div

@@ -13,6 +13,7 @@ import {
   sliceDisplayName
 } from "../components/slices/SlicePageParts";
 import { SliceVisibilityPanel } from "../components/slices/SliceVisibilityPanel";
+import { PageContainer } from "../components/ui/PageContainer";
 import { useSlicePermissions } from "../lib/permissions";
 import { toSliceRouteParams } from "../lib/sliceRoutes";
 import { sliceRefQuery } from "../queries/slices";
@@ -41,7 +42,7 @@ export function SliceSettingsPage() {
 
   if (sliceQuery.isLoading) {
     return (
-      <section className="mx-auto w-full max-w-[100rem]">
+      <PageContainer size="wide">
         <SliceTabHeader
           account={routeAccount}
           active="settings"
@@ -50,33 +51,33 @@ export function SliceSettingsPage() {
           sliceRef={routeSliceRef}
         />
         <SliceLoadingBlock />
-      </section>
+      </PageContainer>
     );
   }
 
   if (sliceQuery.isError) {
     return (
-      <section className="mx-auto w-full max-w-[100rem]">
+      <PageContainer size="wide">
         <SlicePageHeader title="Slice Settings" />
-        <div className="mt-8">
+        <div className="mt-6">
           <SliceNotice title="Could not load slice" tone="error">
             {getErrorMessage(sliceQuery.error)}
           </SliceNotice>
         </div>
-      </section>
+      </PageContainer>
     );
   }
 
   if (!slice) {
     return (
-      <section className="mx-auto w-full max-w-[100rem]">
+      <PageContainer size="wide">
         <SlicePageHeader title="Slice Settings" />
-        <div className="mt-8">
+        <div className="mt-6">
           <SliceNotice title="Slice not found">
             No slice was returned for {sliceRouteKey || "unknown"}.
           </SliceNotice>
         </div>
-      </section>
+      </PageContainer>
     );
   }
 
@@ -88,7 +89,7 @@ export function SliceSettingsPage() {
   const canManageAccountSettings = Boolean(settingsSlice) && slicePermissions.isAccountAdmin;
 
   return (
-    <section className="mx-auto w-full max-w-[100rem]">
+    <PageContainer size="wide">
       <h1 className="sr-only">{`Slice Settings: ${sliceLabel}`}</h1>
       <SliceTabHeader
         account={sliceRouteParams?.account ?? routeAccount}
@@ -99,7 +100,7 @@ export function SliceSettingsPage() {
         sliceRef={settingsSlice}
       />
 
-      <div className="mt-1 space-y-8">
+      <div className="mt-2 space-y-6">
         <SliceVisibilityPanel
           canEdit={canManageAccountSettings}
           isReloading={sliceQuery.isFetching}
@@ -124,6 +125,6 @@ export function SliceSettingsPage() {
           <SliceMembersPanel key={sliceRouteKey} slice={settingsSlice} />
         ) : null}
       </div>
-    </section>
+    </PageContainer>
   );
 }

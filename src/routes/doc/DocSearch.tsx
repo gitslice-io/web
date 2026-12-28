@@ -1,6 +1,8 @@
+import { Search, X } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 
+import { Icon } from "../../components/ui/Icon";
 import { docPath, docSections, type DocSection } from "./docData";
 
 interface DocSearchItem {
@@ -153,22 +155,14 @@ export function DocSearch() {
         Filter documentation
       </label>
       <div className="relative">
-        <svg
-          aria-hidden="true"
-          className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-zinc-500"
-          fill="none"
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth="2"
-          viewBox="0 0 24 24"
-        >
-          <circle cx="11" cy="11" r="8" />
-          <path d="m21 21-4.3-4.3" />
-        </svg>
+        <Icon
+          className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-zinc-500"
+          icon={Search}
+          size="xs"
+        />
         <input
           autoComplete="off"
-          className="w-full rounded-md border border-slate-200 bg-white py-1.5 pl-8 pr-7 text-base sm:text-[0.8125rem] text-zinc-900 placeholder:text-slate-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus-visible:outline-sky-400"
+          className="h-8 w-full rounded-md border border-slate-300 bg-white pl-8 pr-7 text-base text-zinc-900 shadow-2xs placeholder:text-slate-400 outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-sky-400 dark:focus:ring-sky-400/20 sm:text-xs"
           id={inputId}
           onChange={(event) => {
             ensureExtendedLoaded();
@@ -211,32 +205,20 @@ export function DocSearch() {
         {hasQuery ? (
           <button
             aria-label="Clear documentation filter"
-            className="absolute right-1.5 top-1/2 inline-flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-zinc-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-600 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            className="absolute right-1.5 top-1/2 inline-flex size-5 -translate-y-1/2 items-center justify-center rounded text-slate-400 transition hover:bg-slate-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-500 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
             onClick={() => {
               setQuery("");
               setActiveIndex(0);
             }}
             type="button"
           >
-            <svg
-              aria-hidden="true"
-              className="h-3.5 w-3.5"
-              fill="none"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              viewBox="0 0 24 24"
-            >
-              <path d="M18 6 6 18" />
-              <path d="m6 6 12 12" />
-            </svg>
+            <Icon icon={X} size="xs" />
           </button>
         ) : null}
       </div>
 
       {hasQuery ? (
-        <div className="surface-popover surface-popover-enter absolute inset-x-0 top-full z-20 mt-1.5 max-h-[60dvh] overflow-y-auto rounded-lg bg-white dark:bg-zinc-900">
+        <div className="surface-popover surface-popover-enter absolute inset-x-0 top-full z-20 mt-1.5 max-h-[60dvh] overflow-y-auto rounded-xl bg-white dark:bg-zinc-900">
           <p className="sr-only" role="status">
             {results.length === 0
               ? "No documentation matches found."

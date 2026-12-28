@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
+import { Button } from "../../components/ui/Button";
 import { ModalDialog } from "../../components/ui/ModalDialog";
+import { Textarea } from "../../components/ui/Textarea";
 import { cn } from "../../lib/cn";
 import { dangerButtonClass } from "./status";
 import { MoreActionsMenu } from "./MoreActionsMenu";
@@ -93,7 +95,7 @@ export function ReviewActions({
     <div className="relative flex flex-wrap items-center gap-1.5 sm:gap-2 lg:justify-end">
       {showApprove ? (
         <button
-          className="h-8 rounded-md border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-xs font-semibold text-emerald-900 dark:text-emerald-200 transition hover:bg-emerald-100 dark:hover:bg-emerald-950/70 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex h-8 items-center justify-center rounded-md border border-emerald-300 bg-emerald-50 px-3 text-xs font-semibold text-emerald-900 shadow-2xs transition hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200 dark:hover:bg-emerald-950/70 dark:focus-visible:ring-offset-zinc-950"
           disabled={actionBusy || reviewPending}
           onClick={onApprove}
           type="button"
@@ -104,20 +106,21 @@ export function ReviewActions({
 
       {showReviewMenu ? (
         <>
-          <button
+          <Button
             aria-expanded={reviewOpen}
             aria-haspopup="dialog"
-            className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-zinc-950 disabled:cursor-not-allowed disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            className="font-semibold"
             disabled={actionBusy || reviewPending}
             onClick={() => {
               setVerdict(defaultVerdict);
               setReviewError("");
               setReviewOpen(true);
             }}
-            type="button"
+            size="sm"
+            variant="secondary"
           >
             <span>Review</span>
-          </button>
+          </Button>
 
           <ModalDialog
             closeLabel="Close"
@@ -127,9 +130,9 @@ export function ReviewActions({
             title="Finish review"
           >
             <form className="space-y-3 p-4" onSubmit={(e) => void handleReviewSubmit(e)}>
-              <textarea
+              <Textarea
                 aria-label="Review summary"
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm text-zinc-950 outline-none focus:border-sky-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 sm:text-xs"
+                className="w-full"
                 onChange={(e) => setReviewBody(e.target.value)}
                 placeholder="Leave a review summary (Markdown supported)..."
                 rows={4}
@@ -149,7 +152,7 @@ export function ReviewActions({
                       <span className="block font-medium text-emerald-800 dark:text-emerald-300">
                         Approve
                       </span>
-                      <span className="text-[11px] text-slate-500 dark:text-zinc-400">
+                      <span className="text-2xs text-slate-500 dark:text-zinc-400">
                         Approve current patchset for submission. Code review approval does not unlock CI secrets.
                       </span>
                     </span>

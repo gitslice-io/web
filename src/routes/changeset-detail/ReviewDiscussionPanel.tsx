@@ -9,6 +9,8 @@ import {
 } from "../../components/diff/InlineReviewWidgets";
 import { diffFileId } from "../../components/diff/parseDiff";
 import { MarkdownViewer } from "../../components/source/MarkdownViewer";
+import { Button } from "../../components/ui/Button";
+import { Textarea } from "../../components/ui/Textarea";
 import { cn } from "../../lib/cn";
 import { formatFullTime, formatRelativeTime } from "../../lib/time";
 
@@ -102,10 +104,10 @@ export function ReviewDiscussionPanel({
       <div className="mt-3 mb-3 rounded-lg border border-slate-200 bg-white px-3 py-2 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 md:mt-4 md:mb-4 md:px-4">
         {composerOpen ? (
           <form className="space-y-2" onSubmit={(e) => void handleCreateGeneral(e)}>
-            <textarea
+            <Textarea
               aria-label="Start a discussion"
               autoFocus
-              className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-base sm:text-sm text-zinc-950 outline-none focus:border-sky-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
+              className="w-full"
               onChange={(e) => setDraftBody(e.target.value)}
               placeholder="Write a comment on this changeset (Markdown supported)..."
               rows={2}
@@ -113,24 +115,25 @@ export function ReviewDiscussionPanel({
             />
             {error ? <p className="text-xs text-rose-700 dark:text-rose-300">{error}</p> : null}
             <div className="flex justify-end gap-2">
-              <button
-                className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+              <Button
                 disabled={submitting}
                 onClick={() => {
                   setComposerOpen(false);
                   setDraftBody("");
                 }}
-                type="button"
+                size="xs"
+                variant="secondary"
               >
                 Cancel
-              </button>
-              <button
-                className="rounded-md bg-zinc-950 px-3 py-1 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-950"
+              </Button>
+              <Button
                 disabled={submitting || !draftBody.trim()}
+                size="xs"
                 type="submit"
+                variant="primary"
               >
                 {submitting ? "Posting..." : "Comment"}
-              </button>
+              </Button>
             </div>
           </form>
         ) : (
@@ -326,10 +329,10 @@ export function ReviewDiscussionPanel({
 
         {canComment && composerOpen ? (
           <form className="space-y-2 pt-1" onSubmit={(e) => void handleCreateGeneral(e)}>
-            <textarea
+            <Textarea
               aria-label="New general comment"
               autoFocus
-              className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm text-zinc-950 outline-none focus:border-sky-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
+              className="w-full"
               onChange={(e) => setDraftBody(e.target.value)}
               placeholder="Write a comment on this changeset (Markdown supported)..."
               rows={2}
@@ -337,24 +340,25 @@ export function ReviewDiscussionPanel({
             />
             {error ? <p className="text-xs text-rose-700 dark:text-rose-300">{error}</p> : null}
             <div className="flex justify-end gap-2">
-              <button
-                className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+              <Button
                 disabled={submitting}
                 onClick={() => {
                   setComposerOpen(false);
                   setDraftBody("");
                 }}
-                type="button"
+                size="xs"
+                variant="secondary"
               >
                 Cancel
-              </button>
-              <button
-                className="rounded-md bg-zinc-950 px-3 py-1 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-950"
+              </Button>
+              <Button
                 disabled={submitting || !draftBody.trim()}
+                size="xs"
                 type="submit"
+                variant="primary"
               >
                 {submitting ? "Posting..." : "Comment"}
-              </button>
+              </Button>
             </div>
           </form>
         ) : null}

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Bell } from "lucide-react";
 import { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { PendingClaim } from "../api/types";
@@ -11,6 +12,7 @@ import { notificationsKeyPrefix, notificationsQuery } from "../queries/notificat
 import { slicesKeyPrefix } from "../queries/slices";
 import { useSelection } from "../state/selection";
 import { useWatchScope } from "./LiveEventsProvider";
+import { Icon } from "./ui/Icon";
 import type { RespondInvitationInput } from "./notification-center/NotificationPopoverPanel";
 import {
   notificationKindMeta,
@@ -239,22 +241,10 @@ export function NotificationCenter() {
         title={triggerLabel}
         type="button"
       >
-        <svg
-          aria-hidden="true"
-          className="size-4 shrink-0"
-          fill="none"
-          stroke="currentColor"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={1.8}
-          viewBox="0 0 24 24"
-        >
-          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-        </svg>
+        <Icon icon={Bell} size="sm" />
         {actionableCount > 0 ? (
           <span
-            className="absolute right-0.5 top-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-sky-600 px-1 text-[10px] font-semibold leading-4 text-white dark:bg-sky-500"
+            className="absolute right-0.5 top-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-sky-600 px-1 text-2xs font-semibold tabular-nums leading-4 text-white dark:bg-sky-500"
             data-testid="notification-badge"
           >
             {badgeText}

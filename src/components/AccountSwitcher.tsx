@@ -1,4 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
+import { Check, ChevronDown } from "lucide-react";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -8,6 +9,7 @@ import { cn } from "../lib/cn";
 import { useSelection } from "../state/selection";
 import { useMyInvitations } from "../queries/useMyInvitations";
 import { AccountAvatar } from "./AccountAvatar";
+import { Icon } from "./ui/Icon";
 import { MobileOverlayScrim, POPOVER_SURFACE_CLASS } from "./ui/OverlaySurface";
 
 // The account switcher in the top bar: like GitHub's context switcher, it
@@ -125,29 +127,34 @@ export function AccountSwitcher() {
         aria-expanded={open}
         aria-haspopup="menu"
         aria-label={`Switch account (current: ${activeAccount})`}
-        className="relative flex h-[34px] w-[50px] shrink-0 items-center justify-between gap-1 rounded-md border border-slate-200 px-1.5 py-1 text-left outline-none transition hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-zinc-800 dark:hover:bg-zinc-900 sm:h-[42px] sm:w-36 sm:gap-2 sm:px-2 sm:py-1.5 md:w-40"
+        className="relative flex h-8 w-[50px] shrink-0 items-center justify-between gap-1 rounded-md border border-slate-300 bg-white px-1.5 text-left shadow-2xs outline-none transition hover:border-slate-400 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-zinc-600 dark:hover:bg-zinc-800/70 sm:h-9 sm:w-36 sm:gap-2 sm:px-2 md:w-40"
         onClick={() => setOpen((current) => !current)}
         ref={trigger}
         type="button"
       >
         <AccountAvatar account={activeAccount} kind={activeMembership?.kind ?? ""} />
         <span className="hidden min-w-0 flex-1 sm:block">
-          <span className="block truncate text-sm font-medium text-zinc-900 dark:text-zinc-100">{activeAccount}</span>
-          <span className="block text-[11px] leading-3 text-slate-500 dark:text-zinc-500">
+          <span className="block truncate text-xs font-semibold leading-tight text-zinc-900 dark:text-zinc-100">{activeAccount}</span>
+          <span className="block text-2xs leading-tight text-slate-500 dark:text-zinc-400">
             {activeKindLabel}
           </span>
         </span>
         {invitations.length > 0 ? (
           <span
             aria-label={`${invitations.length} pending invitation${invitations.length === 1 ? "" : "s"}`}
-            className="absolute -right-1.5 -top-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-sky-600 px-1 text-[10px] font-semibold leading-4 text-white shadow-xs dark:bg-sky-500"
+            className="absolute -right-1.5 -top-1.5 inline-flex min-w-4 items-center justify-center rounded-full bg-sky-600 px-1 text-2xs font-semibold tabular-nums leading-4 text-white shadow-xs dark:bg-sky-500"
           >
             {invitations.length}
           </span>
         ) : null}
-        <span aria-hidden className="shrink-0 text-xs text-slate-400">
-          ▾
-        </span>
+        <Icon
+          className={cn(
+            "text-slate-400 transition-transform duration-150 dark:text-zinc-500",
+            open && "rotate-180"
+          )}
+          icon={ChevronDown}
+          size="xs"
+        />
       </button>
       {open && place ? createPortal(
         <>
@@ -186,7 +193,7 @@ export function AccountSwitcher() {
                 .map(([title, items]) => (
                   <div key={title}>
                     {groups.filter(([, other]) => other.length > 0).length > 1 ? (
-                      <p className="px-3.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-zinc-500">
+                      <p className="px-3.5 pb-1 pt-2 text-2xs font-semibold uppercase tracking-wider text-slate-400 dark:text-zinc-500">
                         {title}
                       </p>
                     ) : null}
@@ -205,9 +212,11 @@ export function AccountSwitcher() {
                         <AccountAvatar account={m.account} kind={m.kind} />
                         <span className="min-w-0 flex-1 truncate font-medium text-zinc-900 dark:text-zinc-100">{m.account}</span>
                         {m.role ? <span className="text-xs text-slate-500 dark:text-zinc-400">{m.role}</span> : null}
-                        <span aria-hidden className="w-4 text-right text-sky-600">
-                          {m.account === activeAccount ? "✓" : ""}
-                        </span>
+                        <Icon
+                          className={m.account === activeAccount ? "text-sky-600 dark:text-sky-400" : "invisible"}
+                          icon={Check}
+                          size="xs"
+                        />
                       </button>
                     ))}
                   </div>

@@ -8,6 +8,8 @@ import { PendingInvitations } from "../components/slices/PendingInvitations";
 import { SlicesList } from "../components/slices/SlicesList";
 import { SharedSlices } from "../components/slices/SharedSlices";
 import { WorkInboxPanel } from "../components/slices/WorkInboxPanel";
+import { buttonClassName } from "../components/ui/Button";
+import { PageContainer } from "../components/ui/PageContainer";
 import { useSelection } from "../state/selection";
 
 export function HomePage() {
@@ -27,20 +29,20 @@ export function HomePage() {
     return null;
   }
 
-  const quickActionClass =
-    "rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-50";
-
   return (
-    <section className="mx-auto w-full min-w-0 max-w-[100rem]">
+    <PageContainer size="wide">
       <PageHeader
         primaryAction={
           personal && activeAccount ? (
             <div className="flex flex-wrap items-center gap-2">
-              <Link className={`${quickActionClass} md:hidden`} to="/connect/github">
+              <Link
+                className={buttonClassName({ className: "md:hidden", size: "sm", variant: "secondary" })}
+                to="/connect/github"
+              >
                 Connect GitHub
               </Link>
               <Link
-                className={quickActionClass}
+                className={buttonClassName({ size: "sm", variant: "secondary" })}
                 params={{ account: activeAccount }}
                 to="/accounts/$account"
               >
@@ -50,7 +52,7 @@ export function HomePage() {
           ) : undefined
         }
         title={
-          <h1 className="truncate text-base font-semibold tracking-normal text-zinc-950 dark:text-zinc-50 sm:text-lg">
+          <h1 className="truncate text-base font-semibold tracking-tight text-zinc-950 dark:text-zinc-50 sm:text-lg">
             {personal || !activeAccount ? "Home" : `${activeAccount} · ${kindLabel(activeMembership?.kind ?? "")}`}
           </h1>
         }
@@ -62,6 +64,6 @@ export function HomePage() {
         <SlicesList />
         {personal ? <SharedSlices /> : null}
       </div>
-    </section>
+    </PageContainer>
   );
 }

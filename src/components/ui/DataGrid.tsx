@@ -12,9 +12,11 @@ import {
   type RowData,
   type SortingState
 } from "@tanstack/react-table";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { cn } from "../../lib/cn";
+import { Icon } from "./Icon";
 import { Input } from "./Input";
 
 export const dataGridFeatures = tableFeatures({
@@ -103,9 +105,9 @@ export function DataGrid<TData extends RowData>({
         </div>
       ) : null}
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-2xs dark:border-zinc-800 dark:bg-zinc-900">
         <table aria-label={ariaLabel} className="min-w-full border-collapse text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50/80 text-xs font-medium uppercase tracking-wide text-slate-500 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400">
+          <thead className="border-b border-slate-200 bg-slate-50/80 text-2xs font-semibold uppercase tracking-wider text-slate-500 dark:border-zinc-800 dark:bg-zinc-950/60 dark:text-zinc-400">
             {table.getHeaderGroups().map((group) => (
               <tr key={group.id}>
                 {group.headers.map((header) => {
@@ -122,28 +124,32 @@ export function DataGrid<TData extends RowData>({
                               : "none"
                           : undefined
                       }
-                      className="px-3.5 py-2.5 font-medium"
+                      className="px-3.5 py-2.5 font-semibold"
                       key={header.id}
                       scope="col"
                     >
                       {header.isPlaceholder ? null : canSort ? (
                         <button
-                          className="inline-flex items-center gap-1 font-medium uppercase tracking-wide transition hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:hover:text-zinc-100"
+                          className="inline-flex items-center gap-1 rounded font-semibold uppercase tracking-wider transition hover:text-zinc-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:hover:text-zinc-100"
                           onClick={header.column.getToggleSortingHandler()}
                           type="button"
                         >
                           <table.FlexRender header={header} />
-                          <span
-                            aria-hidden="true"
+                          <Icon
                             className={cn(
-                              "text-[10px] leading-none",
                               sortDir
                                 ? "text-sky-600 dark:text-sky-400"
-                                : "text-slate-300 dark:text-zinc-700"
+                                : "text-slate-300 dark:text-zinc-600"
                             )}
-                          >
-                            {sortDir === "asc" ? "▲" : sortDir === "desc" ? "▼" : "↕"}
-                          </span>
+                            icon={
+                              sortDir === "asc"
+                                ? ArrowUp
+                                : sortDir === "desc"
+                                  ? ArrowDown
+                                  : ArrowUpDown
+                            }
+                            size="xs"
+                          />
                         </button>
                       ) : (
                         <table.FlexRender header={header} />

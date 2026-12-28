@@ -58,7 +58,7 @@ export function SliceNavBar({
 
   const tabClass = (isActive: boolean) =>
     cn(
-      "inline-flex shrink-0 items-center gap-1.5 border-b-2 px-1.5 py-1.5 text-[13px] font-medium transition whitespace-nowrap sm:px-3 sm:text-sm",
+      "inline-flex shrink-0 items-center gap-1.5 rounded-t border-b-2 px-2 py-2 text-xs font-medium whitespace-nowrap transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500 sm:px-3 sm:text-sm",
       isActive
         ? "border-zinc-950 text-zinc-950 dark:border-zinc-50 dark:text-zinc-50"
         : "border-transparent text-slate-600 hover:border-slate-300 hover:text-zinc-950 dark:text-zinc-400 dark:hover:border-zinc-700 dark:hover:text-zinc-100"

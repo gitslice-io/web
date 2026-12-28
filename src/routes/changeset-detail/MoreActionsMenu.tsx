@@ -1,5 +1,8 @@
+import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { Button } from "../../components/ui/Button";
+import { Icon } from "../../components/ui/Icon";
 import { PortalMenu } from "../../components/ui/PortalMenu";
 import { cn } from "../../lib/cn";
 
@@ -16,27 +19,23 @@ export function MoreActionsMenu({
     <PortalMenu
       panelClassName="w-72 p-3"
       renderTrigger={({ open, ref, toggle }) => (
-        <button
-          ref={ref}
+        <Button
           aria-expanded={open}
           aria-haspopup="menu"
           aria-label={label}
-          className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-medium text-slate-700 dark:text-zinc-300 transition hover:border-slate-400 dark:hover:border-zinc-600 hover:bg-slate-50 dark:hover:bg-zinc-950 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
           disabled={disabled}
           onClick={toggle}
-          type="button"
+          ref={ref}
+          size="sm"
+          variant="secondary"
         >
           <span>More</span>
-          <span
-            aria-hidden="true"
-            className={cn(
-              "text-[10px] leading-none transition-transform",
-              open && "rotate-180"
-            )}
-          >
-            ▾
-          </span>
-        </button>
+          <Icon
+            className={cn("text-slate-400 transition-transform duration-150 dark:text-zinc-500", open && "rotate-180")}
+            icon={ChevronDown}
+            size="xs"
+          />
+        </Button>
       )}
     >
       {children}

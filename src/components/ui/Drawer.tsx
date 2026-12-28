@@ -1,7 +1,10 @@
+import { X } from "lucide-react";
 import { useId, type ReactNode } from "react";
 
 import { cn } from "../../lib/cn";
 import { Button } from "./Button";
+import { Icon } from "./Icon";
+import { IconButton } from "./IconButton";
 import { useNativeDialog } from "./useNativeDialog";
 
 export type DrawerSize = "md" | "xl" | "5xl";
@@ -87,26 +90,9 @@ export function Drawer({
               {closeText}
             </Button>
           ) : (
-            <button
-              aria-label={closeLabel}
-              className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 active:scale-[0.98] dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
-              onClick={requestClose}
-              type="button"
-            >
-              <svg
-                aria-hidden="true"
-                className="h-4 w-4"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                viewBox="0 0 24 24"
-              >
-                <path d="M18 6 6 18" />
-                <path d="m6 6 12 12" />
-              </svg>
-            </button>
+            <IconButton aria-label={closeLabel} onClick={requestClose} size="md" variant="ghost">
+              <Icon icon={X} size="sm" />
+            </IconButton>
           )}
         </div>
         {headerExtra}

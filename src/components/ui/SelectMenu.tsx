@@ -15,9 +15,11 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode
 } from "react";
+import { Check, ChevronDown } from "lucide-react";
 import { createPortal } from "react-dom";
 
 import { cn } from "../../lib/cn";
+import { Icon } from "./Icon";
 import {
   MobileOverlayScrim,
   POPOVER_ENTER_CLASS,
@@ -333,11 +335,11 @@ export function SelectMenu<T extends string>({
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
         className={cn(
-          "group inline-flex min-w-0 cursor-pointer items-center justify-between rounded-md border border-slate-300 bg-white font-medium text-zinc-950 shadow-xs outline-none transition",
-          "hover:border-slate-400 hover:bg-slate-50 focus-visible:border-zinc-500 focus-visible:ring-2 focus-visible:ring-zinc-200",
+          "group inline-flex min-w-0 cursor-pointer items-center justify-between rounded-md border border-slate-300 bg-white font-medium text-zinc-950 shadow-2xs outline-none transition",
+          "hover:border-slate-400 hover:bg-slate-50 focus-visible:border-sky-500 focus-visible:ring-2 focus-visible:ring-sky-500/25",
           "disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500",
-          "dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:hover:border-zinc-600 dark:hover:bg-zinc-800/70 dark:focus-visible:ring-zinc-700 dark:disabled:bg-zinc-950",
-          open && "border-zinc-500 ring-2 ring-zinc-200 dark:border-zinc-500 dark:ring-zinc-700",
+          "dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50 dark:hover:border-zinc-600 dark:hover:bg-zinc-800/70 dark:focus-visible:border-sky-400 dark:focus-visible:ring-sky-400/25 dark:disabled:bg-zinc-950",
+          open && "border-sky-500/80 ring-2 ring-sky-500/20 dark:border-sky-400/80 dark:ring-sky-400/20",
           TRIGGER_SIZE_CLASSES[size],
           className
         )}
@@ -450,7 +452,7 @@ export function SelectMenu<T extends string>({
 
 function CountPill({ count }: { count: number }) {
   return (
-    <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-px text-[11px] font-medium tabular-nums leading-4 text-slate-600 dark:bg-zinc-800 dark:text-zinc-300">
+    <span className="shrink-0 rounded-full bg-slate-100 px-1.5 py-px text-2xs font-medium tabular-nums text-slate-600 dark:bg-zinc-800 dark:text-zinc-300">
       {count}
     </span>
   );
@@ -458,29 +460,23 @@ function CountPill({ count }: { count: number }) {
 
 function ChevronIcon({ open }: { open: boolean }) {
   return (
-    <svg
-      aria-hidden="true"
+    <Icon
       className={cn(
-        "h-4 w-4 shrink-0 text-slate-400 transition-transform duration-150 group-hover:text-slate-600 dark:text-zinc-500 dark:group-hover:text-zinc-300",
+        "text-slate-400 transition-transform duration-150 group-hover:text-slate-600 dark:text-zinc-500 dark:group-hover:text-zinc-300",
         open && "rotate-180"
       )}
-      fill="none"
-      viewBox="0 0 16 16"
-    >
-      <path d="M4 6l4 4 4-4" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" />
-    </svg>
+      icon={ChevronDown}
+      size="xs"
+    />
   );
 }
 
 function CheckIcon({ visible }: { visible: boolean }) {
   return (
-    <svg
-      aria-hidden="true"
-      className={cn("mt-0.5 h-4 w-4 shrink-0 text-zinc-950 dark:text-zinc-50", !visible && "invisible")}
-      fill="none"
-      viewBox="0 0 16 16"
-    >
-      <path d="M3.5 8.5l3 3 6-7" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" />
-    </svg>
+    <Icon
+      className={cn("mt-0.5 text-zinc-950 dark:text-zinc-50", !visible && "invisible")}
+      icon={Check}
+      size="xs"
+    />
   );
 }

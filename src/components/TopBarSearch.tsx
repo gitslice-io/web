@@ -1,9 +1,11 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Search } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 
 import { cn } from "../lib/cn";
 import { validateSearchPageSearch, type SearchPageSearch } from "../lib/searchQuery";
 import { CommandPalette } from "./CommandPalette";
+import { Icon } from "./ui/Icon";
 
 interface ContextualScope {
   slice?: string;
@@ -62,21 +64,7 @@ function isEditableElement(target: EventTarget | null): boolean {
 }
 
 function SearchIcon({ className }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden="true"
-      className={cn("size-4 shrink-0", className)}
-      fill="none"
-      stroke="currentColor"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      strokeWidth={1.8}
-      viewBox="0 0 24 24"
-    >
-      <circle cx="11" cy="11" r="7" />
-      <path d="m20 20-3.5-3.5" />
-    </svg>
-  );
+  return <Icon className={className} icon={Search} size="sm" />;
 }
 
 export function TopBarSearch({ pathname }: { pathname: string }) {
@@ -193,7 +181,7 @@ export function TopBarSearch({ pathname }: { pathname: string }) {
           {!scope.slice && scope.account ? <input name="account" type="hidden" value={scope.account} /> : null}
           <button
             aria-label="Search code"
-            className="absolute left-1 inline-flex size-7 items-center justify-center rounded text-slate-400 transition hover:text-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-zinc-900 dark:text-zinc-500 dark:hover:text-zinc-200 dark:focus-visible:outline-zinc-100"
+            className="absolute left-1 inline-flex size-7 items-center justify-center rounded-md text-slate-400 transition hover:text-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-500 dark:hover:text-zinc-200"
             type="submit"
           >
             <SearchIcon />
@@ -202,7 +190,7 @@ export function TopBarSearch({ pathname }: { pathname: string }) {
             autoCapitalize="none"
             autoComplete="off"
             autoCorrect="off"
-            className="min-h-8 w-full rounded-md border border-slate-200 bg-slate-50/80 py-1.5 pl-8 pr-12 text-base text-zinc-950 placeholder:text-slate-400 transition focus:border-sky-400 focus:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/20 dark:border-zinc-800 dark:bg-zinc-900/80 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-sky-500/70 dark:focus:bg-zinc-900 dark:focus-visible:ring-sky-500/20 sm:text-sm [&::-webkit-search-cancel-button]:hidden"
+            className="h-9 w-full rounded-md border border-slate-300 bg-slate-50/80 pl-8 pr-12 text-base text-zinc-950 shadow-2xs placeholder:text-slate-400 transition focus:border-sky-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/20 dark:border-zinc-700 dark:bg-zinc-900/80 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-sky-400 dark:focus:bg-zinc-900 dark:focus:ring-sky-400/20 sm:text-sm [&::-webkit-search-cancel-button]:hidden"
             enterKeyHint="search"
             id={inputId}
             name="q"
@@ -217,7 +205,7 @@ export function TopBarSearch({ pathname }: { pathname: string }) {
             aria-expanded={paletteOpen}
             aria-haspopup="dialog"
             aria-label="Open command palette"
-            className="absolute right-1.5 inline-flex items-center rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[11px] font-medium leading-none text-slate-500 shadow-2xs transition hover:border-slate-300 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:border-zinc-600 dark:hover:text-zinc-100"
+            className="absolute right-1.5 inline-flex items-center rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-2xs font-medium leading-none text-slate-500 shadow-2xs transition hover:border-slate-300 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400 dark:hover:border-zinc-600 dark:hover:text-zinc-100"
             onClick={() => setPaletteOpen(true)}
             title="Command palette (⌘K)"
             type="button"

@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import type { Slice } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { sliceRefKey } from "../../queries/slices";
+import { Button } from "../ui/Button";
+import { Textarea } from "../ui/Textarea";
 import { SliceNotice, SlicePanel, getErrorMessage } from "./SlicePageParts";
 
 // The server's limit (service.maxSliceDescriptionRunes).
@@ -49,25 +51,26 @@ export function SliceDescriptionPanel({ slice }: { slice: Slice }) {
       </p>
       <label className="mt-3 grid gap-1.5 text-sm font-medium text-zinc-800 dark:text-zinc-200">
         <span className="sr-only">Description</span>
-        <textarea
+        <Textarea
           aria-label="Description"
-          className="min-h-24 w-full rounded-md border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-sm text-zinc-950 dark:text-zinc-50 outline-none transition focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:focus:ring-zinc-700"
+          className="min-h-24 w-full"
           disabled={mutation.isPending}
+          invalid={tooLong}
           onChange={(event) => setDraft(event.target.value)}
           placeholder="A mirror of example/project by its authors. File issues upstream."
           value={draft}
         />
       </label>
-      <div className="mt-2 flex flex-wrap items-center gap-3">
-        <button
-          className="rounded-md bg-zinc-950 dark:bg-zinc-100 px-3 py-1.5 text-sm font-semibold text-white dark:text-zinc-950 transition hover:bg-zinc-800 dark:hover:bg-white active:scale-[0.98] disabled:cursor-not-allowed disabled:bg-slate-200 dark:disabled:bg-zinc-700 disabled:text-slate-500 dark:disabled:text-zinc-400"
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Button
           disabled={mutation.isPending || tooLong || unchanged || !slice.ref}
           onClick={() => mutation.mutate(draft.trim())}
-          type="button"
+          size="md"
+          variant="primary"
         >
           {mutation.isPending ? "Saving..." : "Save description"}
-        </button>
-        <span className={tooLong ? "text-xs text-red-700 dark:text-red-400" : "text-xs text-slate-500 dark:text-zinc-400"}>
+        </Button>
+        <span className={tooLong ? "text-xs tabular-nums text-rose-700 dark:text-rose-400" : "text-xs tabular-nums text-slate-500 dark:text-zinc-400"}>
           {length}/{MAX_SLICE_DESCRIPTION}
         </span>
       </div>

@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router";
+import { ChevronDown } from "lucide-react";
 
-import { buttonClassName } from "../../components/ui/Button";
+import { Button } from "../../components/ui/Button";
+import { Icon } from "../../components/ui/Icon";
 import { PortalMenu } from "../../components/ui/PortalMenu";
 import { cn } from "../../lib/cn";
 import { CopyRow } from "./CopyRow";
@@ -28,29 +30,25 @@ export function CheckoutMenu({ gitUrl, sliceRef }: CheckoutMenuProps) {
       align="right"
       panelClassName="w-[min(28rem,calc(100vw-1rem))] max-h-[min(34rem,calc(100dvh-5rem))] overflow-y-auto p-3.5"
       renderTrigger={({ open, ref, toggle }) => (
-        <button
+        <Button
           aria-expanded={open}
           aria-haspopup="menu"
-          className={buttonClassName({
-            className: "cursor-pointer gap-1.5 py-1.5",
-            size: "sm",
-            variant: "primary"
-          })}
+          className="cursor-pointer"
           onClick={toggle}
           ref={ref}
-          type="button"
+          size="sm"
+          variant="primary"
         >
           Checkout
-          <span
-            aria-hidden="true"
+          <Icon
             className={cn(
-              "text-[0.65rem] text-zinc-300 transition dark:text-zinc-600",
+              "text-zinc-300 transition-transform duration-150 dark:text-zinc-600",
               open && "rotate-180"
             )}
-          >
-            ▾
-          </span>
-        </button>
+            icon={ChevronDown}
+            size="xs"
+          />
+        </Button>
       )}
     >
       {({ close }) => (

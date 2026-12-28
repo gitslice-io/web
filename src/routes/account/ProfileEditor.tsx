@@ -5,7 +5,8 @@ import type { AccountProfile } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { SliceNotice, SlicePanel, getErrorMessage } from "../../components/slices/SlicePageParts";
 import { Button } from "../../components/ui/Button";
-import { Input, inputClassName } from "../../components/ui/Input";
+import { Input } from "../../components/ui/Input";
+import { Textarea } from "../../components/ui/Textarea";
 import { accountProfileKey } from "../../queries/accounts";
 import { PictureEditor } from "./PictureEditor";
 
@@ -45,10 +46,9 @@ export function ProfileEditor({
           Display name
           <Input maxLength={64} onChange={(e) => setDisplayName(e.target.value)} value={displayName} />
         </label>
-        <label className="grid gap-1 text-xs font-medium text-slate-600 dark:text-zinc-400">
+        <label className="grid gap-1.5 text-xs font-medium text-slate-600 dark:text-zinc-400">
           Description
-          <textarea
-            className={inputClassName({ className: "h-auto py-2" })}
+          <Textarea
             maxLength={280}
             onChange={(e) => setDescription(e.target.value)}
             rows={3}

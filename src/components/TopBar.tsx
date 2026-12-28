@@ -1,5 +1,6 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { UserButton } from "@clerk/tanstack-react-start";
+import { BookOpen, FileText, GitPullRequest, House } from "lucide-react";
 import { Suspense, lazy, useEffect, useState } from "react";
 
 import { useAppAuth } from "../auth/AppAuthProvider";
@@ -13,6 +14,7 @@ import { NotificationCenter } from "./NotificationCenter";
 import { BrandMark } from "./BrandMark";
 import { ThemeToggle } from "./ThemeToggle";
 import { TopBarSearch } from "./TopBarSearch";
+import { Icon } from "./ui/Icon";
 
 const AgentAccountMenu = lazy(() =>
   import("./AgentAccountMenu").then((mod) => ({ default: mod.AgentAccountMenu }))
@@ -32,64 +34,36 @@ const navItems = [
 type NavSection = (typeof navItems)[number]["section"];
 
 function NavIcon({ section }: { section: NavSection }) {
-  const common = {
-    "aria-hidden": true,
-    className: "size-4 shrink-0",
-    fill: "none",
-    stroke: "currentColor",
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-    strokeWidth: 1.8,
-    viewBox: "0 0 24 24"
-  };
-
   if (section === "changesets") {
-    return (
-      <svg {...common}>
-        <circle cx="6" cy="6" r="2.5" />
-        <circle cx="18" cy="18" r="2.5" />
-        <path d="M6 8.5v7a2 2 0 0 0 2 2h4.5" />
-        <path d="M18 15.5v-7a2 2 0 0 0-2-2h-4.5" />
-        <polyline points="14 4 11.5 6.5 14 9" />
-      </svg>
-    );
+    return <Icon icon={GitPullRequest} size="sm" />;
   }
 
   if (section === "github") {
     return (
-      <svg {...common}>
+      <svg
+        aria-hidden="true"
+        className="size-4 shrink-0"
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={1.75}
+        viewBox="0 0 24 24"
+      >
         <path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21" />
       </svg>
     );
   }
 
   if (section === "doc") {
-    return (
-      <svg {...common}>
-        <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-        <path d="M14 3v5h5" />
-        <path d="M9 13h6" />
-        <path d="M9 17h6" />
-      </svg>
-    );
+    return <Icon icon={FileText} size="sm" />;
   }
 
   if (section === "blog") {
-    return (
-      <svg {...common}>
-        <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H12v18H6.5A2.5 2.5 0 0 1 4 18.5z" />
-        <path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H12v18h5.5a2.5 2.5 0 0 0 2.5-2.5z" />
-      </svg>
-    );
+    return <Icon icon={BookOpen} size="sm" />;
   }
 
-  // Home
-  return (
-    <svg {...common}>
-      <path d="M3 10.5 12 3l9 7.5" />
-      <path d="M5 9.5V20a1 1 0 0 0 1 1h3v-6h6v6h3a1 1 0 0 0 1-1V9.5" />
-    </svg>
-  );
+  return <Icon icon={House} size="sm" />;
 }
 
 function UserAvatarFallback({
@@ -276,7 +250,7 @@ export function TopBar() {
           ) : showSignedInChrome ? (
             <div
               aria-hidden
-              className="h-[34px] w-[50px] shrink-0 animate-pulse rounded-md border border-slate-200/80 bg-slate-100/80 dark:border-zinc-800 dark:bg-zinc-900 sm:h-[42px] sm:w-36 md:w-40"
+              className="h-8 w-[50px] shrink-0 animate-pulse rounded-md border border-slate-200/80 bg-slate-100/80 dark:border-zinc-800 dark:bg-zinc-900 sm:h-9 sm:w-36 md:w-40"
               data-testid="account-switcher-placeholder"
             />
           ) : null}

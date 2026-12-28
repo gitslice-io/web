@@ -158,7 +158,7 @@ export function DirectoryHeader({
   const readerButton = readerUrl ? (
     <a
       className={buttonClassName({
-        className: cn("min-h-8 px-2 py-1.5 font-medium", hideActionOnPhone),
+        className: cn("px-2 font-medium", hideActionOnPhone),
         size: "sm",
         variant: "ghost"
       })}
@@ -185,7 +185,7 @@ export function DirectoryHeader({
   ) : null;
   const policyButton = onOpenPolicy ? (
     <Button
-      className={cn("min-h-8 px-2 py-1.5 font-medium", hideActionOnPhone)}
+      className={cn("px-2 font-medium", hideActionOnPhone)}
       onClick={onOpenPolicy}
       size="sm"
       title="Owners, checks, automations, and secrets for this folder"
@@ -196,7 +196,7 @@ export function DirectoryHeader({
   ) : null;
   const historyButton = onOpenHistory ? (
     <Button
-      className={cn("min-h-8 px-2 py-1.5 font-medium", hideActionOnPhone)}
+      className={cn("px-2 font-medium", hideActionOnPhone)}
       onClick={onOpenHistory}
       size="sm"
       variant="ghost"

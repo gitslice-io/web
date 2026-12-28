@@ -1,9 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
+import { X } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
 import type { SliceRef } from "../../api/types";
 import type { ApiClient } from "../../api/useApi";
 import { FileTypeIcon } from "../../components/source/FileTypeIcon";
+import { Icon } from "../../components/ui/Icon";
+import { IconButton } from "../../components/ui/IconButton";
 import { cn } from "../../lib/cn";
 import { rankPaths } from "../../lib/fuzzy";
 import { sliceFilesKey } from "../../queries/repository";
@@ -123,7 +126,7 @@ export function FileFinder({ api, commitId, includedPaths, onClose, onSelectPath
       <div
         aria-label="Find file"
         aria-modal="true"
-        className="surface-panel-reveal flex max-h-[80dvh] w-full max-w-xl flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
+        className="surface-panel-reveal flex max-h-[80dvh] w-full max-w-xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-zinc-700 dark:bg-zinc-900"
         role="dialog"
       >
         <div className="flex items-center gap-2 border-b border-slate-200 p-2 dark:border-zinc-800">
@@ -135,7 +138,7 @@ export function FileFinder({ api, commitId, includedPaths, onClose, onSelectPath
             aria-label="Find a file by name"
             autoComplete="off"
             autoFocus
-            className="h-10 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 text-base sm:text-sm text-zinc-950 outline-none focus:border-slate-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50"
+            className="h-9 min-w-0 flex-1 rounded-md border border-slate-300 bg-white px-3 text-base text-zinc-950 shadow-2xs outline-none transition focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-50 dark:focus:border-sky-400 dark:focus:ring-sky-400/20 sm:text-sm"
             onChange={(event) => setQuery(event.target.value)}
             onKeyDown={onKeyDown}
             placeholder="Go to file…"
@@ -144,26 +147,9 @@ export function FileFinder({ api, commitId, includedPaths, onClose, onSelectPath
             type="text"
             value={query}
           />
-          <button
-            aria-label="Close file finder"
-            className="inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-md text-slate-500 transition hover:bg-slate-100 hover:text-zinc-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-50 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11"
-            onClick={onClose}
-            type="button"
-          >
-            <svg
-              aria-hidden="true"
-              className="h-4 w-4"
-              fill="none"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              viewBox="0 0 24 24"
-            >
-              <path d="M18 6 6 18" />
-              <path d="m6 6 12 12" />
-            </svg>
-          </button>
+          <IconButton aria-label="Close file finder" onClick={onClose} size="md" variant="ghost">
+            <Icon icon={X} size="sm" />
+          </IconButton>
         </div>
 
         {files.isPending ? (
