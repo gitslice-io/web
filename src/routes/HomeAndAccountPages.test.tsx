@@ -1,10 +1,13 @@
 import "@testing-library/jest-dom/vitest";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RpcError } from "../api/rpcError";
+import { LiveEventsProvider } from "../components/LiveEventsProvider";
+import { INBOX_EXIT_COLLAPSE_MS, INBOX_EXIT_CONFIRM_MS } from "../components/slices/WorkInboxPanel";
+import { LiveEventsManager } from "../lib/liveEvents";
 import { AccountPage } from "./AccountPage";
 import { HomePage } from "./HomePage";
 import { NewOrganizationPage } from "./NewOrganizationPage";
@@ -433,8 +436,178 @@ describe("home, account, and organization route pages", () => {
     expect(within(inbox).getByText("Polish keyboard shortcuts")).toBeInTheDocument();
     expect(within(inbox).queryByText("Fix flaky parser check")).not.toBeInTheDocument();
     expect(within(inbox).queryByText("Add SCIP symbol index")).not.toBeInTheDocument();
+    // Filter switches must not leave ghost exiting rows behind.
+    expect(inbox.querySelector("[data-changeset-exiting]")).toBeNull();
 
     expectHealthy(consoleError);
+  });
+
+  it("subscribes the home inbox to live events and animates out landed changesets", async () => {
+    authMock.current = { isLoaded: true, isSignedIn: true };
+    const api = makeSlicePagesApi();
+    const cs161 = {
+      id: "cs_161",
+      handle: "161",
+      title: "Show mirror alerts in the inbox and let owners reconcile matching branches",
+      status: "draft",
+      authoringSlice: { account: "gitslice", slice: "web" },
+      checkSummary: { total: 1, running: 1 }
+    };
+    const csOther = {
+      id: "cs_other",
+      handle: "162",
+      title: "Keep working on open draft",
+      status: "draft",
+      authoringSlice: { account: "gitslice", slice: "server" },
+      checkSummary: { total: 1, running: 1 }
+    };
+    api.listSlices.mockResolvedValue({
+      slices: [{ ref: { account: "nic", slice: "home" } }]
+    });
+    api.listChangesets
+      .mockResolvedValueOnce({ changesets: [cs161, csOther], nextPageToken: "" })
+      .mockResolvedValueOnce({ changesets: [csOther], nextPageToken: "" });
+    Object.assign(api, {
+      listNotifications: vi.fn().mockResolvedValue({
+        notifications: [],
+        unreadCount: 0,
+        pendingClaims: [],
+        pendingInvitations: [],
+        actionableCount: 0
+      })
+    });
+    apiMock.current = api;
+
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } }
+    });
+    const manager = new LiveEventsManager({
+      queryClient,
+      invalidationDebounceMs: 10,
+      attachBrowserListeners: false
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <LiveEventsProvider manager={manager}>
+          <HomePage />
+        </LiveEventsProvider>
+      </QueryClientProvider>
+    );
+
+    const inbox = await screen.findByRole("region", { name: "Needs your attention" });
+    expect(await within(inbox).findByText(cs161.title)).toBeInTheDocument();
+    expect(within(inbox).getByText(csOther.title)).toBeInTheDocument();
+
+    // Verify WorkInboxPanel registered a live watch scope covering inbox + active changesets + slices.
+    await waitFor(() => {
+      const merged = manager.getMergedScope();
+      expect(merged.includeInbox).toBe(true);
+      expect(merged.changesetIds).toContain("cs_161");
+      expect(merged.changesetIds).toContain("cs_other");
+      expect(merged.sliceRefs).toContainEqual({ account: "gitslice", slice: "web" });
+    });
+
+    // Simulate live `slices landed #161` notification arriving over the stream.
+    act(() => {
+      manager.applyEvent({
+        kind: "notification.created",
+        notification: {
+          id: "notif_land_161",
+          kind: "changeset.submitted",
+          changesetId: "cs_161",
+          title: "slices landed #161",
+          href: "/cs/161",
+          read: false,
+          createdAt: "2026-12-27T19:15:00Z"
+        }
+      });
+    });
+
+    // Unread alerts strip updates immediately, workInbox refetches without cs_161,
+    // and cs_161 briefly enters its Landed confirmation beat before collapsing out.
+    expect(await within(inbox).findByText("slices landed #161")).toBeInTheDocument();
+    await waitFor(() => expect(api.listChangesets).toHaveBeenCalledTimes(2));
+
+    const exitingRow = await waitFor(() => {
+      const row = inbox.querySelector('li[data-changeset-exiting="confirming"]');
+      expect(row).not.toBeNull();
+      return row as HTMLElement;
+    });
+    expect(exitingRow).toHaveAttribute("data-exit-outcome", "landed");
+    expect(within(exitingRow).getByText("Landed")).toBeInTheDocument();
+    // Filter count already reflects the remaining open changeset.
+    expect(within(inbox).getByRole("button", { name: /^All\s*1$/ })).toBeInTheDocument();
+
+    // Wait for the confirm + collapse animation to finish and unmount the landed row.
+    await waitFor(
+      () => {
+        expect(within(inbox).queryByText(cs161.title)).not.toBeInTheDocument();
+      },
+      { timeout: INBOX_EXIT_CONFIRM_MS + INBOX_EXIT_COLLAPSE_MS + 1000 }
+    );
+    expect(within(inbox).getByText(csOther.title)).toBeInTheDocument();
+
+    manager.destroy();
+    expectHealthy(consoleError);
+  });
+
+  it("removes landed inbox rows immediately when prefers-reduced-motion is enabled", async () => {
+    const origMatchMedia = window.matchMedia;
+    Object.defineProperty(window, "matchMedia", {
+      writable: true,
+      value: vi.fn().mockReturnValue({
+        matches: true,
+        media: "(prefers-reduced-motion: reduce)",
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn()
+      })
+    });
+
+    try {
+      authMock.current = { isLoaded: true, isSignedIn: true };
+      const api = makeSlicePagesApi();
+      api.listSlices.mockResolvedValue({
+        slices: [{ ref: { account: "nic", slice: "web" } }]
+      });
+      api.listChangesets
+        .mockResolvedValueOnce({
+          changesets: [
+            {
+              id: "cs_rm",
+              handle: "rm1",
+              title: "Reduced motion landed draft",
+              status: "draft",
+              authoringSlice: { account: "gitslice", slice: "web" }
+            }
+          ],
+          nextPageToken: ""
+        })
+        .mockResolvedValueOnce({ changesets: [], nextPageToken: "" });
+      apiMock.current = api;
+
+      const queryClient = new QueryClient({
+        defaultOptions: { queries: { retry: false }, mutations: { retry: false } }
+      });
+      render(
+        <QueryClientProvider client={queryClient}>
+          <HomePage />
+        </QueryClientProvider>
+      );
+
+      const inbox = await screen.findByRole("region", { name: "Needs your attention" });
+      expect(await within(inbox).findByText("Reduced motion landed draft")).toBeInTheDocument();
+
+      await queryClient.refetchQueries({ queryKey: ["workInbox"] });
+      expect(await within(inbox).findByText(/All caught up/)).toBeInTheDocument();
+      expect(within(inbox).queryByText("Reduced motion landed draft")).not.toBeInTheDocument();
+      expect(inbox.querySelector("[data-changeset-exiting]")).toBeNull();
+    } finally {
+      Object.defineProperty(window, "matchMedia", { writable: true, value: origMatchMedia });
+    }
   });
 
   it("sends Home in an organization's context to its profile page", () => {

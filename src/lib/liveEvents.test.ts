@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
@@ -1176,6 +1176,85 @@ describe("LiveEvents direct QueryClient patching", () => {
     expect(resyncKeys).toContainEqual(accountWorkflowsCatalogAccountKeyPrefix("gitslice"));
     expect(resyncKeys).toContainEqual(automationRunsOfAccountKeyPrefix("gitslice"));
 
+    manager.destroy();
+    vi.useRealTimers();
+  });
+
+  it("invalidates workInbox on changeset.* notifications and active-inbox check/review updates", () => {
+    vi.useFakeTimers();
+    const queryClient = new QueryClient();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
+    const manager = new LiveEventsManager({
+      queryClient,
+      invalidationDebounceMs: 150,
+      attachBrowserListeners: false
+    });
+
+    // Non-changeset notification does not needlessly invalidate workInbox.
+    manager.applyEvent({
+      kind: "notification.created",
+      notification: {
+        id: "n_auto_1",
+        kind: "automation.run.succeeded",
+        title: "deploy succeeded",
+        read: false
+      }
+    });
+    vi.advanceTimersByTime(150);
+    expect(invalidateSpy).not.toHaveBeenCalled();
+
+    // Changeset submitted notification immediately schedules workInbox + changeset detail invalidation.
+    manager.applyEvent({
+      kind: "notification.created",
+      notification: {
+        id: "n_land_161",
+        kind: "changeset.submitted",
+        changesetId: "cs_161",
+        title: "slices landed #161",
+        href: "/cs/161",
+        read: false
+      }
+    });
+    vi.advanceTimersByTime(150);
+    const notifKeys = invalidateSpy.mock.calls.map((call) => call[0]?.queryKey);
+    expect(notifKeys).toContainEqual(workInboxKeyPrefix);
+    expect(notifKeys).toContainEqual(allChangesetsListKeyPrefix);
+    expect(notifKeys).toContainEqual(changesetKey("cs_161"));
+
+    // check.updated without an active workInbox observer does NOT trigger extra workInbox refetches.
+    invalidateSpy.mockClear();
+    manager.applyEvent({
+      kind: "check.updated",
+      changesetId: "cs_161",
+      checkRun: { id: "chk_1", changesetId: "cs_161", status: "passed" }
+    });
+    vi.advanceTimersByTime(150);
+    expect(invalidateSpy.mock.calls.map((call) => call[0]?.queryKey)).not.toContainEqual(workInboxKeyPrefix);
+
+    // When a workInbox query is actively observed (Home page mounted), check.updated and review.updated refresh it.
+    const observer = new QueryObserver(queryClient, {
+      queryKey: [...workInboxKeyPrefix, "changesets", "nic"],
+      queryFn: async () => ({ changesets: [] }),
+      enabled: true
+    });
+    const unsubscribe = observer.subscribe(() => undefined);
+
+    invalidateSpy.mockClear();
+    manager.applyEvent({
+      kind: "check.updated",
+      changesetId: "cs_161",
+      checkRun: { id: "chk_1", changesetId: "cs_161", status: "passed" }
+    });
+    vi.advanceTimersByTime(150);
+    expect(invalidateSpy.mock.calls.map((call) => call[0]?.queryKey)).toContainEqual(workInboxKeyPrefix);
+
+    invalidateSpy.mockClear();
+    manager.applyEvent({ kind: "review.updated", changesetId: "cs_161" });
+    vi.advanceTimersByTime(150);
+    expect(invalidateSpy.mock.calls.map((call) => call[0]?.queryKey)).toContainEqual(workInboxKeyPrefix);
+
+    unsubscribe();
+    observer.destroy();
     manager.destroy();
     vi.useRealTimers();
   });

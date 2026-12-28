@@ -44,6 +44,7 @@ export {
   type SourceTransition
 } from "./liveEvents/logAccumulator";
 export {
+  matchesChangesetId,
   patchAutomationRunCache,
   patchCheckRunCache,
   patchNotificationCache,

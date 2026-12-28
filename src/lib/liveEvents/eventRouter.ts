@@ -63,6 +63,10 @@ export interface WatchEventDispatchContext {
   handleRunLog?: (event: RunLogEvent) => boolean | void;
 }
 
+function hasActiveWorkInboxQuery(queryClient: QueryClient): boolean {
+  return queryClient.getQueryCache().findAll({ queryKey: workInboxKeyPrefix, type: "active" }).length > 0;
+}
+
 function scheduleChangesetDetailInvalidation(
   queryClient: QueryClient,
   csId: string,
@@ -195,6 +199,15 @@ export function dispatchWatchEvent(event: WatchEvent, ctx: WatchEventDispatchCon
       } else {
         scheduleInvalidation(notificationsKeyPrefix);
       }
+      const notifKind = (event.notification?.kind ?? "").trim().toLowerCase();
+      const notifCsId = (event.notification?.changesetId || event.changesetId || "").trim();
+      if (notifKind.startsWith("changeset.") || notifCsId) {
+        if (notifCsId) {
+          scheduleChangesetDetailInvalidation(queryClient, notifCsId, scheduleInvalidation);
+        }
+        scheduleInvalidation(allChangesetsListKeyPrefix);
+        scheduleInvalidation(workInboxKeyPrefix);
+      }
       return;
     }
 
@@ -221,6 +234,9 @@ export function dispatchWatchEvent(event: WatchEvent, ctx: WatchEventDispatchCon
           scheduleInvalidation
         );
       }
+      if ((event.checkRun || event.changesetId) && hasActiveWorkInboxQuery(queryClient)) {
+        scheduleInvalidation(workInboxKeyPrefix);
+      }
       return;
     }
 
@@ -242,6 +258,9 @@ export function dispatchWatchEvent(event: WatchEvent, ctx: WatchEventDispatchCon
           automationRunsKey(event.changesetId),
           scheduleInvalidation
         );
+      }
+      if ((event.changesetId || event.automationRun?.changesetId) && hasActiveWorkInboxQuery(queryClient)) {
+        scheduleInvalidation(workInboxKeyPrefix);
       }
       return;
     }
@@ -361,6 +380,9 @@ export function dispatchWatchEvent(event: WatchEvent, ctx: WatchEventDispatchCon
           scheduleInvalidation
         );
         scheduleChangesetDetailInvalidation(queryClient, csId, scheduleInvalidation);
+      }
+      if (hasActiveWorkInboxQuery(queryClient)) {
+        scheduleInvalidation(workInboxKeyPrefix);
       }
       return;
     }

@@ -1,15 +1,22 @@
 import { MirrorAlerts } from "../notification-center/MirrorAlerts";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { Check } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import type { Changeset, Notification } from "../../api/types";
+import type { Changeset, Notification, SliceRef } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { summarizeApprovals } from "../../lib/approvalSummary";
 import { isMergeableStatus } from "../../lib/changesetStatus";
 import { cn } from "../../lib/cn";
+import {
+  matchesChangesetId,
+  MAX_WATCH_EXPLICIT_TARGETS,
+  MAX_WATCH_SLICE_REFS
+} from "../../lib/liveEvents";
 import { useSharedSlices } from "../../lib/permissions";
 import { isHomeSlice } from "../../lib/sliceOrder";
+import { changesetKey } from "../../queries/changesets";
 import {
   accountSlicesListQuery,
   dedupeInboxChangesets,
@@ -18,8 +25,14 @@ import {
 import { notificationsQuery } from "../../queries/notifications";
 import { useSelection } from "../../state/selection";
 import { ChangesetMetaLine } from "../changesets/ChangesetMetaLine";
+import {
+  LIVE_EVENTS_FALLBACK_POLL_MS,
+  useLiveEventsStatus,
+  useWatchScope
+} from "../LiveEventsProvider";
 import { notificationKindMeta, safeInternalHref } from "../notification-center/notificationMeta";
 import { Timestamp } from "../Timestamp";
+import { Icon } from "../ui/Icon";
 
 export type InboxFilter = "all" | "needs_review" | "failing_ci" | "ready_to_land";
 
@@ -278,13 +291,118 @@ function OnboardingQuickStartCard({ account }: { account: string }) {
 }
 
 const DEFAULT_VISIBLE_CHANGESETS = 8;
+export const INBOX_EXIT_CONFIRM_MS = 550;
+export const INBOX_EXIT_COLLAPSE_MS = 300;
+
+type ExitOutcome = "landed" | "closed";
+type ExitPhase = "confirming" | "collapsing";
+
+interface ExitingInboxEntry {
+  key: string;
+  entry: ClassifiedChangeset;
+  anchorIndex: number;
+  outcome: ExitOutcome;
+  phase: ExitPhase;
+}
+
+function changesetEntryKey(cs: Changeset): string {
+  return (cs.id || cs.handle || "").trim();
+}
+
+function extractChangesetTokenFromHref(href?: string): string {
+  const safe = safeInternalHref(href);
+  const match = /^\/cs\/([^/?#]+)/.exec(safe);
+  return match?.[1] ? decodeURIComponent(match[1]) : "";
+}
+
+function matchesSubmittedNotification(cs: Changeset, notifications: readonly Notification[]): boolean {
+  for (const item of notifications) {
+    if (item.kind !== "changeset.submitted") {
+      continue;
+    }
+    if (matchesChangesetId(item.changesetId, cs.id) || matchesChangesetId(item.changesetId, cs.handle)) {
+      return true;
+    }
+    const hrefToken = extractChangesetTokenFromHref(item.href);
+    if (hrefToken && (matchesChangesetId(hrefToken, cs.id) || matchesChangesetId(hrefToken, cs.handle))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function detectExitOutcome(
+  cs: Changeset,
+  notifications: readonly Notification[],
+  queryClient: QueryClient
+): ExitOutcome {
+  if (matchesSubmittedNotification(cs, notifications)) {
+    return "landed";
+  }
+  for (const candidate of [cs.id, cs.handle]) {
+    const trimmed = (candidate ?? "").trim();
+    if (!trimmed) {
+      continue;
+    }
+    const cached = queryClient.getQueryData<Changeset>(changesetKey(trimmed));
+    if ((cached?.status ?? "").toLowerCase() === "submitted") {
+      return "landed";
+    }
+  }
+  return "closed";
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
 
 export function WorkInboxPanel() {
   const api = useApi();
+  const queryClient = useQueryClient();
   const selection = useSelection();
   const effectiveAccount = (selection.activeAccount || selection.account || "").trim();
   const [filter, setFilter] = useState<InboxFilter>("all");
   const [expanded, setExpanded] = useState(false);
+  const [exitingEntries, setExitingEntries] = useState<ExitingInboxEntry[]>([]);
+  const { connected: liveConnected } = useLiveEventsStatus();
+
+  const exitTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>[]>>(new Map());
+  const prevSnapshotRef = useRef<{
+    account: string;
+    filter: InboxFilter;
+    loadedKeys: Set<string>;
+    visible: Array<{ key: string; entry: ClassifiedChangeset }>;
+  }>({
+    account: "",
+    filter: "all",
+    loadedKeys: new Set(),
+    visible: []
+  });
+
+  const clearExitTimers = (key?: string) => {
+    if (key) {
+      const timers = exitTimersRef.current.get(key);
+      if (timers) {
+        for (const t of timers) {
+          clearTimeout(t);
+        }
+        exitTimersRef.current.delete(key);
+      }
+      return;
+    }
+    for (const timers of exitTimersRef.current.values()) {
+      for (const t of timers) {
+        clearTimeout(t);
+      }
+    }
+    exitTimersRef.current.clear();
+  };
+
+  useEffect(() => () => clearExitTimers(), []);
 
   const slicesQuery = useQuery({
     ...accountSlicesListQuery(api, effectiveAccount),
@@ -294,7 +412,8 @@ export function WorkInboxPanel() {
 
   const changesetsQuery = useInfiniteQuery({
     ...workInboxChangesetsQuery(api, effectiveAccount),
-    enabled: Boolean(effectiveAccount)
+    enabled: Boolean(effectiveAccount),
+    refetchInterval: liveConnected ? false : LIVE_EVENTS_FALLBACK_POLL_MS
   });
 
   const inboxNotificationsQuery = useQuery({
@@ -307,15 +426,63 @@ export function WorkInboxPanel() {
   });
 
   const mirrorAlerts = inboxNotificationsQuery.data?.mirrorAlerts ?? [];
+  const allNotifications = inboxNotificationsQuery.data?.notifications ?? [];
   const unreadNotifications = useMemo(
-    () => (inboxNotificationsQuery.data?.notifications ?? []).filter((item) => !item.read),
-    [inboxNotificationsQuery.data?.notifications]
+    () => allNotifications.filter((item) => !item.read),
+    [allNotifications]
   );
 
   const loadedChangesets = useMemo(
     () => dedupeInboxChangesets(changesetsQuery.data?.pages),
     [changesetsQuery.data?.pages]
   );
+
+  const watchedChangesetIds = useMemo(
+    () =>
+      loadedChangesets
+        .map((cs) => changesetEntryKey(cs))
+        .filter(Boolean)
+        .slice(0, MAX_WATCH_EXPLICIT_TARGETS),
+    [loadedChangesets]
+  );
+
+  const watchedSliceRefs = useMemo<SliceRef[]>(() => {
+    const seen = new Set<string>();
+    const refs: SliceRef[] = [];
+    const add = (account?: string, slice?: string) => {
+      if (refs.length >= MAX_WATCH_SLICE_REFS) {
+        return;
+      }
+      const a = (account ?? "").trim();
+      const s = (slice ?? "").trim();
+      if (!a || !s) {
+        return;
+      }
+      const key = `${a}/${s}`;
+      if (seen.has(key)) {
+        return;
+      }
+      seen.add(key);
+      refs.push({ account: a, slice: s });
+    };
+    for (const cs of loadedChangesets) {
+      add(cs.authoringSlice?.account, cs.authoringSlice?.slice);
+    }
+    for (const item of slicesQuery.data ?? []) {
+      add(item.ref?.account, item.ref?.slice);
+    }
+    for (const grant of shared.data ?? []) {
+      add(grant.slice?.ref?.account, grant.slice?.ref?.slice);
+    }
+    return refs;
+  }, [loadedChangesets, shared.data, slicesQuery.data]);
+
+  useWatchScope({
+    includeInbox: true,
+    changesetIds: watchedChangesetIds,
+    sliceRefs: watchedSliceRefs,
+    enabled: Boolean(effectiveAccount)
+  });
 
   const classified = useMemo(
     () =>
@@ -356,16 +523,166 @@ export function WorkInboxPanel() {
     }
   }, [classified, filter]);
 
+  const visibleChangesets = useMemo(
+    () => (expanded ? filteredChangesets : filteredChangesets.slice(0, DEFAULT_VISIBLE_CHANGESETS)),
+    [expanded, filteredChangesets]
+  );
+
+  // Detect changesets that drop out of `loadedChangesets` on live refreshes and
+  // animate them out with a brief Landed/Closed confirmation beat before collapsing.
+  useEffect(() => {
+    const prev = prevSnapshotRef.current;
+    const currentLoadedKeys = new Set(
+      loadedChangesets.map((cs) => changesetEntryKey(cs)).filter(Boolean)
+    );
+    const currentVisible = visibleChangesets
+      .map((entry) => ({ key: changesetEntryKey(entry.changeset), entry }))
+      .filter((item) => Boolean(item.key));
+
+    const accountChanged = prev.account !== effectiveAccount;
+    const filterChanged = prev.filter !== filter;
+
+    if (accountChanged || filterChanged) {
+      clearExitTimers();
+      setExitingEntries([]);
+      prevSnapshotRef.current = {
+        account: effectiveAccount,
+        filter,
+        loadedKeys: currentLoadedKeys,
+        visible: currentVisible
+      };
+      return;
+    }
+
+    if (changesetsQuery.isLoading || !changesetsQuery.data) {
+      return;
+    }
+
+    // Cancel any exiting rows that re-appeared in the active open list.
+    setExitingEntries((current) => {
+      if (current.length === 0) {
+        return current;
+      }
+      let changed = false;
+      const kept = current.filter((item) => {
+        if (currentLoadedKeys.has(item.key)) {
+          clearExitTimers(item.key);
+          changed = true;
+          return false;
+        }
+        return true;
+      });
+      return changed ? kept : current;
+    });
+
+    if (prev.loadedKeys.size > 0 && !prefersReducedMotion()) {
+      const removed: ExitingInboxEntry[] = [];
+      for (let idx = 0; idx < prev.visible.length; idx++) {
+        const item = prev.visible[idx];
+        if (!currentLoadedKeys.has(item.key) && !exitTimersRef.current.has(item.key)) {
+          removed.push({
+            key: item.key,
+            entry: item.entry,
+            anchorIndex: idx,
+            outcome: detectExitOutcome(item.entry.changeset, allNotifications, queryClient),
+            phase: "confirming"
+          });
+        }
+      }
+
+      if (removed.length > 0) {
+        setExitingEntries((current) => {
+          const existingKeys = new Set(current.map((e) => e.key));
+          const additions = removed.filter((r) => !existingKeys.has(r.key));
+          return additions.length > 0 ? [...current, ...additions] : current;
+        });
+
+        for (const item of removed) {
+          const collapseTimer = setTimeout(() => {
+            setExitingEntries((current) =>
+              current.map((entry) =>
+                entry.key === item.key ? { ...entry, phase: "collapsing" } : entry
+              )
+            );
+          }, INBOX_EXIT_CONFIRM_MS);
+
+          const removeTimer = setTimeout(() => {
+            exitTimersRef.current.delete(item.key);
+            setExitingEntries((current) => current.filter((entry) => entry.key !== item.key));
+          }, INBOX_EXIT_CONFIRM_MS + INBOX_EXIT_COLLAPSE_MS);
+
+          exitTimersRef.current.set(item.key, [collapseTimer, removeTimer]);
+        }
+      }
+    }
+
+    prevSnapshotRef.current = {
+      account: effectiveAccount,
+      filter,
+      loadedKeys: currentLoadedKeys,
+      visible: currentVisible
+    };
+  }, [
+    allNotifications,
+    changesetsQuery.data,
+    changesetsQuery.isLoading,
+    effectiveAccount,
+    filter,
+    loadedChangesets,
+    queryClient,
+    visibleChangesets
+  ]);
+
+  // If a `changeset.submitted` notification arrives slightly after the changeset
+  // dropped from the open list, upgrade its in-flight exit badge to "Landed".
+  useEffect(() => {
+    if (exitingEntries.length === 0 || allNotifications.length === 0) {
+      return;
+    }
+    setExitingEntries((current) => {
+      let changed = false;
+      const next = current.map((item) => {
+        if (item.outcome === "closed" && matchesSubmittedNotification(item.entry.changeset, allNotifications)) {
+          changed = true;
+          return { ...item, outcome: "landed" as const };
+        }
+        return item;
+      });
+      return changed ? next : current;
+    });
+  }, [allNotifications, exitingEntries.length]);
+
+  const displayRows = useMemo(() => {
+    const activeKeys = new Set<string>();
+    const rows: Array<{ key: string; entry: ClassifiedChangeset; exiting: ExitingInboxEntry | null }> = [];
+    for (const entry of visibleChangesets) {
+      const key = changesetEntryKey(entry.changeset);
+      if (key) {
+        activeKeys.add(key);
+      }
+      rows.push({ key, entry, exiting: null });
+    }
+    const sortedExiting = exitingEntries
+      .filter((item) => !activeKeys.has(item.key))
+      .sort((a, b) => a.anchorIndex - b.anchorIndex);
+    for (const item of sortedExiting) {
+      const insertAt = Math.min(Math.max(0, item.anchorIndex), rows.length);
+      rows.splice(insertAt, 0, { key: item.key, entry: item.entry, exiting: item });
+    }
+    return rows;
+  }, [exitingEntries, visibleChangesets]);
+
   if (!effectiveAccount) {
     return null;
   }
 
   const hasChangesetsError = changesetsQuery.isError && loadedChangesets.length === 0;
   const hasMore = Boolean(changesetsQuery.hasNextPage);
+  const hasDisplayedChangesets = classified.length > 0 || exitingEntries.length > 0;
   const fetchingOnboardingSignals = slicesQuery.isLoading || shared.isLoading;
   const isLoading =
     changesetsQuery.isLoading ||
-    (!hasChangesetsError && classified.length === 0 && fetchingOnboardingSignals);
+    (!hasChangesetsError && !hasDisplayedChangesets && fetchingOnboardingSignals);
   const slicesErrored = slicesQuery.isError || shared.isError;
   const isBrandNewUser =
     !hasChangesetsError &&
@@ -375,10 +692,7 @@ export function WorkInboxPanel() {
     !mirrorAlerts.length &&
     !shared.data?.length &&
     !(slicesQuery.data ?? []).some((slice) => !isHomeSlice(slice)) &&
-    classified.length === 0;
-  const visibleChangesets = expanded
-    ? filteredChangesets
-    : filteredChangesets.slice(0, DEFAULT_VISIBLE_CHANGESETS);
+    !hasDisplayedChangesets;
   const hiddenLoadedCount = Math.max(0, filteredChangesets.length - visibleChangesets.length);
 
   return (
@@ -436,7 +750,7 @@ export function WorkInboxPanel() {
         </div>
       ) : isBrandNewUser ? (
         <OnboardingQuickStartCard account={effectiveAccount} />
-      ) : !classified.length && mirrorAlerts.length ? null : classified.length === 0 ? (
+      ) : !hasDisplayedChangesets && mirrorAlerts.length ? null : !hasDisplayedChangesets ? (
         <p className="px-4 py-4 text-sm text-slate-600 dark:text-zinc-400">
           All caught up — no open changesets across your slices.
         </p>
@@ -501,7 +815,7 @@ export function WorkInboxPanel() {
             </p>
           ) : null}
 
-          {filteredChangesets.length === 0 ? (
+          {displayRows.length === 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-slate-500 dark:text-zinc-400">
               <span>
                 {hasMore
@@ -530,7 +844,7 @@ export function WorkInboxPanel() {
             </div>
           ) : (
             <ul className="divide-y divide-slate-200/80 dark:divide-zinc-800">
-              {visibleChangesets.map((entry) => {
+              {displayRows.map(({ key: rowKey, entry, exiting }) => {
                 const cs = entry.changeset;
                 const csRouteId = cs.handle || cs.id || "";
                 const sliceLabel =
@@ -538,51 +852,97 @@ export function WorkInboxPanel() {
                     ? `${cs.authoringSlice.account}/${cs.authoringSlice.slice}`
                     : "";
                 const title = (cs.title ?? "").trim() || "Untitled changeset";
+                const isLandedExit = exiting?.outcome === "landed";
 
                 return (
                   <li
-                    className="flex min-w-0 flex-col gap-1.5 px-4 py-3 transition hover:bg-slate-50/80 dark:hover:bg-zinc-800/40 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
-                    key={cs.id || csRouteId}
+                    className={cn(
+                      "grid transition-[grid-template-rows,opacity,transform] duration-300 ease-out motion-reduce:transition-none",
+                      exiting?.phase === "collapsing"
+                        ? "grid-rows-[0fr] -translate-y-1 border-transparent opacity-0"
+                        : "grid-rows-[1fr] translate-y-0 opacity-100"
+                    )}
+                    data-changeset-exiting={exiting ? exiting.phase : undefined}
+                    data-exit-outcome={exiting ? exiting.outcome : undefined}
+                    key={rowKey || csRouteId}
                   >
-                    <div className="min-w-0 flex-1">
-                      <Link
-                        className="line-clamp-2 text-sm font-semibold leading-5 text-zinc-950 underline-offset-2 [overflow-wrap:anywhere] hover:text-sky-700 hover:underline focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-zinc-50 dark:hover:text-sky-400"
-                        params={{ id: csRouteId }}
-                        title={title}
-                        to="/cs/$id"
+                    <div className="overflow-hidden">
+                      <div
+                        className={cn(
+                          "flex min-w-0 flex-col gap-1.5 px-4 py-3 transition-colors duration-300 sm:flex-row sm:items-center sm:justify-between sm:gap-4",
+                          exiting
+                            ? isLandedExit
+                              ? "pointer-events-none bg-emerald-50/75 dark:bg-emerald-950/35"
+                              : "pointer-events-none bg-slate-50/90 dark:bg-zinc-800/50"
+                            : "hover:bg-slate-50/80 dark:hover:bg-zinc-800/40"
+                        )}
                       >
-                        {title}
-                      </Link>
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 [overflow-wrap:anywhere] dark:text-zinc-400">
-                        {sliceLabel ? (
-                          <span className="truncate font-medium text-slate-700 dark:text-zinc-300" title={sliceLabel}>
-                            {sliceLabel}
+                        <div className="min-w-0 flex-1">
+                          <Link
+                            className={cn(
+                              "line-clamp-2 text-sm font-semibold leading-5 underline-offset-2 [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:ring-sky-500",
+                              exiting
+                                ? "text-slate-600 dark:text-zinc-300"
+                                : "text-zinc-950 hover:text-sky-700 hover:underline dark:text-zinc-50 dark:hover:text-sky-400"
+                            )}
+                            params={{ id: csRouteId }}
+                            tabIndex={exiting ? -1 : undefined}
+                            title={title}
+                            to="/cs/$id"
+                          >
+                            {title}
+                          </Link>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 [overflow-wrap:anywhere] dark:text-zinc-400">
+                            {sliceLabel ? (
+                              <span className="truncate font-medium text-slate-700 dark:text-zinc-300" title={sliceLabel}>
+                                {sliceLabel}
+                              </span>
+                            ) : null}
+                            {!exiting && cs.status === "draft" && entry.signalTone !== "neutral" ? <span>Draft</span> : null}
+                            {cs.handle ? <span className="max-w-full truncate font-mono text-[11px]">#{cs.handle}</span> : null}
+                            <ChangesetMetaLine changeset={cs} />
+                            {cs.updatedAt || cs.createdAt ? (
+                              <Timestamp relative value={cs.updatedAt || cs.createdAt} />
+                            ) : null}
+                          </div>
+                        </div>
+                        {exiting ? (
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1.5 text-xs font-medium sm:max-w-[40%]",
+                              isLandedExit
+                                ? "text-emerald-700 dark:text-emerald-300"
+                                : "text-slate-600 dark:text-zinc-400"
+                            )}
+                            role="status"
+                          >
+                            {isLandedExit ? (
+                              <Icon className="text-emerald-600 dark:text-emerald-400" icon={Check} size="xs" />
+                            ) : (
+                              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-slate-400 dark:bg-zinc-500" />
+                            )}
+                            {isLandedExit ? "Landed" : "Closed"}
                           </span>
-                        ) : null}
-                        {cs.status === "draft" && entry.signalTone !== "neutral" ? <span>Draft</span> : null}
-                        {cs.handle ? <span className="max-w-full truncate font-mono text-[11px]">#{cs.handle}</span> : null}
-                        <ChangesetMetaLine changeset={cs} />
-                        {cs.updatedAt || cs.createdAt ? (
-                          <Timestamp relative value={cs.updatedAt || cs.createdAt} />
-                        ) : null}
+                        ) : (
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1.5 text-xs font-medium sm:max-w-[40%]",
+                              SIGNAL_TEXT_CLASSES[entry.signalTone]
+                            )}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                "size-1.5 shrink-0 rounded-full",
+                                SIGNAL_DOT_CLASSES[entry.signalTone],
+                                entry.runningCI && "motion-safe:animate-pulse"
+                              )}
+                            />
+                            {entry.signalTone === "neutral" && cs.status === "draft" ? "Draft" : entry.signalLabel}
+                          </span>
+                        )}
                       </div>
                     </div>
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1.5 text-xs font-medium sm:max-w-[40%]",
-                        SIGNAL_TEXT_CLASSES[entry.signalTone]
-                      )}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "size-1.5 shrink-0 rounded-full",
-                          SIGNAL_DOT_CLASSES[entry.signalTone],
-                          entry.runningCI && "motion-safe:animate-pulse"
-                        )}
-                      />
-                      {entry.signalTone === "neutral" && cs.status === "draft" ? "Draft" : entry.signalLabel}
-                    </span>
                   </li>
                 );
               })}
