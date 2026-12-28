@@ -300,8 +300,10 @@ and `gs search --symbols --kind <kind> <query>`).
 
 ## Automations and CI checks
 
-CI checks and automations live together in `<folder>/.gitslice/config.yaml` (large
-suites can also split individual definitions into `<folder>/.gitslice/automations/*.yaml`).
+CI checks and automations live in `<folder>/.gitslice/config.yaml` (standalone
+deploys, scheduled jobs, and manual runbooks can live one per file in
+self-contained `<folder>/.gitslice/workflows/<name>.yaml`; legacy split
+`<folder>/.gitslice/automations/*.yaml` files also remain supported).
 Automations trigger on `changeset.created`, `changeset.updated`, `changeset.approved`,
 `changeset.submitted`, `changeset.mirrored`, `push`, `tag.created`, `check_run.completed`,
 `issue.*` (`created`, `updated`, `commented`, `labeled`, `assigned`, `closed`, `reopened`),
@@ -334,7 +336,7 @@ per-run network reachable by service name.
         image: postgres:16-alpine
         env: { POSTGRES_HOST_AUTH_METHOD: trust }
         ready: "pg_isready -U postgres -h 127.0.0.1"
-        ready_timeout: "60s"
+        ready_timeout: "90s"
         memory: "1g"
     checks:
       test:
@@ -372,13 +374,14 @@ Local `gs ci` runs applicable changeset checks against pending workspace edits.
 
 Definitions come from the target branch head, so a changed automation takes effect
 when it lands; changes under `.gitslice/` need an account owner's or admin's approval.
-Inspect and manage runs with `gs auto ls [folder]`, `gs auto runs --changeset <id>`,
+Inspect and manage runs with `gs auto ls [folder] [--all] [--on <trigger>] [--scheduled] [--manual] [--checks] [--slice <acct/slice>] [--search <q>]` (`gs workflow` is a full alias for `gs auto`), `gs auto runs --changeset <id> [--folder <path>] [--status <status>] [--watch]`,
 `gs auto show <arun_...|run_...>` (prints canonical `/runs/<id>` links and `web_url` in JSON),
-`gs auto logs --changeset <id> <name> --follow [--failures] [--tail n] [--grep pat]`,
+`gs auto logs <arun_...|run_...> --follow [--jsonl] [--failures] [--tail n] [--grep pat]` (or `--changeset <id> [automation]`),
 `gs auto watch [changeset|run-id] [--run <id>] [--event push] [--fail-fast] [--direct] [--inbox [--once]]` (real-time push notifications for CI checks, post-merge deploys, and inbox approvals — reusing a running local runner's connection when available),
 `gs auto rerun --changeset <id> <name|--failed> [--reland [--wait]]`, `gs auto allow [changeset]`,
+`gs auto grant-slice <automation-id> --slice <account>/<slice>` (account-admin approval for cross-folder `slice:` workflows; `revoke-slice` / `slice-grants`),
 `gs cs apply <changeset> [--3way] [--exclude <glob>]`, `gs land --retry-failed [--wait]`,
-and `gs auto run <automation-id>` (for `on: [manual]`).
+and `gs auto run <automation-id> [-f] [--jsonl]` (for `on: [manual]`).
 
 ## Secrets
 
@@ -419,19 +422,24 @@ elsewhere, such as GitHub, after every landing and every tag:
         --token-secret GITHUB_MIRROR_TOKEN
     gs slice mirror <account>/<slice>          # last push, pending work, last error
     gs slice mirror push <account>/<slice>     # push now
+    gs slice mirror pause <account>/<slice>    # pause syncing & clear alerts without removing config
+    gs slice mirror resume <account>/<slice>   # resume a paused mirror & sync now
     gs slice mirror rm <account>/<slice>
 
 For GitHub use a fine-grained token with Contents read and write on that one
 repository. A slice with one root folder is pushed with that folder as the
 repository root. Pushes are fast-forward only: if someone commits on the
-remote, the mirror stops and shows the error until the remote is reset.
+remote, the mirror stops and raises an actionable alert in the inbox and Slice
+Settings, where owners can compare files and reconcile without force-pushing
+(empty marker commit if files match, or confirmed fast-forward overwrite commit).
 More: https://gitslice.io/doc/mirrors
 
 ## Large slices: CoW and lazy workspaces
 
 `gs init` auto-sizes: small and medium slices clone from a shared local object
 cache using OS copy-on-write (APFS clonefile / Linux XFS & Btrfs FICLONE) with
-zero FUSE, while large slices automatically open as a unified on-demand `--lazy`
+zero FUSE (pass `--at <commit>` on an eager checkout to pin to an exact commit),
+while large slices automatically open as a unified on-demand `--lazy`
 mount (override anytime with `--eager` or `--lazy`). Lazy mounts work out of
 the box on macOS (kext-less local NFSv3 loopback, no macFUSE required) and on
 Linux with FUSE 3:

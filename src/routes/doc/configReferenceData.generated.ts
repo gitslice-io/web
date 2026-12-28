@@ -382,6 +382,17 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
             "key": "exclude",
             "type": "string[]",
             "description": "Default repository paths excluded from checkout: folder or account checkouts (folder-relative or \"/\"-absolute)."
+          },
+          {
+            "key": "local_ci",
+            "type": "string",
+            "defaultValue": "review",
+            "allowedValues": [
+              "review",
+              "trusted",
+              "off"
+            ],
+            "description": "Default local CI acceptance policy for matching changeset checks (\"review\", \"trusted\", or \"off\")."
           }
         ]
       },
@@ -444,6 +455,15 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
               "changeset.abandoned",
               "changeset.mirrored",
               "check_run.completed",
+              "issue.created",
+              "issue.updated",
+              "issue.commented",
+              "issue.labeled",
+              "issue.assigned",
+              "issue.closed",
+              "issue.reopened",
+              "schedule",
+              "webhook",
               "manual"
             ],
             "description": "Lifecycle events that trigger this automation (standalone reusable templates outside .gitslice/ use \"call\")."
@@ -544,7 +564,7 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
             "key": "action",
             "type": "Action",
             "required": true,
-            "description": "Action executed when the automation runs (specify exactly one of http, worker, bash, uses, or steps).",
+            "description": "Action executed when the automation runs (specify exactly one of http, worker, bash, uses, steps, or agent).",
             "refObjectId": "config-action"
           },
           {
@@ -552,6 +572,51 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
             "type": "boolean",
             "defaultValue": "false",
             "description": "When true, matching changesets must wait for this automation's checks to pass before submitting. For action.bash automations, omitting checks automatically creates and settles a check named after the automation."
+          },
+          {
+            "key": "enabled",
+            "type": "boolean",
+            "defaultValue": "true",
+            "description": "When false, pauses all event, schedule, webhook, and manual runs for this definition."
+          },
+          {
+            "key": "display_name",
+            "type": "string",
+            "description": "Optional human-friendly display name shown in the web UI and workflow catalog (max 120 bytes)."
+          },
+          {
+            "key": "slice",
+            "type": "string",
+            "description": "Optional same-account target slice metadata (\"account/slice\") associated with this workflow."
+          },
+          {
+            "key": "filter",
+            "type": "EventFilter",
+            "description": "Additional event filtering criteria (issue labels, slices, or actor roles).",
+            "refObjectId": "config-eventfilter"
+          },
+          {
+            "key": "schedule",
+            "type": "ScheduleSpec",
+            "description": "Cron schedule configuration when on includes \"schedule\".",
+            "refObjectId": "config-schedulespec"
+          },
+          {
+            "key": "webhook",
+            "type": "InboundWebhookSpec",
+            "description": "Authenticated inbound webhook configuration when on includes \"webhook\".",
+            "refObjectId": "config-inboundwebhookspec"
+          },
+          {
+            "key": "local_ci",
+            "type": "string",
+            "defaultValue": "review",
+            "allowedValues": [
+              "review",
+              "trusted",
+              "off"
+            ],
+            "description": "Local CI acceptance policy for matching changeset checks (\"review\", \"trusted\", or \"off\")."
           }
         ]
       },
@@ -941,6 +1006,92 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
             "type": "Step[]",
             "description": "Sequential multi-step pipeline (up to 20 steps; steps cannot nest further steps).",
             "refObjectId": "config-step"
+          },
+          {
+            "key": "agent",
+            "type": "AgentAction",
+            "description": "Run a local BYOA coding or business agent harness on an opted-in self-hosted runner.",
+            "refObjectId": "config-agentaction"
+          }
+        ]
+      },
+      {
+        "id": "config-eventfilter",
+        "path": "checks.<name>.filter",
+        "messageName": "EventFilter",
+        "description": "Restricts which issue, slice, or actor events fire an automation.",
+        "fields": [
+          {
+            "key": "labels",
+            "type": "string[]",
+            "description": "Match issue events whose added or current labels include at least one listed label."
+          },
+          {
+            "key": "slices",
+            "type": "string[]",
+            "description": "Restrict execution to events originating from specific slices (\"account/slice\")."
+          },
+          {
+            "key": "actor_roles",
+            "type": "string[]",
+            "allowedValues": [
+              "admin",
+              "writer",
+              "contributor",
+              "reader"
+            ],
+            "description": "Restrict execution to actors holding one of these roles (\"admin\", \"writer\", \"contributor\", \"reader\")."
+          }
+        ]
+      },
+      {
+        "id": "config-schedulespec",
+        "path": "checks.<name>.schedule",
+        "messageName": "ScheduleSpec",
+        "description": "Configures a 5-field cron schedule (minute hour dom month dow).",
+        "fields": [
+          {
+            "key": "cron",
+            "type": "string",
+            "required": true,
+            "description": "Standard 5-field crontab expression (minimum interval 15 minutes)."
+          },
+          {
+            "key": "timezone",
+            "type": "string",
+            "defaultValue": "UTC",
+            "description": "IANA timezone name used to evaluate cron (defaults to \"UTC\")."
+          }
+        ]
+      },
+      {
+        "id": "config-inboundwebhookspec",
+        "path": "checks.<name>.webhook",
+        "messageName": "InboundWebhookSpec",
+        "description": "Configures an authenticated inbound HTTP webhook route.",
+        "fields": [
+          {
+            "key": "secret",
+            "type": "string",
+            "required": true,
+            "description": "Folder secret name used to verify incoming webhook signatures or bearer tokens."
+          },
+          {
+            "key": "signature_header",
+            "type": "string",
+            "description": "HTTP request header carrying the signature or bearer token."
+          },
+          {
+            "key": "signature_scheme",
+            "type": "string",
+            "defaultValue": "hmac-sha256",
+            "allowedValues": [
+              "hmac-sha256",
+              "github-sha256",
+              "stripe-v1",
+              "bearer"
+            ],
+            "description": "Verification scheme (\"hmac-sha256\", \"github-sha256\", \"stripe-v1\", or \"bearer\")."
           }
         ]
       },
@@ -1181,6 +1332,114 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
             "key": "with",
             "type": "map<string, string>",
             "description": "Input values passed to the reusable template (values support ${{ inputs.* }} and ${{ steps.* }} expressions)."
+          },
+          {
+            "key": "agent",
+            "type": "AgentAction",
+            "description": "Run a local BYOA coding or business agent harness on an opted-in self-hosted runner.",
+            "refObjectId": "config-agentaction"
+          }
+        ]
+      },
+      {
+        "id": "config-agentaction",
+        "path": "checks.<name>.action.agent",
+        "messageName": "AgentAction",
+        "description": "Configures a Bring-Your-Own-Agent (BYOA) automation run.",
+        "fields": [
+          {
+            "key": "runs_on",
+            "type": "string | string[]",
+            "required": true,
+            "description": "Target self-hosted runners by runner label, @account/group, or agent ID (up to 16 targets)."
+          },
+          {
+            "key": "harness",
+            "type": "string",
+            "defaultValue": "auto",
+            "allowedValues": [
+              "auto",
+              "claude",
+              "codex",
+              "opencode",
+              "agy",
+              "custom"
+            ],
+            "description": "Agent harness adapter to invoke."
+          },
+          {
+            "key": "model",
+            "type": "string",
+            "description": "Optional model identifier forwarded to the harness."
+          },
+          {
+            "key": "slice",
+            "type": "string",
+            "description": "Optional same-account slice (\"account/slice\") hydrated for the agent workspace."
+          },
+          {
+            "key": "role",
+            "type": "string",
+            "defaultValue": "writer",
+            "allowedValues": [
+              "reader",
+              "contributor",
+              "writer"
+            ],
+            "description": "Ephemeral API token maximum role granted to the agent."
+          },
+          {
+            "key": "write_paths",
+            "type": "string[]",
+            "description": "Explicit write-path globs permitted for agent changesets."
+          },
+          {
+            "key": "max_changesets",
+            "type": "integer",
+            "defaultValue": "3",
+            "description": "Maximum changesets the agent may create in one run (1-20)."
+          },
+          {
+            "key": "max_turns",
+            "type": "integer",
+            "defaultValue": "40",
+            "description": "Maximum agent turns per run (1-200)."
+          },
+          {
+            "key": "prompt",
+            "type": "string",
+            "description": "Inline prompt template (mutually exclusive with prompt_file; max 64 KiB)."
+          },
+          {
+            "key": "prompt_file",
+            "type": "string",
+            "description": "Relative path inside the defining folder to a prompt template file (mutually exclusive with prompt)."
+          },
+          {
+            "key": "allow_untrusted_trigger",
+            "type": "boolean",
+            "defaultValue": "false",
+            "description": "Allow untrusted external events to trigger this agent run."
+          },
+          {
+            "key": "env",
+            "type": "map<string, string>",
+            "description": "Static environment variables passed to the agent harness."
+          },
+          {
+            "key": "image",
+            "type": "string",
+            "description": "Optional OCI container image used to sandbox the agent execution."
+          },
+          {
+            "key": "allowed_hosts",
+            "type": "string[]",
+            "description": "Outbound host allowlist permitted during agent execution."
+          },
+          {
+            "key": "warm_cache",
+            "type": "boolean",
+            "description": "Optional override controlling whether the runner warms workspace caches."
           }
         ]
       }

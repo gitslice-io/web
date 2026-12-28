@@ -90,6 +90,45 @@ interface ChangelogEntry {
 
 const entries: ChangelogEntry[] = [
   {
+    date: "2026-12-28",
+    category: "Automations & Workflows",
+    title: "Standalone .gitslice/workflows/*.yaml, Account Workflows Hub, push-driven gs auto & slice: bindings",
+    summary:
+      "Completed Stages 2–4 of the workflow platform: self-contained workflow files, account-wide discovery in the web UI and CLI, reliable push log streaming, operational inbox alerts, and admin-granted multi-folder slice bindings.",
+    items: [
+      "Added self-contained <folder>/.gitslice/workflows/<name>.yaml definitions (preserving canonical <folder>/<name> IDs without inheriting sibling config.yaml defaults) alongside the Account Workflows Hub (/accounts/<account>?tab=workflows), Workflow Detail (/accounts/<account>/workflows/<id>), and Cmd+K run/workflow lookup.",
+      "Added the gs workflow alias, account catalog filtering (gs auto ls --all/--on/--scheduled/--manual/--slice/--search), push-driven gs auto run -f / logs -f / runs --watch with --jsonl, declared pipeline steps, and durable automation.run.{failed,succeeded,recovered} inbox notifications.",
+      "Added explicitly authorized multi-folder slice: bindings with account-admin gs auto grant-slice / revoke-slice / slice-grants, pinned account_relative checkouts across runners and hosted bash containers, and gs init --at <commit>."
+    ],
+    docSection: "automations"
+  },
+  {
+    date: "2026-12-28",
+    category: "Git Mirrors & Web",
+    title: "Actionable push mirror reconciliation, pause/resume, inbox alerts & real-time Work Inbox",
+    summary:
+      "Made diverged push mirrors recoverable in place without force-pushing, surfaced dismissible mirror alerts in the inbox, and kept the signed-in Home Work Inbox synced in real time.",
+    items: [
+      "Added read-only diverged push mirror comparison (handling diverged branches, rewritten history, and no-prior-push states), matching-tree empty-commit reconciliation, confirmed fast-forward overwrite recovery, and gs slice mirror pause / resume.",
+      "Surfaced actionable mirror failure alerts in the notification bell, notifications page, and home inbox with per-category dismissal, plus tree-digest verification for oversized inbound follow-only mirrors.",
+      "Connected the Home Work Inbox to live WatchEvents with smooth exit animations for landed changesets and harmonized the web design system on Geist tokens and Lucide icons."
+    ],
+    docSection: "mirrors"
+  },
+  {
+    date: "2026-12-28",
+    category: "CI & Infrastructure",
+    title: "Fail-fast required checks, 90s service startup resilience & per-account ref cutover",
+    summary:
+      "Improved CI submit feedback and sidecar container startup reliability while completing per-account target ref migration across all accounts.",
+    items: [
+      "Evaluated failed, errored, and timed-out required checks before pending checks in gs submit and gs land so failures surface immediately regardless of check order, with short changeset handle support in CheckService.ListCheckRuns.",
+      "Raised the platform default sidecar service ready_timeout from 60s to 90s (15s probe timeout with exponential backoff) and auto-retried transient container startup and runtime lock-contention flakes.",
+      "Completed per-account ref migration across all accounts (refs/accounts/<account>/main), fanned out cross-account SearchCode across authoritative account refs, and added explicit account defaults and global ref freeze readiness."
+    ],
+    docSection: "cli"
+  },
+  {
     date: "2026-12-27",
     category: "Automations & CLI",
     title: "Canonical /runs/<id> detail page, clickable CLI run links & Stage 1 automation hardening",

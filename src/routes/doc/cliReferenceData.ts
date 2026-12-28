@@ -81,7 +81,7 @@ export const commandGroups: CommandGroup[] = [
       ],
       [
         "gs validate [path...]",
-        "Validate .gitslice/config.yaml, .gitslice/automations/*.yaml, slice manifests, and standalone templates locally and against the server (alias: gs lint)."
+        "Validate .gitslice/config.yaml, .gitslice/workflows/*.yaml, .gitslice/automations/*.yaml, slice manifests, and standalone templates locally and against the server (alias: gs lint)."
       ],
       [
         "gs schema [command...]",
@@ -121,8 +121,8 @@ export const commandGroups: CommandGroup[] = [
     title: "Workspace & lazy mounts",
     commands: [
       [
-        "gs init <account>/<slice> [dir] [--eager | --lazy] [--preserve-root] [--warm-cache] [--trust-hooks]",
-        "Create a workspace in dir (created if missing) or the current empty directory. Automatically chooses a copy-on-write shared-cache checkout for small/medium slices or a unified --lazy mount for large slices (override with --eager or --lazy). Single-path slices project files flat at the workspace root by default (pass --preserve-root for the legacy <account>/<dir>/ layout). Pass --warm-cache to hydrate cache mounts from .gitslice/config.yaml and --trust-hooks to trust landed hooks."
+        "gs init <account>/<slice> [dir] [--at <commit>] [--eager | --lazy] [--preserve-root] [--warm-cache] [--trust-hooks]",
+        "Create a workspace in dir (created if missing) or the current empty directory. Automatically chooses a copy-on-write shared-cache checkout for small/medium slices or a unified --lazy mount for large slices (override with --eager or --lazy). Pass --at <commit> to pin an eager checkout to an exact commit ID instead of the slice head (incompatible with --changeset and --lazy). Single-path slices project files flat at the workspace root by default (pass --preserve-root for the legacy <account>/<dir>/ layout). Pass --warm-cache to hydrate cache mounts from .gitslice/config.yaml and --trust-hooks to trust landed hooks."
       ],
       [
         "gs init [account/slice] [dir] --changeset <id-or-handle>",
@@ -386,17 +386,17 @@ export const commandGroups: CommandGroup[] = [
     id: "automations",
     title: "Automations",
     commands: [
-      ["gs auto ls [folder] [--all] [--account <acct>] [--on <trigger>] [--slice <acct/slice>] [--search <q>]", "List checks and workflows at a folder, or browse the full account catalog with --all (filter by trigger, slice, or search text). gs workflow is a full alias for gs auto."],
+      ["gs auto ls [folder] [--all] [--account <acct>] [--on <trigger>] [--scheduled] [--manual] [--checks] [--slice <acct/slice>] [--search <q>] [--include-disabled] [--limit 1..200]", "List checks and workflows at a folder, or browse the full account catalog with --all (filter by trigger, scheduled/manual/checks capability, slice, disabled state, or search text). gs workflow is a full alias for gs auto."],
       ["gs auto validate [file|dir] [--local | --offline]", "Validate .gitslice/config.yaml, .gitslice/workflows/*.yaml, and .gitslice/automations/*.yaml syntax, expressions, script and build.dockerfile paths, and runtime policies before uploading."],
       ["gs auto inspect <uses-ref>", "Inspect a reusable automation template's inputs, secret slots, network hosts, commit, and available tags."],
-      ["gs auto runs --changeset <id> [--event push] [--watch] [--limit 1..200]", "List (or push-watch live with --watch) automation runs for a changeset (or --automation, --account, --event, --status), newest first."],
+      ["gs auto runs --changeset <id> [--folder <path>] [--event push] [--status <status>] [--watch] [--timeout 15m] [--limit 1..200]", "List (or push-watch live with --watch / --timeout) automation runs for a changeset (or --automation, --account, --folder, --event, --status), newest first."],
       ["gs auto show <arun_...|run_...>", "Inspect status, clickable /runs/<id> URL (web_url in JSON), bound slice & pinned commit provenance, actor attribution, inputs, template provenance, queue/setup/exec metrics, cache hits, outputs, and pipeline steps for an automation or check run."],
       [
-        "gs auto logs <run-id> | --changeset <id> [automation] [--follow] [--jsonl] [--tail <n>] [--failures] [--grep <pat>] [--context <n>]",
-        "Print, filter, or push-stream an automation or check run's stdout/stderr log output (including pipeline child steps, --follow/-f live server push with gap-free reconnect replay, --jsonl streaming JSON lines, automatic following of collapsed/superseded runs, and non-zero exit when a followed check run fails). Pass --failures to extract failing test, compiler, panic, and error stanzas without INFO/PASS noise, composable with --grep, --context, --tail, and --json."
+        "gs auto logs <run-id> | --changeset <id> [automation] [--follow] [--timeout <dur>] [--jsonl] [--tail <n>] [--failures] [--grep <pat>] [--context <n>]",
+        "Print, filter, or push-stream an automation or check run's stdout/stderr log output (including pipeline child steps, --follow/-f live server push with gap-free reconnect replay and optional --timeout, --jsonl streaming JSON lines, automatic following of collapsed/superseded runs, and non-zero exit when a followed check run fails). Pass --failures to extract failing test, compiler, panic, and error stanzas without INFO/PASS noise, composable with --grep, --context, --tail, and --json."
       ],
       ["gs auto watch [changeset] [--run <id>] [--event push] [--fail-fast] [--direct] [--inbox [--changeset <id>] [--kind <kind>...] [--once]] [--timeout 30m]", "Watch CI checks, post-merge automation/deploy runs, a specific run (pass --run <id> or a bare positional arun_.../run_... ID), or filtered live inbox notifications via server push (reusing ~/.gitslice/runner-events.sock when available, or pass --direct to bypass the local runner socket and connect directly to WatchEvents); exits 0 on pass and non-zero with log tails on failure."],
-      ["gs auto run <id> [-i k=v] [--yes] [-f] [--jsonl] [--json]", "Invoke a manual workflow with typed inputs, optional confirmation, clickable /runs/<id> URL (web_url in JSON), and push-driven live log streaming (-f/--follow; pass --jsonl for streaming JSON lines or --json for one final run document)."],
+      ["gs auto run <id> [-i k=v] [--yes] [-f] [--timeout <dur>] [--jsonl] [--json]", "Invoke a manual workflow with typed inputs, optional confirmation, clickable /runs/<id> URL (web_url in JSON), and push-driven live log streaming (-f/--follow with optional --timeout; pass --jsonl for streaming JSON lines or --json for one final run document)."],
       ["gs auto grant-slice <automation-id> --slice <account>/<slice>", "Approve an explicit cross-folder slice: binding for a privileged workflow (account admin only)."],
       ["gs auto revoke-slice <automation-id> --slice <account>/<slice>", "Revoke an existing cross-folder slice: binding grant (account admin only)."],
       ["gs auto slice-grants [--account <acct>] [--automation <id>]", "List active slice-binding grants for an account or workflow."],
@@ -419,6 +419,7 @@ export const commandGroups: CommandGroup[] = [
       ],
       ["gs slice mirror <slice>", "Show the mirror URL, direction, last synced commit, pending state, and any error."],
       ["gs slice mirror push | sync <slice>", "Trigger an immediate mirror push or follower sync instead of waiting for retry or poll."],
+      ["gs slice mirror pause | resume <slice>", "Pause automatic mirror syncing and clear inbox alerts without removing configuration, or resume a paused mirror and queue an immediate sync."],
       ["gs slice mirror rm <slice>", "Stop mirroring; the remote repository keeps its history."]
     ]
   },

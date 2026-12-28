@@ -263,7 +263,9 @@ export function CheckActionsSection() {
           runner keeps the two newest images per Dockerfile). Top-level{" "}
           <InlineCode>services:</InlineCode> start fresh sidecar containers on a private per-run
           Docker/Podman network reachable by service name, waiting for each{" "}
-          <InlineCode>ready</InlineCode> probe before the check begins.
+          <InlineCode>ready</InlineCode> probe (default <InlineCode>ready_timeout</InlineCode>{" "}
+          <InlineCode>90s</InlineCode> with bounded backoff and automatic retry on transient
+          container startup or runtime lock flakes) before the check begins.
         </BulletPoint>
         <BulletPoint label="Secretless contributor runs & self-hosted runners:">
           Contributor checks start without secrets. Explicit{" "}

@@ -23,7 +23,7 @@ const securityControls: Array<{ title: string; body: string }> = [
   },
   {
     title: "Contributor, preview & agent isolation",
-    body: "Draft patchsets from untrusted contributors require explicit maintainer approval (gs auto approve-ci) before running secretless external CI, and explicit secret authorization (gs auto allow) before injecting folder secrets—code review approval never silently unlocks CI secrets. Draft automation previews (--from-changeset) require account-admin authority when using secrets, reveal, or self-hosted runners and stay strictly isolated from real check runs, submit gates, and cache writes, while capability-based RunAccess preserves private-folder privacy on run logs and artifacts. Coding agents authenticate with scoped, revocable API keys and dedicated agent identities, can be restricted from human-only gates and manual runbooks, and run BYOA automations inside isolated runner sandboxes."
+    body: "Draft patchsets from untrusted contributors require explicit maintainer approval (gs auto approve-ci) before running secretless external CI, and explicit secret authorization (gs auto allow) before injecting folder secrets—code review approval never silently unlocks CI secrets. Draft automation previews (--from-changeset) require account-admin authority when using secrets, reveal, or self-hosted runners and stay strictly isolated from real check runs, submit gates, and cache writes, while capability-based RunAccess preserves private-folder privacy on run logs and artifacts. Cross-folder slice: workflows that use secrets, runs_on runners, or agent writes require explicit account-admin grants (gs auto grant-slice) pinned to the target slice's version and checkout scope hash, failing closed on expansion or revocation. Coding agents authenticate with scoped, revocable API keys and dedicated agent identities, can be restricted from human-only gates and manual runbooks, and run BYOA automations inside isolated runner sandboxes."
   },
   {
     title: "Caller-bounded template ceilings",
@@ -42,7 +42,7 @@ export function SecurityPage() {
         description="How Gitslice protects your source code, encrypted folder secrets, CI runners, and agent workflows — and how to report a vulnerability."
         eyebrow="Trust & Security"
         title="Security at Gitslice"
-        updated="2026-12-27"
+        updated="2026-12-28"
       />
 
       <section className="border-b border-slate-200/80 py-8 dark:border-zinc-800/80">

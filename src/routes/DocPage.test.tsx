@@ -374,9 +374,10 @@ describe("DocPage", () => {
     expect(screen.getByText("gs cache delete <snapshot-id> [--slice <slice>] [--json]")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "gs init <account>/<slice> [dir] [--eager | --lazy] [--preserve-root] [--warm-cache] [--trust-hooks]"
+        "gs init <account>/<slice> [dir] [--at <commit>] [--eager | --lazy] [--preserve-root] [--warm-cache] [--trust-hooks]"
       )
     ).toBeInTheDocument();
+    expect(screen.getByText("gs slice mirror pause | resume <slice>")).toBeInTheDocument();
     expect(
       screen.getByText(
         "gitslice-admin gc (--dry-run | --apply) [--grace 24h] [--batch-size 500] [--max-objects 0] [--json]"
