@@ -98,8 +98,9 @@ case "$op" in
     set -a
     . "./build.production.vars"
     set +a
-    export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=1536"
-    pnpm run build 2>&1 | tail -10
+    # Vite client+SSR+Nitro exceeds 1536 MiB V8 heap; 2048 MiB fits under prod-vm's MemoryMax=2560M.
+    export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=2048"
+    pnpm run build 2>&1 | tail -25
     pnpm exec wrangler deploy --env production --message "gitslice automation $op" 2>&1 | grep -v -i token | tail -6
     curl -fsS -o /dev/null --retry 3 --retry-all-errors "https://gitslice.io/" && echo "https://gitslice.io/ answers"
     ;;
