@@ -121,7 +121,7 @@ export const commandGroups: CommandGroup[] = [
     title: "Workspace & lazy mounts",
     commands: [
       [
-        "gs init <account>/<slice> [dir] [--eager | --lazy] [--preserve-root] [--warm-cache] [--trust-hooks]",
+        "gs init <account>/<slice> [dir] [--at <commit>] [--eager | --lazy] [--preserve-root] [--warm-cache] [--trust-hooks]",
         "Create a workspace in dir (created if missing) or the current empty directory. Automatically chooses a copy-on-write shared-cache checkout for small/medium slices or a unified --lazy mount for large slices (override with --eager or --lazy). Single-path slices project files flat at the workspace root by default (pass --preserve-root for the legacy <account>/<dir>/ layout). Pass --warm-cache to hydrate cache mounts from .gitslice/config.yaml and --trust-hooks to trust landed hooks."
       ],
       [
@@ -429,6 +429,7 @@ export const commandGroups: CommandGroup[] = [
       ],
       ["gs slice mirror <slice>", "Show the mirror URL, direction, last synced commit, pending state, and any error."],
       ["gs slice mirror push | sync <slice>", "Trigger an immediate mirror push or follower sync instead of waiting for retry or poll."],
+      ["gs slice mirror pause | resume <slice>", "Pause or resume automatic mirror pushes and follower syncs for a slice."],
       ["gs slice mirror rm <slice>", "Stop mirroring; the remote repository keeps its history."]
     ]
   },

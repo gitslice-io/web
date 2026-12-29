@@ -100,7 +100,7 @@ const entries: ChangelogEntry[] = [
       "Added the gs workflow alias, account catalog filtering (gs auto ls --all/--on/--scheduled/--manual/--slice/--search), push-driven gs auto run -f / logs -f / runs --watch with --jsonl, declared pipeline steps, and durable automation.run.{failed,succeeded,recovered} inbox notifications.",
       "Added explicitly authorized multi-folder slice: bindings with account-admin gs auto grant-slice / revoke-slice / slice-grants, pinned account_relative checkouts across runners and hosted bash containers, and gs init --at <commit>."
     ],
-    docSection: "automations"
+    docSection: "workflows"
   },
   {
     date: "2026-12-28",
