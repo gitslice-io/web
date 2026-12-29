@@ -57,9 +57,20 @@ describe("pageCacheKey", () => {
     expect(pageCacheKey(get("/", { ...html, cookie: "__session=abc" }), "b1")).toBeUndefined();
   });
 
-  it("leaves out other methods, non-page requests and Clerk's own addresses", () => {
+  it("covers HEAD and wildcard/missing Accept headers while excluding explicit non-HTML and Clerk addresses", () => {
+    const base = pageCacheKey(get("/slices/a/b"), "b1");
+    expect(pageCacheKey(get("/slices/a/b", html, "HEAD"), "b1")).toBe(base);
+    expect(pageCacheKey(get("/slices/a/b", { accept: "*/*" }), "b1")).toBe(base);
+    expect(pageCacheKey(get("/slices/a/b", { accept: "*/*" }, "HEAD"), "b1")).toBe(base);
+    expect(pageCacheKey(get("/slices/a/b", {}), "b1")).toBe(base);
+    expect(pageCacheKey(get("/slices/a/b", { accept: "text/*" }), "b1")).toBe(base);
+
     expect(pageCacheKey(get("/slices/a/b", html, "POST"), "b1")).toBeUndefined();
-    expect(pageCacheKey(get("/slices/a/b", { accept: "*/*" }), "b1")).toBeUndefined();
+    expect(pageCacheKey(get("/slices/a/b", { accept: "application/json" }), "b1")).toBeUndefined();
+    expect(pageCacheKey(get("/slices/a/b", { accept: "text/plain" }), "b1")).toBeUndefined();
+    expect(pageCacheKey(get("/slices/a/b", { accept: "application/grpc" }), "b1")).toBeUndefined();
+    expect(pageCacheKey(get("/slices/a/b", { accept: "application/json, text/plain, */*" }), "b1")).toBeUndefined();
+    expect(pageCacheKey(get("/slices/a/b", { accept: "text/html;q=0, */*" }), "b1")).toBeUndefined();
     expect(pageCacheKey(get("/slices/a/b?__clerk_handshake=x"), "b1")).toBeUndefined();
   });
 
@@ -118,7 +129,7 @@ function setup() {
     buildId: "b1",
     cache,
     now: () => clock,
-    render: vi.fn(async () => {
+    render: vi.fn(async (_request: Request) => {
       renders += 1;
       return new Response(`render ${renders}`, { headers: { "content-type": "text/html" } });
     }),
@@ -200,6 +211,35 @@ describe("servePage", () => {
     expect(await t.serve()).toMatchObject({ body: "render 1", state: null });
     const response = await servePage(get("/slices/a/b"), { ...t.options, cache: undefined });
     expect(await response.text()).toBe("render 2");
+  });
+
+  it("uses a 5-minute dynamic fresh window", () => {
+    expect(PAGE_FRESH_MS).toBe(5 * 60_000);
+  });
+
+  it("normalizes HEAD requests to the GET cache entry on hit, miss, and stale", async () => {
+    const t = setup();
+    // Cold HEAD renders via GET, stores full HTML, and returns empty body to HEAD caller.
+    const coldHead = await t.serve(get("/slices/a/b", { accept: "*/*" }, "HEAD"));
+    await t.settle();
+    expect(coldHead).toMatchObject({ body: "", state: "miss" });
+    expect(coldHead.response.status).toBe(200);
+    expect(coldHead.response.headers.get("content-type")).toBe("text/html");
+    expect(t.options.render).toHaveBeenCalledTimes(1);
+    expect(t.options.render.mock.calls[0]?.[0].method).toBe("GET");
+
+    // Subsequent GET and HEAD both hit the warm cache with zero extra renders.
+    expect(await t.serve(get("/slices/a/b", { accept: "*/*" }))).toMatchObject({ body: "render 1", state: "hit" });
+    expect(await t.serve(get("/slices/a/b", {}, "HEAD"))).toMatchObject({ body: "", state: "hit" });
+    expect(t.options.render).toHaveBeenCalledTimes(1);
+
+    // Stale HEAD returns empty body immediately and triggers background GET revalidation.
+    t.advance(PAGE_FRESH_MS + 1);
+    expect(await t.serve(get("/slices/a/b", { accept: "*/*" }, "HEAD"))).toMatchObject({ body: "", state: "stale" });
+    await t.settle();
+    expect(t.options.render).toHaveBeenCalledTimes(2);
+    expect(t.options.render.mock.calls[1]?.[0].method).toBe("GET");
+    expect(await t.serve(get("/slices/a/b"))).toMatchObject({ body: "render 2", state: "hit" });
   });
 
   it("without a way to work in the background, uses a copy only while fresh", async () => {

@@ -268,45 +268,32 @@ export async function latestTag(
   apiBaseUrl: string | null,
   fetchFn: typeof fetch
 ): Promise<string | null> {
-  const tasks: Array<Promise<string | null>> = [];
-  const kinds: Array<"native" | "r2"> = [];
+  let nativeSucceeded = false;
+  let nativeError: unknown = null;
   if (apiBaseUrl) {
-    tasks.push(latestNativeTag(apiBaseUrl, fetchFn));
-    kinds.push("native");
+    try {
+      const nativeTag = await latestNativeTag(apiBaseUrl, fetchFn);
+      nativeSucceeded = true;
+      if (nativeTag) {
+        return nativeTag;
+      }
+    } catch (err) {
+      nativeError = err;
+    }
   }
   if (bucket) {
-    tasks.push(latestR2Tag(bucket));
-    kinds.push("r2");
-  }
-  const results = await Promise.allSettled(tasks);
-  let nativeTag: string | null = null;
-  let r2Tag: string | null = null;
-  let succeeded = 0;
-  let firstError: unknown = null;
-  for (let i = 0; i < results.length; i++) {
-    const r = results[i];
-    if (r.status === "fulfilled") {
-      succeeded++;
-      if (kinds[i] === "native") {
-        nativeTag = r.value;
-      } else {
-        r2Tag = r.value;
+    try {
+      return await latestR2Tag(bucket);
+    } catch (err) {
+      if (nativeSucceeded) {
+        return null;
       }
-    } else if (!firstError) {
-      firstError = r.reason;
+      throw nativeError ?? err;
     }
   }
-  if (succeeded === 0) {
-    throw firstError ?? new Error("all release sources failed");
+  if (nativeError) {
+    throw nativeError;
   }
-  if (nativeTag && r2Tag) {
-    const nv = parsePlainSemver(nativeTag);
-    const rv = parsePlainSemver(r2Tag);
-    if (nv && rv) {
-      return compareSemver(nv, rv) >= 0 ? nativeTag : r2Tag;
-    }
-    return nativeTag;
-  }
-  return nativeTag ?? r2Tag;
+  return null;
 }
 

@@ -2,10 +2,12 @@
 version: 2
 description: "Generate and upload TypeScript SCIP code intelligence index for gitslice/web"
 on:
-  push: {}
+  schedule:
+    cron: "0 */6 * * *"
+    timezone: UTC
+    missed_policy: skip
   manual:
     roles: [admin, writer]
-paths: ["src/**/*.ts", "src/**/*.tsx", "package.json", "pnpm-lock.yaml", "tsconfig*.json"]
 network: [registry.npmjs.org]
 capabilities: [codeintel_publish]
 concurrency:

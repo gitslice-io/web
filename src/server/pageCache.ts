@@ -19,7 +19,7 @@ import { isDeepBrowseUrl } from "./requestGuard";
 //   VisitorBanner.
 // - Nothing runs on a timer: a copy is only refreshed by a request for it.
 
-export const PAGE_FRESH_MS = 2 * 60_000;
+export const PAGE_FRESH_MS = 5 * 60_000;
 export const PAGE_STALE_MS = 15 * 60_000;
 export const STATIC_PAGE_FRESH_MS = 15 * 60_000;
 export const STATIC_PAGE_STALE_MS = 60 * 60_000;
@@ -92,17 +92,64 @@ function ttlForPath(pathname: string): { freshMs: number; staleMs: number } {
   return { freshMs: PAGE_FRESH_MS, staleMs: PAGE_STALE_MS };
 }
 
+function acceptsHtml(acceptHeader: string | null): boolean {
+  if (!acceptHeader || !acceptHeader.trim()) {
+    return true;
+  }
+  let hasHtml = false;
+  let htmlRejected = false;
+  let hasWildcard = false;
+  let hasSpecificNonHtml = false;
+  for (const rawPart of acceptHeader.split(",")) {
+    const [rawType, ...params] = rawPart.split(";");
+    const mediaType = rawType.trim().toLowerCase();
+    if (!mediaType) {
+      continue;
+    }
+    let q = 1;
+    for (const param of params) {
+      const match = /^\s*q\s*=\s*([0-9.]+)\s*$/i.exec(param);
+      if (match) {
+        const parsed = Number(match[1]);
+        if (!Number.isNaN(parsed)) {
+          q = parsed;
+        }
+      }
+    }
+    if (mediaType === "text/html") {
+      if (q > 0) {
+        hasHtml = true;
+      } else {
+        htmlRejected = true;
+      }
+    } else if (mediaType === "*/*" || mediaType === "text/*") {
+      if (q > 0) {
+        hasWildcard = true;
+      }
+    } else if (q > 0) {
+      hasSpecificNonHtml = true;
+    }
+  }
+  if (hasHtml) {
+    return true;
+  }
+  if (htmlRejected) {
+    return false;
+  }
+  return hasWildcard && !hasSpecificNonHtml;
+}
+
 // pageCacheKey is the cache key for a request that may be served from the
 // page cache, or undefined for one that must be rendered for itself.
 export function pageCacheKey(request: Request, buildId: string): string | undefined {
-  if (request.method !== "GET") {
+  if (request.method !== "GET" && request.method !== "HEAD") {
     return undefined;
   }
   const url = new URL(request.url);
   if (!isCacheablePath(url.pathname)) {
     return undefined;
   }
-  if (!(request.headers.get("accept") ?? "").includes("text/html")) {
+  if (!acceptsHtml(request.headers.get("accept"))) {
     return undefined;
   }
   if (request.headers.has("authorization")) {
@@ -159,7 +206,17 @@ export interface PageCacheOptions {
   waitUntil?: (work: Promise<unknown>) => void;
 }
 
-function withCacheState(response: Response, state: string, noindex: boolean): Response {
+function asGetRequest(request: Request): Request {
+  if (request.method === "GET") {
+    return request;
+  }
+  return new Request(request.url, {
+    method: "GET",
+    headers: request.headers
+  });
+}
+
+function withCacheState(response: Response, state: string, noindex: boolean, isHead: boolean): Response {
   const headers = new Headers(response.headers);
   headers.delete(STORED_AT_HEADER);
   headers.set(PAGE_CACHE_HEADER, state);
@@ -168,6 +225,10 @@ function withCacheState(response: Response, state: string, noindex: boolean): Re
   }
   // The copy is the Worker's; the browser asks again each time.
   headers.set("cache-control", "private, no-cache");
+  if (isHead) {
+    void response.body?.cancel?.().catch(() => undefined);
+    return new Response(null, { headers, status: response.status, statusText: response.statusText });
+  }
   return new Response(response.body, { headers, status: response.status, statusText: response.statusText });
 }
 
@@ -175,9 +236,10 @@ async function renderAndStore(
   request: Request,
   key: string,
   staleMs: number,
-  options: PageCacheOptions & { cache: PageCacheStore }
+  options: PageCacheOptions & { cache: PageCacheStore },
+  awaitStore = false
 ) {
-  const response = await options.render(request);
+  const response = await options.render(asGetRequest(request));
   if (!storablePage(response)) {
     return response;
   }
@@ -189,7 +251,7 @@ async function renderAndStore(
   const store = options.cache
     .put(key, new Response(body, { headers, status: 200 }))
     .catch(() => undefined);
-  if (options.waitUntil) {
+  if (options.waitUntil && !awaitStore) {
     options.waitUntil(store);
   } else {
     await store;
@@ -205,6 +267,7 @@ export async function servePage(request: Request, options: PageCacheOptions): Pr
   if (!key || !cache) {
     return options.render(request);
   }
+  const isHead = request.method === "HEAD";
   const withCache = { ...options, cache };
   let stored: Response | undefined;
   try {
@@ -218,12 +281,12 @@ export async function servePage(request: Request, options: PageCacheOptions): Pr
   if (stored) {
     const age = (options.now ?? Date.now)() - Number(stored.headers.get(STORED_AT_HEADER) ?? 0);
     if (age >= 0 && age < freshMs) {
-      return withCacheState(stored, "hit", noindex);
+      return withCacheState(stored, "hit", noindex, isHead);
     }
     if (age >= 0 && age < staleMs && options.waitUntil) {
-      options.waitUntil(renderAndStore(request, key, staleMs, withCache).catch(() => undefined));
-      return withCacheState(stored, "stale", noindex);
+      options.waitUntil(renderAndStore(request, key, staleMs, withCache, true).catch(() => undefined));
+      return withCacheState(stored, "stale", noindex, isHead);
     }
   }
-  return withCacheState(await renderAndStore(request, key, staleMs, withCache), "miss", noindex);
+  return withCacheState(await renderAndStore(request, key, staleMs, withCache), "miss", noindex, isHead);
 }

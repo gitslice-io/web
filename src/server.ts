@@ -75,6 +75,14 @@ export default createServerEntry({
       return withSecurityHeaders(request, statusResponse);
     }
 
+    // Short-circuit bulk crawlers on non-indexable deep paths (source trees,
+    // changesets, historical release tags/assets) before Go-import RPCs, R2
+    // release reads, or SSR run (keeping /releases and /releases/latest open).
+    const crawlerBlocked = crawlerDeepBrowseResponse(request);
+    if (crawlerBlocked) {
+      return crawlerBlocked;
+    }
+
     // `go get` discovery for gitslice.io import paths and stable release
     // download URLs. Both are answered here, never by the app.
     const goImport =
@@ -85,7 +93,10 @@ export default createServerEntry({
     }
     // Nitro's Cloudflare entry puts the Worker's bindings on globalThis.__env__.
     const bindings = (globalThis as { __env__?: { RELEASES?: ReleaseBucket } }).__env__;
-    const release = await releaseResponse(request, bindings?.RELEASES, { apiBaseUrl });
+    const release = await releaseResponse(request, bindings?.RELEASES, {
+      apiBaseUrl,
+      waitUntil: backgroundWork(request)
+    });
     if (release) {
       return withSecurityHeaders(request, release);
     }
@@ -115,11 +126,6 @@ export default createServerEntry({
       }
 
       return fetch(target, init);
-    }
-
-    const crawlerBlocked = crawlerDeepBrowseResponse(request);
-    if (crawlerBlocked) {
-      return crawlerBlocked;
     }
 
     // Pages for visitors with no session are kept briefly at the edge

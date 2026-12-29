@@ -51,24 +51,31 @@ const SLICE_ROOT_RE = /^\/slices\/[^/]+\/[^/]+\/?$/;
 const SLICE_SUBPATH_RE = /^\/slices\/[^/]+\/[^/]+\/.+/;
 const SLICE_RELEASES_RE = /^\/slices\/[^/]+\/[^/]+\/releases(?:\/.*)?$/;
 const DEEP_PATH_RE = /^\/(?:read\/[^/]+\/[^/]+(?:\/.*)?|cs\/[^/]+|changesets(?:\/.*)?)\/?$/;
+const HISTORICAL_RELEASE_PATH_RE = /^\/releases\/(?:tag\/[^/]+|download\/[^/]+\/[^/]+)\/?$/;
 
 // Link-preview unfurlers that need OpenGraph metadata when humans share links
 // in chat or social apps. Never block these.
 const LINK_PREVIEW_UA_RE =
   /slackbot|twitterbot|discordbot|facebookexternalhit|facebot|linkedinbot|whatsapp|telegrambot|skypeuripreview|pinterest|embedly|quora link preview|outbrain|vkshare|w3c_validator|bluesky|mastodon/i;
 
-// Bulk search, SEO, AI, and headless crawlers that otherwise trigger thousands
-// of origin RPCs and R2 reads per hour when walking public source trees.
-const CRAWLER_UA_RE =
-  /bot\b|crawler|spider|scrapy|bytespider|gptbot|chatgpt-user|oai-searchbot|claudebot|anthropic-ai|ccbot|amazonbot|petalbot|ahrefsbot|semrushbot|mj12bot|dotbot|blexbot|dataforseobot|barkrowler|yandex|baidu|sogou|applebot|bingbot|googlebot|duckduckbot|meta-externalagent|perplexitybot|headlesschrome|python-requests|httpx|aiohttp|go-http-client/i;
+// Bulk search, SEO, AI, and headless web crawlers that otherwise trigger
+// thousands of origin RPCs and R2 reads per hour when walking public source
+// trees or historical release tags/archives.
+const WEB_CRAWLER_UA_RE =
+  /bot\b|crawler|spider|scrapy|bytespider|gptbot|chatgpt-user|oai-searchbot|claudebot|anthropic-ai|ccbot|amazonbot|petalbot|ahrefsbot|semrushbot|mj12bot|dotbot|blexbot|dataforseobot|barkrowler|yandex|baidu|sogou|applebot|bingbot|googlebot|duckduckbot|meta-externalagent|perplexitybot|headlesschrome/i;
+
+// Programmatic HTTP clients blocked from deep source-tree crawling, but kept
+// allowed on /releases/tag/* and /releases/download/* so CLI upgraders
+// (Go-http-client) and CI scripts can download pinned release artifacts.
+const SCRIPT_CLIENT_UA_RE = /python-requests|httpx|aiohttp|go-http-client/i;
 
 // isDeepBrowseUrl reports whether url targets a deep source-file, commit,
-// changeset, or reader route that is disallowed for bulk crawling in
-// robots.txt (while keeping root slice landing pages and release pages
-// indexable).
+// changeset, reader, or historical release tag/asset route that is disallowed
+// for bulk crawling (while keeping root slice landing pages, /releases,
+// /releases/latest, and /slices/<acct>/<slice>/releases indexable).
 export function isDeepBrowseUrl(url: URL): boolean {
   const { pathname, searchParams } = url;
-  if (DEEP_PATH_RE.test(pathname)) {
+  if (DEEP_PATH_RE.test(pathname) || HISTORICAL_RELEASE_PATH_RE.test(pathname)) {
     return true;
   }
   if (SLICE_RELEASES_RE.test(pathname)) {
@@ -86,17 +93,25 @@ export function isDeepBrowseUrl(url: URL): boolean {
   return false;
 }
 
+export function isWebCrawlerUserAgent(userAgent: string): boolean {
+  if (!userAgent || LINK_PREVIEW_UA_RE.test(userAgent)) {
+    return false;
+  }
+  return WEB_CRAWLER_UA_RE.test(userAgent);
+}
+
 export function isBulkCrawlerUserAgent(userAgent: string): boolean {
   if (!userAgent || LINK_PREVIEW_UA_RE.test(userAgent)) {
     return false;
   }
-  return CRAWLER_UA_RE.test(userAgent);
+  return WEB_CRAWLER_UA_RE.test(userAgent) || SCRIPT_CLIENT_UA_RE.test(userAgent);
 }
 
-// Short-circuit bulk crawlers hitting deep source-tree or changeset URLs before
-// TanStack SSR fans out 6-8 origin RPCs + R2 reads per request. Human browsers,
-// signed-in sessions, social link-preview unfurlers, and indexable root slice /
-// doc / blog / release pages are never blocked.
+// Short-circuit bulk crawlers hitting deep source-tree, changeset, or
+// historical release URLs before ReleaseService/R2/origin RPCs or TanStack SSR
+// run. Human browsers, signed-in sessions, social link-preview unfurlers,
+// programmatic release downloaders, and indexable root slice / doc / blog /
+// latest release pages are never blocked.
 export function crawlerDeepBrowseResponse(request: Request): Response | null {
   if (request.method !== "GET" && request.method !== "HEAD") {
     return null;
@@ -118,7 +133,11 @@ export function crawlerDeepBrowseResponse(request: Request): Response | null {
   } catch {
     return null;
   }
-  if (!isDeepBrowseUrl(url)) {
+  if (HISTORICAL_RELEASE_PATH_RE.test(url.pathname)) {
+    if (!isWebCrawlerUserAgent(userAgent)) {
+      return null;
+    }
+  } else if (!isDeepBrowseUrl(url)) {
     return null;
   }
   return new Response(request.method === "HEAD" ? null : "Disallowed by robots.txt\n", {

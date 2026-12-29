@@ -285,14 +285,17 @@ describe("releaseResponse", () => {
     const opts = { apiBaseUrl: "https://api.gitslice.io", fetch: fetchMock };
     const r2 = bucket(stored);
 
-    // Latest prefers v0.4.47 (native) over v0.4.2 (R2) and ignores partial v0.4.48 / prerelease v0.5.0-rc.1.
+    // Latest prefers v0.4.47 (native) over v0.4.2 (R2) and ignores partial v0.4.48 / prerelease v0.5.0-rc.1,
+    // without touching R2 releases/latest.json at all.
     const latest = await releaseResponse(new Request("https://gitslice.io/releases/latest"), r2, opts);
     expect(latest?.status).toBe(302);
     expect(latest?.headers.get("Location")).toBe("/releases/tag/v0.4.47");
+    expect(r2.gets).toEqual([]);
 
     const latestDl = await releaseResponse(new Request("https://gitslice.io/releases/latest/download/checksums.txt"), r2, opts);
     expect(latestDl?.status).toBe(302);
     expect(latestDl?.headers.get("Location")).toBe("/releases/download/v0.4.47/checksums.txt");
+    expect(r2.gets).toEqual([]);
 
     // Tag page works even without R2 and renders escaped release notes + native assets.
     const page = await releaseResponse(new Request("https://gitslice.io/releases/tag/v0.4.47"), null, opts);
@@ -384,5 +387,174 @@ describe("releaseResponse", () => {
     expect(html).toContain(`href="https://gitslice.io/releases/tag/${encodedTag}"`);
     expect(html).toContain(`href="/releases/download/${encodedTag}/checksums.txt"`);
     expect(html).toContain(`href="/releases/download/${encodedTag}/gs_linux_amd64.tar.gz%22"`);
+  });
+
+  it("falls back to R2 releases/latest.json when native ReleaseService has no complete release", async () => {
+    const emptyFetch: typeof fetch = async () =>
+      new Response(JSON.stringify({ releases: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    const r2 = bucket(stored);
+    const res = await releaseResponse(new Request("https://gitslice.io/releases/latest"), r2, {
+      apiBaseUrl: "https://api.gitslice.io",
+      fetch: emptyFetch
+    });
+    expect(res?.status).toBe(302);
+    expect(res?.headers.get("Location")).toBe("/releases/tag/v0.4.2");
+    expect(r2.gets).toEqual(["releases/latest.json"]);
+  });
+
+  it("caches mutable /releases/* and immutable tag/asset responses in caches.default using url.origin", async () => {
+    const entries = new Map<string, { body: ArrayBuffer; status: number; headers: [string, string][] }>();
+    const putKeys: string[] = [];
+    const cache = {
+      async match(req: Request) {
+        const entry = entries.get(`${req.method} ${req.url}`);
+        return entry
+          ? new Response(entry.body.byteLength > 0 ? entry.body.slice(0) : null, {
+              status: entry.status,
+              headers: entry.headers
+            })
+          : undefined;
+      },
+      async put(req: Request, res: Response) {
+        putKeys.push(`${req.method} ${req.url}`);
+        entries.set(`${req.method} ${req.url}`, {
+          body: await res.arrayBuffer(),
+          status: res.status,
+          headers: [...res.headers.entries()]
+        });
+      }
+    };
+    const r2 = bucket(stored);
+    const background: Promise<unknown>[] = [];
+    const opts = { cache, waitUntil: (work: Promise<unknown>) => { background.push(work); } };
+
+    // 1. Mutable redirect (/releases/latest) cached with 120s TTL; query strings don't split cache.
+    const latest1 = await releaseResponse(new Request("https://gitslice.io/releases/latest?utm_source=test"), r2, opts);
+    await Promise.all(background.splice(0));
+    expect(latest1?.status).toBe(302);
+    expect(latest1?.headers.get("Cache-Control")).toBe("public, max-age=120");
+    expect(r2.gets).toEqual(["releases/latest.json"]);
+
+    const latest2 = await releaseResponse(new Request("https://gitslice.io/releases/latest"), r2, opts);
+    expect(latest2?.status).toBe(302);
+    expect(latest2?.headers.get("Location")).toBe("/releases/tag/v0.4.2");
+    expect(r2.gets).toEqual(["releases/latest.json"]);
+
+    // 2. Mutable badge.json cached with 120s TTL; cold HEAD does not poison GET cache.
+    const badgeHeadMiss = await releaseResponse(new Request("https://gitslice.io/releases/badge.json", { method: "HEAD" }), r2, opts);
+    await Promise.all(background.splice(0));
+    expect(badgeHeadMiss?.status).toBe(200);
+    expect(await badgeHeadMiss!.text()).toBe("");
+    expect(entries.has("GET https://gitslice.io/releases/badge.json")).toBe(false);
+
+    const badge1 = await releaseResponse(new Request("https://gitslice.io/releases/badge.json"), r2, opts);
+    await Promise.all(background.splice(0));
+    expect(badge1?.status).toBe(200);
+    expect(badge1?.headers.get("Cache-Control")).toBe("public, max-age=120");
+    expect((await badge1!.json()).message).toBe("v0.4.2");
+    const readsAfterBadge = r2.gets.length;
+
+    const badge2 = await releaseResponse(new Request("https://gitslice.io/releases/badge.json"), r2, opts);
+    expect((await badge2!.json()).message).toBe("v0.4.2");
+    const badgeHeadHit = await releaseResponse(new Request("https://gitslice.io/releases/badge.json", { method: "HEAD" }), r2, opts);
+    expect(badgeHeadHit?.status).toBe(200);
+    expect(await badgeHeadHit!.text()).toBe("");
+    expect(r2.gets.length).toBe(readsAfterBadge);
+
+    // 3. Immutable /releases/tag/<tag> cached for 24h (max-age=86400).
+    const tag1 = await releaseResponse(new Request("https://gitslice.io/releases/tag/v0.4.2"), r2, opts);
+    await Promise.all(background.splice(0));
+    expect(tag1?.status).toBe(200);
+    expect(tag1?.headers.get("Cache-Control")).toBe("public, max-age=86400");
+    const readsAfterTag = r2.gets.length;
+
+    const tag2 = await releaseResponse(new Request("https://gitslice.io/releases/tag/v0.4.2"), r2, opts);
+    expect(tag2?.status).toBe(200);
+    expect(await tag2!.text()).toContain("gs_linux_amd64.tar.gz");
+    expect(r2.gets.length).toBe(readsAfterTag);
+
+    // 4. Immutable /releases/download/<tag>/<asset> cached for 24h; HEAD hits GET entry; Range bypasses cache.
+    const asset1 = await releaseResponse(new Request("https://gitslice.io/releases/download/v0.4.2/gs_linux_amd64.tar.gz"), r2, opts);
+    await Promise.all(background.splice(0));
+    expect(asset1?.status).toBe(200);
+    expect(asset1?.headers.get("Cache-Control")).toBe("public, max-age=86400");
+    expect(await asset1!.text()).toBe("linux-archive");
+    const readsAfterAsset = r2.gets.length;
+
+    const asset2 = await releaseResponse(new Request("https://gitslice.io/releases/download/v0.4.2/gs_linux_amd64.tar.gz"), r2, opts);
+    expect(await asset2!.text()).toBe("linux-archive");
+    const assetHead = await releaseResponse(new Request("https://gitslice.io/releases/download/v0.4.2/gs_linux_amd64.tar.gz", { method: "HEAD" }), r2, opts);
+    expect(assetHead?.status).toBe(200);
+    expect(await assetHead!.text()).toBe("");
+    expect(r2.gets.length).toBe(readsAfterAsset);
+
+    const rangeReq = new Request("https://gitslice.io/releases/download/v0.4.2/gs_linux_amd64.tar.gz", {
+      headers: { Range: "bytes=0-4" }
+    });
+    const rangeRes = await releaseResponse(rangeReq, r2, opts);
+    await Promise.all(background.splice(0));
+    expect(rangeRes?.status).toBe(200);
+    expect(r2.gets.length).toBe(readsAfterAsset + 1);
+
+    // 5. Non-200 (404) responses are never cached.
+    const missing = await releaseResponse(new Request("https://gitslice.io/releases/tag/v9.9.9"), r2, opts);
+    await Promise.all(background.splice(0));
+    expect(missing?.status).toBe(404);
+    expect(entries.has("GET https://gitslice.io/releases/tag/v9.9.9")).toBe(false);
+
+    // All cache keys use real request origin (never .internal).
+    expect(putKeys.every((k) => k.startsWith("GET https://gitslice.io/releases") && !k.includes(".internal"))).toBe(true);
+  });
+
+  it("passes Range requests through to native ReleaseService without caching 206 responses", async () => {
+    const entries = new Map<string, Response>();
+    const cache = {
+      async match(req: Request) {
+        return entries.get(req.url);
+      },
+      async put(req: Request, res: Response) {
+        entries.set(req.url, res);
+      }
+    };
+    const seenRanges: Array<string | null> = [];
+    const fetchMock: typeof fetch = async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith("/GetRelease")) {
+        return new Response(
+          JSON.stringify({
+            id: "rel_47",
+            tagName: "v0.4.47",
+            assets: [{ name: "gs_linux_amd64.tar.gz", sizeBytes: "18", sha256: "1111aaaa", downloadUrl: "/v1/releases/rel_47/assets/gs_linux_amd64.tar.gz" }]
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      const headers = new Headers(init?.headers);
+      seenRanges.push(headers.get("Range"));
+      return new Response("nativ", {
+        status: 206,
+        headers: {
+          "Content-Length": "5",
+          "Content-Range": "bytes 0-4/18",
+          "Accept-Ranges": "bytes"
+        }
+      });
+    };
+    const res = await releaseResponse(
+      new Request("https://gitslice.io/releases/download/v0.4.47/gs_linux_amd64.tar.gz", {
+        headers: { Range: "bytes=0-4" }
+      }),
+      null,
+      { apiBaseUrl: "https://api.gitslice.io", fetch: fetchMock, cache }
+    );
+    expect(res?.status).toBe(206);
+    expect(res?.headers.get("Content-Range")).toBe("bytes 0-4/18");
+    expect(res?.headers.get("Content-Length")).toBe("5");
+    expect(await res!.text()).toBe("nativ");
+    expect(seenRanges).toEqual(["bytes=0-4"]);
+    expect(entries.size).toBe(0);
   });
 });

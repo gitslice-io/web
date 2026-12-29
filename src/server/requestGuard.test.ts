@@ -51,7 +51,9 @@ describe("crawlerDeepBrowseResponse", () => {
       "https://gitslice.io/slices/sandbox/linux/drivers/gpu",
       "https://gitslice.io/read/gitslice/gitslice/README.md",
       "https://gitslice.io/cs/d039322784",
-      "https://gitslice.io/changesets"
+      "https://gitslice.io/changesets",
+      "https://gitslice.io/releases/tag/v0.4.2",
+      "https://gitslice.io/releases/download/v0.4.2/gs_linux_amd64.tar.gz"
     ]) {
       expect(isDeepBrowseUrl(new URL(url)), url).toBe(true);
     }
@@ -61,7 +63,12 @@ describe("crawlerDeepBrowseResponse", () => {
       "https://gitslice.io/blogs/warm-build-cache-slices",
       "https://gitslice.io/slices/gitslice/gitslice",
       "https://gitslice.io/slices/gitslice/cli/releases",
-      "https://gitslice.io/slices/gitslice/cli/releases/v0.4.57"
+      "https://gitslice.io/slices/gitslice/cli/releases/v0.4.57",
+      "https://gitslice.io/releases",
+      "https://gitslice.io/releases/",
+      "https://gitslice.io/releases/latest",
+      "https://gitslice.io/releases/badge.json",
+      "https://gitslice.io/releases/latest/download/install.sh"
     ]) {
       expect(isDeepBrowseUrl(new URL(url)), url).toBe(false);
     }
@@ -89,10 +96,13 @@ describe("crawlerDeepBrowseResponse", () => {
     }
   });
 
-  it("allows crawlers on root slice pages, docs, blogs, and releases", () => {
+  it("allows crawlers on root slice pages, docs, blogs, and latest releases", () => {
     for (const url of [
       "https://gitslice.io/slices/gitslice/gitslice",
       "https://gitslice.io/slices/gitslice/cli/releases",
+      "https://gitslice.io/releases",
+      "https://gitslice.io/releases/latest",
+      "https://gitslice.io/releases/badge.json",
       "https://gitslice.io/doc",
       "https://gitslice.io/blogs"
     ]) {
@@ -102,6 +112,24 @@ describe("crawlerDeepBrowseResponse", () => {
         ),
         url
       ).toBeNull();
+    }
+  });
+
+  it("blocks web crawlers on historical release tags and downloads while allowing CLI/script clients", () => {
+    for (const url of [
+      "https://gitslice.io/releases/tag/v0.4.2",
+      "https://gitslice.io/releases/download/v0.4.2/gs_linux_amd64.tar.gz"
+    ]) {
+      for (const botUa of ["Googlebot/2.1", "GPTBot/1.0", "ClaudeBot/1.0", "Bytespider", "AhrefsBot/7.0"]) {
+        const res = crawlerDeepBrowseResponse(new Request(url, { headers: { "user-agent": botUa } }));
+        expect(res?.status, `${botUa} ${url}`).toBe(403);
+      }
+      for (const clientUa of ["Go-http-client/2.0", "python-requests/2.32.0", "curl/8.7.1", "Slackbot-LinkExpanding 1.0"]) {
+        expect(
+          crawlerDeepBrowseResponse(new Request(url, { headers: { "user-agent": clientUa } })),
+          `${clientUa} ${url}`
+        ).toBeNull();
+      }
     }
   });
 

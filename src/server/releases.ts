@@ -60,9 +60,45 @@ export function releasePath(request: Request): string[] | null {
 }
 
 
+export interface ReleaseCacheStore {
+  match(request: Request): Promise<Response | undefined>;
+  put(request: Request, response: Response): Promise<void>;
+}
+
 export interface ReleaseOptions {
   apiBaseUrl?: string;
   fetch?: typeof fetch;
+  cache?: ReleaseCacheStore | null;
+  waitUntil?: (work: Promise<unknown>) => void;
+}
+
+const MUTABLE_RELEASE_TTL_SECONDS = 120;
+const IMMUTABLE_RELEASE_TTL_SECONDS = 86400;
+
+function edgeReleaseCache(): ReleaseCacheStore | undefined {
+  const caches = (globalThis as { caches?: { default?: ReleaseCacheStore } }).caches;
+  return caches?.default;
+}
+
+function releaseCacheKey(request: Request, parts: string[]): Request {
+  const { origin } = new URL(request.url);
+  const canonicalPath = parts.length === 0 ? "/releases" : `/releases/${parts.join("/")}`;
+  return new Request(`${origin}${canonicalPath}`, { method: "GET" });
+}
+
+function isMutableRedirectPath(parts: string[]): boolean {
+  return (
+    parts.length === 0 ||
+    (parts.length === 1 && parts[0] === "latest") ||
+    (parts.length === 3 && parts[0] === "latest" && parts[1] === "download")
+  );
+}
+
+function shouldCacheReleaseResponse(request: Request, parts: string[], response: Response): boolean {
+  if (isMutableRedirectPath(parts)) {
+    return response.status === 302;
+  }
+  return request.method === "GET" && response.status === 200;
 }
 
 const textTypes: Record<string, string> = {
@@ -83,7 +119,7 @@ function contentType(asset: string) {
 }
 
 
-function redirectTo(location: string, maxAge = 60) {
+function redirectTo(location: string, maxAge = MUTABLE_RELEASE_TTL_SECONDS) {
   return new Response(null, {
     status: 302,
     headers: { Location: location, "Cache-Control": `public, max-age=${maxAge}` }
@@ -104,20 +140,30 @@ async function assetResponse(
       const rel = await getNativeRelease(apiBaseUrl, fetchFn, tag);
       const match = rel ? nativeReleaseAssets(rel).find((a) => a.name === asset) : undefined;
       if (rel && match) {
+        const rangeHeader = request.headers.get("range");
         const upstream = await fetchFn(`${apiBaseUrl}${match.downloadUrl}`, {
-          method: request.method
+          method: request.method,
+          ...(rangeHeader ? { headers: { Range: rangeHeader } } : {})
         });
         if (upstream.ok) {
           const headers: Record<string, string> = {
-            "Cache-Control": "public, max-age=86400",
+            "Cache-Control": `public, max-age=${IMMUTABLE_RELEASE_TTL_SECONDS}`,
             "Content-Type": contentType(asset),
             ...(asset.endsWith(".txt") || asset.endsWith(".json")
               ? {}
               : { "Content-Disposition": `attachment; filename="${asset}"` })
           };
-          const length = upstream.headers.get("Content-Length") ?? match.sizeBytes;
+          const length = upstream.headers.get("Content-Length") ?? (upstream.status === 200 ? match.sizeBytes : undefined);
           if (length) {
             headers["Content-Length"] = length;
+          }
+          const contentRange = upstream.headers.get("Content-Range");
+          if (contentRange) {
+            headers["Content-Range"] = contentRange;
+          }
+          const acceptRanges = upstream.headers.get("Accept-Ranges");
+          if (acceptRanges) {
+            headers["Accept-Ranges"] = acceptRanges;
           }
           const etag = upstream.headers.get("ETag") ?? (match.sha256 ? `"${match.sha256}"` : null);
           if (etag) {
@@ -127,7 +173,10 @@ async function assetResponse(
           if (sha) {
             headers["X-Checksum-SHA256"] = sha;
           }
-          return new Response(request.method === "HEAD" ? null : upstream.body, { headers });
+          return new Response(request.method === "HEAD" ? null : upstream.body, {
+            status: upstream.status,
+            headers
+          });
         }
         if (upstream.status !== 404) {
           throw new Error(`release asset download answered ${upstream.status}`);
@@ -142,7 +191,7 @@ async function assetResponse(
     const object = await bucket.get(`releases/${tag}/${asset}`);
     if (object) {
       const headers = {
-        "Cache-Control": "public, max-age=86400",
+        "Cache-Control": `public, max-age=${IMMUTABLE_RELEASE_TTL_SECONDS}`,
         "Content-Length": String(object.size),
         "Content-Type": contentType(asset),
         ...(asset.endsWith(".txt") || asset.endsWith(".json")
@@ -211,7 +260,10 @@ async function tagPage(
   }
   const html = renderReleaseTagPageHtml(tag, assets, notes);
   return new Response(request.method === "HEAD" ? null : html, {
-    headers: { "Cache-Control": "public, max-age=300", "Content-Type": "text/html; charset=utf-8" }
+    headers: {
+      "Cache-Control": `public, max-age=${IMMUTABLE_RELEASE_TTL_SECONDS}`,
+      "Content-Type": "text/html; charset=utf-8"
+    }
   });
 }
 
@@ -248,39 +300,72 @@ export async function releaseResponse(
   if (!bucket && !apiBaseUrl) {
     return unavailable();
   }
+  const bypassCache = request.headers.has("range");
+  const cache = options?.cache === undefined ? edgeReleaseCache() : options.cache;
+  const cacheKey = cache && !bypassCache ? releaseCacheKey(request, parts) : null;
+  if (cache && cacheKey) {
+    try {
+      const cached = await cache.match(cacheKey);
+      if (cached) {
+        if (request.method === "HEAD") {
+          void cached.body?.cancel?.().catch(() => undefined);
+          return new Response(null, {
+            status: cached.status,
+            statusText: cached.statusText,
+            headers: cached.headers
+          });
+        }
+        return cached;
+      }
+    } catch {
+      // Fall back to origin/R2 on cache failure.
+    }
+  }
+
+  let response: Response;
   try {
     if (parts.length === 0 || (parts.length === 1 && parts[0] === "latest")) {
       const tag = await latestTag(bucket, apiBaseUrl, fetchFn);
-      return tag ? redirectTo(`/releases/tag/${tag}`) : notFound();
-    }
-    if (parts.length === 1 && parts[0] === "badge.json") {
+      response = tag ? redirectTo(`/releases/tag/${tag}`) : notFound();
+    } else if (parts.length === 1 && parts[0] === "badge.json") {
       const tag = await latestTag(bucket, apiBaseUrl, fetchFn);
       if (!tag) {
-        return notFound();
+        response = notFound();
+      } else {
+        const payload = JSON.stringify({
+          schemaVersion: 1,
+          label: "release",
+          message: tag,
+          color: "0369a1"
+        });
+        response = new Response(request.method === "HEAD" ? null : payload, {
+          headers: {
+            "Cache-Control": `public, max-age=${MUTABLE_RELEASE_TTL_SECONDS}`,
+            "Content-Type": "application/json; charset=utf-8"
+          }
+        });
       }
-      const payload = JSON.stringify({
-        schemaVersion: 1,
-        label: "release",
-        message: tag,
-        color: "0369a1"
-      });
-      return new Response(request.method === "HEAD" ? null : payload, {
-        headers: {
-          "Cache-Control": "public, max-age=300",
-          "Content-Type": "application/json; charset=utf-8"
-        }
-      });
-    }
-    if (parts.length === 2 && parts[0] === "tag") {
-      return (await tagPage(request, bucket, apiBaseUrl, fetchFn, parts[1])) ?? notFound();
-    }
-    if (parts.length === 3 && parts[0] === "latest" && parts[1] === "download") {
+    } else if (parts.length === 2 && parts[0] === "tag") {
+      response = (await tagPage(request, bucket, apiBaseUrl, fetchFn, parts[1])) ?? notFound();
+    } else if (parts.length === 3 && parts[0] === "latest" && parts[1] === "download") {
       const tag = await latestTag(bucket, apiBaseUrl, fetchFn);
       // Through the tag's URL, so a cached "latest" never mixes two releases.
-      return tag ? redirectTo(`/releases/download/${tag}/${parts[2]}`) : notFound();
+      response = tag ? redirectTo(`/releases/download/${tag}/${parts[2]}`) : notFound();
+    } else {
+      response = (await assetResponse(request, bucket, apiBaseUrl, fetchFn, parts[1], parts[2])) ?? notFound();
     }
-    return (await assetResponse(request, bucket, apiBaseUrl, fetchFn, parts[1], parts[2])) ?? notFound();
   } catch {
     return unavailable();
   }
+
+  if (cache && cacheKey && shouldCacheReleaseResponse(request, parts, response)) {
+    const putWork = cache.put(cacheKey, response.clone()).catch(() => undefined);
+    if (options?.waitUntil) {
+      options.waitUntil(putWork);
+    } else {
+      await putWork;
+    }
+  }
+
+  return response;
 }
