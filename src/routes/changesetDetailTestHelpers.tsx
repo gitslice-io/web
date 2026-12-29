@@ -188,8 +188,9 @@ export type ChangesetApiMock = Record<
   | "diffChangeset"
   | "getChangeset"
   | "getStack"
-  | "listCheckRuns"
+  | "listChecks"
   | "listChangesets"
+  | "listRuns"
   | "listSharedSlices"
   | "listDirectory"
   | "readFile"
@@ -197,7 +198,6 @@ export type ChangesetApiMock = Record<
   | "resolvePath"
   | "resolveSlice"
   | "restack"
-  | "streamCheckRun"
   | "submitChangeset"
   | "submitStack"
   | "updateChangeset"
@@ -217,8 +217,9 @@ export function makeChangesetApi(): ChangesetApiMock {
       })
     ),
     getStack: vi.fn().mockResolvedValue(stackFixture()),
-    listCheckRuns: vi.fn().mockResolvedValue({ runs: [] }),
+    listChecks: vi.fn().mockResolvedValue({ checks: [] }),
     listChangesets: vi.fn().mockResolvedValue({ changesets: [] }),
+    listRuns: vi.fn().mockResolvedValue({ runs: [], nextCursor: "" }),
     listSharedSlices: vi.fn().mockResolvedValue({ slices: [] }),
     listDirectory: vi.fn().mockResolvedValue({
       entries: [
@@ -236,7 +237,6 @@ export function makeChangesetApi(): ChangesetApiMock {
     }),
     resolveSlice: vi.fn().mockResolvedValue({ id: "slice_payment" }),
     restack: vi.fn(),
-    streamCheckRun: vi.fn(async function* () {}),
     submitChangeset: vi.fn().mockResolvedValue({ changesetId: "cs_child" }),
     submitStack: vi.fn(),
     updateChangeset: vi.fn(),

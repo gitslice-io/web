@@ -13,26 +13,24 @@ export const DEFAULT_RECONNECT_JITTER_RATIO = 0.25;
 export const MAX_WATCH_EXPLICIT_TARGETS = 64;
 export const MAX_WATCH_SLICE_REFS = 16;
 export const MAX_WATCH_ACCOUNT_RUNNERS = 8;
-export const MAX_WATCH_ACCOUNT_AUTOMATIONS = 8;
+export const MAX_WATCH_ACCOUNT_WORKFLOWS = 8;
 export const MAX_WATCH_LOG_RUN_IDS = 8;
 
 export type LogSubscriptionPriority = "foreground" | "normal";
 
 export type LogSubscriptionState = "live" | "connecting" | "overflow" | "unsubscribed";
 
-export interface LogSourceCursor {
-  sourceRunId: string;
-  sourceKind: string;
-  sourceAttempt: number;
+export interface LogRunCursor {
+  executionEpoch: number;
   seq: number;
 }
 
 export interface WatchScope {
   changesetIds?: readonly (string | undefined | null)[];
-  automationRunIds?: readonly (string | undefined | null)[];
+  runIds?: readonly (string | undefined | null)[];
   sliceRefs?: readonly (SliceRef | undefined | null)[];
   accountRunners?: readonly (string | undefined | null)[];
-  accountAutomations?: readonly (string | undefined | null)[];
+  accountWorkflows?: readonly (string | undefined | null)[];
   logRunIds?: readonly (string | undefined | null)[];
   /** Priority for log admission against the 8-stream cap (default: "normal"). */
   logPriority?: LogSubscriptionPriority;
@@ -47,10 +45,10 @@ export interface NormalizedSliceRef {
 
 export interface NormalizedWatchScope {
   changesetIds: string[];
-  automationRunIds: string[];
+  runIds: string[];
   sliceRefs: NormalizedSliceRef[];
   accountRunners: string[];
-  accountAutomations: string[];
+  accountWorkflows: string[];
   logRunIds: string[];
   logPriority?: LogSubscriptionPriority;
   includeInbox: boolean;
@@ -65,24 +63,30 @@ export interface MergedWatchScopeAdmission {
 export interface RunLogEvent {
   runId: string;
   chunk: string;
-  offset: string;
+  seq: string;
   timestamp: string;
   stream?: string;
-  sourceRunId?: string;
-  sourceKind?: string;
-  sourceAttempt?: number;
+  executionEpoch?: number;
+}
+
+export interface RunLogGapEvent {
+  runId: string;
+  droppedThroughSeq: string;
+  reason: string;
+  timestamp: string;
 }
 
 export type RunLogListener = (event: RunLogEvent) => void;
+export type RunLogGapListener = (event: RunLogGapEvent) => void;
 
 export type LiveEventsClient = Partial<Pick<ApiClient, "watchEvents">>;
 
 const EMPTY_SCOPE: NormalizedWatchScope = {
   changesetIds: [],
-  automationRunIds: [],
+  runIds: [],
   sliceRefs: [],
   accountRunners: [],
-  accountAutomations: [],
+  accountWorkflows: [],
   logRunIds: [],
   includeInbox: false
 };
@@ -137,10 +141,10 @@ export function normalizeWatchScope(scope: WatchScope | null | undefined): Norma
     logRunIds.length > 0 && scope.logPriority === "foreground" ? "foreground" : undefined;
   return {
     changesetIds: normalizeStringList(scope.changesetIds),
-    automationRunIds: normalizeStringList(scope.automationRunIds),
+    runIds: normalizeStringList(scope.runIds),
     sliceRefs: normalizeSliceRefs(scope.sliceRefs),
     accountRunners: normalizeStringList(scope.accountRunners),
-    accountAutomations: normalizeStringList(scope.accountAutomations),
+    accountWorkflows: normalizeStringList(scope.accountWorkflows),
     logRunIds,
     ...(logPriority ? { logPriority } : {}),
     includeInbox: Boolean(scope.includeInbox)
@@ -159,10 +163,10 @@ export function mergeWatchScopesWithAdmission(
   scopes: Iterable<NormalizedWatchScope>
 ): MergedWatchScopeAdmission {
   const changesetIds: string[] = [];
-  const automationRunIds: string[] = [];
+  const runIds: string[] = [];
   const sliceRefs: NormalizedSliceRef[] = [];
   const accountRunners: string[] = [];
-  const accountAutomations: string[] = [];
+  const accountWorkflows: string[] = [];
   const foregroundLogIds: string[] = [];
   const foregroundSeen = new Set<string>();
   const normalLogIds: string[] = [];
@@ -171,10 +175,10 @@ export function mergeWatchScopesWithAdmission(
 
   for (const scope of scopes) {
     changesetIds.push(...scope.changesetIds);
-    automationRunIds.push(...scope.automationRunIds);
+    runIds.push(...scope.runIds);
     sliceRefs.push(...scope.sliceRefs);
     accountRunners.push(...scope.accountRunners);
-    accountAutomations.push(...scope.accountAutomations);
+    accountWorkflows.push(...scope.accountWorkflows);
     if (scope.includeInbox) {
       includeInbox = true;
     }
@@ -213,20 +217,17 @@ export function mergeWatchScopesWithAdmission(
 
   const mergedChangesetIds = normalizeStringList(changesetIds).slice(0, MAX_WATCH_EXPLICIT_TARGETS);
   const remainingTargetSlots = Math.max(0, MAX_WATCH_EXPLICIT_TARGETS - mergedChangesetIds.length);
-  const mergedAutomationRunIds = normalizeStringList(automationRunIds).slice(
-    0,
-    remainingTargetSlots
-  );
+  const mergedRunIds = normalizeStringList(runIds).slice(0, remainingTargetSlots);
 
   return {
     scope: {
       changesetIds: mergedChangesetIds,
-      automationRunIds: mergedAutomationRunIds,
+      runIds: mergedRunIds,
       sliceRefs: normalizeSliceRefs(sliceRefs).slice(0, MAX_WATCH_SLICE_REFS),
       accountRunners: normalizeStringList(accountRunners).slice(0, MAX_WATCH_ACCOUNT_RUNNERS),
-      accountAutomations: normalizeStringList(accountAutomations).slice(
+      accountWorkflows: normalizeStringList(accountWorkflows).slice(
         0,
-        MAX_WATCH_ACCOUNT_AUTOMATIONS
+        MAX_WATCH_ACCOUNT_WORKFLOWS
       ),
       logRunIds: admittedLogRunIds,
       includeInbox
@@ -244,10 +245,10 @@ export function isWatchScopeEmpty(scope: NormalizedWatchScope): boolean {
   return (
     !scope.includeInbox &&
     scope.changesetIds.length === 0 &&
-    scope.automationRunIds.length === 0 &&
+    scope.runIds.length === 0 &&
     scope.sliceRefs.length === 0 &&
     scope.accountRunners.length === 0 &&
-    scope.accountAutomations.length === 0 &&
+    scope.accountWorkflows.length === 0 &&
     scope.logRunIds.length === 0
   );
 }
@@ -255,10 +256,10 @@ export function isWatchScopeEmpty(scope: NormalizedWatchScope): boolean {
 export function serializeWatchScope(scope: NormalizedWatchScope): string {
   return JSON.stringify({
     c: scope.changesetIds,
-    a: scope.automationRunIds,
+    r: scope.runIds,
     s: scope.sliceRefs.map((ref) => `${ref.account}/${ref.slice}`),
-    r: scope.accountRunners,
-    aa: scope.accountAutomations,
+    rn: scope.accountRunners,
+    aw: scope.accountWorkflows,
     l: scope.logRunIds,
     ...(scope.logPriority === "foreground" ? { lp: "f" } : {}),
     i: scope.includeInbox ? 1 : 0

@@ -448,7 +448,7 @@ export function SearchDoc() {
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
           <NextDocCard
             description="Configure zero-token SCIP runs, paths triggers, caches, and checks in .gitslice/config.yaml."
-            section="automations"
+            section="workflows"
             title="Automations & CI"
           />
           <NextDocCard

@@ -61,8 +61,8 @@ beforeEach(() => {
   routerMock.navigate = vi.fn();
   apiMock.current = {
     listSlices: vi.fn().mockResolvedValue({ slices: [] }),
-    listAutomations: vi.fn().mockResolvedValue({
-      automations: [
+    listWorkflows: vi.fn().mockResolvedValue({
+      workflows: [
         {
           id: "ops/apply-vm-config",
           displayName: "Apply VM Config",
@@ -89,30 +89,20 @@ afterEach(() => {
 });
 
 describe("CommandPalette workflows and run ID jump", () => {
-  it("recognizes bare arun_ and run_ IDs and jumps straight to /runs/<id> on Enter", async () => {
+  it("recognizes bare run_ IDs and jumps straight to /runs/<id> on Enter", async () => {
     const onClose = vi.fn();
     renderWithQuery(<CommandPalette onClose={onClose} open />);
 
     const input = screen.getByLabelText("Command palette search");
-    fireEvent.change(input, { target: { value: "arun_01abc999" } });
+    fireEvent.change(input, { target: { value: "run_01abc999" } });
 
-    expect(screen.getByText("Open run arun_01abc999")).toBeInTheDocument();
+    expect(screen.getByText("Open run run_01abc999")).toBeInTheDocument();
     fireEvent.keyDown(input, { key: "Enter" });
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(routerMock.navigate).toHaveBeenCalledWith({
       to: "/runs/$runId",
-      params: { runId: "arun_01abc999" }
-    });
-
-    // Also recognizes check run IDs (run_...)
-    routerMock.navigate.mockReset();
-    fireEvent.change(input, { target: { value: "run_chk_777" } });
-    expect(screen.getByText("Open run run_chk_777")).toBeInTheDocument();
-    fireEvent.keyDown(input, { key: "Enter" });
-    expect(routerMock.navigate).toHaveBeenCalledWith({
-      to: "/runs/$runId",
-      params: { runId: "run_chk_777" }
+      params: { runId: "run_01abc999" }
     });
   });
 

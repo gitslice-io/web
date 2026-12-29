@@ -336,16 +336,17 @@ export function useSlicePathExplorer({
       void navigate({
         params: sliceRouteParams,
         replace: true,
-        search: (prev) => {
-          const next = { ...prev };
-          if (drawer === "policy") {
-            delete next.policy;
-            delete next.triggers;
-          } else {
-            delete next[drawer];
-          }
-          return next;
-        },
+        search: (prev) => ({
+          ...(typeof prev.path === "string" && prev.path ? { path: prev.path } : {}),
+          ...(typeof prev.at === "string" && prev.at ? { at: prev.at } : {}),
+          ...(prev.view === "workflows" || prev.view === "access" ? { view: prev.view } : {}),
+          ...(typeof prev.folder === "string" ? { folder: prev.folder } : {}),
+          ...(drawer !== "history" && prev.history ? { history: true as const } : {}),
+          ...(drawer !== "tags" && prev.tags ? { tags: true as const } : {}),
+          ...(drawer !== "policy" && prev.policy ? { policy: true as const } : {}),
+          ...(prev.blame ? { blame: true as const } : {}),
+          ...(typeof prev.blameAt === "string" ? { blameAt: prev.blameAt } : {})
+        }),
         to: "/slices/$account/$slice"
       });
     },

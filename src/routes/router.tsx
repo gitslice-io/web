@@ -39,21 +39,15 @@ import {
   accountSlicesQuery
 } from "../queries/accounts";
 import { authStatusKey, authStatusQuery } from "../queries/auth";
-import {
-  accountWorkflowsCatalogQuery,
-  automationRunQuery,
-  folderDefinedAutomationsQuery
-} from "../queries/automations";
 import { changesetsListQuery } from "../queries/changesets";
-import { checkRunQuery } from "../queries/checks";
 import { issueCommentsQuery, issueDetailQuery, issuesListQuery } from "../queries/issues";
 import { releasesListQuery } from "../queries/releases";
 import { runnerStatsQuery, type RunnerStatsWindow } from "../queries/runners";
 import { codeSearchQuery } from "../queries/search";
 import { sliceGitMirrorQuery, sliceRefQuery } from "../queries/slices";
+import { workflowDetailQuery, workflowRunQuery } from "../queries/workflows";
 import { parseStatusTab } from "../lib/changesetFilters";
-import { classifyRunId } from "../lib/checkStatus";
-import { normalizeWorkflowId, workflowDefiningFolder } from "../lib/workflows";
+import { normalizeWorkflowId } from "../lib/workflows";
 import { appRoute, lookupOrNotFound, publicAppRoute } from "./layouts";
 import { loadChangesetDetail } from "./loaders/changesetDetailLoader";
 import { loadReaderPage } from "./loaders/readerLoader";
@@ -398,16 +392,16 @@ const accountSecretsRoute = createRoute({
 });
 const runnerStatsRoute = createRoute({
   getParentRoute: () => appRoute,
-  path: "runners/$daemonId",
+  path: "runners/$runnerId",
   validateSearch: validateRunnerStatsSearch,
   loaderDeps: ({ search }) => ({ window: search.window }),
   loader: ({ context, deps, params }) => {
-    if (import.meta.env.SSR || !params.daemonId) return;
+    if (import.meta.env.SSR || !params.runnerId) return;
     const clientApi = context.getClientApi?.();
     if (!clientApi) return;
     const window: RunnerStatsWindow =
       deps.window === "7d" || deps.window === "30d" ? deps.window : "24h";
-    void context.queryClient.prefetchQuery(runnerStatsQuery(clientApi, params.daemonId, window));
+    void context.queryClient.prefetchQuery(runnerStatsQuery(clientApi, params.runnerId, window));
   },
   head: () => noIndexHead("Runner stats"),
   component: lazyPages.RunnerStatsPage
@@ -419,24 +413,16 @@ const runDetailRoute = createRoute({
   loader: async ({ context, params }) => {
     const runId = (params.runId ?? "").trim();
     if (!runId) return;
-    const kind = classifyRunId(runId);
     if (!import.meta.env.SSR) {
       const clientApi = context.getClientApi?.();
       if (!clientApi) return;
-      if (kind === "check") {
-        void context.queryClient.prefetchQuery(checkRunQuery(clientApi, runId));
-      } else {
-        void context.queryClient.prefetchQuery(automationRunQuery(clientApi, runId));
-      }
+      void context.queryClient.prefetchQuery(workflowRunQuery(clientApi, runId));
       return;
     }
     try {
       const { createServerApiClient } = await import("../api/serverApi");
       const api = await createServerApiClient();
-      const work =
-        kind === "check"
-          ? context.queryClient.prefetchQuery(checkRunQuery(api, runId))
-          : context.queryClient.prefetchQuery(automationRunQuery(api, runId));
+      const work = context.queryClient.prefetchQuery(workflowRunQuery(api, runId));
       await raceWithBudget(work.catch(() => undefined), SSR_INITIAL_BUDGET_MS);
     } catch {
       // The component keeps client-side load/error handling.
@@ -523,30 +509,17 @@ const workflowDetailRoute = createRoute({
     const account = (params.account ?? "").trim();
     const workflowId = normalizeWorkflowId(params._splat ?? "");
     if (!account || !workflowId) return;
-    const definingFolder = workflowDefiningFolder(account, workflowId);
     if (!import.meta.env.SSR) {
       const clientApi = context.getClientApi?.();
       if (!clientApi) return;
-      if (definingFolder) {
-        void context.queryClient.prefetchQuery(
-          folderDefinedAutomationsQuery(clientApi, definingFolder, true)
-        );
-      }
-      void context.queryClient.prefetchQuery(accountWorkflowsCatalogQuery(clientApi, account, true));
+      void context.queryClient.prefetchQuery(workflowDetailQuery(clientApi, account, workflowId));
       return;
     }
     try {
       const { createServerApiClient } = await import("../api/serverApi");
       const api = await createServerApiClient();
-      const tasks: Promise<unknown>[] = [
-        context.queryClient.prefetchQuery(accountWorkflowsCatalogQuery(api, account, true))
-      ];
-      if (definingFolder) {
-        tasks.push(
-          context.queryClient.prefetchQuery(folderDefinedAutomationsQuery(api, definingFolder, true))
-        );
-      }
-      await raceWithBudget(Promise.all(tasks).catch(() => undefined), SSR_INITIAL_BUDGET_MS);
+      const work = context.queryClient.prefetchQuery(workflowDetailQuery(api, account, workflowId));
+      await raceWithBudget(work.catch(() => undefined), SSR_INITIAL_BUDGET_MS);
     } catch {
       // The component keeps client-side load/error handling.
     }

@@ -192,22 +192,23 @@ export function ChangesetDetailPage() {
     focusFilePath: search.file
   });
 
+  const readinessPatchsetIdForChecks =
+    (!toIsBase ? selectedToPatchsetMetadata?.id : undefined) ||
+    changeset?.currentPatchsetId ||
+    selectedToPatchsetMetadata?.id ||
+    "";
+
   const reviewState = useChangesetReviewState({
     api,
     canonicalChangesetId,
     resolvedChangesetId: changeset?.id ?? "",
     changesetId,
     currentPatchsetId: changeset?.currentPatchsetId,
-    selectedToPatchsetId: selectedToPatchsetMetadata?.id,
+    selectedToPatchsetId: readinessPatchsetIdForChecks,
     isLoaded: Boolean(isLoaded),
     isSignedIn: Boolean(isSignedIn)
   });
 
-  const readinessPatchsetIdForChecks =
-    (!toIsBase ? selectedToPatchsetMetadata?.id : undefined) ||
-    changeset?.currentPatchsetId ||
-    selectedToPatchsetMetadata?.id ||
-    "";
   const { checksSummary } = useChangesetChecksSummary({
     changesetId: changeset ? canonicalChangesetId : "",
     ciApprovalStatus: changeset?.ciApprovalStatus,

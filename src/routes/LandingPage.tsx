@@ -440,7 +440,7 @@ export function LandingPage() {
                   <li>
                     <Link
                       className={footerLinkClass}
-                      params={{ section: "automations" }}
+                      params={{ section: "workflows" }}
                       to="/doc/$section"
                     >
                       Automations

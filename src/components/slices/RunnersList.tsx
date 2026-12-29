@@ -3,12 +3,8 @@ import { useState } from "react";
 
 import { useApi } from "../../api/useApi";
 import { useAppAuth } from "../../auth/AppAuthProvider";
-import {
-  isInAnyPool,
-  isStandaloneJobRunner,
-  sortDaemonsOnlineFirst
-} from "../../lib/runners";
-import { accountRunnersQuery, runnersKey } from "../../queries/runners";
+import { isInAnyPool, sortRunnersOnlineFirst } from "../../lib/runners";
+import { accountRunnersQuery, runnersQuery } from "../../queries/runners";
 import { useWatchScope } from "../LiveEventsProvider";
 import { InfoPopover } from "../ui/InfoPopover";
 import { RunnerRow } from "./RunnerRow";
@@ -20,11 +16,11 @@ import {
   type RunnerFilter
 } from "./RunnersFilterBar";
 
-// RunnersList lists the registered runners you started with
-// `gs runner start --name <name>` (and those of agents/accounts
-// you administer, plus runners shared with forAccount when specified),
-// sorted online-first with purpose filters, server-managed label editing,
-// and offline runners tucked in a native <details> disclosure.
+// RunnersList lists the registered runners started with
+// `gs runner start --name <name>` (and those of agents/accounts you
+// administer, plus runners shared with forAccount when specified), sorted
+// online-first with pool & label filters, server-managed label editing, and
+// offline runners tucked in a native <details> disclosure.
 export function RunnersList({
   forAccount,
   scopeNote,
@@ -38,19 +34,24 @@ export function RunnersList({
   const { isLoaded, isSignedIn } = useAppAuth();
   const [filter, setFilter] = useState<RunnerFilter>({ kind: "all" });
   const enabled = Boolean(isLoaded && isSignedIn);
-  const query = useQuery({
-    queryKey: forAccount ? accountRunnersQuery(api, forAccount).queryKey : runnersKey,
-    queryFn: async () => (await api.listRunners(forAccount ? { forAccount } : {})).daemons ?? [],
-    enabled,
+  const allQuery = useQuery({
+    ...runnersQuery(api),
+    enabled: enabled && !forAccount,
     retry: false
   });
+  const accountQuery = useQuery({
+    ...accountRunnersQuery(api, forAccount ?? ""),
+    enabled: enabled && Boolean(forAccount),
+    retry: false
+  });
+  const query = forAccount ? accountQuery : allQuery;
   const runnerAccounts = Array.from(
     new Set([
       ...(forAccount ? [forAccount] : []),
       ...(watchAccounts ?? []),
       ...(query.data ?? [])
-        .filter((d) => Boolean(d.mine || d.manageable))
-        .map((d) => d.account ?? "")
+        .filter((r) => Boolean(r.mine || r.manageable))
+        .map((r) => r.account ?? "")
         .filter(Boolean)
     ])
   );
@@ -79,15 +80,13 @@ export function RunnersList({
     );
   }
 
-  const sorted = sortDaemonsOnlineFirst(query.data ?? []);
-  const hasPoolRunners = sorted.some((d) => isInAnyPool(d));
-  const hasJobRunners = sorted.some((d) => isStandaloneJobRunner(d));
+  const sorted = sortRunnersOnlineFirst(query.data ?? []);
+  const hasPoolRunners = sorted.some((r) => isInAnyPool(r));
   const filterTags = collectRunnerFilterTags(sorted);
   const filtered = filterRunners(sorted, filter);
-  const onlineDaemons = filtered.filter((d) => d.status === "online");
-  const offlineDaemons = filtered.filter((d) => d.status !== "online");
-  const showFilterBar =
-    sorted.length > 1 && (hasPoolRunners || hasJobRunners || filterTags.length > 0);
+  const onlineRunners = filtered.filter((r) => r.status === "online");
+  const offlineRunners = filtered.filter((r) => r.status !== "online");
+  const showFilterBar = sorted.length > 1 && (hasPoolRunners || filterTags.length > 0);
 
   return (
     <section aria-labelledby="runners-heading">
@@ -105,9 +104,8 @@ export function RunnersList({
               <code className="font-mono text-[11px]">
                 gs runner start --name &lt;name&gt;
               </code>{" "}
-              or <code className="font-mono text-[11px]">gs runner poll</code> — yours and those of
-              agents and accounts you administer. Assign labels inside Manage to route CI checks or
-              deploy automations to specific machines.
+              — yours and those of agents and accounts you administer. Assign labels inside Manage
+              to route CI checks or deploy workflows to specific machines.
             </InfoPopover>
           </div>
           {scopeNote ? (
@@ -118,8 +116,8 @@ export function RunnersList({
         </div>
         {sorted.length > 0 ? (
           <span className="text-xs text-slate-500 dark:text-zinc-400">
-            {onlineDaemons.length} online
-            {offlineDaemons.length > 0 ? ` · ${offlineDaemons.length} offline` : ""}
+            {onlineRunners.length} online
+            {offlineRunners.length > 0 ? ` · ${offlineRunners.length} offline` : ""}
           </span>
         ) : null}
       </div>
@@ -128,7 +126,6 @@ export function RunnersList({
         <RunnersFilterBar
           filter={filter}
           filterTags={filterTags}
-          hasJobRunners={hasJobRunners}
           hasPoolRunners={hasPoolRunners}
           onFilterChange={setFilter}
           totalCount={sorted.length}
@@ -138,7 +135,7 @@ export function RunnersList({
       <div className="mt-3 grid gap-3">
         {sorted.length === 0 ? (
           <div className="rounded-lg border border-dashed border-slate-300 p-4 text-sm leading-6 text-slate-600 dark:border-zinc-700 dark:text-zinc-400">
-            No runners registered yet. On a machine that should run checks and folder automations,
+            No runners registered yet. On a machine that should run checks and folder workflows,
             run{" "}
             <code className="font-mono text-xs">
               gs runner start --name &lt;name&gt;
@@ -158,21 +155,21 @@ export function RunnersList({
           </div>
         ) : (
           <>
-            {onlineDaemons.length > 0 ? (
+            {onlineRunners.length > 0 ? (
               <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm shadow-slate-200/50 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-black/50">
-                {onlineDaemons.map((daemon) => (
-                  <RunnerRow daemon={daemon} key={daemon.id ?? daemon.name} />
+                {onlineRunners.map((runner) => (
+                  <RunnerRow key={runner.id ?? runner.name} runner={runner} />
                 ))}
               </ul>
             ) : null}
 
-            {offlineDaemons.length > 0 ? (
+            {offlineRunners.length > 0 ? (
               <details
                 className="group overflow-hidden rounded-lg border border-slate-200 bg-white/70 dark:border-zinc-800 dark:bg-zinc-900/60"
-                open={onlineDaemons.length === 0}
+                open={onlineRunners.length === 0}
               >
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-2.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:text-zinc-400 dark:hover:bg-zinc-800/50 [&::-webkit-details-marker]:hidden">
-                  <span>Offline runners ({offlineDaemons.length})</span>
+                  <span>Offline runners ({offlineRunners.length})</span>
                   <span
                     aria-hidden="true"
                     className="text-[11px] text-slate-400 transition group-open:rotate-180 dark:text-zinc-500"
@@ -181,8 +178,8 @@ export function RunnersList({
                   </span>
                 </summary>
                 <ul className="divide-y divide-slate-200 border-t border-slate-200 dark:divide-zinc-800 dark:border-zinc-800">
-                  {offlineDaemons.map((daemon) => (
-                    <RunnerRow daemon={daemon} key={daemon.id ?? daemon.name} />
+                  {offlineRunners.map((runner) => (
+                    <RunnerRow key={runner.id ?? runner.name} runner={runner} />
                   ))}
                 </ul>
               </details>

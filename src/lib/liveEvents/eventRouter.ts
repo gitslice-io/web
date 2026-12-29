@@ -2,16 +2,6 @@ import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
 import type { WatchEvent } from "../../api/types";
 import {
-  accountWorkflowsCatalogAccountKeyPrefix,
-  automationRunKey,
-  automationRunStepsKey,
-  automationRunsOfAccountKeyPrefix,
-  automationRunsOfKeyPrefix,
-  workflowRunsFeedAccountKeyPrefix,
-  workflowRunsFeedKeyPrefix,
-  workflowsCatalogKeyPrefix
-} from "../../queries/automations";
-import {
   accountChangesetsListKeyPrefix,
   allChangesetsListKeyPrefix,
   changesetKey,
@@ -23,13 +13,10 @@ import {
   reviewThreadsKeyPrefix
 } from "../../queries/changesets";
 import {
-  automationRunArtifactsKey,
-  automationRunLogsKey,
-  automationRunsAllKeyPrefix,
-  automationRunsKey,
-  checkRunKeyPrefix,
-  checkRunsAllKeyPrefix,
-  checkRunsKeyPrefix
+  changesetRunsAllKeyPrefix,
+  changesetRunsKeyPrefix,
+  checksAllKeyPrefix,
+  checksKeyPrefix
 } from "../../queries/checks";
 import { workInboxKeyPrefix } from "../../queries/inbox";
 import {
@@ -44,23 +31,38 @@ import { notificationsKeyPrefix } from "../../queries/notifications";
 import { releasesSliceKeyPrefix } from "../../queries/releases";
 import { runnersKey } from "../../queries/runners";
 import { sliceGitMirrorKey } from "../../queries/slices";
-import { isFinalAutomationStatus } from "../checkStatus";
+import {
+  accountWorkflowsCatalogAccountKeyPrefix,
+  workflowDetailAccountKeyPrefix,
+  workflowRunArtifactsKey,
+  workflowRunKey,
+  workflowRunLogsKey,
+  workflowRunStepsKey,
+  workflowRunsFeedAccountKeyPrefix,
+  workflowRunsFeedKeyPrefix,
+  workflowRunsOfAccountKeyPrefix,
+  workflowRunsOfKeyPrefix,
+  workflowsCatalogKeyPrefix
+} from "../../queries/workflows";
+import { isWorkflowRunTerminal } from "../checkStatus";
 import {
   matchesChangesetId,
-  patchAutomationRunCache,
-  patchCheckRunCache,
+  patchCheckVerdictCache,
   patchNotificationCache,
   patchRunLogCache,
-  patchRunnerCache
+  patchRunnerCache,
+  patchWorkflowRunCache
 } from "./cachePatchers";
-import type { NormalizedWatchScope, RunLogEvent } from "./scope";
+import type { NormalizedWatchScope, RunLogEvent, RunLogGapEvent } from "./scope";
 
 export interface WatchEventDispatchContext {
   queryClient: QueryClient;
   getMergedScope: () => NormalizedWatchScope;
   scheduleInvalidation: (queryKey: QueryKey) => void;
   notifyRunLogListeners: (event: RunLogEvent) => void;
+  notifyRunLogGapListeners?: (event: RunLogGapEvent) => void;
   handleRunLog?: (event: RunLogEvent) => boolean | void;
+  handleRunLogGap?: (event: RunLogGapEvent) => void;
 }
 
 function hasActiveWorkInboxQuery(queryClient: QueryClient): boolean {
@@ -112,17 +114,16 @@ export function invalidateWatchedScopes(
     scheduleChangesetDetailInvalidation(queryClient, csId, scheduleInvalidation);
     scheduleMatchingChangesetScopedInvalidation(
       queryClient,
-      checkRunsAllKeyPrefix,
+      checksAllKeyPrefix,
       csId,
-      checkRunsKeyPrefix(csId),
+      checksKeyPrefix(csId),
       scheduleInvalidation
     );
-    scheduleInvalidation(checkRunKeyPrefix);
     scheduleMatchingChangesetScopedInvalidation(
       queryClient,
-      automationRunsAllKeyPrefix,
+      changesetRunsAllKeyPrefix,
       csId,
-      automationRunsKey(csId),
+      changesetRunsKeyPrefix(csId),
       scheduleInvalidation
     );
     scheduleMatchingChangesetScopedInvalidation(
@@ -151,7 +152,7 @@ export function invalidateWatchedScopes(
     scheduleInvalidation(issueCommentsSliceKeyPrefix(ref.account, ref.slice));
     scheduleInvalidation(releasesSliceKeyPrefix(ref.account, ref.slice));
     scheduleInvalidation(sliceGitMirrorKey(ref));
-    scheduleInvalidation(automationRunsOfKeyPrefix);
+    scheduleInvalidation(workflowRunsOfKeyPrefix);
     scheduleInvalidation(workInboxKeyPrefix);
   }
 
@@ -159,24 +160,25 @@ export function invalidateWatchedScopes(
     scheduleInvalidation(runnersKey);
   }
 
-  for (const account of scope.accountAutomations) {
+  for (const account of scope.accountWorkflows) {
     scheduleInvalidation(workflowRunsFeedAccountKeyPrefix(account));
     scheduleInvalidation(accountWorkflowsCatalogAccountKeyPrefix(account));
-    scheduleInvalidation(automationRunsOfAccountKeyPrefix(account));
+    scheduleInvalidation(workflowRunsOfAccountKeyPrefix(account));
+    scheduleInvalidation(workflowDetailAccountKeyPrefix(account));
   }
 
-  for (const runId of scope.automationRunIds) {
-    scheduleInvalidation(automationRunKey(runId));
-    scheduleInvalidation(automationRunStepsKey(runId));
-    scheduleInvalidation(automationRunsAllKeyPrefix);
-    scheduleInvalidation(automationRunsOfKeyPrefix);
-    if (queryClient.getQueryState(automationRunArtifactsKey(runId))) {
-      scheduleInvalidation(automationRunArtifactsKey(runId));
+  for (const runId of scope.runIds) {
+    scheduleInvalidation(workflowRunKey(runId));
+    scheduleInvalidation(workflowRunStepsKey(runId));
+    scheduleInvalidation(changesetRunsAllKeyPrefix);
+    scheduleInvalidation(workflowRunsOfKeyPrefix);
+    if (queryClient.getQueryState(workflowRunArtifactsKey(runId))) {
+      scheduleInvalidation(workflowRunArtifactsKey(runId));
     }
   }
 
   for (const runId of scope.logRunIds) {
-    scheduleInvalidation(automationRunLogsKey(runId));
+    scheduleInvalidation(workflowRunLogsKey(runId));
   }
 }
 
@@ -223,67 +225,68 @@ export function dispatchWatchEvent(event: WatchEvent, ctx: WatchEventDispatchCon
     }
 
     case "check.updated": {
-      if (event.checkRun) {
-        patchCheckRunCache(queryClient, event.checkRun, event.changesetId);
+      if (event.checkVerdict) {
+        patchCheckVerdictCache(queryClient, event.checkVerdict, event.changesetId);
       } else if (event.changesetId) {
         scheduleMatchingChangesetScopedInvalidation(
           queryClient,
-          checkRunsAllKeyPrefix,
+          checksAllKeyPrefix,
           event.changesetId,
-          checkRunsKeyPrefix(event.changesetId),
+          checksKeyPrefix(event.changesetId),
           scheduleInvalidation
         );
       }
-      if ((event.checkRun || event.changesetId) && hasActiveWorkInboxQuery(queryClient)) {
+      if ((event.checkVerdict || event.changesetId) && hasActiveWorkInboxQuery(queryClient)) {
         scheduleInvalidation(workInboxKeyPrefix);
       }
       return;
     }
 
-    case "automation.updated": {
-      if (event.automationRun) {
-        patchAutomationRunCache(queryClient, event.automationRun, event.changesetId);
+    case "run.updated": {
+      if (event.workflowRun) {
+        patchWorkflowRunCache(queryClient, event.workflowRun, event.changesetId);
         if (
-          event.automationRun.id &&
-          isFinalAutomationStatus(event.automationRun.status) &&
-          queryClient.getQueryState(automationRunArtifactsKey(event.automationRun.id))
+          event.workflowRun.id &&
+          isWorkflowRunTerminal(event.workflowRun) &&
+          queryClient.getQueryState(workflowRunArtifactsKey(event.workflowRun.id))
         ) {
-          scheduleInvalidation(automationRunArtifactsKey(event.automationRun.id));
+          scheduleInvalidation(workflowRunArtifactsKey(event.workflowRun.id));
         }
       } else if (event.changesetId) {
         scheduleMatchingChangesetScopedInvalidation(
           queryClient,
-          automationRunsAllKeyPrefix,
+          changesetRunsAllKeyPrefix,
           event.changesetId,
-          automationRunsKey(event.changesetId),
+          changesetRunsKeyPrefix(event.changesetId),
           scheduleInvalidation
         );
       }
-      if ((event.changesetId || event.automationRun?.changesetId) && hasActiveWorkInboxQuery(queryClient)) {
+      if ((event.changesetId || event.workflowRun?.changesetId) && hasActiveWorkInboxQuery(queryClient)) {
         scheduleInvalidation(workInboxKeyPrefix);
       }
       return;
     }
 
-    case "account.automations.updated": {
+    case "account.workflows.updated": {
       // Patch exact-match detail / changeset / card caches in place, but NEVER
       // blindly insert unrelated runs into filtered, cursor-paginated feed
       // caches — schedule debounced invalidations for the account's runs feed
-      // and catalog summary (lastRun badges) instead.
-      if (event.automationRun) {
-        patchAutomationRunCache(queryClient, event.automationRun, event.changesetId);
+      // and catalog summary instead.
+      if (event.workflowRun) {
+        patchWorkflowRunCache(queryClient, event.workflowRun, event.changesetId);
         if (
-          event.automationRun.id &&
-          isFinalAutomationStatus(event.automationRun.status) &&
-          queryClient.getQueryState(automationRunArtifactsKey(event.automationRun.id))
+          event.workflowRun.id &&
+          isWorkflowRunTerminal(event.workflowRun) &&
+          queryClient.getQueryState(workflowRunArtifactsKey(event.workflowRun.id))
         ) {
-          scheduleInvalidation(automationRunArtifactsKey(event.automationRun.id));
+          scheduleInvalidation(workflowRunArtifactsKey(event.workflowRun.id));
         }
       }
-      const account = (event.account || event.automationRun?.account || "").trim();
+      const account = (event.account || event.workflowRun?.account || "").trim();
       if (account) {
         scheduleInvalidation(workflowRunsFeedAccountKeyPrefix(account));
         scheduleInvalidation(accountWorkflowsCatalogAccountKeyPrefix(account));
+        scheduleInvalidation(workflowDetailAccountKeyPrefix(account));
       } else {
         scheduleInvalidation(workflowRunsFeedKeyPrefix);
         scheduleInvalidation(workflowsCatalogKeyPrefix);
@@ -303,45 +306,54 @@ export function dispatchWatchEvent(event: WatchEvent, ctx: WatchEventDispatchCon
     case "run.log": {
       const runId = (event.runId || event.entityId || "").trim();
       const chunk = event.logChunk ?? "";
-      const offset = event.logOffset ?? "";
+      const seq = event.logSeq ?? "";
+      if (!runId || !chunk) {
+        return;
+      }
+      const stream = (event.logStream ?? "").trim();
+      const executionEpoch =
+        typeof event.logExecutionEpoch === "number" &&
+        Number.isFinite(event.logExecutionEpoch) &&
+        event.logExecutionEpoch > 0
+          ? Math.trunc(event.logExecutionEpoch)
+          : 0;
+      const payload: RunLogEvent = {
+        runId,
+        chunk,
+        seq,
+        timestamp: event.timestamp ?? "",
+        ...(stream ? { stream } : {}),
+        ...(executionEpoch > 0 ? { executionEpoch } : {})
+      };
+      let accepted = true;
+      if (ctx.handleRunLog) {
+        accepted = ctx.handleRunLog(payload) !== false;
+      } else {
+        patchRunLogCache(queryClient, runId, chunk, seq, event.timestamp, {
+          stream,
+          executionEpoch
+        });
+      }
+      if (accepted) {
+        ctx.notifyRunLogListeners(payload);
+      }
+      return;
+    }
+
+    case "run.log.gap": {
+      const runId = (event.runId || event.entityId || "").trim();
       if (!runId) {
         return;
       }
-      if (chunk) {
-        const stream = (event.logStream ?? "").trim();
-        const sourceRunId = (event.logSourceRunId ?? "").trim();
-        const sourceKind = (event.logSourceKind ?? "").trim();
-        const sourceAttempt =
-          typeof event.logSourceAttempt === "number" &&
-          Number.isFinite(event.logSourceAttempt) &&
-          event.logSourceAttempt > 0
-            ? Math.trunc(event.logSourceAttempt)
-            : 0;
-        const payload: RunLogEvent = {
-          runId,
-          chunk,
-          offset,
-          timestamp: event.timestamp ?? "",
-          ...(stream ? { stream } : {}),
-          ...(sourceRunId ? { sourceRunId } : {}),
-          ...(sourceKind ? { sourceKind } : {}),
-          ...(sourceAttempt > 0 ? { sourceAttempt } : {})
-        };
-        let accepted = true;
-        if (ctx.handleRunLog) {
-          accepted = ctx.handleRunLog(payload) !== false;
-        } else {
-          patchRunLogCache(queryClient, runId, chunk, offset, event.timestamp, {
-            stream,
-            sourceRunId,
-            sourceKind,
-            sourceAttempt
-          });
-        }
-        if (accepted) {
-          ctx.notifyRunLogListeners(payload);
-        }
-      }
+      const payload: RunLogGapEvent = {
+        runId,
+        droppedThroughSeq: event.logGapDroppedThroughSeq ?? "0",
+        reason: (event.logGapReason ?? "").trim() || "retention_window_trimmed",
+        timestamp: event.timestamp ?? ""
+      };
+      ctx.handleRunLogGap?.(payload);
+      ctx.notifyRunLogGapListeners?.(payload);
+      scheduleInvalidation(workflowRunLogsKey(runId));
       return;
     }
 

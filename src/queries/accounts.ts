@@ -8,8 +8,6 @@ export const ACCOUNT_SLICES_PAGE_SIZE = 50;
 
 export const accountProfileKey = (account: string) => ["accountProfile", account] as const;
 
-export const accountCIDaemonsKey = (account: string) => ["accountCIDaemons", account] as const;
-
 export const accountMembersKey = (account: string) => ["accountMembers", account] as const;
 
 export const accountGroupsKey = (account: string) => ["accountGroups", account] as const;
@@ -27,16 +25,6 @@ export function githubIdentityQuery(api: Pick<ApiClient, "getGitHubIdentity">, h
   return queryOptions({
     queryKey: githubIdentityKey(host),
     queryFn: () => api.getGitHubIdentity({ host })
-  });
-}
-
-export function accountCIDaemonsQuery(api: Pick<ApiClient, "getAccountCIDaemons">, account: string) {
-  return queryOptions({
-    queryKey: accountCIDaemonsKey(account),
-    queryFn: async () =>
-      typeof api.getAccountCIDaemons === "function"
-        ? api.getAccountCIDaemons({ account })
-        : { account, daemonIds: [], daemonNames: [] }
   });
 }
 

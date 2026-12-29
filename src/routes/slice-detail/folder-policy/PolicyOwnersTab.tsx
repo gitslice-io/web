@@ -7,27 +7,27 @@ import { InheritanceBadge, ProblemNotices } from "./PolicyShared";
 
 export interface PolicyOwnersTabProps {
   account: string;
-  ciDaemonIds: string[];
-  ciDaemonNames: string[];
+  runnerIds: string[];
+  runnerNames: string[];
   folder: string;
   ownerConfigPath?: string;
   ownerRules: FolderOwnerRule[];
   ownerSourceFolder?: string;
   problems: FolderPolicyProblem[];
-  sliceCIDaemonNames?: string[];
+  sliceRunnerNames?: string[];
   sliceRouteParams?: { account: string; slice: string } | null;
 }
 
 export function PolicyOwnersTab({
   account,
-  ciDaemonIds,
-  ciDaemonNames,
+  runnerIds,
+  runnerNames,
   folder,
   ownerConfigPath,
   ownerRules,
   ownerSourceFolder,
   problems,
-  sliceCIDaemonNames,
+  sliceRunnerNames,
   sliceRouteParams
 }: PolicyOwnersTabProps) {
   return (
@@ -71,16 +71,17 @@ export function PolicyOwnersTab({
             <Link
               className="text-xs font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
               params={{ account }}
+              search={{ tab: "runners" }}
               to="/accounts/$account"
             >
-              Account settings
+              Account runners
             </Link>
           ) : null}
         </div>
-        {sliceCIDaemonNames && sliceCIDaemonNames.length > 0 ? (
+        {sliceRunnerNames && sliceRunnerNames.length > 0 ? (
           <div className="rounded-md border border-slate-200 px-3 py-2.5 text-xs dark:border-zinc-800">
             <p className="font-semibold text-zinc-950 dark:text-zinc-50">
-              Slice override: {sliceCIDaemonNames.join(", ")}
+              Slice override: {sliceRunnerNames.join(", ")}
             </p>
             <p className="mt-1 text-slate-600 dark:text-zinc-400">
               This slice overrides the account runner pool.{" "}
@@ -95,16 +96,16 @@ export function PolicyOwnersTab({
               ) : null}
             </p>
           </div>
-        ) : ciDaemonIds.length > 0 ? (
+        ) : runnerIds.length > 0 ? (
           <div className="rounded-md border border-slate-200 px-3 py-2.5 text-xs dark:border-zinc-800">
             <p className="text-slate-600 dark:text-zinc-400">
               Inherited from <span className="font-mono">//{account}</span> default runner pool:
             </p>
             <ul className="mt-2 grid gap-1">
-              {ciDaemonIds.map((id, i) => (
+              {runnerIds.map((id, i) => (
                 <li className="flex items-center justify-between gap-2" key={id}>
                   <span className="font-medium text-zinc-950 dark:text-zinc-50">
-                    {ciDaemonNames[i] || id}
+                    {runnerNames[i] || id}
                   </span>
                   <span className="font-mono text-[11px] text-slate-500 dark:text-zinc-400">{id}</span>
                 </li>
@@ -118,6 +119,7 @@ export function PolicyOwnersTab({
               <Link
                 className="font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
                 params={{ account }}
+                search={{ tab: "runners" }}
                 to="/accounts/$account"
               >
                 //{account}
@@ -125,7 +127,7 @@ export function PolicyOwnersTab({
             ) : (
               "the account page"
             )}{" "}
-            so checks and automations in every slice run automatically.
+            so checks and workflows in every slice run automatically.
           </SliceNotice>
         )}
       </section>

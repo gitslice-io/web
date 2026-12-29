@@ -15,17 +15,16 @@ import { createPortal } from "react-dom";
 import { Icon } from "./ui/Icon";
 import { IconButton } from "./ui/IconButton";
 
-import type { AutomationDefinition, Slice } from "../api/types";
+import type { Slice, WorkflowDefinition } from "../api/types";
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
-import { classifyRunId } from "../lib/checkStatus";
 import { cn } from "../lib/cn";
 import { fuzzyMatch } from "../lib/fuzzy";
 import type { SearchPageSearch } from "../lib/searchQuery";
 import { isHomeSlice } from "../lib/sliceOrder";
 import { toSliceRouteParams } from "../lib/sliceRoutes";
 import { parseBareRunId, workflowDisplayTitle, workflowRouteParams } from "../lib/workflows";
-import { accountWorkflowsCatalogQuery } from "../queries/automations";
+import { accountWorkflowsCatalogQuery } from "../queries/workflows";
 import { accountSlicesListQuery } from "../queries/inbox";
 import { useHomeTarget } from "../state/homeTarget";
 import { useSelection } from "../state/selection";
@@ -195,33 +194,33 @@ function WorkflowsQueryBridge({
 }: {
   account: string;
   enabled: boolean;
-  onWorkflows: (workflows: AutomationDefinition[]) => void;
+  onWorkflows: (workflows: WorkflowDefinition[]) => void;
 }) {
   const api = useApi();
-  const hasApi = typeof api?.listAutomations === "function";
+  const hasApi = typeof api?.listWorkflows === "function";
   const query = useQuery({
     ...accountWorkflowsCatalogQuery(api, account, false),
     enabled: Boolean(enabled && account && hasApi)
   });
 
   useEffect(() => {
-    if (query.data?.automations) {
-      onWorkflows(query.data.automations);
+    if (query.data?.workflows) {
+      onWorkflows(query.data.workflows);
     }
-  }, [query.data?.automations, onWorkflows]);
+  }, [query.data?.workflows, onWorkflows]);
 
   return null;
 }
 
 function filterWorkflows(
-  workflows: readonly AutomationDefinition[],
+  workflows: readonly WorkflowDefinition[],
   query: string
-): AutomationDefinition[] {
+): WorkflowDefinition[] {
   if (!query) {
     return [];
   }
   const lower = query.toLowerCase();
-  const scored: Array<{ workflow: AutomationDefinition; score: number }> = [];
+  const scored: Array<{ workflow: WorkflowDefinition; score: number }> = [];
   for (const workflow of workflows) {
     const id = (workflow.id ?? "").trim();
     if (!id) continue;
@@ -292,7 +291,7 @@ export function CommandPalette({ open, onClose, scope }: CommandPaletteProps) {
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [slices, setSlices] = useState<Slice[]>([]);
-  const [workflows, setWorkflows] = useState<AutomationDefinition[]>([]);
+  const [workflows, setWorkflows] = useState<WorkflowDefinition[]>([]);
   const [mounted, setMounted] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -337,16 +336,12 @@ export function CommandPalette({ open, onClose, scope }: CommandPaletteProps) {
 
     const bareRunId = parseBareRunId(trimmed);
     if (bareRunId) {
-      const runKind = classifyRunId(bareRunId);
       out.push({
         id: `jump-run-${bareRunId}`,
         group: "Run",
         label: `Open run ${bareRunId}`,
-        description:
-          runKind === "check"
-            ? "Jump straight to check run logs and annotations"
-            : "Jump straight to automation run logs, provenance, and outputs",
-        badge: runKind === "check" ? "CHECK RUN" : "RUN",
+        description: "Jump straight to workflow run logs, pipeline steps, and outputs",
+        badge: "RUN",
         icon: "run",
         onSelect: () => {
           onClose();
@@ -452,7 +447,7 @@ export function CommandPalette({ open, onClose, scope }: CommandPaletteProps) {
               id: "action-workflows",
               label: `Open @${workflowAccount} Workflows`,
               description: "Browse scheduled jobs, manual runbooks, checks, and recent runs",
-              keywords: "workflows automations cron schedules runbooks manual runs ci checks",
+              keywords: "workflows cron schedules runbooks manual runs ci checks",
               icon: "workflow" as const,
               onSelect: () => {
                 onClose();
@@ -638,7 +633,7 @@ export function CommandPalette({ open, onClose, scope }: CommandPaletteProps) {
                 setActiveIndex(0);
               }}
               onKeyDown={handleKeyDown}
-              placeholder="Jump to slice, workflow, run ID (arun_…), or search code…"
+              placeholder="Jump to slice, workflow, run ID (run_…), or search code…"
               ref={inputRef}
               role="combobox"
               spellCheck={false}

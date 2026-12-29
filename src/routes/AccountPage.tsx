@@ -35,7 +35,7 @@ import type { AccountSearch, AccountTab } from "./searchSchemas";
 import { Select } from "../components/ui/Select";
 
 const LazyAccountWorkflowsHub = lazy(() =>
-  import("../components/automations/AccountWorkflowsHub").then((mod) => ({
+  import("../components/workflows/AccountWorkflowsHub").then((mod) => ({
     default: mod.AccountWorkflowsHub
   }))
 );

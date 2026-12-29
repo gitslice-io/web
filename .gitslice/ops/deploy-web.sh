@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cloudflare runbook for //gitslice/web (.gitslice/automations.yaml: deploy-web, rollback-web).
+# Cloudflare runbook for //gitslice/web (.gitslice/workflows/deploy-web.yaml, rollback-web.yaml).
 # Runs on @gitslice/prod-vm-runners with checkout: folder (cwd is //gitslice/web).
 set -euo pipefail
 
@@ -101,7 +101,7 @@ case "$op" in
     # Vite client+SSR+Nitro exceeds 1536 MiB V8 heap; 2048 MiB fits under prod-vm's MemoryMax=2560M.
     export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=2048"
     pnpm run build 2>&1 | tail -25
-    pnpm exec wrangler deploy --env production --message "gitslice automation $op" 2>&1 | grep -v -i token | tail -6
+    pnpm exec wrangler deploy --env production --message "gitslice workflow $op" 2>&1 | grep -v -i token | tail -6
     curl -fsS -o /dev/null --retry 3 --retry-all-errors "https://gitslice.io/" && echo "https://gitslice.io/ answers"
     ;;
 
@@ -111,7 +111,7 @@ case "$op" in
     echo "recent deployments of gitslice-web-production:"
     api workers/scripts/gitslice-web-production/deployments | json 'v.result.deployments.slice(0, 5).map(d => d.created_on + "  " + d.versions.map(x => x.version_id + "@" + x.percentage + "%").join(" ")).join("\n")'
     api workers/scripts/gitslice-web-production/deployments -X POST \
-      -d "{\"strategy\":\"percentage\",\"versions\":[{\"version_id\":\"$version\",\"percentage\":100}],\"annotations\":{\"workers/message\":\"gitslice automation rollback-web\"}}" >/dev/null
+      -d "{\"strategy\":\"percentage\",\"versions\":[{\"version_id\":\"$version\",\"percentage\":100}],\"annotations\":{\"workers/message\":\"gitslice workflow rollback-web\"}}" >/dev/null
     echo "gitslice-web-production serves version $version; the next deploy-web or push to main moves it back"
     curl -fsS -o /dev/null https://gitslice.io/ && echo "https://gitslice.io/ answers"
     ;;

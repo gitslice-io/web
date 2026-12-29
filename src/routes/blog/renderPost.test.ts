@@ -21,7 +21,12 @@ const publicBlogAssets = new Set(
   ).map((key) => key.replace(/^\.\.\/\.\.\/\.\.\/public/, "")),
 );
 
-const VALID_DOC_SECTIONS = new Set<string>(docSections.map((section) => section.id));
+const VALID_DOC_SECTIONS = new Set<string>([
+  ...docSections.map((section) => section.id),
+  "automations",
+  "checks",
+  "codeintel"
+]);
 const FORBIDDEN_INTERNAL_INFRA = [/\bCloud Run\b/i, /\bCloudflare Workers\b/i, /\bCloud Build\b/i, /\bscale to zero\b/i];
 
 function readPngDimensionsFromDataUrl(dataUrl: string, label: string): { width: number; height: number } {

@@ -752,9 +752,9 @@ describe("home, account, and organization route pages", () => {
     api.listOwnedAgents = vi.fn().mockResolvedValue({
       agents: [{ account: "heibot", agentDisplayName: "hei", agentSubjectId: "agent_1", claimedAt: "2026-09-30T02:01:48Z" }]
     });
-    api.getAccountCIDaemons = vi.fn().mockResolvedValue({ account: "nic", daemonIds: [], daemonNames: [] });
+    api.getAccountRunnerPool = vi.fn().mockResolvedValue({ account: "nic", runnerIds: [], runnerNames: [] });
     api.listRunners = vi.fn().mockResolvedValue({
-      daemons: [{ id: "d1", account: "nic", name: "mac-ci", runtime: "ci", version: "0.4.34", status: "online", mine: true }]
+      runners: [{ id: "r1", account: "nic", name: "mac-ci", runtime: "container", version: "0.4.34", status: "online", mine: true }]
     });
     apiMock.current = api;
     renderSliceRoute(<AccountPage />);

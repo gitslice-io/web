@@ -5,7 +5,7 @@ export type DocSection =
   | "events"
   | "lazy"
   | "search"
-  | "automations"
+  | "workflows"
   | "runners"
   | "secrets"
   | "mirrors"

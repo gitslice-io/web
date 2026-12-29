@@ -9,7 +9,7 @@ const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffec
 // slice so narrow screens don't jump back to scrollLeft=0 on adjacent tabs.
 let lastNavScroll: { key: string; left: number } | null = null;
 
-export type SliceNavTab = "code" | "automations" | "access" | "changesets" | "issues" | "releases" | "settings";
+export type SliceNavTab = "code" | "workflows" | "access" | "changesets" | "issues" | "releases" | "settings";
 
 export function SliceNavBar({
   account,
@@ -27,9 +27,6 @@ export function SliceNavBar({
   const navRef = useRef<HTMLElement>(null);
   const sliceKey = account && slice ? `${account}/${slice}` : "";
 
-  // Each tab is its own route, so the bar remounts on every switch and its
-  // horizontal scroll resets. Restore the previous offset for the same slice
-  // first, then adjust before paint if the active tab is clipped.
   useIsomorphicLayoutEffect(() => {
     const nav = navRef.current;
     const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
@@ -110,16 +107,16 @@ export function SliceNavBar({
       >
         Releases
       </Link>
-      {(["automations", "access"] as const).map((view) => (
+      {(["workflows", "access"] as const).map((view) => (
         <Link
           key={view}
           aria-current={active === view ? "page" : undefined}
           className={tabClass(active === view)}
           params={params}
-          search={{ sliceView: view }}
+          search={{ view }}
           to="/slices/$account/$slice"
         >
-          {view === "automations" ? "Automations" : "Access"}
+          {view === "workflows" ? "Workflows" : "Access"}
         </Link>
       ))}
       {showSettings ? (

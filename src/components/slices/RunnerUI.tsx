@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 
-import type { AgentDaemon } from "../../api/types";
+import type { Runner } from "../../api/types";
 import {
-  daemonName,
-  formatDaemonVersion,
+  formatRunnerVersion,
   runnerGroups,
   runnerLabels,
+  runnerName,
   runnerSpecChips,
-  shortDaemonId,
+  shortRunnerId,
   type RunnerCacheUsage
 } from "../../lib/runners";
 import { Button } from "../ui/Button";
@@ -42,7 +42,7 @@ export function RunnerIdChip({ id }: { id: string }) {
   return (
     <span className="inline-flex items-center gap-1 text-[11px] text-slate-400 dark:text-zinc-500">
       <code className="font-mono" title={id}>
-        {shortDaemonId(id)}
+        {shortRunnerId(id)}
       </code>
       <CopyButton
         ariaLabel={`Copy runner ID ${id}`}
@@ -58,23 +58,29 @@ export function RunnerIdChip({ id }: { id: string }) {
 }
 
 export function RunnerSpecBadges({
-  daemon,
+  runner,
   compact = false
 }: {
-  daemon?: AgentDaemon;
+  runner?: Runner;
   compact?: boolean;
 }) {
-  if (!daemon) {
+  if (!runner) {
     return null;
   }
-  const chips = runnerSpecChips(daemon.metadata, { compact });
-  const version = formatDaemonVersion(daemon.version);
-  const groups = runnerGroups(daemon);
-  const labels = runnerLabels(daemon);
-  const harnesses = (daemon.metadata?.agentHarnesses ?? []).filter(Boolean);
-  const sandbox = harnesses.length > 0 ? (daemon.metadata?.agentSandbox || "host") : "";
+  const chips = runnerSpecChips(runner.metadata, { compact });
+  const version = formatRunnerVersion(runner.version);
+  const groups = runnerGroups(runner);
+  const labels = runnerLabels(runner);
+  const harnesses = (runner.metadata?.agentHarnesses ?? []).filter(Boolean);
+  const sandbox = harnesses.length > 0 ? (runner.metadata?.agentSandbox || "host") : "";
 
-  if (chips.length === 0 && !version && groups.length === 0 && labels.length === 0 && harnesses.length === 0) {
+  if (
+    chips.length === 0 &&
+    !version &&
+    groups.length === 0 &&
+    labels.length === 0 &&
+    harnesses.length === 0
+  ) {
     return null;
   }
 
@@ -179,7 +185,7 @@ export function RunnerCacheSpecItem({
 export interface RunnerPoolMember {
   id: string;
   name: string;
-  daemon?: AgentDaemon;
+  runner?: Runner;
 }
 
 export function RunnerPoolManager({
@@ -187,7 +193,7 @@ export function RunnerPoolManager({
   availableOnline,
   canEdit,
   disabled,
-  loadingDaemons,
+  loadingRunners,
   emptyState,
   onAdd,
   onRemove,
@@ -196,14 +202,14 @@ export function RunnerPoolManager({
   saveMessage
 }: {
   pool: RunnerPoolMember[];
-  availableOnline: AgentDaemon[];
+  availableOnline: Runner[];
   canEdit: boolean;
   disabled: boolean;
-  loadingDaemons: boolean;
+  loadingRunners: boolean;
   emptyState: ReactNode;
-  onAdd: (daemonId: string) => void;
-  onRemove: (daemonId: string) => void;
-  onMakePrimary?: (daemonId: string) => void;
+  onAdd: (runnerId: string) => void;
+  onRemove: (runnerId: string) => void;
+  onMakePrimary?: (runnerId: string) => void;
   error?: string;
   saveMessage?: string | null;
 }) {
@@ -213,7 +219,7 @@ export function RunnerPoolManager({
         <ol className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm shadow-slate-200/50 dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900 dark:shadow-black/50">
           {pool.map((member, index) => {
             const isPrimary = index === 0;
-            const online = member.daemon?.status === "online";
+            const online = member.runner?.status === "online";
             return (
               <li
                 className="flex flex-wrap items-start justify-between gap-3 px-4 py-3"
@@ -233,8 +239,8 @@ export function RunnerPoolManager({
                     <span className="break-words text-sm font-medium text-zinc-950 dark:text-zinc-50">
                       {member.name}
                     </span>
-                    {member.daemon ? <RunnerStatusPill online={online} /> : null}
-                    {member.daemon?.manageable === false ? (
+                    {member.runner ? <RunnerStatusPill online={online} /> : null}
+                    {member.runner?.manageable === false ? (
                       <span
                         className="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800 dark:bg-sky-950/40 dark:text-sky-300"
                         title="Shared from another account"
@@ -246,7 +252,7 @@ export function RunnerPoolManager({
                   <div className="mt-1">
                     <RunnerIdChip id={member.id} />
                   </div>
-                  <RunnerSpecBadges compact daemon={member.daemon} />
+                  <RunnerSpecBadges compact runner={member.runner} />
                 </div>
 
                 {canEdit ? (
@@ -289,19 +295,19 @@ export function RunnerPoolManager({
             <p className="text-xs font-medium text-slate-600 dark:text-zinc-400">
               {pool.length > 0 ? "Add another online runner" : "Available online runners"}
             </p>
-            {loadingDaemons ? (
+            {loadingRunners ? (
               <span className="text-xs text-slate-500 dark:text-zinc-400">Loading runners…</span>
             ) : null}
           </div>
 
-          {!loadingDaemons && availableOnline.length > 0 ? (
+          {!loadingRunners && availableOnline.length > 0 ? (
             <ul className="mt-2 divide-y divide-slate-200 overflow-hidden rounded-lg border border-dashed border-slate-300 bg-white dark:divide-zinc-800 dark:border-zinc-700 dark:bg-zinc-900">
-              {availableOnline.map((daemon) => {
-                const name = daemonName(daemon, daemon.id ?? "");
+              {availableOnline.map((runner) => {
+                const name = runnerName(runner, runner.id ?? "");
                 return (
                   <li
                     className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-                    key={daemon.id ?? name}
+                    key={runner.id ?? name}
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -309,7 +315,7 @@ export function RunnerPoolManager({
                           {name}
                         </span>
                         <RunnerStatusPill online />
-                        {daemon.manageable === false ? (
+                        {runner.manageable === false ? (
                           <span
                             className="inline-flex shrink-0 items-center rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-medium text-sky-800 dark:bg-sky-950/40 dark:text-sky-300"
                             title="Shared from another account"
@@ -317,20 +323,20 @@ export function RunnerPoolManager({
                             Shared
                           </span>
                         ) : null}
-                        {daemon.account ? (
+                        {runner.account ? (
                           <span className="text-xs text-slate-500 dark:text-zinc-400">
-                            @{daemon.account}
+                            @{runner.account}
                           </span>
                         ) : null}
                       </div>
-                      <RunnerSpecBadges compact daemon={daemon} />
+                      <RunnerSpecBadges compact runner={runner} />
                     </div>
                     <Button
                       aria-label={`Add to pool: ${name}`}
-                      disabled={disabled || !daemon.id}
+                      disabled={disabled || !runner.id}
                       onClick={() => {
-                        if (daemon.id) {
-                          onAdd(daemon.id);
+                        if (runner.id) {
+                          onAdd(runner.id);
                         }
                       }}
                       size="xs"
@@ -343,9 +349,9 @@ export function RunnerPoolManager({
                 );
               })}
             </ul>
-          ) : !loadingDaemons && pool.length === 0 ? (
+          ) : !loadingRunners && pool.length === 0 ? (
             <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-zinc-400">
-              No online runners available yet. On a machine with Docker, run{" "}
+              No online runners available yet. On a machine with Docker or Podman, run{" "}
               <code className="font-mono text-zinc-800 dark:text-zinc-200">
                 gs runner start --name &lt;name&gt;
               </code>{" "}
@@ -355,9 +361,9 @@ export function RunnerPoolManager({
               </code>
               ) and it will appear here to add in one click.
             </p>
-          ) : !loadingDaemons ? (
+          ) : !loadingRunners ? (
             <p className="mt-1.5 text-xs text-slate-500 dark:text-zinc-400">
-              All online check runners are already in this pool.
+              All online pool-eligible runners are already in this pool.
             </p>
           ) : null}
         </div>

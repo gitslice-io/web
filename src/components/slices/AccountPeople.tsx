@@ -314,7 +314,7 @@ export function AccountPeople({
           </Button>
           <p className="w-full text-xs leading-5 text-slate-600 dark:text-zinc-400" aria-live="polite">
             This role applies across {account}. For access to selected folders, share a slice instead.
-            {role === "writer" ? " Writers can run permitted manual automations and use secrets in eligible checks." : null}
+            {role === "writer" ? " Writers can run permitted manual workflows and use secrets in eligible checks." : null}
           </p>
         </form>
       ) : null}

@@ -42,7 +42,7 @@ export function SecretsDoc() {
             <InlineCode>//acme</InlineCode> covers the entire account.
           </BulletPoint>
           <BulletPoint label="Injected into checks, automations, and mirrors:">
-            <DocLink section="automations">Automations &amp; CI checks</DocLink> declare needed
+            <DocLink section="workflows">Workflows &amp; CI checks</DocLink> declare needed
             secrets in <InlineCode>secrets: [...]</InlineCode> and read them as environment
             variables matching the secret name (such as <InlineCode>DEPLOY_TOKEN</InlineCode>),
             resolved from the folder of the <InlineCode>.gitslice/config.yaml</InlineCode> (or{" "}
@@ -67,7 +67,7 @@ export function SecretsDoc() {
             line by line; values shorter than 4 characters are not masked).
           </BulletPoint>
           <BulletPoint label="Sealed by default in Automations:">
-            In <DocLink hash="bash-containers" section="automations">worker and HTTP-Gate bash automations</DocLink>,
+            In <DocLink hash="bash-containers" section="workflows">worker and HTTP-Gate bash workflows</DocLink>,
             secrets stay sealed as opaque placeholders that Cloudflare Gate swaps only on allowlisted
             HTTPS hosts — raw values never enter script or container RAM unless explicitly listed in{" "}
             <InlineCode>reveal</InlineCode>.

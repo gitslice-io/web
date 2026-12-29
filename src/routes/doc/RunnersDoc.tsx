@@ -149,7 +149,7 @@ gs runner install --account acme --account okou-ai --name my-runner --label ci -
             A single <InlineCode>gs runner start --name my-runner --label ci</InlineCode> process
             executes both containerized CI checks (<InlineCode>image</InlineCode> /{" "}
             <InlineCode>build</InlineCode> / <InlineCode>services</InlineCode> in{" "}
-            <DocLink hash="check-actions" section="automations">
+            <DocLink hash="check-actions" section="workflows">
               .gitslice/config.yaml
             </DocLink>
             ) and self-hosted <InlineCode>runs_on</InlineCode> automation jobs — automatically

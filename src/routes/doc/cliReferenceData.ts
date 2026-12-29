@@ -81,7 +81,7 @@ export const commandGroups: CommandGroup[] = [
       ],
       [
         "gs validate [path...]",
-        "Validate .gitslice/config.yaml, .gitslice/workflows/*.yaml, .gitslice/automations/*.yaml, slice manifests, and standalone templates locally and against the server (alias: gs lint)."
+        "Validate v2 .gitslice/config.yaml, .gitslice/workflows/*.yaml, .gitslice/slices/<slice>.yaml, and standalone kind: template files locally and against the server (alias: gs lint)."
       ],
       [
         "gs schema [command...]",
@@ -121,8 +121,8 @@ export const commandGroups: CommandGroup[] = [
     title: "Workspace & lazy mounts",
     commands: [
       [
-        "gs init <account>/<slice> [dir] [--at <commit>] [--eager | --lazy] [--preserve-root] [--warm-cache] [--trust-hooks]",
-        "Create a workspace in dir (created if missing) or the current empty directory. Automatically chooses a copy-on-write shared-cache checkout for small/medium slices or a unified --lazy mount for large slices (override with --eager or --lazy). Pass --at <commit> to pin an eager checkout to an exact commit ID instead of the slice head (incompatible with --changeset and --lazy). Single-path slices project files flat at the workspace root by default (pass --preserve-root for the legacy <account>/<dir>/ layout). Pass --warm-cache to hydrate cache mounts from .gitslice/config.yaml and --trust-hooks to trust landed hooks."
+        "gs init <account>/<slice> [dir] [--eager | --lazy] [--preserve-root] [--warm-cache] [--trust-hooks]",
+        "Create a workspace in dir (created if missing) or the current empty directory. Automatically chooses a copy-on-write shared-cache checkout for small/medium slices or a unified --lazy mount for large slices (override with --eager or --lazy). Single-path slices project files flat at the workspace root by default (pass --preserve-root for the legacy <account>/<dir>/ layout). Pass --warm-cache to hydrate cache mounts from .gitslice/config.yaml and --trust-hooks to trust landed hooks."
       ],
       [
         "gs init [account/slice] [dir] --changeset <id-or-handle>",
@@ -236,8 +236,20 @@ export const commandGroups: CommandGroup[] = [
         "Fetch a changeset's patchset and apply its edits onto the current workspace (mapping depot paths to the slice root and rejecting path traversal or out-of-slice paths). Fails atomically on diverged local files by default; pass --3way to perform a 3-way merge with conflict markers, or --exclude <glob> (repeatable) to skip matching paths."
       ],
       [
-        "gs cs check <changeset> <check-name> [--override --reason <text>]",
-        "Report a check status on the current revision; account admins can pass --override and --reason to override a stuck or outage-blocked required check."
+        "gs cs checks [changeset]",
+        "List CheckVerdicts for the current patchset with required/applicability status, evidence kind, producer workflow, and active run ID."
+      ],
+      [
+        "gs cs check [changeset] <check-key> --status passed|failed|skipped|running [--summary <text>] [--details-url <url>] [--override --reason <text>]",
+        "Report an external check attestation on the current revision; account admins can pass --override and --reason to override a stuck or outage-blocked required check."
+      ],
+      [
+        "gs cs allow-secrets [changeset] [--patchset <id>]",
+        "Authorize folder secrets for a contributor revision's CI workflows and re-trigger waiting runs."
+      ],
+      [
+        "gs cs approve-ci [changeset] [--patchset <id>]",
+        "Approve secretless CI workflows and draft mirroring for an external contributor's revision on a public slice."
       ],
       [
         "gs cs attach-conversation [changeset] [--patchset n|id] [--harness claude|codex|cursor|opencode|agy] [--transcript path | --from-stdin] [--mode messages|full] [--dry-run]",
@@ -306,7 +318,7 @@ export const commandGroups: CommandGroup[] = [
         "Resolve definitions, implementations, references, and hover docs at a 1-based line and column (3-tier: exact SCIP, ancestor diff-mapped SCIP, or import-aware heuristic)."
       ],
       ["gs show <commit|changeset>", "Inspect an accepted native commit or a changeset by ID or handle."],
-      ["gs browse [--print] [path|slice|run-id]", "Open or print a verified web URL for a slice, file, changeset (cs/<id>), or automation/check run (runs/<id> or bare arun_.../run_... ID; warns if private)."],
+      ["gs browse [--print] [path|slice|run-id]", "Open or print a verified web URL for a slice, file, changeset (cs/<id>), or workflow run (runs/<id> or bare wrun_... ID; warns if private)."],
       ["gs import <source> --mount <path>", "Import an existing Git repository into Gitslice (--mode shallow|deep)."],
       ["gs import sync <slice|mount> [--dry-run] [--source <url>] [--follow]", "Incrementally sync an existing Git import without re-specifying source or mount."],
       ["gs migrate github <owner/repo>", "Guided migration wizard to import or follow a GitHub repository in Gitslice and generate unified .gitslice/config.yaml."],
@@ -323,11 +335,11 @@ export const commandGroups: CommandGroup[] = [
     commands: [
       [
         "gs policy [folder]",
-        "Inspect effective path owners, projected CI checks (including required gates), automations, secrets, and runners from .gitslice/config.yaml for a folder (default: current directory)."
+        "Inspect effective path owners, projected v2 checks (including required gates), workflows, secrets, and runners from .gitslice/config.yaml and .gitslice/workflows/*.yaml for a folder (default: current directory)."
       ],
       [
         "gs ci [--stream] [--cpus <n>] [--memory <size>]",
-        "Run applicable .gitslice/config.yaml (checks: / automations:) changeset bash checks locally against pending workspace edits, cache containerized results for gs push / gs create / gs modify (including stacked changesets), and automatically print failing check log tails (--stream streams output live; container resources default to min(host CPUs, 8) and can be configured via --cpus/--memory or gs config set local_ci_cpus/local_ci_memory)."
+        "Run applicable v2 .gitslice/config.yaml and .gitslice/workflows/*.yaml pre-submit bash checks locally against pending workspace edits, cache containerized LocalCheckAttestations for gs push / gs create / gs modify (including stacked changesets), and automatically print failing check log tails (--stream streams output live; container resources default to min(host CPUs, 8) and can be configured via --cpus/--memory or gs config set local_ci_cpus/local_ci_memory)."
       ],
       [
         "gs ci logs [check] [--all] [--tail n]",
@@ -370,7 +382,7 @@ export const commandGroups: CommandGroup[] = [
     commands: [
       [
         "gs secret create <NAME> [--path <folder>]",
-        "Store an encrypted value (from stdin) for checks, automations, and mirrors under the folder (defaults to the current workspace folder)."
+        "Store an encrypted value (from stdin) for checks, workflows, and mirrors under the folder (defaults to the current workspace folder)."
       ],
       ["gs secret ls", "List account secrets and their attached folders; raw values are never shown."],
       ["gs secret update <secret-id|NAME>", "Rotate the value (--value) or change folders (--add-path, --remove-path)."],
@@ -383,30 +395,28 @@ export const commandGroups: CommandGroup[] = [
     ]
   },
   {
-    id: "automations",
-    title: "Automations",
+    id: "workflows",
+    title: "Workflows",
     commands: [
-      ["gs auto ls [folder] [--all] [--account <acct>] [--on <trigger>] [--scheduled] [--manual] [--checks] [--slice <acct/slice>] [--search <q>] [--include-disabled] [--limit 1..200]", "List checks and workflows at a folder, or browse the full account catalog with --all (filter by trigger, scheduled/manual/checks capability, slice, disabled state, or search text). gs workflow is a full alias for gs auto."],
-      ["gs auto validate [file|dir] [--local | --offline]", "Validate .gitslice/config.yaml, .gitslice/workflows/*.yaml, and .gitslice/automations/*.yaml syntax, expressions, script and build.dockerfile paths, and runtime policies before uploading."],
-      ["gs auto inspect <uses-ref>", "Inspect a reusable automation template's inputs, secret slots, network hosts, commit, and available tags."],
-      ["gs auto runs --changeset <id> [--folder <path>] [--event push] [--status <status>] [--watch] [--timeout 15m] [--limit 1..200]", "List (or push-watch live with --watch / --timeout) automation runs for a changeset (or --automation, --account, --folder, --event, --status), newest first."],
-      ["gs auto show <arun_...|run_...>", "Inspect status, clickable /runs/<id> URL (web_url in JSON), bound slice & pinned commit provenance, actor attribution, inputs, template provenance, queue/setup/exec metrics, cache hits, outputs, and pipeline steps for an automation or check run."],
+      ["gs workflow ls [folder] [--all] [--account <acct>] [--on <trigger>] [--scheduled] [--manual] [--checks] [--slice <acct/slice>] [--search <q>] [--include-disabled]", "List v2 workflows and checks at a folder, or browse the full account catalog with --all (aliases: gs wf, gs workflows)."],
+      ["gs workflow validate [file|dir] [--local | --offline] [--strict-server] [--severity error|warn]", "Validate v2 .gitslice/config.yaml and .gitslice/workflows/*.yaml syntax, trigger/executor rules, script and container build paths, and live server schema compatibility."],
+      ["gs workflow inspect <workflow-id|uses-ref> [--account <acct>] [--ref <ref>]", "Inspect a workflow definition (triggers, executor, runs_on, checks, slice binding status, digests) or a standalone reusable template (kind: template) reference."],
+      ["gs workflow runs [--changeset <id>] [--workflow <id>] [--event <kind>] [--folder <path>] [--phase <phase>] [--conclusion <conclusion>] [--include-steps] [--watch] [--limit 1..200]", "List (or push-watch live with --watch) workflow runs for a changeset, workflow, folder, or account, newest first."],
+      ["gs workflow show <wrun_...|workflow-id>", "Inspect status, clickable /runs/<id> URL (web_url in JSON), bound slice & commit provenance, actor attribution, inputs, metrics, outputs, and pipeline steps for a workflow run, or show a workflow definition by ID."],
       [
-        "gs auto logs <run-id> | --changeset <id> [automation] [--follow] [--timeout <dur>] [--jsonl] [--tail <n>] [--failures] [--grep <pat>] [--context <n>]",
-        "Print, filter, or push-stream an automation or check run's stdout/stderr log output (including pipeline child steps, --follow/-f live server push with gap-free reconnect replay and optional --timeout, --jsonl streaming JSON lines, automatic following of collapsed/superseded runs, and non-zero exit when a followed check run fails). Pass --failures to extract failing test, compiler, panic, and error stanzas without INFO/PASS noise, composable with --grep, --context, --tail, and --json."
+        "gs workflow logs <wrun_...> | --changeset <id> [workflow] [--follow] [--jsonl] [--tail <n>] [--failures] [--grep <pat>] [--context <n>]",
+        "Print, filter, or push-stream a workflow run's stdout/stderr log output (including pipeline child steps, --follow/-f live server push with gap-free reconnect replay, --jsonl streaming JSON lines, local attestation evidence fallback, and non-zero exit when a followed run fails). Pass --failures to extract failing test, compiler, panic, and error stanzas without INFO/PASS noise, composable with --grep, --context, --tail, and --json."
       ],
-      ["gs auto watch [changeset] [--run <id>] [--event push] [--fail-fast] [--direct] [--inbox [--changeset <id>] [--kind <kind>...] [--once]] [--timeout 30m]", "Watch CI checks, post-merge automation/deploy runs, a specific run (pass --run <id> or a bare positional arun_.../run_... ID), or filtered live inbox notifications via server push (reusing ~/.gitslice/runner-events.sock when available, or pass --direct to bypass the local runner socket and connect directly to WatchEvents); exits 0 on pass and non-zero with log tails on failure."],
-      ["gs auto run <id> [-i k=v] [--yes] [-f] [--timeout <dur>] [--jsonl] [--json]", "Invoke a manual workflow with typed inputs, optional confirmation, clickable /runs/<id> URL (web_url in JSON), and push-driven live log streaming (-f/--follow with optional --timeout; pass --jsonl for streaming JSON lines or --json for one final run document)."],
-      ["gs auto grant-slice <automation-id> --slice <account>/<slice>", "Approve an explicit cross-folder slice: binding for a privileged workflow (account admin only)."],
-      ["gs auto revoke-slice <automation-id> --slice <account>/<slice>", "Revoke an existing cross-folder slice: binding grant (account admin only)."],
-      ["gs auto slice-grants [--account <acct>] [--automation <id>]", "List active slice-binding grants for an account or workflow."],
+      ["gs workflow watch [changeset|wrun_...] [--changeset <id>] [--run <wrun_...>] [--event push] [--fail-fast] [--direct] [--inbox [--changeset <id>] [--kind <kind>...] [--once]] [--timeout 30m]", "Watch check verdicts, post-merge workflow runs, a specific run (pass --run <wrun_...> or a bare positional wrun_... ID), or filtered live inbox notifications via server push (reusing ~/.gitslice/runner-events.sock when available, or pass --direct to connect directly to WatchEvents); exits 0 on pass and non-zero with failing log tails on failure."],
+      ["gs workflow run <workflow-id> [-i k=v] [--ref <ref>] [--idempotency-key <key>] [--dry-run] [--yes] [-f|--watch] [--jsonl] [--json] [--local]", "Trigger a manual workflow with typed inputs, optional dry-run/confirmation, clickable /runs/<id> URL, and push-driven live log streaming (-f/--follow/-w/--watch; pass --local to run a worker script locally with Node)."],
+      ["gs workflow grant-slice <workflow-id> [account/slice]", "Approve an explicit cross-folder slice: binding grant for a privileged workflow (account admin only)."],
+      ["gs workflow revoke-slice <workflow-id> [account/slice]", "Revoke active cross-folder slice: binding grants and cancel bound in-flight runs (account admin only)."],
+      ["gs workflow slice-grants [workflow-id] [--account <acct>] [--slice <account/slice>] [--include-revoked]", "List cross-folder slice-binding grants for an account or workflow."],
       [
-        "gs auto rerun [--changeset <id>] <run-id|check-or-automation> | --failed [--reland [--wait | --no-watch] [--watch-timeout 15m]]",
-        "Rerun a finished check or automation by name (basename or path suffix) or explicit run ID, or rerun all --failed checks and automations on a changeset (prints clickable /runs/<id> URLs and emits web_url in JSON; works outside any workspace when --changeset <id> or a positional changeset is passed). Pass --reland to enqueue the changeset in the land queue afterward, optionally with --wait or --watch-timeout <dur> (implies --wait) / --no-watch."
+        "gs workflow rerun [--changeset <id>] <wrun_...|workflow> [--step <key>] | --failed [--reland [--wait | --no-watch] [--watch-timeout 15m]]",
+        "Rerun a workflow run by ID or name (or retry a single pipeline --step), or rerun all --failed runs on a changeset. Pass --reland to enqueue the changeset in the land queue afterward, optionally with --wait or --watch-timeout <dur> (implies --wait) / --no-watch."
       ],
-      ["gs auto allow [changeset] [--patchset <id>]", "Authorize folder secrets for a contributor revision's CI & automation runs and rerun them."],
-      ["gs auto approve-ci [changeset] [--patchset <id>]", "Approve secretless CI checks, automations, and draft mirroring for one external public-slice revision."],
-      ["gs auto cancel <run-id> | --changeset <id> [--queued] [--automation <name>]", "Cancel one active automation run by ID, or bulk-cancel open (or --queued) runs on a changeset."]
+      ["gs workflow cancel <wrun_...> | --changeset <id> [--queued] [--workflow <name>] [--reason <text>]", "Cancel one active workflow run by ID, or bulk-cancel open (or --queued) runs on a changeset."]
     ]
   },
   {
@@ -419,7 +429,6 @@ export const commandGroups: CommandGroup[] = [
       ],
       ["gs slice mirror <slice>", "Show the mirror URL, direction, last synced commit, pending state, and any error."],
       ["gs slice mirror push | sync <slice>", "Trigger an immediate mirror push or follower sync instead of waiting for retry or poll."],
-      ["gs slice mirror pause | resume <slice>", "Pause automatic mirror syncing and clear inbox alerts without removing configuration, or resume a paused mirror and queue an immediate sync."],
       ["gs slice mirror rm <slice>", "Stop mirroring; the remote repository keeps its history."]
     ]
   },
@@ -449,18 +458,14 @@ export const commandGroups: CommandGroup[] = [
     id: "runners",
     title: "Runners",
     commands: [
-      ["gs runner doctor", "Verify Docker, Podman, or Apple container and host prerequisites for running a CI & automation runner."],
+      ["gs runner doctor", "Verify Docker, Podman, or Apple container and host prerequisites for running a self-hosted workflow runner."],
       [
         "gs runner install [--account <account>]... --label <label> [--events-only] [--agent-harness claude,codex,opencode,agy] [--agent-sandbox host|container] [--agent-runtime auto|container|docker|podman] [--agent-image <ref>] [--agent-pass-env <KEY>] [--agent-egress-allow <host>] [--agent-proxy] [--agent-memory 4g] [--agent-cpus 2] [--agent-skip-permissions] [--concurrency N] [--container-runtime auto|docker|podman|container] [--detach-after 0] [--no-auto-upgrade] --name <name>",
-        "Install a label-first runner daemon (or lightweight --events-only push listener) as a background user service with idle auto-upgrade enabled by default. Omit --account to auto-discover your account plus any exposed org accounts/slices, or repeat --account to scope explicitly (gs runner uninstall removes it)."
+        "Install a label-first workflow runner daemon (or lightweight --events-only push listener) as a background user service with idle auto-upgrade enabled by default. Omit --account to auto-discover your account plus any exposed org accounts/slices, or repeat --account to scope explicitly (gs runner uninstall removes it)."
       ],
       [
         "gs runner start [--account <account>]... --label <label> [--events-only] [--once] [--agent-harness <list>] [--agent-sandbox host|container] [--agent-runtime auto|container|docker|podman] [--agent-image <ref>] [--agent-pass-env <KEY>] [--agent-egress-allow <host>] [--agent-proxy] [--agent-memory 4g] [--agent-cpus 2] [--agent-skip-permissions] [--agent-cmd <tpl>] [--concurrency N] [--container-runtime auto|docker|podman|container] [--detach-after 0] [--events-socket <path|none>] [--no-auto-upgrade] [--auto-upgrade-interval 1h]",
-        "Run a local runner daemon in the foreground. Omit --account to auto-discover accounts, or repeat --account (or comma-separate) to serve multiple accounts from one process. Pass --events-only for a zero-Docker push listener, --once for an ephemeral single-job runner, --agent-skip-permissions (env GITSLICE_AGENT_SKIP_PERMISSIONS) for headless agy/codex permission bypass on trusted host runners, or --agent-harness with --agent-sandbox container for sandboxed action.agent execution behind the default host-side credential-injecting & egress-allowlist proxy (--agent-proxy, env GITSLICE_AGENT_PROXY; also honors GITSLICE_AGENT_CONTAINER_RUNTIME, GITSLICE_AGENT_IMAGE, GITSLICE_AGENT_PASS_ENV, GITSLICE_AGENT_EGRESS_ALLOW, GITSLICE_AGENT_MEMORY, GITSLICE_AGENT_CPUS)."
-      ],
-      [
-        "gs runner poll [--account <account>]... [--daemon-id <id>] [--label <label>] [--agent-harness <list>] [--agent-sandbox host|container] [--agent-runtime auto|container|docker|podman] [--agent-image <ref>] [--agent-pass-env <KEY>] [--agent-egress-allow <host>] [--agent-proxy] [--agent-memory 4g] [--agent-cpus 2] [--agent-skip-permissions] [--agent-cmd <tpl>] [--poll-interval 5s] [--once]",
-        "Run the lightweight HTTP-only poller for action.bash and action.agent runs_on jobs on minimal deploy or agent VMs (supports repeatable/comma-separated --account and all --agent-sandbox container, runtime, image, env, egress, proxy, memory, CPU, and --agent-skip-permissions flags)."
+        "Run a self-hosted workflow runner daemon in the foreground over RunnerService.Connect (push-assigned workflow runs, standby polling, epoch-fenced cancellation, and event relay). Omit --account to auto-discover accounts, or repeat --account (or comma-separate) to serve multiple accounts from one process. Pass --events-only for a zero-Docker push listener, --once for an ephemeral single-job runner, or --agent-harness with --agent-sandbox container for sandboxed BYOA agent workflows behind the default credential-injecting & egress-allowlist proxy."
       ],
       ["gs runner status [--account <account>] [--slice <slice>]", "List your runners, owned agents' runners, and (with --account or --slice) cross-account shared runners, status, 24h throughput, labels, CI pools, and exposures (alias: gs runner list)."],
       ["gs runner stats [runner] [--window 24h|7d|30d]", "Inspect run counts, pass/error rates, queue & execution latency percentiles (p50/p95), and per-check breakdown for a runner."],

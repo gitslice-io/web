@@ -1,31 +1,29 @@
 import type { QueryClient } from "@tanstack/react-query";
 
 import type {
-  AgentDaemon,
-  AutomationRun,
-  AutomationRunLog,
-  CheckRun,
-  GetDaemonStatsResponse,
+  CheckVerdict,
+  GetRunnerStatsResponse,
+  ListChecksResponse,
   ListNotificationsResponse,
-  Notification
+  Notification,
+  Runner,
+  WorkflowRun,
+  WorkflowRunLog
 } from "../../api/types";
-import {
-  automationRunKey,
-  automationRunStepsKey,
-  automationRunsOfKeyPrefix
-} from "../../queries/automations";
-import {
-  automationRunLogsKey,
-  automationRunsAllKeyPrefix,
-  checkRunKey,
-  checkRunsAllKeyPrefix
-} from "../../queries/checks";
+import { changesetRunsAllKeyPrefix, checksAllKeyPrefix } from "../../queries/checks";
 import { notificationsKeyPrefix } from "../../queries/notifications";
 import { runnersKey } from "../../queries/runners";
+import {
+  workflowRunKey,
+  workflowRunLogsKey,
+  workflowRunStepsKey,
+  workflowRunsOfKeyPrefix
+} from "../../queries/workflows";
 import { shortChangesetId } from "../objectId";
 import {
   appendLiveChunkToAccumulator,
   createEmptyRunLogAccumulator,
+  normalizeExecutionEpoch,
   reconcileDurableLogsInAccumulator,
   type AccumulatedRunLogEntry
 } from "./logAccumulator";
@@ -128,60 +126,67 @@ export function patchNotificationCache(
 }
 
 /**
- * Patches matching checkRuns query caches in place without an extra HTTP round-trip.
+ * Patches matching `CheckService.ListChecks` caches in place when a
+ * `check.updated` WatchEvent carries a `CheckVerdict`.
  */
-export function patchCheckRunCache(
+export function patchCheckVerdictCache(
   queryClient: QueryClient,
-  checkRun: CheckRun,
+  verdict: CheckVerdict,
   fallbackChangesetId?: string
 ): boolean {
-  const csId = (checkRun.changesetId || fallbackChangesetId || "").trim();
-  const runId = (checkRun.id ?? "").trim();
-  if (!csId && !runId) {
+  const csId = (verdict.changesetId || fallbackChangesetId || "").trim();
+  const checkKey = (verdict.checkKey ?? "").trim();
+  if (!csId || !checkKey) {
     return false;
   }
   let patched = false;
-  if (runId) {
-    const detailKey = checkRunKey(runId);
-    if (queryClient.getQueryData<CheckRun>(detailKey)) {
-      queryClient.setQueryData<CheckRun>(detailKey, checkRun);
-      patched = true;
-    }
-  }
-  const queries = queryClient.getQueryCache().findAll({ queryKey: checkRunsAllKeyPrefix });
+  const queries = queryClient.getQueryCache().findAll({ queryKey: checksAllKeyPrefix });
   for (const query of queries) {
     const key = query.queryKey;
     const cachedCsId = typeof key[1] === "string" ? key[1] : "";
     const cachedPsId = typeof key[2] === "string" ? key[2] : "";
-    if (csId && !matchesChangesetId(cachedCsId, csId)) {
+    if (!matchesChangesetId(cachedCsId, csId)) {
       continue;
     }
-    const prev = queryClient.getQueryData<CheckRun[]>(key);
-    if (!Array.isArray(prev)) {
+    if (cachedPsId && verdict.patchsetId && cachedPsId !== verdict.patchsetId) {
       continue;
     }
-    const existingIndex = runId ? prev.findIndex((item) => item.id === runId) : -1;
+    const prev = queryClient.getQueryData<ListChecksResponse>(key);
+    if (!prev) {
+      continue;
+    }
+    if (
+      prev.requirementSetId &&
+      verdict.requirementSetId &&
+      prev.requirementSetId !== verdict.requirementSetId
+    ) {
+      continue;
+    }
+    const list = prev.checks ?? [];
+    const existingIndex = list.findIndex((item) => item.checkKey === checkKey);
+    let nextList: CheckVerdict[];
     if (existingIndex >= 0) {
-      const next = prev.slice();
-      next[existingIndex] = checkRun;
-      queryClient.setQueryData<CheckRun[]>(key, next);
-      patched = true;
-      continue;
+      nextList = list.slice();
+      nextList[existingIndex] = verdict;
+    } else {
+      nextList = [...list, verdict];
     }
-    if (checkRun.patchsetId && cachedPsId && checkRun.patchsetId === cachedPsId) {
-      queryClient.setQueryData<CheckRun[]>(key, [...prev, checkRun]);
-      patched = true;
-    }
+    queryClient.setQueryData<ListChecksResponse>(key, {
+      ...prev,
+      checks: nextList
+    });
+    patched = true;
   }
   return patched;
 }
 
 /**
- * Patches matching automationRuns, automationRunSteps, and automationRunsOf caches in place.
+ * Patches matching workflowRun, changesetRuns, workflowRunSteps, and
+ * workflowRunsOf caches in place.
  */
-export function patchAutomationRunCache(
+export function patchWorkflowRunCache(
   queryClient: QueryClient,
-  run: AutomationRun,
+  run: WorkflowRun,
   fallbackChangesetId?: string
 ): boolean {
   const csId = (run.changesetId || fallbackChangesetId || "").trim();
@@ -189,13 +194,13 @@ export function patchAutomationRunCache(
   const parentRunId = (run.parentRunId ?? "").trim();
   let patched = false;
 
-  // 0. Single automation run detail cache: ["automationRun", runId]
+  // 0. Single workflow run detail cache: ["workflowRun", runId]
   if (runId) {
-    const detailKey = automationRunKey(runId);
-    const prevDetail = queryClient.getQueryData<AutomationRun>(detailKey);
+    const detailKey = workflowRunKey(runId);
+    const prevDetail = queryClient.getQueryData<WorkflowRun>(detailKey);
     if (prevDetail) {
-      let mergedRun: AutomationRun =
-        (run.status ?? "").toLowerCase() === "queued" && !run.queueReason && prevDetail.queueReason
+      let mergedRun: WorkflowRun =
+        (run.phase ?? "").toLowerCase() === "queued" && !run.queueReason && prevDetail.queueReason
           ? { ...run, queueReason: prevDetail.queueReason }
           : run;
       if (
@@ -205,20 +210,27 @@ export function patchAutomationRunCache(
       ) {
         mergedRun = { ...mergedRun, pipelineSteps: prevDetail.pipelineSteps };
       }
-      queryClient.setQueryData<AutomationRun>(detailKey, mergedRun);
+      if (!mergedRun.allowedActions && prevDetail.allowedActions) {
+        mergedRun = { ...mergedRun, allowedActions: prevDetail.allowedActions };
+      }
+      queryClient.setQueryData<WorkflowRun>(detailKey, mergedRun);
       patched = true;
     }
   }
 
-  // 1. Changeset-level automation runs cache: ["automationRuns", changesetId]
+  // 1. Changeset/patchset workflow runs cache: ["changesetRuns", changesetId, patchsetId]
   if (csId) {
-    const csQueries = queryClient.getQueryCache().findAll({ queryKey: automationRunsAllKeyPrefix });
+    const csQueries = queryClient.getQueryCache().findAll({ queryKey: changesetRunsAllKeyPrefix });
     for (const query of csQueries) {
       const cachedCsId = typeof query.queryKey[1] === "string" ? query.queryKey[1] : "";
+      const cachedPsId = typeof query.queryKey[2] === "string" ? query.queryKey[2] : "";
       if (!matchesChangesetId(cachedCsId, csId)) {
         continue;
       }
-      const prev = queryClient.getQueryData<AutomationRun[]>(query.queryKey);
+      if (cachedPsId && run.patchsetId && cachedPsId !== run.patchsetId) {
+        continue;
+      }
+      const prev = queryClient.getQueryData<WorkflowRun[]>(query.queryKey);
       if (!Array.isArray(prev)) {
         continue;
       }
@@ -226,45 +238,45 @@ export function patchAutomationRunCache(
       if (existingIndex >= 0) {
         const next = prev.slice();
         next[existingIndex] = run;
-        queryClient.setQueryData<AutomationRun[]>(query.queryKey, next);
+        queryClient.setQueryData<WorkflowRun[]>(query.queryKey, next);
         patched = true;
       } else if (!parentRunId) {
-        queryClient.setQueryData<AutomationRun[]>(query.queryKey, [run, ...prev]);
+        queryClient.setQueryData<WorkflowRun[]>(query.queryKey, [run, ...prev]);
         patched = true;
       }
     }
   }
 
-  // 2. Pipeline child steps cache: ["automationRunSteps", parentRunId]
+  // 2. Pipeline child steps cache: ["workflowRunSteps", parentRunId]
   if (parentRunId) {
-    const stepsKey = automationRunStepsKey(parentRunId);
-    const prevSteps = queryClient.getQueryData<AutomationRun[]>(stepsKey);
+    const stepsKey = workflowRunStepsKey(parentRunId);
+    const prevSteps = queryClient.getQueryData<WorkflowRun[]>(stepsKey);
     if (Array.isArray(prevSteps)) {
       const existingIndex = runId ? prevSteps.findIndex((item) => item.id === runId) : -1;
-      let nextSteps: AutomationRun[];
+      let nextSteps: WorkflowRun[];
       if (existingIndex >= 0) {
         nextSteps = prevSteps.slice();
         nextSteps[existingIndex] = run;
       } else {
         nextSteps = [...prevSteps, run].sort((a, b) => (a.stepIndex ?? 0) - (b.stepIndex ?? 0));
       }
-      queryClient.setQueryData<AutomationRun[]>(stepsKey, nextSteps);
+      queryClient.setQueryData<WorkflowRun[]>(stepsKey, nextSteps);
       patched = true;
     }
   }
 
-  // 3. Automation card history cache: ["automationRunsOf", account, automationId]
-  const runsOfQueries = queryClient.getQueryCache().findAll({ queryKey: automationRunsOfKeyPrefix });
+  // 3. Workflow card history cache: ["workflowRunsOf", account, workflowId]
+  const runsOfQueries = queryClient.getQueryCache().findAll({ queryKey: workflowRunsOfKeyPrefix });
   for (const query of runsOfQueries) {
     const cachedAccount = typeof query.queryKey[1] === "string" ? query.queryKey[1] : "";
-    const cachedAutomationId = typeof query.queryKey[2] === "string" ? query.queryKey[2] : "";
+    const cachedWorkflowId = typeof query.queryKey[2] === "string" ? query.queryKey[2] : "";
     if (run.account && cachedAccount && run.account !== cachedAccount) {
       continue;
     }
-    if (cachedAutomationId && run.automationId && run.automationId !== cachedAutomationId) {
+    if (cachedWorkflowId && run.workflowId && run.workflowId !== cachedWorkflowId) {
       continue;
     }
-    const prev = queryClient.getQueryData<AutomationRun[]>(query.queryKey);
+    const prev = queryClient.getQueryData<WorkflowRun[]>(query.queryKey);
     if (!Array.isArray(prev)) {
       continue;
     }
@@ -272,11 +284,15 @@ export function patchAutomationRunCache(
     if (existingIndex >= 0) {
       const next = prev.slice();
       next[existingIndex] = run;
-      queryClient.setQueryData<AutomationRun[]>(query.queryKey, next);
+      queryClient.setQueryData<WorkflowRun[]>(query.queryKey, next);
       patched = true;
-    } else if (!parentRunId && run.automationId && (!cachedAutomationId || cachedAutomationId === run.automationId)) {
+    } else if (
+      !parentRunId &&
+      run.workflowId &&
+      (!cachedWorkflowId || cachedWorkflowId === run.workflowId)
+    ) {
       const maxLen = Math.max(prev.length, 5);
-      queryClient.setQueryData<AutomationRun[]>(query.queryKey, [run, ...prev].slice(0, maxLen));
+      queryClient.setQueryData<WorkflowRun[]>(query.queryKey, [run, ...prev].slice(0, maxLen));
       patched = true;
     }
   }
@@ -289,7 +305,7 @@ export function patchAutomationRunCache(
  */
 export function patchRunnerCache(
   queryClient: QueryClient,
-  runner: AgentDaemon,
+  runner: Runner,
   fallbackAccount?: string
 ): boolean {
   const runnerId = (runner.id ?? "").trim();
@@ -303,24 +319,24 @@ export function patchRunnerCache(
   for (const query of queries) {
     const key = query.queryKey;
 
-    // Runner stats detail cache: ["runners", "stats", daemonId, window]
+    // Runner stats detail cache: ["runners", "stats", runnerId, window]
     if (key[1] === "stats") {
       if (key[2] !== runnerId) {
         continue;
       }
-      const prev = queryClient.getQueryData<GetDaemonStatsResponse>(key);
+      const prev = queryClient.getQueryData<GetRunnerStatsResponse>(key);
       if (!prev) {
         continue;
       }
-      queryClient.setQueryData<GetDaemonStatsResponse>(key, {
+      queryClient.setQueryData<GetRunnerStatsResponse>(key, {
         ...prev,
-        daemon: runner
+        runner
       });
       patched = true;
       continue;
     }
 
-    const prev = queryClient.getQueryData<AgentDaemon[]>(key);
+    const prev = queryClient.getQueryData<Runner[]>(key);
     if (!Array.isArray(prev)) {
       continue;
     }
@@ -328,20 +344,20 @@ export function patchRunnerCache(
     if (existingIndex >= 0) {
       const next = prev.slice();
       next[existingIndex] = runner;
-      queryClient.setQueryData<AgentDaemon[]>(key, next);
+      queryClient.setQueryData<Runner[]>(key, next);
       patched = true;
       continue;
     }
 
     // Add newly connected runner to global list or matching account list.
     if (key.length === 1) {
-      queryClient.setQueryData<AgentDaemon[]>(key, [...prev, runner]);
+      queryClient.setQueryData<Runner[]>(key, [...prev, runner]);
       patched = true;
     } else if (key[1] === "forAccount") {
       const targetAccount = typeof key[2] === "string" ? key[2] : "";
       const exposedToTarget = (runner.exposedTo ?? []).some((ref) => ref.account === targetAccount);
       if (targetAccount && (account === targetAccount || exposedToTarget)) {
-        queryClient.setQueryData<AgentDaemon[]>(key, [...prev, runner]);
+        queryClient.setQueryData<Runner[]>(key, [...prev, runner]);
         patched = true;
       }
     }
@@ -352,22 +368,18 @@ export function patchRunnerCache(
 
 export interface PatchRunLogMeta {
   stream?: string;
-  sourceRunId?: string;
-  sourceKind?: string;
-  sourceAttempt?: number;
+  executionEpoch?: number;
 }
 
 /**
- * Appends a live log chunk into the cached AutomationRunLog[] entry using the
- * unified sequence- and source-aware log accumulator (deduplicating by seq,
- * preserving stdout/stderr stream metadata, and resetting cleanly when source
- * identity/attempt advances).
+ * Appends a live log chunk into the cached `WorkflowRunLog[]` entry using the
+ * unified epoch- and sequence-aware log accumulator.
  */
 export function patchRunLogCache(
   queryClient: QueryClient,
   runId: string,
   chunk: string,
-  offset?: string,
+  seq?: string,
   timestamp?: string,
   meta?: PatchRunLogMeta
 ): boolean {
@@ -375,7 +387,7 @@ export function patchRunLogCache(
   if (!trimmedRunId || !chunk) {
     return false;
   }
-  const key = automationRunLogsKey(trimmedRunId);
+  const key = workflowRunLogsKey(trimmedRunId);
   const prev = queryClient.getQueryData<AccumulatedRunLogEntry[]>(key);
   if (!Array.isArray(prev)) {
     return false;
@@ -383,22 +395,15 @@ export function patchRunLogCache(
 
   let acc = createEmptyRunLogAccumulator();
   if (prev.length > 0) {
-    // Reconstruct bound source from any existing source-tagged entry in cache.
-    const lastTagged = [...prev]
+    const lastEpoch = [...prev]
       .reverse()
-      .find((entry) => entry.sourceRunId || entry.sourceKind || (entry.sourceAttempt ?? 0) > 0);
-    if (lastTagged) {
+      .map((entry) => normalizeExecutionEpoch(entry.executionEpoch))
+      .find((ep) => ep > 0);
+    if (lastEpoch) {
       acc = {
         ...acc,
-        hasBoundSource: true,
-        source: {
-          sourceRunId: (lastTagged.sourceRunId ?? "").trim(),
-          sourceKind: (lastTagged.sourceKind ?? "").trim().toLowerCase(),
-          sourceAttempt:
-            typeof lastTagged.sourceAttempt === "number" && lastTagged.sourceAttempt > 0
-              ? Math.trunc(lastTagged.sourceAttempt)
-              : 0
-        }
+        hasBoundEpoch: true,
+        executionEpoch: lastEpoch
       };
     }
     acc = reconcileDurableLogsInAccumulator(acc, prev);
@@ -406,17 +411,15 @@ export function patchRunLogCache(
 
   const result = appendLiveChunkToAccumulator(acc, {
     chunk,
-    offset: (offset ?? "").trim(),
+    seq: (seq ?? "").trim(),
     timestamp: timestamp ?? "",
     stream: meta?.stream,
-    sourceRunId: meta?.sourceRunId,
-    sourceKind: meta?.sourceKind,
-    sourceAttempt: meta?.sourceAttempt
+    executionEpoch: meta?.executionEpoch
   });
   if (!result.changed) {
     return false;
   }
 
-  queryClient.setQueryData<AutomationRunLog[]>(key, result.state.snapshot);
+  queryClient.setQueryData<WorkflowRunLog[]>(key, result.state.snapshot);
   return true;
 }

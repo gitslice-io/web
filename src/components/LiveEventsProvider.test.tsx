@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { WatchEvent, WatchEventsRequest } from "../api/types";
 import { LIVE_EVENTS_FALLBACK_POLL_MS } from "../lib/liveEvents";
+import { WORKFLOW_LOG_PAGE_SIZE } from "../queries/workflows";
 
 const authState = vi.hoisted(() => ({
   current: {
@@ -43,10 +44,10 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children, to }: { children: ReactNode; to?: string }) => <a href={to}>{children}</a>
 }));
 
-import { AutomationRunLog } from "./automations/AutomationRunLog";
+import { ChangesetChecksPanel } from "../routes/changeset-detail/ChangesetChecksPanel";
 import { LiveEventsProvider, useLiveEventsStatus } from "./LiveEventsProvider";
 import { NotificationCenter } from "./NotificationCenter";
-import { AutomationsChecksPanel } from "../routes/changeset-detail/AutomationsChecksPanel";
+import { RunLogViewer } from "./workflows/RunLogViewer";
 
 interface ControlledStream {
   request: WatchEventsRequest;
@@ -147,14 +148,15 @@ afterEach(() => {
 });
 
 describe("LiveEventsProvider & UI integration", () => {
-  it("disables AutomationRunLog polling while live-connected, streams run.log chunks in real time, and falls back to 15s polling when disconnected", async () => {
+  it("disables RunLogViewer polling while live-connected, streams run.log chunks & run.log.gap banners, and falls back to 15s polling when disconnected", async () => {
     const { watchEvents, streams } = createControlledWatchEvents();
-    const listAutomationRunLogs = vi.fn().mockResolvedValue({
-      logs: [{ seq: "1", chunk: "step 1\n" }]
+    const listRunLogs = vi.fn().mockResolvedValue({
+      logs: [{ seq: "1", executionEpoch: 1, stream: "stdout", chunk: "step 1\n" }],
+      hasMore: false
     });
     apiMock.current = {
       watchEvents,
-      listAutomationRunLogs
+      listRunLogs
     };
 
     const queryClient = new QueryClient({
@@ -165,26 +167,28 @@ describe("LiveEventsProvider & UI integration", () => {
       <QueryClientProvider client={queryClient}>
         <LiveEventsProvider>
           <StatusProbe />
-          <AutomationRunLog run={{ id: "arun_live", status: "running", action: "bash" }} />
+          <RunLogViewer run={{ id: "run_live", phase: "running", action: "bash", executionEpoch: 1 }} />
         </LiveEventsProvider>
       </QueryClientProvider>
     );
 
-    // Initial log fetch happens once; after 100ms debounce, watchEvents opens with automationRunIds + logRunIds.
+    // Initial log fetch happens once; after 100ms debounce, watchEvents opens with runIds + logRunIds.
     await flushTimersAndMicrotasks(120);
-    expect(listAutomationRunLogs).toHaveBeenCalledTimes(1);
+    expect(listRunLogs).toHaveBeenCalledTimes(1);
     expect(watchEvents).toHaveBeenCalledTimes(1);
-    expect(streams[0].request.automationRunIds).toEqual(["arun_live"]);
-    expect(streams[0].request.logRunIds).toEqual(["arun_live"]);
+    expect(streams[0].request.runIds).toEqual(["run_live"]);
+    expect(streams[0].request.logRunIds).toEqual(["run_live"]);
 
     // Connect stream and push a live log chunk.
     await act(async () => {
       streams[0].push({ kind: "snapshot", cursor: "c1" });
       streams[0].push({
         kind: "run.log",
-        runId: "arun_live",
+        runId: "run_live",
         logChunk: "step 2 live\n",
-        logOffset: "2",
+        logSeq: "2",
+        logExecutionEpoch: 1,
+        logStream: "stdout",
         cursor: "c2"
       });
       for (let i = 0; i < 6; i += 1) {
@@ -198,9 +202,26 @@ describe("LiveEventsProvider & UI integration", () => {
 
     // Advance 30s while connected -> ZERO polling refetches!
     await flushTimersAndMicrotasks(30_000);
-    expect(listAutomationRunLogs).toHaveBeenCalledTimes(1);
+    expect(listRunLogs).toHaveBeenCalledTimes(1);
 
-    // Disconnect stream (and keep subsequent reconnects failing) -> falls back to 15s degraded polling.
+    // Push run.log.gap -> surfaces gap banner and schedules catch-up refetch.
+    await act(async () => {
+      streams[0].push({
+        kind: "run.log.gap",
+        runId: "run_live",
+        logGapDroppedThroughSeq: "25",
+        logGapReason: "slow_consumer",
+        cursor: "c3"
+      });
+      for (let i = 0; i < 6; i += 1) {
+        await Promise.resolve();
+      }
+    });
+    expect(screen.getByTestId("run-log-gap-banner")).toHaveTextContent(/seq #25/i);
+    await flushTimersAndMicrotasks(200);
+    expect(listRunLogs).toHaveBeenCalledTimes(2);
+
+    // Disconnect stream -> falls back to 15s degraded polling.
     await act(async () => {
       streams[0].fail(new Error("offline"));
       for (let i = 0; i < 6; i += 1) {
@@ -210,7 +231,7 @@ describe("LiveEventsProvider & UI integration", () => {
     expect(screen.getByTestId("live-status")).toHaveTextContent("disconnected");
 
     await flushTimersAndMicrotasks(LIVE_EVENTS_FALLBACK_POLL_MS + 100);
-    expect(listAutomationRunLogs).toHaveBeenCalledTimes(2);
+    expect(listRunLogs).toHaveBeenCalledTimes(3);
   });
 
   it("patches NotificationCenter badge immediately on notification.created without refetching", async () => {
@@ -266,7 +287,6 @@ describe("LiveEventsProvider & UI integration", () => {
     });
 
     expect(screen.getByTestId("notification-badge")).toHaveTextContent("1");
-    // Zero extra HTTP calls to listNotifications!
     expect(listNotifications).toHaveBeenCalledTimes(1);
   });
 
@@ -308,7 +328,6 @@ describe("LiveEventsProvider & UI integration", () => {
     expect(listNotifications).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("notification-badge")).toHaveTextContent("1");
 
-    // Marking read in another tab pushes notification.updated -> badge disappears without HTTP refetch.
     await act(async () => {
       streams[0].push({
         kind: "notification.updated",
@@ -332,7 +351,6 @@ describe("LiveEventsProvider & UI integration", () => {
     expect(screen.queryByTestId("notification-badge")).not.toBeInTheDocument();
     expect(listNotifications).toHaveBeenCalledTimes(1);
 
-    // Server resync event invalidates the inbox scope after 150ms debounce.
     await act(async () => {
       streams[0].push({ kind: "resync", cursor: "seq:11" });
       for (let i = 0; i < 6; i += 1) {
@@ -343,25 +361,31 @@ describe("LiveEventsProvider & UI integration", () => {
     expect(listNotifications).toHaveBeenCalledTimes(2);
   });
 
-  it("disables AutomationsChecksPanel polling while connected, patches check.updated in place, and falls back to 15s polling when disconnected", async () => {
+  it("disables ChangesetChecksPanel polling while connected, patches check.updated CheckVerdict in place, and falls back to 15s polling when disconnected", async () => {
     const { watchEvents, streams } = createControlledWatchEvents();
-    const listCheckRuns = vi.fn().mockResolvedValue({
-      runs: [
+    const listChecks = vi.fn().mockResolvedValue({
+      requirementSetId: "rs_1",
+      checks: [
         {
-          id: "chk_1",
+          checkKey: "web/build",
           changesetId: "cs_demo123",
           patchsetId: "ps_1",
-          checkName: "web/build",
+          requirementSetId: "rs_1",
           status: "running",
-          provenance: "ci"
+          required: true,
+          activeEvidence: {
+            id: "ev_1",
+            status: "running",
+            evidenceKind: "runner_execution"
+          }
         }
       ]
     });
-    const listAutomationRuns = vi.fn().mockResolvedValue({ runs: [] });
+    const listRuns = vi.fn().mockResolvedValue({ runs: [], nextCursor: "" });
     apiMock.current = {
       watchEvents,
-      listCheckRuns,
-      listAutomationRuns
+      listChecks,
+      listRuns
     };
 
     const queryClient = new QueryClient({
@@ -371,13 +395,13 @@ describe("LiveEventsProvider & UI integration", () => {
     render(
       <QueryClientProvider client={queryClient}>
         <LiveEventsProvider>
-          <AutomationsChecksPanel changesetId="cs_demo123" patchsetId="ps_1" />
+          <ChangesetChecksPanel changesetId="cs_demo123" patchsetId="ps_1" />
         </LiveEventsProvider>
       </QueryClientProvider>
     );
 
     await flushTimersAndMicrotasks(120);
-    expect(listCheckRuns).toHaveBeenCalledTimes(1);
+    expect(listChecks).toHaveBeenCalledTimes(1);
     expect(watchEvents).toHaveBeenCalledTimes(1);
     expect(streams[0].request.changesetIds).toEqual(["cs_demo123"]);
 
@@ -391,7 +415,7 @@ describe("LiveEventsProvider & UI integration", () => {
 
     // While connected, 30s passes with ZERO polling calls.
     await flushTimersAndMicrotasks(30_000);
-    expect(listCheckRuns).toHaveBeenCalledTimes(1);
+    expect(listChecks).toHaveBeenCalledTimes(1);
 
     // Disconnect -> falls back to 15s degraded polling while check is still running.
     await act(async () => {
@@ -401,7 +425,7 @@ describe("LiveEventsProvider & UI integration", () => {
       }
     });
     await flushTimersAndMicrotasks(LIVE_EVENTS_FALLBACK_POLL_MS + 100);
-    expect(listCheckRuns).toHaveBeenCalledTimes(2);
+    expect(listChecks).toHaveBeenCalledTimes(2);
 
     // Reconnect and push live check.updated -> patches to passed in place!
     const activeStream = streams[streams.length - 1];
@@ -410,13 +434,17 @@ describe("LiveEventsProvider & UI integration", () => {
         kind: "check.updated",
         changesetId: "cs_demo123",
         cursor: "c_chk_2",
-        checkRun: {
-          id: "chk_1",
+        checkVerdict: {
+          checkKey: "web/build",
           changesetId: "cs_demo123",
           patchsetId: "ps_1",
-          checkName: "web/build",
+          requirementSetId: "rs_1",
           status: "passed",
-          provenance: "ci"
+          required: true,
+          activeEvidence: {
+            id: "ev_2",
+            evidenceKind: "runner_execution"
+          }
         }
       });
       for (let i = 0; i < 6; i += 1) {
@@ -440,7 +468,7 @@ describe("LiveEventsProvider & UI integration", () => {
     const { watchEvents } = createControlledWatchEvents();
     apiMock.current = {
       watchEvents,
-      listAutomationRunLogs: vi.fn().mockResolvedValue({ logs: [] })
+      listRunLogs: vi.fn().mockResolvedValue({ logs: [], hasMore: false })
     };
 
     const queryClient = new QueryClient({
@@ -451,7 +479,7 @@ describe("LiveEventsProvider & UI integration", () => {
       <QueryClientProvider client={queryClient}>
         <LiveEventsProvider>
           <StatusProbe />
-          <AutomationRunLog run={{ id: "arun_1", status: "running", action: "bash" }} />
+          <RunLogViewer run={{ id: "run_1", phase: "running", action: "bash" }} />
         </LiveEventsProvider>
       </QueryClientProvider>
     );
@@ -461,16 +489,17 @@ describe("LiveEventsProvider & UI integration", () => {
     expect(screen.getByTestId("live-status")).toHaveTextContent("disconnected");
   });
 
-  it("enforces 8-log admission control so a 9th active AutomationRunLog is NOT silently marked live and keeps fallback polling", async () => {
+  it("enforces 8-log admission control so a 9th active RunLogViewer is NOT silently marked live and keeps fallback polling", async () => {
     const { watchEvents, streams } = createControlledWatchEvents();
-    const listAutomationRunLogs = vi.fn().mockImplementation(({ runId }: { runId: string }) =>
+    const listRunLogs = vi.fn().mockImplementation(({ runId }: { runId: string }) =>
       Promise.resolve({
-        logs: [{ seq: "1", chunk: `log for ${runId}\n` }]
+        logs: [{ seq: "1", executionEpoch: 1, chunk: `log for ${runId}\n` }],
+        hasMore: false
       })
     );
     apiMock.current = {
       watchEvents,
-      listAutomationRunLogs
+      listRunLogs
     };
 
     const queryClient = new QueryClient({
@@ -478,8 +507,8 @@ describe("LiveEventsProvider & UI integration", () => {
     });
 
     const runs = Array.from({ length: 9 }, (_, i) => ({
-      id: `arun_panel_${i + 1}`,
-      status: "running",
+      id: `run_panel_${i + 1}`,
+      phase: "running",
       action: "bash"
     }));
 
@@ -488,7 +517,7 @@ describe("LiveEventsProvider & UI integration", () => {
         <LiveEventsProvider>
           {runs.map((run) => (
             <div data-testid={`wrap-${run.id}`} key={run.id}>
-              <AutomationRunLog run={run} />
+              <RunLogViewer run={run} />
             </div>
           ))}
         </LiveEventsProvider>
@@ -497,9 +526,8 @@ describe("LiveEventsProvider & UI integration", () => {
 
     await flushTimersAndMicrotasks(120);
     expect(watchEvents).toHaveBeenCalledTimes(1);
-    // Only 8 log run IDs admitted to the stream; 9th is NOT admitted!
     expect(streams[0].request.logRunIds).toHaveLength(8);
-    expect(streams[0].request.logRunIds).not.toContain("arun_panel_9");
+    expect(streams[0].request.logRunIds).not.toContain("run_panel_9");
 
     await act(async () => {
       streams[0].push({ kind: "snapshot", cursor: "c_admit_1" });
@@ -508,9 +536,8 @@ describe("LiveEventsProvider & UI integration", () => {
       }
     });
 
-    const badges = screen.getAllByTestId("automation-log-live-badge");
+    const badges = screen.getAllByTestId("run-log-live-badge");
     expect(badges).toHaveLength(9);
-    // Panels 1..8 are live; panel 9 explicitly shows overflow polling state!
     for (let i = 0; i < 8; i += 1) {
       expect(badges[i]).toHaveTextContent("Live");
       expect(badges[i]).toHaveAttribute("data-log-state", "live");
@@ -518,33 +545,35 @@ describe("LiveEventsProvider & UI integration", () => {
     expect(badges[8]).toHaveTextContent("Polling (stream limit)");
     expect(badges[8]).toHaveAttribute("data-log-state", "overflow");
 
-    // Advance 15s fallback poll interval: ONLY panel 9 refetches; panels 1..8 do ZERO polling!
-    listAutomationRunLogs.mockClear();
+    listRunLogs.mockClear();
     await flushTimersAndMicrotasks(LIVE_EVENTS_FALLBACK_POLL_MS + 100);
-    expect(listAutomationRunLogs).toHaveBeenCalledTimes(1);
-    expect(listAutomationRunLogs).toHaveBeenCalledWith({
-      runId: "arun_panel_9",
-      afterSeq: "0"
+    expect(listRunLogs).toHaveBeenCalledTimes(1);
+    expect(listRunLogs).toHaveBeenCalledWith({
+      runId: "run_panel_9",
+      afterSeq: "0",
+      limit: WORKFLOW_LOG_PAGE_SIZE
     });
   });
 
   it("handles resync durable catch-up without dropping newer live chunks or stderr stream metadata", async () => {
     const { watchEvents, streams } = createControlledWatchEvents();
-    const listAutomationRunLogs = vi
+    const listRunLogs = vi
       .fn()
       .mockResolvedValueOnce({
-        logs: [{ seq: "1", stream: "stdout", chunk: "line 1\n" }]
+        logs: [{ seq: "1", executionEpoch: 1, stream: "stdout", chunk: "line 1\n" }],
+        hasMore: false
       })
       .mockResolvedValueOnce({
         logs: [
-          { seq: "1", stream: "stdout", chunk: "line 1\n" },
-          { seq: "2", stream: "stderr", chunk: "missed gap error\n" },
-          { seq: "3", stream: "stdout", chunk: "line 3\n" }
-        ]
+          { seq: "1", executionEpoch: 1, stream: "stdout", chunk: "line 1\n" },
+          { seq: "2", executionEpoch: 1, stream: "stderr", chunk: "missed gap error\n" },
+          { seq: "3", executionEpoch: 1, stream: "stdout", chunk: "line 3\n" }
+        ],
+        hasMore: false
       });
     apiMock.current = {
       watchEvents,
-      listAutomationRunLogs
+      listRunLogs
     };
 
     const queryClient = new QueryClient({
@@ -554,22 +583,22 @@ describe("LiveEventsProvider & UI integration", () => {
     render(
       <QueryClientProvider client={queryClient}>
         <LiveEventsProvider>
-          <AutomationRunLog run={{ id: "arun_gap", status: "running", action: "bash" }} />
+          <RunLogViewer run={{ id: "run_gap", phase: "running", action: "bash", executionEpoch: 1 }} />
         </LiveEventsProvider>
       </QueryClientProvider>
     );
 
     await flushTimersAndMicrotasks(120);
-    expect(listAutomationRunLogs).toHaveBeenCalledTimes(1);
+    expect(listRunLogs).toHaveBeenCalledTimes(1);
 
-    // Live stream delivers seq 4 ahead of a resync that fills missing seq 2-3.
     await act(async () => {
       streams[0].push({ kind: "snapshot", cursor: "c1" });
       streams[0].push({
         kind: "run.log",
-        runId: "arun_gap",
+        runId: "run_gap",
         logChunk: "live line 4\n",
-        logOffset: "4",
+        logSeq: "4",
+        logExecutionEpoch: 1,
         logStream: "stdout",
         cursor: "c2"
       });
@@ -579,10 +608,9 @@ describe("LiveEventsProvider & UI integration", () => {
       }
     });
 
-    // Wait for 150ms debounced resync invalidation to refetch durable logs and flush React Query notifyManager.
     await flushTimersAndMicrotasks(200);
     await flushTimersAndMicrotasks(20);
-    expect(listAutomationRunLogs).toHaveBeenCalledTimes(2);
+    expect(listRunLogs).toHaveBeenCalledTimes(2);
 
     const pre = screen.getByText(/line 1/).closest("pre")!;
     expect(pre.textContent).toBe("line 1\nmissed gap error\nline 3\nlive line 4\n");

@@ -1,16 +1,16 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 
-import type { AgentDaemon, SliceRef } from "../../api/types";
+import type { Runner, SliceRef } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import {
-  daemonName,
   formatByteSize,
   formatExposedTarget,
-  formatRunnerCacheUsage
+  formatRunnerCacheUsage,
+  runnerName
 } from "../../lib/runners";
-import { checkRunsAllKeyPrefix } from "../../queries/checks";
-import { runnersKey } from "../../queries/runners";
+import { changesetRunsAllKeyPrefix, checksAllKeyPrefix } from "../../queries/checks";
+import { accountRunnerPoolKey, runnersKey } from "../../queries/runners";
 import { sliceRefKeyPrefix } from "../../queries/slices";
 import { useWatchScope } from "../LiveEventsProvider";
 import { Button } from "../ui/Button";
@@ -37,64 +37,95 @@ function parseExposeTarget(input: string): SliceRef | null {
   return accountMatch ? { account: accountMatch[1], slice: "home" } : null;
 }
 
-export function RunnerManagePanel({ daemon }: { daemon: AgentDaemon }) {
+function parseSliceTarget(input: string): SliceRef | null {
+  const trimmed = input.trim().replace(/^@+/, "");
+  const match = /^([^/:\s]+)[/:]([^/:\s]+)$/.exec(trimmed);
+  if (!match) {
+    return null;
+  }
+  return { account: match[1], slice: match[2] };
+}
+
+export function RunnerManagePanel({ runner }: { runner: Runner }) {
   const api = useApi();
   const queryClient = useQueryClient();
   useWatchScope({
-    accountRunners: daemon.account ? [daemon.account] : [],
-    enabled: Boolean(daemon.account && (daemon.mine || daemon.manageable))
+    accountRunners: runner.account ? [runner.account] : [],
+    enabled: Boolean(runner.account && (runner.mine || runner.manageable))
   });
-  const shown = daemonName(daemon);
-  const renamed = Boolean(daemon.displayName) && daemon.displayName !== daemon.name;
-  const exposedTo = daemon.exposedTo ?? [];
-  const serverLabels = daemon.labels ?? [];
-  const manageable = daemon.manageable !== false;
+  const shown = runnerName(runner);
+  const renamed = Boolean(runner.displayName) && runner.displayName !== runner.name;
+  const exposedTo = runner.exposedTo ?? [];
+  const poolSlices = runner.poolSlices ?? [];
+  const serverLabels = runner.labels ?? [];
+  const manageable = runner.manageable !== false;
 
-  const [name, setName] = useState(() => daemon.displayName || daemon.name || "");
+  const [name, setName] = useState(() => runner.displayName || runner.name || "");
   const [labelInput, setLabelInput] = useState("");
   const [exposeInput, setExposeInput] = useState("");
+  const [slicePoolInput, setSlicePoolInput] = useState("");
   const exposeRef = parseExposeTarget(exposeInput);
+  const slicePoolRef = parseSliceTarget(slicePoolInput);
 
   useEffect(() => {
-    setName(daemon.displayName || daemon.name || "");
-  }, [daemon.id, daemon.displayName, daemon.name]);
+    setName(runner.displayName || runner.name || "");
+  }, [runner.id, runner.displayName, runner.name]);
 
-  const refreshDaemons = async () => {
+  const refreshRunners = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: runnersKey }),
-      queryClient.invalidateQueries({ queryKey: sliceRefKeyPrefix })
+      queryClient.invalidateQueries({ queryKey: sliceRefKeyPrefix }),
+      ...(runner.account
+        ? [queryClient.invalidateQueries({ queryKey: accountRunnerPoolKey(runner.account) })]
+        : [])
     ]);
   };
 
   const expose = useMutation({
-    mutationFn: (slice: SliceRef) => api.exposeRunner({ daemonId: daemon.id, slice }),
+    mutationFn: (slice: SliceRef) => api.exposeRunner({ runnerId: runner.id, slice }),
     onSuccess: async () => {
       setExposeInput("");
-      await refreshDaemons();
+      await refreshRunners();
     }
   });
 
   const unexpose = useMutation({
-    mutationFn: (slice: SliceRef) => api.unexposeRunner({ daemonId: daemon.id, slice }),
-    onSuccess: refreshDaemons
+    mutationFn: (slice: SliceRef) => api.unexposeRunner({ runnerId: runner.id, slice }),
+    onSuccess: refreshRunners
+  });
+
+  const addSlicePool = useMutation({
+    mutationFn: (slice: SliceRef) =>
+      api.setSliceRunnerPool({ runnerId: runner.id, slice, add: true }),
+    onSuccess: async () => {
+      setSlicePoolInput("");
+      await refreshRunners();
+    }
+  });
+
+  const removeSlicePool = useMutation({
+    mutationFn: (slice: SliceRef) =>
+      api.setSliceRunnerPool({ runnerId: runner.id, slice, remove: true }),
+    onSuccess: refreshRunners
   });
 
   const updateLabels = useMutation({
-    mutationFn: (labels: string[]) => api.setRunnerLabels({ daemonId: daemon.id, labels }),
+    mutationFn: (labels: string[]) => api.setRunnerLabels({ runnerId: runner.id, labels }),
     onSuccess: async () => {
       setLabelInput("");
-      await refreshDaemons();
+      await refreshRunners();
     }
   });
 
   const rename = useMutation({
     mutationFn: (displayName: string) =>
-      api.renameRunner({ daemonId: daemon.id, displayName }),
+      api.renameRunner({ runnerId: runner.id, displayName }),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: runnersKey }),
         queryClient.invalidateQueries({ queryKey: sliceRefKeyPrefix }),
-        queryClient.invalidateQueries({ queryKey: checkRunsAllKeyPrefix })
+        queryClient.invalidateQueries({ queryKey: checksAllKeyPrefix }),
+        queryClient.invalidateQueries({ queryKey: changesetRunsAllKeyPrefix })
       ]);
     }
   });
@@ -129,45 +160,45 @@ export function RunnerManagePanel({ daemon }: { daemon: AgentDaemon }) {
     (suggestion) => !serverLabels.some((l) => l.toLowerCase() === suggestion)
   );
   const checkCache = formatRunnerCacheUsage(
-    daemon.metadata?.checkCacheUsedBytes,
-    daemon.metadata?.checkCacheMaxBytes
+    runner.metadata?.checkCacheUsedBytes,
+    runner.metadata?.checkCacheMaxBytes
   );
   const builderCache = formatRunnerCacheUsage(
-    daemon.metadata?.builderCacheUsedBytes,
-    daemon.metadata?.builderCacheMaxBytes
+    runner.metadata?.builderCacheUsedBytes,
+    runner.metadata?.builderCacheMaxBytes
   );
 
   return (
     <div className="mt-3 grid gap-4 border-t border-slate-200 pt-3 dark:border-zinc-800 sm:grid-cols-2">
-      {daemon.metadata ? (
+      {runner.metadata ? (
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-md border border-slate-200 bg-slate-50/70 p-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-950/60 sm:col-span-2 sm:grid-cols-4">
-          {daemon.metadata.hostname ? (
+          {runner.metadata.hostname ? (
             <div>
               <dt className="text-[11px] text-slate-500 dark:text-zinc-400">Host</dt>
               <dd
                 className="truncate font-mono text-zinc-900 dark:text-zinc-100"
-                title={daemon.metadata.hostname}
+                title={runner.metadata.hostname}
               >
-                {daemon.metadata.hostname}
+                {runner.metadata.hostname}
               </dd>
             </div>
           ) : null}
-          {daemon.metadata.cpuModel ? (
+          {runner.metadata.cpuModel ? (
             <div className="col-span-2">
               <dt className="text-[11px] text-slate-500 dark:text-zinc-400">CPU</dt>
               <dd
                 className="truncate text-zinc-900 dark:text-zinc-100"
-                title={daemon.metadata.cpuModel}
+                title={runner.metadata.cpuModel}
               >
-                {daemon.metadata.cpuModel}
+                {runner.metadata.cpuModel}
               </dd>
             </div>
           ) : null}
-          {formatByteSize(daemon.metadata.diskFreeBytes) ? (
+          {formatByteSize(runner.metadata.diskFreeBytes) ? (
             <div>
               <dt className="text-[11px] text-slate-500 dark:text-zinc-400">Free disk</dt>
               <dd className="text-zinc-900 dark:text-zinc-100">
-                {formatByteSize(daemon.metadata.diskFreeBytes)}
+                {formatByteSize(runner.metadata.diskFreeBytes)}
               </dd>
             </div>
           ) : null}
@@ -175,18 +206,18 @@ export function RunnerManagePanel({ daemon }: { daemon: AgentDaemon }) {
           {builderCache ? (
             <RunnerCacheSpecItem cache={builderCache} label="Builder cache" />
           ) : null}
-          {formatUptimeSeconds(daemon.metadata.uptimeSeconds) ? (
+          {formatUptimeSeconds(runner.metadata.uptimeSeconds) ? (
             <div>
               <dt className="text-[11px] text-slate-500 dark:text-zinc-400">Uptime</dt>
               <dd className="text-zinc-900 dark:text-zinc-100">
-                {formatUptimeSeconds(daemon.metadata.uptimeSeconds)}
+                {formatUptimeSeconds(runner.metadata.uptimeSeconds)}
               </dd>
             </div>
           ) : null}
           <div>
             <dt className="text-[11px] text-slate-500 dark:text-zinc-400">Execution</dt>
             <dd className="text-zinc-900 dark:text-zinc-100">
-              {daemon.metadata.allowHostExec ? "Container + host" : "Container only"}
+              {runner.metadata.allowHostExec ? "Container + host" : "Container only"}
             </dd>
           </div>
         </dl>
@@ -198,7 +229,7 @@ export function RunnerManagePanel({ daemon }: { daemon: AgentDaemon }) {
           <p>
             Tag this runner (for example <code className="font-mono">ci</code>,{" "}
             <code className="font-mono">deploy</code>, <code className="font-mono">gpu</code>)
-            to route checks or deploy automations to it without restarting.
+            to route checks or deploy workflows to it without restarting.
           </p>
           {serverLabels.length > 0 ? (
             <ul className="flex flex-wrap gap-1.5">
@@ -300,7 +331,7 @@ export function RunnerManagePanel({ daemon }: { daemon: AgentDaemon }) {
               size="xs"
               variant="ghost"
             >
-              Use {daemon.name}
+              Use {runner.name}
             </Button>
           ) : null}
         </div>
@@ -369,6 +400,70 @@ export function RunnerManagePanel({ daemon }: { daemon: AgentDaemon }) {
           {expose.error || unexpose.error ? (
             <p className="text-xs text-rose-700 dark:text-rose-300" role="alert">
               {getErrorMessage(expose.error ?? unexpose.error)}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {manageable && typeof api.setSliceRunnerPool === "function" ? (
+        <div className="grid content-start gap-2 text-xs text-slate-600 dark:text-zinc-400 sm:col-span-2">
+          <p className="font-medium text-zinc-800 dark:text-zinc-200">Slice runner pools</p>
+          <p>
+            Override the account default pool for a specific slice by adding or removing this runner
+            on that slice.
+          </p>
+          {poolSlices.length > 0 ? (
+            <ul className="flex flex-wrap gap-1.5">
+              {poolSlices.map((ref) => {
+                const label = `${ref.account}/${ref.slice}`;
+                return (
+                  <li
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                    key={label}
+                  >
+                    <span>{label}</span>
+                    <button
+                      aria-label={`Remove ${shown} from slice pool ${label}`}
+                      className="ml-0.5 text-slate-500 hover:text-rose-700 dark:text-zinc-400 dark:hover:text-rose-300"
+                      disabled={removeSlicePool.isPending}
+                      onClick={() => removeSlicePool.mutate(ref)}
+                      type="button"
+                    >
+                      ×
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+          <form
+            className="flex flex-wrap items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (slicePoolRef) {
+                addSlicePool.mutate(slicePoolRef);
+              }
+            }}
+          >
+            <Input
+              aria-label={`Add ${shown} to slice runner pool`}
+              className="h-8 max-w-xs px-2 font-mono text-xs"
+              onChange={(event) => setSlicePoolInput(event.target.value)}
+              placeholder="account/slice"
+              value={slicePoolInput}
+            />
+            <Button
+              disabled={addSlicePool.isPending || !slicePoolRef}
+              size="xs"
+              type="submit"
+              variant="secondary"
+            >
+              {addSlicePool.isPending ? "Assigning…" : "Assign to slice pool"}
+            </Button>
+          </form>
+          {addSlicePool.error || removeSlicePool.error ? (
+            <p className="text-xs text-rose-700 dark:text-rose-300" role="alert">
+              {getErrorMessage(addSlicePool.error ?? removeSlicePool.error)}
             </p>
           ) : null}
         </div>

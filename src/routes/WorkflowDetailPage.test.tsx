@@ -6,6 +6,7 @@ import type { ReactElement, ReactNode } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { workflowDetailKey } from "../queries/workflows";
 import { WorkflowDetailPage } from "./WorkflowDetailPage";
 
 const apiMock = vi.hoisted(() => ({
@@ -100,19 +101,22 @@ const deployWorkflowDef = {
   paths: ["src/**"],
   refs: ["main"],
   runsOn: ["deploy-prod"],
-  action: "bash",
-  bash: { runtime: "node", size: "basic" },
+  action: "uses",
+  uses: { ref: "//gitslice/templates/cloudflare-deploy@v2.0.0" },
+  targetSlice: "gitslice/web",
+  bindingStatus: "pending_grant",
   definitionCommit: "sha256:1234567890abcdef",
+  revisionDigest: "sha256:rev111122223333",
+  authorityDigest: "sha256:auth444455556666",
   enabled: true,
+  allowedActions: { trigger: true, manageGrants: true },
   filter: { slices: ["gitslice/web"], actorRoles: ["admin"] },
   schedule: {
     cron: "0 6 * * 1-5",
     timezone: "UTC",
     nextFireAt: "2026-12-28T06:00:00Z"
   },
-  inputs: [
-    { name: "dry_run", type: "boolean", defaultValue: "false" }
-  ]
+  inputs: [{ name: "dry_run", type: "boolean", defaultValue: "false" }]
 };
 
 beforeEach(() => {
@@ -130,19 +134,71 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("WorkflowDetailPage", () => {
-  it("renders workflow metadata, clickable config_file@commit link, Run now modal navigation, and paginated run history", async () => {
-    const runAutomation = vi.fn().mockResolvedValue({ id: "arun_wf_new_1" });
-    const listAutomationRuns = vi
-      .fn()
-      .mockResolvedValueOnce({
+describe("WorkflowDetailPage (v2 single-RPC GetWorkflow, Grants & Template Inspector)", () => {
+  it("loads single-RPC GetWorkflow, manages Slice Binding Grants, inspects templates, triggers manual runs, and paginates run history", async () => {
+    const getWorkflow = vi.fn().mockResolvedValue(deployWorkflowDef);
+    const triggerWorkflow = vi.fn().mockResolvedValue({ run: { id: "run_wf_new_1" } });
+    const listSliceBindings = vi.fn().mockResolvedValue({
+      grants: [
+        {
+          targetSliceHandle: "gitslice/web",
+          targetSliceVersion: "4",
+          authorityDigest: "sha256:auth444455556666",
+          approvedBy: "alice",
+          approvedAt: "2026-12-26T10:00:00Z",
+          checkoutPrefixes: ["/gitslice/web"]
+        }
+      ]
+    });
+    const approveSliceBinding = vi.fn().mockResolvedValue({ grant: { targetSliceHandle: "gitslice/web" } });
+    const revokeSliceBinding = vi.fn().mockResolvedValue({ revokedGrants: 1, canceledRuns: 2 });
+    const inspectTemplate = vi.fn().mockResolvedValue({
+      resolvedRef: "//gitslice/templates/cloudflare-deploy@v2.0.0",
+      commitId: "sha256:cafe1234567890ab",
+      revisionDigest: "sha256:tmplrev12345678",
+      authorityDigest: "sha256:tmplauth1234567",
+      template: {
+        action: "bash",
+        egress: "http-gate",
+        secrets: ["CLOUDFLARE_API_TOKEN"],
+        network: ["api.cloudflare.com"]
+      },
+      availableTags: ["v2.0.0"],
+      transitivePins: [
+        {
+          depth: 1,
+          ref: "//gitslice/templates/base-node@v2.0.0",
+          resolvedCommitId: "sha256:base1234567890ab"
+        }
+      ]
+    });
+    const listRuns = vi.fn().mockImplementation(async ({ cursor }: { cursor?: string }) => {
+      if (cursor === "cur_hist_2") {
+        return {
+          runs: [
+            {
+              id: "run_hist_2",
+              account: "gitslice",
+              workflowId: "web/deploy-web",
+              eventKind: "manual",
+              phase: "completed",
+              conclusion: "failure",
+              error: "deploy timeout",
+              createdAt: "2026-12-26T10:00:00Z"
+            }
+          ],
+          nextCursor: ""
+        };
+      }
+      return {
         runs: [
           {
-            id: "arun_hist_1",
+            id: "run_hist_1",
             account: "gitslice",
-            automationId: "web/deploy-web",
+            workflowId: "web/deploy-web",
             eventKind: "push",
-            status: "succeeded",
+            phase: "completed",
+            conclusion: "success",
             commitId: "sha256:fedcba9876543210",
             createdAt: "2026-12-27T10:00:00Z",
             startedAt: "2026-12-27T10:00:02Z",
@@ -150,35 +206,27 @@ describe("WorkflowDetailPage", () => {
           }
         ],
         nextCursor: "cur_hist_2"
-      })
-      .mockResolvedValueOnce({
-        runs: [
-          {
-            id: "arun_hist_2",
-            account: "gitslice",
-            automationId: "web/deploy-web",
-            eventKind: "manual",
-            status: "failed",
-            error: "deploy timeout",
-            createdAt: "2026-12-26T10:00:00Z"
-          }
-        ],
-        nextCursor: ""
-      });
+      };
+    });
 
     apiMock.current = {
-      listAutomations: vi.fn().mockResolvedValue({
-        automations: [deployWorkflowDef],
-        commitId: "sha256:1234567890abcdef",
-        sourceRef: "refs/accounts/gitslice/main"
-      }),
-      listAutomationRuns,
-      runAutomation
+      getWorkflow,
+      listRuns,
+      triggerWorkflow,
+      listSliceBindings,
+      approveSliceBinding,
+      revokeSliceBinding,
+      inspectTemplate
     };
 
     renderWithQuery(<WorkflowDetailPage />);
 
     expect(await screen.findByRole("heading", { name: "Deploy Web" })).toBeInTheDocument();
+    expect(getWorkflow).toHaveBeenCalledWith({
+      account: "gitslice",
+      workflowId: "web/deploy-web",
+      includeLastRun: true
+    });
     expect(screen.getByText("Builds and deploys the Gitslice web frontend.")).toBeInTheDocument();
     expect(screen.getByText("Scheduled")).toBeInTheDocument();
     expect(screen.getByText("Manual")).toBeInTheDocument();
@@ -195,33 +243,68 @@ describe("WorkflowDetailPage", () => {
       "/slices/gitslice/home?path=%2Fgitslice%2Fweb%2F.gitslice%2Fworkflows%2Fdeploy-web.yaml&at=sha256%3A1234567890abcdef"
     );
 
+    // Slice Binding Grants panel
+    const grantsSection = screen.getByRole("region", { name: "Slice binding grants" });
+    expect(await within(grantsSection).findByText("Approved by alice")).toBeInTheDocument();
+    fireEvent.click(within(grantsSection).getByRole("button", { name: "Approve slice binding" }));
+    await waitFor(() =>
+      expect(approveSliceBinding).toHaveBeenCalledWith({
+        account: "gitslice",
+        workflowId: "web/deploy-web",
+        targetSlice: "gitslice/web"
+      })
+    );
+    fireEvent.click(within(grantsSection).getByRole("button", { name: "Revoke grant" }));
+    await waitFor(() =>
+      expect(revokeSliceBinding).toHaveBeenCalledWith({
+        account: "gitslice",
+        workflowId: "web/deploy-web",
+        targetSlice: "gitslice/web"
+      })
+    );
+
+    // Template Inspector panel
+    const inspector = screen.getByRole("region", { name: "Template inspector" });
+    fireEvent.click(within(inspector).getByRole("button", { name: "Inspect template" }));
+    await waitFor(() =>
+      expect(inspectTemplate).toHaveBeenCalledWith({
+        ref: "//gitslice/templates/cloudflare-deploy@v2.0.0",
+        callerAccount: "gitslice"
+      })
+    );
+    expect(await within(inspector).findByTestId("template-inspector-details")).toBeInTheDocument();
+    expect(within(inspector).getByText("CLOUDFLARE_API_TOKEN")).toBeInTheDocument();
+    expect(
+      within(inspector).getByText(/\/\/gitslice\/templates\/base-node@v2\.0\.0/)
+    ).toBeInTheDocument();
+
     // Run history + cursor pagination
-    expect(await screen.findByRole("link", { name: "arun_hist_1" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "run_hist_1" })).toHaveAttribute(
       "href",
-      "/runs/arun_hist_1"
+      "/runs/run_hist_1"
     );
     fireEvent.click(screen.getByRole("button", { name: "Load more runs" }));
-    expect(await screen.findByRole("link", { name: "arun_hist_2" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "run_hist_2" })).toHaveAttribute(
       "href",
-      "/runs/arun_hist_2"
+      "/runs/run_hist_2"
     );
     expect(screen.getByText("deploy timeout")).toBeInTheDocument();
 
     // Run now opens modal and navigates to /runs/<new_id>
     fireEvent.click(screen.getByRole("button", { name: "Run now" }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Run automation" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Run workflow" }));
 
     await waitFor(() =>
-      expect(runAutomation).toHaveBeenCalledWith({
+      expect(triggerWorkflow).toHaveBeenCalledWith({
         account: "gitslice",
-        automationId: "web/deploy-web",
+        workflowId: "web/deploy-web",
         inputs: { dry_run: "false" }
       })
     );
     await waitFor(() =>
       expect(routerMock.navigate).toHaveBeenCalledWith({
-        params: { runId: "arun_wf_new_1" },
+        params: { runId: "run_wf_new_1" },
         to: "/runs/$runId"
       })
     );
@@ -229,14 +312,10 @@ describe("WorkflowDetailPage", () => {
 
   it("renders SSR deterministically without wall-clock countdown mismatch", () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    qc.setQueryData(["workflowsCatalog", "folderDefined", "/gitslice/web", true], {
-      automations: [deployWorkflowDef],
-      commitId: "sha256:1234567890abcdef",
-      sourceRef: "refs/accounts/gitslice/main"
-    });
+    qc.setQueryData(workflowDetailKey("gitslice", "web/deploy-web"), deployWorkflowDef);
     apiMock.current = {
-      listAutomations: vi.fn(),
-      listAutomationRuns: vi.fn()
+      getWorkflow: vi.fn(),
+      listRuns: vi.fn()
     };
 
     const html = renderToString(

@@ -11,7 +11,7 @@ import {
   reviewThreadsKey,
   reviewThreadsQuery
 } from "../../queries/changesets";
-import { checkRunsQuery } from "../../queries/checks";
+import { usePatchsetChecksAndRuns } from "../../queries/checks";
 import type { ReviewVerdict } from "./ReviewActions";
 
 export interface UseChangesetReviewStateOptions {
@@ -48,10 +48,20 @@ export function useChangesetReviewState({
     enabled: Boolean(isLoaded && reviewQueryChangesetId)
   });
 
-  const activeCheckPatchsetId = currentPatchsetId || selectedToPatchsetId || "";
-  const inlineCheckRunsQ = useQuery({
-    ...checkRunsQuery(api, reviewQueryChangesetId, activeCheckPatchsetId),
-    enabled: Boolean(isLoaded && isSignedIn && reviewQueryChangesetId && activeCheckPatchsetId)
+  // Always match the viewed patchset (`selectedToPatchsetId`) first so inline
+  // diff annotations stay aligned with ChangesetChecksPanel & ReadinessStrip.
+  const activeCheckPatchsetId = selectedToPatchsetId || currentPatchsetId || "";
+  const { annotations } = usePatchsetChecksAndRuns({
+    api,
+    changesetId: reviewQueryChangesetId,
+    patchsetId: activeCheckPatchsetId,
+    enabled: Boolean(
+      isLoaded &&
+        isSignedIn &&
+        reviewQueryChangesetId &&
+        activeCheckPatchsetId &&
+        typeof api.listChecks === "function"
+    )
   });
 
   const invalidateReviewState = useCallback(async () => {
@@ -92,17 +102,15 @@ export function useChangesetReviewState({
 
   const annotationsByPath = useMemo(() => {
     const map = new Map<string, CheckAnnotation[]>();
-    for (const run of inlineCheckRunsQ.data ?? []) {
-      for (const ann of run.annotations ?? []) {
-        const p = normalizeReviewPath(ann.path);
-        if (!p) continue;
-        const list = map.get(p) ?? [];
-        list.push(ann);
-        map.set(p, list);
-      }
+    for (const ann of annotations) {
+      const p = normalizeReviewPath(ann.path);
+      if (!p) continue;
+      const list = map.get(p) ?? [];
+      list.push(ann);
+      map.set(p, list);
     }
     return map;
-  }, [inlineCheckRunsQ.data]);
+  }, [annotations]);
 
   const handleCreateReviewThread = useCallback(
     async (input: {

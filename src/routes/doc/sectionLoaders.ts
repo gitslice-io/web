@@ -13,7 +13,7 @@ const docSectionImporters: Record<DocSection, () => Promise<ComponentType>> = {
   events: () => import("./EventsDoc").then((m) => m.EventsDoc),
   lazy: () => import("./LazyWorkspacesDoc").then((m) => m.LazyWorkspacesDoc),
   search: () => import("./SearchDoc").then((m) => m.SearchDoc),
-  automations: () => import("./AutomationsDoc").then((m) => m.AutomationsDoc),
+  workflows: () => import("./WorkflowsDoc").then((m) => m.WorkflowsDoc),
   runners: () => import("./RunnersDoc").then((m) => m.RunnersDoc),
   secrets: () => import("./SecretsDoc").then((m) => m.SecretsDoc),
   mirrors: () => import("./MirrorsDoc").then((m) => m.MirrorsDoc),

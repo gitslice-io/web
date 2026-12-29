@@ -1,18 +1,24 @@
-import type { AutomationDefinition } from "../api/types";
+import type { WorkflowDefinition } from "../api/types";
 import { normalizeRelativePath } from "./repoPaths";
 import { parseTime } from "./time";
 
 export type WorkflowCapabilityKind = "scheduled" | "manual" | "triggered" | "check";
 
-export const WORKFLOW_RUN_STATUS_OPTIONS = [
+export const WORKFLOW_RUN_PHASE_OPTIONS = [
   "queued",
   "running",
   "waiting",
-  "succeeded",
-  "failed",
-  "errored",
+  "completed"
+] as const;
+
+export const WORKFLOW_RUN_CONCLUSION_OPTIONS = [
+  "success",
+  "failure",
+  "error",
+  "infra_error",
   "canceled",
-  "timed_out"
+  "timed_out",
+  "skipped"
 ] as const;
 
 export const WORKFLOW_RUN_EVENT_OPTIONS = [
@@ -20,13 +26,15 @@ export const WORKFLOW_RUN_EVENT_OPTIONS = [
   "schedule",
   "push",
   "tag.created",
+  "changeset",
   "changeset.created",
   "changeset.updated",
   "changeset.approved",
   "changeset.submitted",
   "changeset.abandoned",
   "changeset.mirrored",
-  "check_run.completed",
+  "check.completed",
+  "workflow.completed",
   "issue.created",
   "issue.updated",
   "issue.commented",
@@ -42,31 +50,31 @@ export interface WorkflowCapability {
   label: string;
 }
 
-const CHECK_ONLY_EVENTS = new Set(["changeset.created", "changeset.updated"]);
+const CHECK_ONLY_EVENTS = new Set(["changeset", "changeset.created", "changeset.updated"]);
 const NON_TRIGGERED_EVENTS = new Set([
   "manual",
   "schedule",
-  "call",
+  "changeset",
   "changeset.created",
   "changeset.updated"
 ]);
 
-export function isWorkflowDisabled(def: Pick<AutomationDefinition, "enabled">): boolean {
+export function isWorkflowDisabled(def: Pick<WorkflowDefinition, "enabled">): boolean {
   return def.enabled === false;
 }
 
-export function isScheduledWorkflow(def: Pick<AutomationDefinition, "on" | "schedule">): boolean {
+export function isScheduledWorkflow(def: Pick<WorkflowDefinition, "on" | "schedule">): boolean {
   return Boolean(def.schedule?.cron?.trim()) || (def.on ?? []).includes("schedule");
 }
 
-export function isManualWorkflow(def: Pick<AutomationDefinition, "on">): boolean {
+export function isManualWorkflow(def: Pick<WorkflowDefinition, "on">): boolean {
   return (def.on ?? []).includes("manual");
 }
 
 export function isCheckWorkflow(
-  def: Pick<AutomationDefinition, "action" | "checks" | "on" | "required" | "sourceOrigin">
+  def: Pick<WorkflowDefinition, "checks" | "on" | "required" | "sourceOrigin">
 ): boolean {
-  if (def.sourceOrigin === "checks" || def.action === "check" || Boolean(def.required)) {
+  if (def.sourceOrigin === "config_checks" || Boolean(def.required)) {
     return true;
   }
   if ((def.checks ?? []).length > 0) {
@@ -75,15 +83,15 @@ export function isCheckWorkflow(
   return (def.on ?? []).some((ev) => CHECK_ONLY_EVENTS.has(ev));
 }
 
-export function getTriggeredEvents(def: Pick<AutomationDefinition, "on">): string[] {
+export function getTriggeredEvents(def: Pick<WorkflowDefinition, "on">): string[] {
   return (def.on ?? []).filter((ev) => Boolean(ev) && !NON_TRIGGERED_EVENTS.has(ev));
 }
 
-export function isTriggeredWorkflow(def: Pick<AutomationDefinition, "on">): boolean {
+export function isTriggeredWorkflow(def: Pick<WorkflowDefinition, "on">): boolean {
   return getTriggeredEvents(def).length > 0;
 }
 
-export function getWorkflowCapabilities(def: AutomationDefinition): WorkflowCapability[] {
+export function getWorkflowCapabilities(def: WorkflowDefinition): WorkflowCapability[] {
   const out: WorkflowCapability[] = [];
   if (isScheduledWorkflow(def)) {
     out.push({ kind: "scheduled", label: "Scheduled" });
@@ -101,7 +109,7 @@ export function getWorkflowCapabilities(def: AutomationDefinition): WorkflowCapa
 }
 
 export function workflowDisplayTitle(
-  def: Pick<AutomationDefinition, "displayName" | "id" | "name">
+  def: Pick<WorkflowDefinition, "displayName" | "id" | "name">
 ): string {
   return def.displayName?.trim() || def.id?.trim() || def.name?.trim() || "Workflow";
 }
@@ -326,44 +334,13 @@ export function formatNextRunCountdown(
   return hours > 0 ? `in ${days}d ${hours}h` : `in ${days}d`;
 }
 
-const BARE_RUN_ID_RE = /^(?:arun|trun|run|chk)_[A-Za-z0-9_-]{3,}$/;
+const BARE_RUN_ID_RE = /^run_[A-Za-z0-9_-]{3,}$/;
 
 /**
- * Recognizes a pasted bare run ID (`arun_...`, `trun_...`, `run_...`, `chk_...`)
- * for instant jump-to-run in the Command Palette.
+ * Recognizes a pasted bare WorkflowRun ID (`run_...`) for instant jump-to-run
+ * in the Command Palette.
  */
 export function parseBareRunId(raw: string): string | null {
   const trimmed = raw.trim();
   return BARE_RUN_ID_RE.test(trimmed) ? trimmed : null;
-}
-
-export function mergeWorkflowDefinition(
-  primary?: AutomationDefinition,
-  fallback?: AutomationDefinition
-): AutomationDefinition | undefined {
-  if (!primary) return fallback;
-  if (!fallback) return primary;
-  return {
-    ...fallback,
-    ...primary,
-    schedule:
-      primary.schedule || fallback.schedule
-        ? {
-            cron: primary.schedule?.cron || fallback.schedule?.cron || "",
-            timezone: primary.schedule?.timezone || fallback.schedule?.timezone || "",
-            nextFireAt: primary.schedule?.nextFireAt || fallback.schedule?.nextFireAt || "",
-            lastFiredAt: primary.schedule?.lastFiredAt || fallback.schedule?.lastFiredAt || ""
-          }
-        : undefined,
-    lastRun: primary.lastRun ?? fallback.lastRun,
-    runsOn: primary.runsOn?.length ? primary.runsOn : fallback.runsOn,
-    targetSlice: primary.targetSlice || fallback.targetSlice,
-    targetSliceId: primary.targetSliceId || fallback.targetSliceId,
-    bindingStatus: primary.bindingStatus || fallback.bindingStatus,
-    displayName: primary.displayName || fallback.displayName,
-    configFile: primary.configFile || fallback.configFile,
-    sourceOrigin: primary.sourceOrigin || fallback.sourceOrigin,
-    definitionCommit: primary.definitionCommit || fallback.definitionCommit,
-    hasInputs: primary.hasInputs || fallback.hasInputs || (primary.inputs?.length ?? 0) > 0
-  };
 }

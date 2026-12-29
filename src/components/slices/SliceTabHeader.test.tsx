@@ -28,7 +28,7 @@ const ALL_SLICE_TABS: SliceNavTab[] = [
   "changesets",
   "issues",
   "releases",
-  "automations",
+  "workflows",
   "access",
   "settings"
 ];

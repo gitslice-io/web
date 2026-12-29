@@ -49,15 +49,15 @@ describe("anti-flicker layout and preloading routing", () => {
       "/app",
       "/app/slices/$account/$slice/settings"
     ]);
-    expect(router.matchRoutes("/runs/arun_01abc").map((m) => m.routeId)).toEqual([
-      "__root__",
-      "/publicApp",
-      "/publicApp/runs/$runId"
-    ]);
     expect(router.matchRoutes("/runs/run_01xyz").map((m) => m.routeId)).toEqual([
       "__root__",
       "/publicApp",
       "/publicApp/runs/$runId"
+    ]);
+    expect(router.matchRoutes("/runners/runner_01xyz").map((m) => m.routeId)).toEqual([
+      "__root__",
+      "/app",
+      "/app/runners/$runnerId"
     ]);
     expect(
       router.matchRoutes("/accounts/gitslice/workflows/web/deploy-web").map((m) => m.routeId)

@@ -1,4 +1,4 @@
-import type { AgentDaemon } from "../api/types";
+import type { Runner } from "../api/types";
 
 export interface RunnerSpecChip {
   key: string;
@@ -6,13 +6,13 @@ export interface RunnerSpecChip {
   title?: string;
 }
 
-// The name a daemon is shown by: what it was renamed to, else the name it
+// The name a runner is shown by: what it was renamed to, else the name it
 // registered with (gs runner start --name), else its id.
-export function daemonName(daemon: AgentDaemon | undefined, fallback = ""): string {
-  return daemon?.displayName || daemon?.name || daemon?.id || fallback;
+export function runnerName(runner: Runner | undefined, fallback = ""): string {
+  return runner?.displayName || runner?.name || runner?.id || fallback;
 }
 
-export function formatDaemonVersion(version?: string | null): string {
+export function formatRunnerVersion(version?: string | null): string {
   const trimmed = version?.trim() ?? "";
   if (!trimmed) {
     return "";
@@ -23,7 +23,7 @@ export function formatDaemonVersion(version?: string | null): string {
   return `v${trimmed.replace(/^v/i, "")}`;
 }
 
-export function shortDaemonId(id?: string | null): string {
+export function shortRunnerId(id?: string | null): string {
   const trimmed = id?.trim() ?? "";
   if (trimmed.length <= 18) {
     return trimmed;
@@ -31,12 +31,16 @@ export function shortDaemonId(id?: string | null): string {
   return `${trimmed.slice(0, 10)}…${trimmed.slice(-4)}`;
 }
 
-export function isPoolEligibleDaemon(daemon: AgentDaemon | undefined): boolean {
-  return daemon?.runtime?.toLowerCase() !== "runner";
+export function isPoolEligibleRunner(runner: Runner | undefined): boolean {
+  const runtimes = runner?.metadata?.containerRuntimes ?? [];
+  if (runtimes.length > 0) {
+    return true;
+  }
+  return runner?.runtime?.toLowerCase() !== "host_only";
 }
 
-export function sortDaemonsOnlineFirst(daemons: AgentDaemon[]): AgentDaemon[] {
-  return [...daemons].sort((a, b) => {
+export function sortRunnersOnlineFirst(runners: Runner[]): Runner[] {
+  return [...runners].sort((a, b) => {
     const aOnline = a.status === "online" ? 1 : 0;
     const bOnline = b.status === "online" ? 1 : 0;
     if (aOnline !== bOnline) {
@@ -47,7 +51,7 @@ export function sortDaemonsOnlineFirst(daemons: AgentDaemon[]): AgentDaemon[] {
     if (aSeen !== bSeen) {
       return bSeen - aSeen;
     }
-    return daemonName(a).localeCompare(daemonName(b));
+    return runnerName(a).localeCompare(runnerName(b));
   });
 }
 
@@ -131,7 +135,7 @@ export function formatRunnerCacheUsage(
 }
 
 export function runnerSpecChips(
-  metadata: AgentDaemon["metadata"] | undefined,
+  metadata: Runner["metadata"] | undefined,
   options?: { compact?: boolean }
 ): RunnerSpecChip[] {
   if (!metadata) {
@@ -180,15 +184,15 @@ export function runnerSpecChips(
     chips.push({ key: "runtime", label: "Host exec" });
   }
 
-  if (!compact && Number(metadata.checkConcurrency ?? 0) > 0) {
-    chips.push({ key: "concurrency", label: `${metadata.checkConcurrency} parallel` });
+  if (!compact && Number(metadata.concurrency ?? 0) > 0) {
+    chips.push({ key: "concurrency", label: `${metadata.concurrency} parallel` });
   }
 
   return chips;
 }
 
 export function formatRunnerSpec(
-  metadata: AgentDaemon["metadata"] | undefined,
+  metadata: Runner["metadata"] | undefined,
   options?: { compact?: boolean }
 ): string {
   return runnerSpecChips(metadata, options)
@@ -196,12 +200,12 @@ export function formatRunnerSpec(
     .join(" · ");
 }
 
-export function runnerLabels(daemon: AgentDaemon | undefined): string[] {
-  if (!daemon) {
+export function runnerLabels(runner: Runner | undefined): string[] {
+  if (!runner) {
     return [];
   }
-  const osTag = daemon.metadata?.os?.trim().toLowerCase() ?? "";
-  const archTag = daemon.metadata?.arch?.trim().toLowerCase() ?? "";
+  const osTag = runner.metadata?.os?.trim().toLowerCase() ?? "";
+  const archTag = runner.metadata?.arch?.trim().toLowerCase() ?? "";
   const seen = new Set<string>();
   const out: string[] = [];
   const push = (raw: string | undefined) => {
@@ -212,10 +216,10 @@ export function runnerLabels(daemon: AgentDaemon | undefined): string[] {
     seen.add(v);
     out.push(v);
   };
-  for (const label of daemon.labels ?? []) {
+  for (const label of runner.labels ?? []) {
     push(label);
   }
-  for (const label of daemon.metadata?.labels ?? []) {
+  for (const label of runner.metadata?.labels ?? []) {
     const norm = label.trim().toLowerCase();
     if (!norm || norm === osTag || norm === archTag) {
       continue;
@@ -225,16 +229,12 @@ export function runnerLabels(daemon: AgentDaemon | undefined): string[] {
   return out;
 }
 
-export function runnerGroups(daemon: AgentDaemon | undefined): string[] {
-  return (daemon?.groups ?? []).filter(Boolean);
+export function runnerGroups(runner: Runner | undefined): string[] {
+  return (runner?.groups ?? []).filter(Boolean);
 }
 
-export function isStandaloneJobRunner(daemon: AgentDaemon | undefined): boolean {
-  return daemon?.runtime?.toLowerCase() === "runner";
-}
-
-export function isInAnyPool(daemon: AgentDaemon | undefined): boolean {
-  return (daemon?.ciAccounts?.length ?? 0) > 0 || (daemon?.ciSlices?.length ?? 0) > 0;
+export function isInAnyPool(runner: Runner | undefined): boolean {
+  return (runner?.poolAccounts?.length ?? 0) > 0 || (runner?.poolSlices?.length ?? 0) > 0;
 }
 
 export function isAccountWideExposure(ref: { account?: string; slice?: string } | undefined): boolean {

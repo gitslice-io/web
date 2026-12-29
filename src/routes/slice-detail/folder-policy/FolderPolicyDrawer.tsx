@@ -1,5 +1,5 @@
-import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import type { ApiClient } from "../../../api/useApi";
@@ -8,15 +8,15 @@ import { SliceNotice } from "../../../components/slices/SlicePageParts";
 import { Drawer } from "../../../components/ui/Drawer";
 import { cn } from "../../../lib/cn";
 import { formatDepotPath } from "../../../lib/repoPaths";
-import { folderPolicyKey, folderPolicyQuery } from "../../../queries/automations";
 import { secretsKey, sliceSecretsKeyPrefix } from "../../../queries/secrets";
-import { PolicyAutomationsTab } from "./PolicyAutomationsTab";
+import { folderPolicyKey, folderPolicyQuery } from "../../../queries/workflows";
 import { PolicyOwnersTab } from "./PolicyOwnersTab";
 import { PolicySecretsTab } from "./PolicySecretsTab";
+import { PolicyWorkflowsTab } from "./PolicyWorkflowsTab";
 
-type PolicyTab = "automation" | "secrets" | "owners";
+type PolicyTab = "workflows" | "secrets" | "owners";
 
-const TAB_ORDER: PolicyTab[] = ["automation", "secrets", "owners"];
+const TAB_ORDER: PolicyTab[] = ["workflows", "secrets", "owners"];
 
 export interface FolderPolicyDrawerProps {
   api: ApiClient;
@@ -24,36 +24,34 @@ export interface FolderPolicyDrawerProps {
   folder: string;
   onClose(): void;
   open: boolean;
-  // Optional slice-level CI override names so the Owners & Runners tab can
-  // clarify when this slice view overrides the account default pool.
-  sliceCIDaemonNames?: string[];
+  // Optional slice-level runner pool override names so the Owners & Runners tab
+  // can clarify when this slice view overrides the account default pool.
+  sliceRunnerNames?: string[];
   readOnlyReason?: string;
   sliceRouteParams?: { account: string; slice: string } | null;
 }
 
-export { folderPolicyKey as folderPolicyQueryKey };
-
 // Unified Folder Inspector Drawer showing everything bound to a folder at the
-// head of main: triggers, checks (with required gates), secrets (with
+// head of main: workflows, checks (with required gates), secrets (with
 // inheritance badges and inline creation for admins), path owners, and the
-// account's default CI runner pool.
+// account's default runner pool.
 export function FolderPolicyDrawer({
   api,
   folder,
   onClose,
   open,
   readOnlyReason,
-  sliceCIDaemonNames,
+  sliceRunnerNames,
   sliceRouteParams
 }: FolderPolicyDrawerProps) {
   const queryClient = useQueryClient();
   const tabRefs = useRef<Record<PolicyTab, HTMLButtonElement | null>>({
-    automation: null,
+    workflows: null,
     secrets: null,
     owners: null
   });
   const baseId = useId();
-  const [activeTab, setActiveTab] = useState<PolicyTab>("automation");
+  const [activeTab, setActiveTab] = useState<PolicyTab>("workflows");
   const [addingSecret, setAddingSecret] = useState(false);
   const [secretError, setSecretError] = useState("");
 
@@ -70,12 +68,12 @@ export function FolderPolicyDrawer({
   const policy = policyQuery.data;
   const account = policy?.account || folder.split("/").filter(Boolean)[0] || "";
   const checks = policy?.checks ?? [];
-  const automations = policy?.automations ?? [];
+  const workflows = policy?.workflows ?? [];
   const secrets = policy?.secrets ?? [];
   const ownerRules = policy?.ownerRules ?? [];
   const problems = policy?.problems ?? [];
-  const ciDaemonIds = policy?.ciDaemonIds ?? [];
-  const ciDaemonNames = policy?.ciDaemonNames ?? [];
+  const runnerIds = policy?.runnerIds ?? [];
+  const runnerNames = policy?.runnerNames ?? [];
 
   const createSecret = useMutation({
     mutationFn: (draft: SecretDraft) =>
@@ -123,16 +121,18 @@ export function FolderPolicyDrawer({
     }
   }
 
-  const canViewSecrets = Boolean(policy?.canViewSecrets || policy?.canManageSecrets || secrets.length > 0);
-  const automationCount = automations.length + checks.length;
+  const canViewSecrets = Boolean(
+    policy?.canViewSecrets || policy?.canManageSecrets || secrets.length > 0
+  );
+  const workflowCount = workflows.length + checks.length;
   const tabMeta: { id: PolicyTab; label: string; count?: number }[] = [
-    { id: "automation", label: "Automation", count: policy ? automationCount : undefined },
+    { id: "workflows", label: "Workflows", count: policy ? workflowCount : undefined },
     { id: "secrets", label: "Secrets", count: policy && canViewSecrets ? secrets.length : undefined },
     { id: "owners", label: "Owners & Runners", count: policy ? ownerRules.length : undefined }
   ];
 
-  const automationProblems = problems.filter(
-    (p) => p.kind === "checks" || p.kind === "triggers" || p.kind === "automations"
+  const workflowProblems = problems.filter(
+    (p) => p.kind === "checks" || p.kind === "workflows"
   );
   const ownerProblems = problems.filter((p) => p.kind === "owners");
 
@@ -144,12 +144,19 @@ export function FolderPolicyDrawer({
       size="xl"
       subtitle={
         <>
-          <p className="mt-0.5 break-all font-mono text-xs text-slate-600 dark:text-zinc-300">{formatDepotPath(folder)}</p>
+          <p className="mt-0.5 break-all font-mono text-xs text-slate-600 dark:text-zinc-300">
+            {formatDepotPath(folder)}
+          </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
-            Effective rules, checks, automations, and secrets for this folder at the head of main.
+            Effective rules, checks, workflows, and secrets for this folder at the head of main.
             {sliceRouteParams ? (
-              <Link className="ml-2 underline" params={sliceRouteParams} search={{ sliceView: "automations", folder }} to="/slices/$account/$slice">
-                Browse automations
+              <Link
+                className="ml-2 underline"
+                params={sliceRouteParams}
+                search={{ view: "workflows", folder }}
+                to="/slices/$account/$slice"
+              >
+                Browse workflows
               </Link>
             ) : null}
           </p>
@@ -210,22 +217,22 @@ export function FolderPolicyDrawer({
         ) : (
           <>
             <div
-              aria-labelledby={`${baseId}-tab-automation`}
+              aria-labelledby={`${baseId}-tab-workflows`}
               className="min-w-0"
-              hidden={activeTab !== "automation"}
+              hidden={activeTab !== "workflows"}
               role="tabpanel"
             >
-              <PolicyAutomationsTab
+              <PolicyWorkflowsTab
                 account={account}
                 api={api}
-                automations={automations}
                 checks={checks}
                 commitId={policy?.commitId}
                 folder={folder}
-                problems={automationProblems}
+                problems={workflowProblems}
                 readOnlyReason={readOnlyReason}
                 resolvedRef={policy?.ref}
                 sliceRef={sliceRouteParams ?? undefined}
+                workflows={workflows}
               />
             </div>
 
@@ -259,15 +266,15 @@ export function FolderPolicyDrawer({
             >
               <PolicyOwnersTab
                 account={account}
-                ciDaemonIds={ciDaemonIds}
-                ciDaemonNames={ciDaemonNames}
                 folder={folder}
                 ownerConfigPath={policy?.ownerConfigPath}
                 ownerRules={ownerRules}
                 ownerSourceFolder={policy?.ownerSourceFolder}
                 problems={ownerProblems}
-                sliceCIDaemonNames={sliceCIDaemonNames}
+                runnerIds={runnerIds}
+                runnerNames={runnerNames}
                 sliceRouteParams={sliceRouteParams}
+                sliceRunnerNames={sliceRunnerNames}
               />
             </div>
           </>

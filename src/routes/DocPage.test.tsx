@@ -156,15 +156,15 @@ describe("DocPage", () => {
     expect(screen.getByText(/gitslice-secret:CLOUDFLARE_API_TOKEN/)).toBeInTheDocument();
   });
 
-  it("aliases /doc/checks to Automations & CI and covers unified CI checks, defaults, secrets, and gs auto commands", async () => {
+  it("aliases /doc/checks and /doc/automations to Workflows & Checks and covers v2 checks, workflows, secrets, and gs workflow commands", async () => {
     params.current = { section: "checks" };
     render(<DocPage />);
-    expect(await screen.findByRole("heading", { level: 1, name: "Automations & CI" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "CI checks, Dockerfile builds & services" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Workflows & Checks" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "CI checks, builds & services" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Code intelligence (SCIP uploads)" })).toBeInTheDocument();
     expect(screen.getAllByText("Secrets").length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/gs auto allow \[changeset\]/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/not valid under/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/gs cs allow-secrets/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/CheckVerdict/).length).toBeGreaterThan(0);
   });
 
   it("documents Runners: runner daemon modes, runtime recommendations, sandboxed BYOA agent flags, gs runner install, pools, labels, runs_on targeting, and doorbell standby", async () => {
@@ -196,44 +196,33 @@ describe("DocPage", () => {
     expect(screen.getByText(/GITSLICE_RUNNER_DETACH_AFTER=0/)).toBeInTheDocument();
   });
 
-  it("documents automations: all 6 action types, action.agent sandbox fields, collapse-queued, wait_for_callback, bash containers, and signatures", async () => {
-    params.current = { section: "automations" };
+  it("documents Workflows & Checks: all 6 action types, version 2 YAML, bash containers, worker scripts, templates, pipelines, agent fields, and slice grants", async () => {
+    params.current = { section: "workflows" };
     render(<DocPage />);
-    expect(await screen.findByRole("heading", { level: 1, name: "Automations & CI" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "reveal" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "egress" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "required" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "defaults / services" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "image" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "allowed_hosts" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "warm_cache" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "CI checks, Dockerfile builds & services" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Workflows & Checks" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "CI checks, builds & services" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Code intelligence (SCIP uploads)" })).toBeInTheDocument();
-    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-ts@v2\.5\.0/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip@v2\.5\.0/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-rust@v2\.5\.0/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-jvm@v2\.5\.0/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-swift@v2\.5\.0/).length).toBeGreaterThan(0);
-    expect(screen.queryByText(/secrets: \[GS_CODEINTEL_TOKEN\]/)).not.toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "gs.revealSecret(name)" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "gs.runToken()" })).toBeInTheDocument();
-    expect(screen.getAllByText(/sha256=<hex>/).length).toBeGreaterThan(0);
-    expect(screen.getByText(/Bash automations on Cloudflare Containers/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Reusable templates & inspector" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Inspect, rerun, and slice grants" })).toBeInTheDocument();
+    expect(screen.getAllByText(/\/\/gitslice\/templates\/codeintel-scip@v2\.5\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/templates\/codeintel-scip-ts@v2\.5\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/templates\/codeintel-scip-rust@v2\.5\.0/).length).toBeGreaterThan(0);
+    expect(screen.getByRole("cell", { name: "gs.checks.report(opts)" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "gs.secret(name) / gs.revealSecret(name)" })).toBeInTheDocument();
     expect(screen.getAllByText(/collapse-queued/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/wait_for_callback: true/).length).toBeGreaterThan(0);
-    // Stage 1-4 workflows, Account Workflows Hub, canonical /runs/<id>, discovery, push logs, and slice: grants
-    const fieldsTable = screen.getByRole("region", { name: "config.yaml automation fields" });
+    const fieldsTable = screen.getByRole("region", { name: "v2 workflow fields" });
     expect(within(fieldsTable).getByRole("cell", { name: "display_name" })).toBeInTheDocument();
     expect(within(fieldsTable).getByRole("cell", { name: "slice" })).toBeInTheDocument();
+    expect(within(fieldsTable).getByRole("cell", { name: "runs_on" })).toBeInTheDocument();
     const articleText = document.querySelector("article")?.textContent ?? "";
     expect(articleText).toContain(".gitslice/workflows/<name>.yaml");
     expect(articleText).toContain("/accounts/<account>?tab=workflows");
     expect(articleText).toContain("/runs/<id>");
-    expect(articleText).toContain("gs auto ls --all");
-    expect(articleText).toContain("gs workflow");
-    expect(articleText).toContain("gs auto grant-slice");
-    expect(articleText).toContain("gs auto run -f");
-    expect(articleText).toContain("gs auto logs -f");
+    expect(articleText).toContain("gs workflow ls --all");
+    expect(articleText).toContain("gs workflow grant-slice");
+    expect(articleText).toContain("gs workflow logs -f");
+    expect(articleText).toContain("run.log.gap");
     // Internal DB tables and package paths must not leak into user-facing docs
     expect(articleText).not.toContain("automation_slice_grants");
     expect(articleText).not.toContain("automation_definitions");
@@ -321,12 +310,14 @@ describe("DocPage", () => {
     expect(screen.queryByText(/gs checkpoint/)).not.toBeInTheDocument();
   });
 
-  it("renders the proto-generated Config Reference for .gitslice/config.yaml and .gitslice/slices/<slice>.yaml without internal proto fields", async () => {
+  it("renders the proto-generated Config Reference for v2 config.yaml, workflows, templates, and slice manifests without internal proto fields", async () => {
     params.current = { section: "config" };
     render(<DocPage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Config Reference" })).toBeInTheDocument();
     for (const heading of [
-      ".gitslice/config.yaml",
+      ".gitslice/config.yaml (v2)",
+      ".gitslice/workflows/*.yaml",
+      "Reusable Workflow Templates",
       ".gitslice/slices/<slice>.yaml"
     ]) {
       expect(screen.getByRole("heading", { level: 2, name: heading })).toBeInTheDocument();
@@ -341,17 +332,20 @@ describe("DocPage", () => {
     ]) {
       expect(screen.queryByRole("heading", { level: 2, name: removed })).not.toBeInTheDocument();
     }
-    expect(screen.getByText("proto/config/v1/config.proto")).toBeInTheDocument();
+    expect(screen.getByText("proto/config/v2/config.proto")).toBeInTheDocument();
+    expect(screen.getByText("proto/config/v2/workflow.proto")).toBeInTheDocument();
+    expect(screen.getByText("proto/config/v2/template.proto")).toBeInTheDocument();
     expect(screen.getByText("proto/config/v1/slice.proto")).toBeInTheDocument();
-    expect(screen.getAllByText("AutomationDefaults").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("WorkflowDefaults").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("CheckShorthand").length).toBeGreaterThan(0);
     expect(screen.getAllByText("CacheMount").length).toBeGreaterThan(0);
     expect(screen.getAllByText("regenerate:<check>").length).toBeGreaterThan(0);
     expect(screen.queryByText("timeout_ms")).not.toBeInTheDocument();
-    expect(screen.queryByText("timeout_explicit")).not.toBeInTheDocument();
+    expect(screen.queryByText("ready_timeout_ms")).not.toBeInTheDocument();
     expect(screen.queryByText("has_default")).not.toBeInTheDocument();
     expect(screen.queryByText("secret_bindings")).not.toBeInTheDocument();
     expect(screen.queryByText("retention_seconds")).not.toBeInTheDocument();
-  });
+  }, 15_000);
 
   it("documents RFC 45 warm build caches, local cache commands, FastCDC, runner hydration, and gitslice-admin gc", async () => {
     params.current = { section: "cli" };

@@ -1,26 +1,33 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { Suspense, lazy, useEffect, useState } from "react";
 
-import { RpcError, isDefiniteClientError, isUnauthenticatedError } from "../../api/rpcError";
-import type { CheckRun, AutomationRun, PatchsetCIApprovalStatus } from "../../api/types";
+import { isUnauthenticatedError } from "../../api/rpcError";
+import type {
+  CheckVerdict,
+  PatchsetCIApprovalStatus,
+  WorkflowRun
+} from "../../api/types";
 import { useApi } from "../../api/useApi";
-import { cn } from "../../lib/cn";
-import { isFinalAutomationStatus, isTerminalCheckStatus } from "../../lib/checkStatus";
-import { checkRunsQuery, automationRunsQuery } from "../../queries/checks";
 import {
   LIVE_EVENTS_FALLBACK_POLL_MS,
   useLiveEventsStatus,
   useWatchScope
 } from "../../components/LiveEventsProvider";
+import {
+  deriveWorkflowRunStatus,
+  isTerminalCheckStatus,
+  isWorkflowRunActive,
+  isWorkflowRunFailure
+} from "../../lib/checkStatus";
+import { cn } from "../../lib/cn";
+import { usePatchsetChecksAndRuns } from "../../queries/checks";
 import type { ApprovalSummary } from "./approvalSummary";
-import { groupAutomationsAndChecks } from "./automationGrouping";
 
 const LazyApprovalsCard = lazy(() =>
   import("./ApprovalsCard").then((mod) => ({ default: mod.ApprovalsCard }))
 );
-const LazyAutomationsChecksPanel = lazy(() =>
-  import("./AutomationsChecksPanel").then((mod) => ({
-    default: mod.AutomationsChecksPanel
+const LazyChangesetChecksPanel = lazy(() =>
+  import("./ChangesetChecksPanel").then((mod) => ({
+    default: mod.ChangesetChecksPanel
   }))
 );
 
@@ -51,57 +58,24 @@ export function useChangesetChecksSummary({
     enabled: Boolean(changesetId) && !signedOut
   });
 
-  const checkQueryOpts = useMemo(
-    () => checkRunsQuery(api, changesetId, patchsetId),
-    [api, changesetId, patchsetId]
-  );
-  const automationQueryOpts = useMemo(
-    () => automationRunsQuery(api, changesetId),
-    [api, changesetId]
-  );
-
-  const checksQuery = useQuery({
-    ...checkQueryOpts,
+  const {
+    checksQuery,
+    runsQuery,
+    checksResponse,
+    verdicts,
+    runs
+  } = usePatchsetChecksAndRuns({
+    api,
+    changesetId,
+    patchsetId,
     enabled:
       Boolean(changesetId && patchsetId) &&
       !signedOut &&
-      typeof api.listCheckRuns === "function",
-    placeholderData: (previousData, previousQuery) =>
-      previousQuery?.queryKey[1] === changesetId ? previousData : undefined,
-    retry: (failures, error) => !isUnauthenticatedError(error) && failures < 3,
-    refetchInterval: (query) =>
-      query.state.data?.some((run) => !isTerminalCheckStatus(run.status))
-        ? liveConnected
-          ? false
-          : LIVE_EVENTS_FALLBACK_POLL_MS
-        : false
+      (typeof api.listChecks === "function" || typeof api.listRuns === "function"),
+    fallbackPollMs: liveConnected ? false : LIVE_EVENTS_FALLBACK_POLL_MS
   });
 
-  const automationsQuery = useQuery({
-    ...automationQueryOpts,
-    enabled:
-      Boolean(changesetId) &&
-      !signedOut &&
-      typeof api.listAutomationRuns === "function",
-    retry: (failures, error) =>
-      !isDefiniteClientError(error) &&
-      !isUnauthenticatedError(error) &&
-      !(error instanceof RpcError && error.status === 503) &&
-      failures < 3,
-    refetchInterval: (query) =>
-      query.state.data?.some((run) => !isFinalAutomationStatus(run.status))
-        ? liveConnected
-          ? false
-          : LIVE_EVENTS_FALLBACK_POLL_MS
-        : false
-  });
-
-  const checkRuns = checksQuery.data ?? [];
-  const automationRuns = automationsQuery.isError ? [] : (automationsQuery.data ?? []);
-  const grouped = useMemo(
-    () => groupAutomationsAndChecks(automationRuns, checkRuns, patchsetId),
-    [automationRuns, checkRuns, patchsetId]
-  );
+  const activeRootRuns = runs.filter((r) => !r.parentRunId && !r.supersededByRunId);
 
   const patchsetMatchesStatus = Boolean(
     !ciApprovalStatus?.patchsetId || ciApprovalStatus.patchsetId === patchsetId
@@ -117,10 +91,11 @@ export function useChangesetChecksSummary({
 
   const checksSignedOut =
     signedOut || (checksQuery.isError && isUnauthenticatedError(checksQuery.error));
-  const rawChecksSummary = summarizeChecksAndAutomations(
-    grouped.activeCheckRuns,
-    grouped.primaryAutomations,
-    checksSignedOut
+  const rawChecksSummary = summarizeChecksAndWorkflows(
+    verdicts,
+    activeRootRuns,
+    checksSignedOut,
+    checksResponse?.evaluationStatus === "config_error"
   );
   const checksSummary: ChecksSummary | null =
     rawChecksSummary ??
@@ -131,63 +106,75 @@ export function useChangesetChecksSummary({
         : null);
 
   return {
-    checkRuns,
     checksQuery,
+    runsQuery,
+    checksResponse,
+    verdicts,
+    runs: activeRootRuns,
     checksSignedOut,
     checksSummary,
     ciApprovalApplies,
     ciApprovalPending,
-    grouped,
     secretsApprovalApplies,
     secretsApprovalPending
   };
 }
 
-export function summarizeChecksAndAutomations(
-  checkRuns: readonly CheckRun[],
-  primaryAutomations: readonly { automation: AutomationRun; checks: CheckRun[] }[],
-  signedOut: boolean
+export function summarizeChecksAndWorkflows(
+  verdicts: readonly CheckVerdict[],
+  workflowRuns: readonly WorkflowRun[],
+  signedOut: boolean,
+  hasConfigError = false
 ): ChecksSummary | null {
   if (signedOut) {
     return { label: "Sign in for checks", tone: "muted", live: false };
   }
 
-  const totalChecks = checkRuns.length;
-  const totalAutomations = primaryAutomations.length;
-  if (totalChecks === 0 && totalAutomations === 0) {
+  if (hasConfigError) {
+    return { label: "Check config error", tone: "failed", live: false };
+  }
+
+  const applicable = verdicts.filter(
+    (v) => v.status !== "not_applicable" && v.applicability !== "not_applicable"
+  );
+  const activeRuns = workflowRuns.filter((r) => !r.parentRunId && !r.supersededByRunId);
+
+  const totalChecks = applicable.length;
+  const totalRuns = activeRuns.length;
+  if (totalChecks === 0 && totalRuns === 0) {
     return null;
   }
 
-  const failedChecks = checkRuns.filter((run) => {
-    const s = (run.status ?? "").toLowerCase();
+  const failedChecks = applicable.filter((v) => {
+    const s = (v.status ?? "").toLowerCase();
     return s === "failed" || s === "errored" || s === "timed_out";
   }).length;
-  const failedAutomations = primaryAutomations.filter(({ automation }) => {
-    const s = (automation.status ?? "").toLowerCase();
-    return s === "failed" || s === "errored" || s === "timed_out";
+  const failedRuns = activeRuns.filter((r) => isWorkflowRunFailure(r)).length;
+
+  const runningChecks = applicable.filter((v) => !isTerminalCheckStatus(v.status)).length;
+  const runningRuns = activeRuns.filter((r) => isWorkflowRunActive(r)).length;
+
+  const passedChecks = applicable.filter((v) => {
+    const s = (v.status ?? "").toLowerCase();
+    return s === "passed" || s === "succeeded" || s === "overridden";
   }).length;
-  const runningChecks = checkRuns.filter((run) => !isTerminalCheckStatus(run.status)).length;
-  const runningAutomations = primaryAutomations.filter(
-    ({ automation }) => !isFinalAutomationStatus(automation.status)
+  const overriddenChecks = applicable.filter(
+    (v) => (v.status ?? "").toLowerCase() === "overridden"
   ).length;
-  const passedChecks = checkRuns.filter((run) => {
-    const s = (run.status ?? "").toLowerCase();
-    return s === "passed" || s === "succeeded";
-  }).length;
-  const canceledChecks = checkRuns.filter((run) => {
-    const s = (run.status ?? "").toLowerCase();
-    return s === "canceled";
-  }).length;
-  const succeededAutomations = primaryAutomations.filter(({ automation }) => {
-    const s = (automation.status ?? "").toLowerCase();
+  const skippedChecks = applicable.filter(
+    (v) => (v.status ?? "").toLowerCase() === "skipped"
+  ).length;
+  const canceledChecks = applicable.filter(
+    (v) => (v.status ?? "").toLowerCase() === "canceled"
+  ).length;
+
+  const succeededRuns = activeRuns.filter((r) => {
+    const s = deriveWorkflowRunStatus(r);
     return s === "succeeded" || s === "passed";
   }).length;
-  const canceledAutomations = primaryAutomations.filter(({ automation }) => {
-    const s = (automation.status ?? "").toLowerCase();
-    return s === "canceled";
-  }).length;
+  const canceledRuns = activeRuns.filter((r) => deriveWorkflowRunStatus(r) === "canceled").length;
 
-  const live = runningChecks > 0 || runningAutomations > 0;
+  const live = runningChecks > 0 || runningRuns > 0;
 
   if (failedChecks > 0) {
     return {
@@ -196,9 +183,9 @@ export function summarizeChecksAndAutomations(
       live
     };
   }
-  if (failedAutomations > 0) {
+  if (failedRuns > 0) {
     return {
-      label: `${failedAutomations} automation${failedAutomations === 1 ? "" : "s"} failed`,
+      label: `${failedRuns} workflow${failedRuns === 1 ? "" : "s"} failed`,
       tone: "failed",
       live
     };
@@ -211,16 +198,30 @@ export function summarizeChecksAndAutomations(
         live: true
       };
     }
-    return { label: "Automations running", tone: "running", live: true };
+    return { label: "Workflows running", tone: "running", live: true };
   }
   if (totalChecks > 0) {
-    if (canceledChecks > 0) {
+    if (canceledChecks > 0 && passedChecks === 0 && skippedChecks === 0) {
+      return {
+        label: `${canceledChecks}/${totalChecks} check${totalChecks === 1 ? "" : "s"} canceled`,
+        tone: "muted",
+        live: false
+      };
+    }
+    if (skippedChecks > 0 && passedChecks < totalChecks) {
       return {
         label:
           passedChecks > 0
-            ? `${passedChecks}/${totalChecks} check${totalChecks === 1 ? "" : "s"} passed · ${canceledChecks} canceled`
-            : `${canceledChecks}/${totalChecks} check${totalChecks === 1 ? "" : "s"} canceled`,
+            ? `${passedChecks}/${totalChecks} check${totalChecks === 1 ? "" : "s"} passed · ${skippedChecks} skipped`
+            : `${skippedChecks}/${totalChecks} check${totalChecks === 1 ? "" : "s"} skipped`,
         tone: "muted",
+        live: false
+      };
+    }
+    if (overriddenChecks > 0) {
+      return {
+        label: `${passedChecks}/${totalChecks} check${totalChecks === 1 ? "" : "s"} passed (${overriddenChecks} overridden)`,
+        tone: "passed",
         live: false
       };
     }
@@ -230,16 +231,16 @@ export function summarizeChecksAndAutomations(
       live: false
     };
   }
-  if (succeededAutomations === 0 && canceledAutomations > 0) {
+  if (succeededRuns === 0 && canceledRuns > 0) {
     return {
-      label: `${canceledAutomations} automation${canceledAutomations === 1 ? "" : "s"} canceled`,
+      label: `${canceledRuns} workflow${canceledRuns === 1 ? "" : "s"} canceled`,
       tone: "muted",
       live: false
     };
   }
-  const completedCount = succeededAutomations > 0 ? succeededAutomations : totalAutomations;
+  const completedCount = succeededRuns > 0 ? succeededRuns : totalRuns;
   return {
-    label: `${completedCount} automation${completedCount === 1 ? "" : "s"} succeeded`,
+    label: `${completedCount} workflow${completedCount === 1 ? "" : "s"} succeeded`,
     tone: "passed",
     live: false
   };
@@ -271,13 +272,14 @@ export function ReadinessStrip({
   unresolvedThreadCount?: number;
 }) {
   const {
-    checkRuns,
     checksQuery,
+    checksResponse,
+    verdicts,
+    runs,
     checksSignedOut,
     checksSummary,
     ciApprovalApplies,
     ciApprovalPending,
-    grouped,
     secretsApprovalApplies,
     secretsApprovalPending
   } = useChangesetChecksSummary({
@@ -294,6 +296,7 @@ export function ReadinessStrip({
       setExpanded(true);
     }
   }, [ciApprovalPending, secretsApprovalPending]);
+
   const showApprovals =
     !terminal &&
     (approvalSummary.hasRequirements || approvalSummary.currentApprovals.length > 0);
@@ -303,9 +306,9 @@ export function ReadinessStrip({
       secretsApprovalApplies ||
       checksSignedOut ||
       checksQuery.isError ||
-      checkRuns.length > 0 ||
-      grouped.primaryAutomations.length > 0 ||
-      grouped.skippedAutomations.length > 0);
+      checksResponse?.evaluationStatus === "config_error" ||
+      verdicts.length > 0 ||
+      runs.length > 0);
 
   const showReviewFeedback =
     !terminal && (changesRequestedCount > 0 || unresolvedThreadCount > 0);
@@ -393,7 +396,7 @@ export function ReadinessStrip({
 
       {!terminal && changesRequestedCount > 0 ? (
         <>
-          {(showApprovals || checksSummary) ? (
+          {showApprovals || checksSummary ? (
             <span aria-hidden="true" className="text-slate-400 dark:text-zinc-600">
               ·
             </span>
@@ -411,7 +414,7 @@ export function ReadinessStrip({
 
       {!terminal && unresolvedThreadCount > 0 ? (
         <>
-          {(showApprovals || checksSummary || changesRequestedCount > 0) ? (
+          {showApprovals || checksSummary || changesRequestedCount > 0 ? (
             <span aria-hidden="true" className="text-slate-400 dark:text-zinc-600">
               ·
             </span>
@@ -456,7 +459,7 @@ export function ReadinessStrip({
         }}
       >
         {summaryBadges}
-        <span className="shrink-0 text-[11px] font-medium text-slate-400 dark:text-zinc-500 max-sm:hidden">
+        <span className="shrink-0 text-[11px] font-medium text-slate-400 max-sm:hidden dark:text-zinc-500">
           {expanded ? "Hide" : "Details"}
         </span>
       </summary>
@@ -480,7 +483,7 @@ export function ReadinessStrip({
             ) : null}
             {showChecks ? (
               <div className={cn(showApprovals && "border-t border-slate-100 dark:border-zinc-800")}>
-                <LazyAutomationsChecksPanel
+                <LazyChangesetChecksPanel
                   canApproveCI={canApproveCI}
                   changesetId={changesetId}
                   ciApprovalStatus={ciApprovalStatus}

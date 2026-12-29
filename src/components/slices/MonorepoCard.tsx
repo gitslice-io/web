@@ -74,7 +74,7 @@ export function MonorepoCard({ account, homeSlice, className }: MonorepoCardProp
             <VisibilityBadge visibility={homeSlice.definition?.visibility} />
             <InfoPopover docSection="concepts" label="About Monorepo">
               Every file in <span className="whitespace-nowrap font-mono">//{account}</span> lives
-              in one unified source tree. Checks, automations, path owners, and secrets attach to
+              in one unified source tree. Checks, workflows, path owners, and secrets attach to
               folders inside it.
             </InfoPopover>
           </div>

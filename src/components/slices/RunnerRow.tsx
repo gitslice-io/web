@@ -1,13 +1,8 @@
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
-import type { AgentDaemon } from "../../api/types";
-import {
-  daemonName,
-  formatExposedTarget,
-  isInAnyPool,
-  isStandaloneJobRunner
-} from "../../lib/runners";
+import type { Runner } from "../../api/types";
+import { formatExposedTarget, isInAnyPool, runnerName } from "../../lib/runners";
 import { toSliceRouteParams } from "../../lib/sliceRoutes";
 import { formatRelativeTime } from "../../lib/time";
 import { Button } from "../ui/Button";
@@ -15,33 +10,32 @@ import { RunnerManagePanel } from "./RunnerManagePanel";
 import { RunnerStatsStrip } from "./RunnerStatsPanel";
 import { RunnerIdChip, RunnerSpecBadges, RunnerStatusPill } from "./RunnerUI";
 
-export function RunnerRow({ daemon }: { daemon: AgentDaemon }) {
+export function RunnerRow({ runner }: { runner: Runner }) {
   const [managing, setManaging] = useState(false);
-  const shown = daemonName(daemon);
-  const renamed = Boolean(daemon.displayName) && daemon.displayName !== daemon.name;
-  const online = daemon.status === "online";
-  const ciSlices = daemon.ciSlices ?? [];
-  const ciAccounts = daemon.ciAccounts ?? [];
-  const exposedTo = daemon.exposedTo ?? [];
-  const manageable = daemon.manageable !== false;
-  const standalone = isStandaloneJobRunner(daemon);
-  const inPool = isInAnyPool(daemon);
+  const shown = runnerName(runner);
+  const renamed = Boolean(runner.displayName) && runner.displayName !== runner.name;
+  const online = runner.status === "online";
+  const poolSlices = runner.poolSlices ?? [];
+  const poolAccounts = runner.poolAccounts ?? [];
+  const exposedTo = runner.exposedTo ?? [];
+  const manageable = runner.manageable !== false;
+  const inPool = isInAnyPool(runner);
 
   const metaParts: string[] = [];
-  if (daemon.account) {
-    metaParts.push(`@${daemon.account}`);
+  if (runner.account) {
+    metaParts.push(`@${runner.account}`);
   }
   if (renamed) {
-    metaParts.push(`starts as ${daemon.name}`);
+    metaParts.push(`starts as ${runner.name}`);
   }
   metaParts.push(
     online
       ? "connected"
-      : daemon.lastSeenAt
-        ? `last seen ${formatRelativeTime(daemon.lastSeenAt)}`
+      : runner.lastSeenAt
+        ? `last seen ${formatRelativeTime(runner.lastSeenAt)}`
         : "never seen"
   );
-  if (daemon.mine === false && manageable) {
+  if (runner.mine === false && manageable) {
     metaParts.push("co-owned");
   }
 
@@ -63,26 +57,18 @@ export function RunnerRow({ daemon }: { daemon: AgentDaemon }) {
           ) : null}
           {inPool ? (
             <span className="inline-flex shrink-0 items-center rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-              CI pool
-            </span>
-          ) : null}
-          {standalone ? (
-            <span
-              className="inline-flex shrink-0 items-center rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
-              title="Polls for targeted automations (such as deploys)"
-            >
-              Job runner
+              Pool
             </span>
           ) : null}
         </div>
         {manageable ? (
           <div className="flex shrink-0 items-center gap-1.5">
-            {daemon.id ? (
+            {runner.id ? (
               <Link
                 aria-label={`Stats ${shown}`}
                 className="inline-flex items-center justify-center rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-900 shadow-xs transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800"
-                params={{ daemonId: daemon.id }}
-                to="/runners/$daemonId"
+                params={{ runnerId: runner.id }}
+                to="/runners/$runnerId"
               >
                 Stats
               </Link>
@@ -102,25 +88,23 @@ export function RunnerRow({ daemon }: { daemon: AgentDaemon }) {
 
       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-zinc-400">
         <span>{metaParts.join(" · ")}</span>
-        {daemon.id ? <RunnerIdChip id={daemon.id} /> : null}
+        {runner.id ? <RunnerIdChip id={runner.id} /> : null}
       </div>
 
-      <RunnerSpecBadges daemon={daemon} />
-      <RunnerStatsStrip daemon={daemon} />
+      <RunnerSpecBadges runner={runner} />
+      <RunnerStatsStrip runner={runner} />
 
       <p className="mt-1.5 text-xs text-slate-500 dark:text-zinc-400">
-        {ciAccounts.length === 0 && ciSlices.length === 0 ? (
-          standalone
-            ? "Runs targeted automations (e.g. deploys)"
-            : !manageable
-              ? "Shared with this account"
-              : "Not assigned to an account or slice"
+        {poolAccounts.length === 0 && poolSlices.length === 0 ? (
+          !manageable
+            ? "Shared with this account"
+            : "Not assigned to an account or slice pool"
         ) : (
           <>
-            {ciAccounts.length > 0 ? (
+            {poolAccounts.length > 0 ? (
               <>
                 Default runner for{" "}
-                {ciAccounts.map((acct, index) => (
+                {poolAccounts.map((acct, index) => (
                   <span key={acct}>
                     {index > 0 ? ", " : ""}
                     <Link
@@ -132,13 +116,13 @@ export function RunnerRow({ daemon }: { daemon: AgentDaemon }) {
                     </Link>
                   </span>
                 ))}
-                {ciSlices.length > 0 ? " · " : ""}
+                {poolSlices.length > 0 ? " · " : ""}
               </>
             ) : null}
-            {ciSlices.length > 0 ? (
+            {poolSlices.length > 0 ? (
               <>
                 Assigned to{" "}
-                {ciSlices.map((ref, index) => {
+                {poolSlices.map((ref, index) => {
                   const params = toSliceRouteParams(ref);
                   const label = `${ref.account}/${ref.slice}`;
                   return (
@@ -172,7 +156,7 @@ export function RunnerRow({ daemon }: { daemon: AgentDaemon }) {
         ) : null}
       </p>
 
-      {manageable && managing ? <RunnerManagePanel daemon={daemon} /> : null}
+      {manageable && managing ? <RunnerManagePanel runner={runner} /> : null}
     </li>
   );
 }

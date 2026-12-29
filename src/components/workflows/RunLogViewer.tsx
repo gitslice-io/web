@@ -3,13 +3,19 @@ import { Link } from "@tanstack/react-router";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type {
-  AutomationPipelineStep,
-  AutomationRun,
-  AutomationRunLog as AutomationRunLogEntry
+  WorkflowPipelineStep,
+  WorkflowRun,
+  WorkflowRunLog as WorkflowRunLogEntry
 } from "../../api/types";
 import { useApi } from "../../api/useApi";
-import { isFinalAutomationStatus } from "../../lib/checkStatus";
+import {
+  deriveWorkflowRunStatus,
+  formatWaitingReason,
+  isWorkflowRunActive,
+  isWorkflowRunTerminal
+} from "../../lib/checkStatus";
 import { cn } from "../../lib/cn";
+import { formatFileSize } from "../../lib/downloads";
 import { getErrorMessage } from "../../lib/errors";
 import {
   mergeAccumulatedRunLogs,
@@ -19,26 +25,25 @@ import {
 } from "../../lib/liveEvents";
 import { shortChangesetId } from "../../lib/objectId";
 import { useStickToBottomScroll } from "../../lib/useStickToBottomScroll";
-import { automationRunStepsQuery } from "../../queries/automations";
-import { automationRunLogsQuery } from "../../queries/checks";
+import { checkEvidenceLogQuery } from "../../queries/checks";
+import { workflowRunLogsQuery, workflowRunStepsQuery } from "../../queries/workflows";
 import {
   LIVE_EVENTS_FALLBACK_POLL_MS,
   useAccumulatedRunLogs,
   useLiveEventsStatus,
   useLogSubscriptionStatus,
+  useRunLogGap,
   useWatchScope
 } from "../LiveEventsProvider";
 import { CopyButton } from "../ui/CopyButton";
 import { RunArtifactsStrip } from "./RunArtifactsStrip";
-import { downloadTextFile, LiveElapsedDuration } from "./RunBadges";
-
-export { isFinalAutomationStatus };
+import { downloadTextFile, LiveElapsedDuration, StatusBadge } from "./StatusBadge";
 
 /**
  * Merges durable log entries (`cached`) with live push chunks (`buffered`)
- * using the unified sequence- and source-aware log accumulator.
+ * using the unified epoch- and sequence-aware log accumulator.
  */
-export function mergeAutomationRunLogs(
+export function mergeWorkflowRunLogs(
   cached: readonly AccumulatedRunLogEntry[] | undefined,
   buffered: readonly AccumulatedRunLogEntry[]
 ): AccumulatedRunLogEntry[] {
@@ -49,38 +54,38 @@ export interface PipelineStepRow {
   key: string;
   stepNum: number;
   label: string;
-  stepId: string;
+  stepKey: string;
   action: string;
   condition: string;
   status: string;
   skipReason: string;
   childRunId: string;
-  childRun?: AutomationRun;
+  childRun?: WorkflowRun;
 }
 
 /**
- * Combines declared `AutomationRun.pipelineSteps` (including `skipped` and
+ * Combines declared `WorkflowRun.pipelineSteps` (including `skipped` and
  * `pending` steps that have no child run yet) with hydrated child
- * `AutomationRun` records so pipeline views always display every step.
+ * `WorkflowRun` records so pipeline views always display every step.
  */
 export function buildPipelineStepRows(
-  declared: readonly AutomationPipelineStep[] | undefined,
-  childRuns: readonly AutomationRun[] | undefined
+  declared: readonly WorkflowPipelineStep[] | undefined,
+  childRuns: readonly WorkflowRun[] | undefined
 ): PipelineStepRow[] {
   const children = childRuns ?? [];
   if (!declared || declared.length === 0) {
     return children.map((child, idx) => {
       const sid = (child.id ?? "").trim();
       const stepNum = (child.stepIndex ?? 0) > 0 ? (child.stepIndex as number) : idx + 1;
-      const stepId = (child.stepId ?? "").trim();
+      const stepKey = (child.stepKey ?? "").trim();
       return {
         key: sid || `step-${stepNum}`,
         stepNum,
-        label: stepId || `step_${stepNum}`,
-        stepId,
+        label: stepKey || `step_${stepNum}`,
+        stepKey,
         action: (child.action ?? "").trim(),
         condition: "",
-        status: (child.status ?? "queued").toLowerCase(),
+        status: deriveWorkflowRunStatus(child),
         skipReason: "",
         childRunId: sid,
         childRun: child
@@ -88,9 +93,9 @@ export function buildPipelineStepRows(
     });
   }
 
-  const byId = new Map<string, AutomationRun>();
-  const byIndex = new Map<number, AutomationRun>();
-  const byStepId = new Map<string, AutomationRun>();
+  const byId = new Map<string, WorkflowRun>();
+  const byIndex = new Map<number, WorkflowRun>();
+  const byStepKey = new Map<string, WorkflowRun>();
   for (const child of children) {
     if (child.id) {
       byId.set(child.id, child);
@@ -98,8 +103,8 @@ export function buildPipelineStepRows(
     if ((child.stepIndex ?? 0) > 0 && !byIndex.has(child.stepIndex!)) {
       byIndex.set(child.stepIndex!, child);
     }
-    if (child.stepId && !byStepId.has(child.stepId)) {
-      byStepId.set(child.stepId, child);
+    if (child.stepKey && !byStepKey.has(child.stepKey)) {
+      byStepKey.set(child.stepKey, child);
     }
   }
 
@@ -115,33 +120,34 @@ export function buildPipelineStepRows(
     const child =
       (declChildId ? byId.get(declChildId) : undefined) ??
       byIndex.get(stepNum) ??
-      (declId ? byStepId.get(declId) : undefined);
+      (declId ? byStepKey.get(declId) : undefined);
 
     if (child?.id) {
       matchedChildIds.add(child.id);
     }
     const childRunId = (child?.id || declChildId).trim();
-    const status = (child?.status || decl.status || "pending").toLowerCase();
-    const stepId = declId || (child?.stepId ?? "").trim();
-    const label = (decl.name || stepId || `step_${stepNum}`).trim();
+    const status = child ? deriveWorkflowRunStatus(child) : deriveWorkflowRunStatus(decl);
+    const stepKey = declId || (child?.stepKey ?? "").trim();
+    const label = (decl.name || stepKey || `step_${stepNum}`).trim();
     const action = (child?.action || decl.action || "").trim();
-    const childRun: AutomationRun | undefined =
+    const childRun: WorkflowRun | undefined =
       child ??
       (childRunId
         ? {
             id: childRunId,
             stepIndex: stepNum,
-            stepId: stepId || label,
+            stepKey: stepKey || label,
             action,
-            status
+            phase: decl.phase,
+            conclusion: decl.conclusion
           }
         : undefined);
 
     return {
-      key: childRunId || `declared-${stepNum}-${stepId || idx}`,
+      key: childRunId || `declared-${stepNum}-${stepKey || idx}`,
       stepNum,
       label,
-      stepId,
+      stepKey,
       action,
       condition: (decl.condition ?? "").trim(),
       status,
@@ -151,22 +157,21 @@ export function buildPipelineStepRows(
     };
   });
 
-  // Append any child runs not covered by declared steps (defensive fallback).
   for (const child of children) {
     const sid = (child.id ?? "").trim();
     if (sid && matchedChildIds.has(sid)) {
       continue;
     }
     const stepNum = (child.stepIndex ?? 0) > 0 ? (child.stepIndex as number) : rows.length + 1;
-    const stepId = (child.stepId ?? "").trim();
+    const stepKey = (child.stepKey ?? "").trim();
     rows.push({
       key: sid || `extra-${stepNum}`,
       stepNum,
-      label: stepId || `step_${stepNum}`,
-      stepId,
+      label: stepKey || `step_${stepNum}`,
+      stepKey,
       action: (child.action ?? "").trim(),
       condition: "",
-      status: (child.status ?? "queued").toLowerCase(),
+      status: deriveWorkflowRunStatus(child),
       skipReason: "",
       childRunId: sid,
       childRun: child
@@ -181,7 +186,7 @@ interface LogRenderSegment {
   text: string;
 }
 
-function buildLogRenderSegments(entries: readonly AutomationRunLogEntry[]): {
+function buildLogRenderSegments(entries: readonly WorkflowRunLogEntry[]): {
   segments: LogRenderSegment[];
   hasStderr: boolean;
   plainText: string;
@@ -214,7 +219,7 @@ function buildLogRenderSegments(entries: readonly AutomationRunLogEntry[]): {
   return { segments, hasStderr, plainText };
 }
 
-/** Extracts deduplicated created changeset IDs from automation run outputs. */
+/** Extracts deduplicated created changeset IDs from workflow run outputs. */
 export function extractCreatedChangesetIds(outputs?: Record<string, string>): string[] {
   if (!outputs) return [];
   const seen = new Set<string>();
@@ -296,34 +301,167 @@ export function OutputChip({ k, v, compact = false }: { k: string; v: string; co
   );
 }
 
-export interface AutomationRunLogProps {
-  run: AutomationRun;
+export interface RunLogViewerProps {
+  /** WorkflowRun mode: streams live logs, pipeline steps, outputs, and artifacts. */
+  run?: WorkflowRun;
+  /** Evidence log mode: loads immutable attestation log via `CheckService.GetCheckEvidenceLog`. */
+  evidenceId?: string;
+  /** Optional filename prefix when viewing check evidence logs. */
+  evidenceLabel?: string;
   hideOutputs?: boolean;
   maxLogHeightClassName?: string;
   showArtifacts?: boolean;
   /** Admission priority against the shared 8-log stream cap (default: "normal"). */
   priority?: LogSubscriptionPriority;
+  /** Optional handler to retry a single pipeline step when allowed. */
+  onRerunStep?: (stepKey: string) => void;
+  rerunningStepKey?: string;
 }
 
-// AutomationRunLog shows a run's log (and child pipeline steps for action === "steps"),
-// streaming live log chunks via the single sequence- and source-aware LiveEvents
-// accumulator with per-target 8-log admission accounting and bounded fallback polling.
-export function AutomationRunLog({
+/**
+ * Unified log viewer rendering BOTH:
+ * 1. `WorkflowRun` live + durable paginated logs (`WorkflowService.ListRunLogs` +
+ *    `WatchEvents` `run.log` / `run.log.gap`) along with pipeline steps, outputs,
+ *    and artifacts; AND
+ * 2. Immutable `CheckEvidence` logs (`CheckService.GetCheckEvidenceLog`) for
+ *    local `gs ci` (`user_attestation`) or external attestations without a `WorkflowRun`.
+ */
+export function RunLogViewer(props: RunLogViewerProps) {
+  if (!props.run && props.evidenceId) {
+    return (
+      <EvidenceLogViewer
+        evidenceId={props.evidenceId}
+        evidenceLabel={props.evidenceLabel}
+        maxLogHeightClassName={props.maxLogHeightClassName}
+      />
+    );
+  }
+  if (!props.run) {
+    return null;
+  }
+  return (
+    <WorkflowRunLogViewer
+      hideOutputs={props.hideOutputs}
+      maxLogHeightClassName={props.maxLogHeightClassName}
+      onRerunStep={props.onRerunStep}
+      priority={props.priority}
+      rerunningStepKey={props.rerunningStepKey}
+      run={props.run}
+      showArtifacts={props.showArtifacts}
+    />
+  );
+}
+
+function EvidenceLogViewer({
+  evidenceId,
+  evidenceLabel = "check-evidence",
+  maxLogHeightClassName = "max-h-96"
+}: {
+  evidenceId: string;
+  evidenceLabel?: string;
+  maxLogHeightClassName?: string;
+}) {
+  const api = useApi();
+  const logQuery = useQuery({
+    ...checkEvidenceLogQuery(api, evidenceId),
+    enabled: Boolean(evidenceId && typeof api.getCheckEvidenceLog === "function")
+  });
+  const text = logQuery.data?.content ?? "";
+  const totalBytes = logQuery.data?.totalBytes;
+  const truncated = Boolean(logQuery.data?.truncated);
+  const downloadFilename = `${evidenceLabel.replace(/[^a-zA-Z0-9._-]+/g, "-")}.log`;
+
+  return (
+    <div
+      className="border-t border-slate-100 bg-slate-950 px-3 py-3 dark:border-zinc-800 md:px-5"
+      data-testid="evidence-log-viewer"
+    >
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-white/10 px-2 py-0.5 text-xs font-semibold text-slate-200">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+            Attestation log
+          </span>
+          {totalBytes ? (
+            <span className="font-mono text-[11px] text-slate-400">
+              {formatFileSize(totalBytes)}
+              {truncated ? " (truncated)" : ""}
+            </span>
+          ) : null}
+        </div>
+        {text ? (
+          <div className="flex items-center gap-1.5">
+            <CopyButton
+              ariaLabel="Copy attestation log"
+              className="border-zinc-700 bg-zinc-900 text-slate-200 hover:border-zinc-600 hover:bg-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-slate-200"
+              copiedLabel="Copied"
+              label="Copy log"
+              size="xs"
+              value={text}
+              variant="secondary"
+            />
+            <button
+              className="inline-flex min-h-6 items-center rounded-md border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-xs font-medium text-slate-200 transition hover:border-zinc-600 hover:bg-zinc-800"
+              onClick={() => downloadTextFile(text, downloadFilename)}
+              type="button"
+            >
+              Download
+            </button>
+          </div>
+        ) : null}
+      </div>
+
+      {logQuery.isError ? (
+        <p className="text-sm text-rose-200">
+          {getErrorMessage(logQuery.error, "Could not load evidence log.")}
+        </p>
+      ) : text ? (
+        <pre
+          className={cn(
+            maxLogHeightClassName,
+            "overflow-auto whitespace-pre-wrap break-words rounded-md bg-zinc-950 p-3 font-mono text-xs leading-5 text-slate-100"
+          )}
+        >
+          {text}
+        </pre>
+      ) : (
+        <p className="rounded-md bg-zinc-950 p-3 font-mono text-xs text-slate-400">
+          {logQuery.isPending ? "Loading attestation log..." : "No log output."}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function WorkflowRunLogViewer({
   run,
   hideOutputs = false,
   maxLogHeightClassName = "max-h-96",
   showArtifacts = true,
-  priority = "normal"
-}: AutomationRunLogProps) {
+  priority = "normal",
+  onRerunStep,
+  rerunningStepKey
+}: {
+  run: WorkflowRun;
+  hideOutputs?: boolean;
+  maxLogHeightClassName?: string;
+  showArtifacts?: boolean;
+  priority?: LogSubscriptionPriority;
+  onRerunStep?: (stepKey: string) => void;
+  rerunningStepKey?: string;
+}) {
   const api = useApi();
   const runId = run.id ?? "";
-  const isPipeline = run.action === "steps";
-  const isActive = Boolean(runId) && !isFinalAutomationStatus(run.status);
+  const isPipeline = run.action === "steps" || (run.pipelineSteps?.length ?? 0) > 0;
+  const isActive = Boolean(runId) && isWorkflowRunActive(run);
+  const canReadLogs = run.allowedActions?.readLogs !== false;
+  const canReadArtifacts = run.allowedActions?.readArtifacts !== false;
   const [openStepId, setOpenStepId] = useState("");
   const [showJumpToBottom, setShowJumpToBottom] = useState(false);
   const preRef = useRef<HTMLPreElement | null>(null);
   const { connected: liveConnected } = useLiveEventsStatus();
   const logStatus = useLogSubscriptionStatus(runId);
+  const logGap = useRunLogGap(runId);
 
   useEffect(() => {
     setShowJumpToBottom(false);
@@ -331,36 +469,27 @@ export function AutomationRunLog({
   }, [runId]);
 
   useWatchScope({
-    automationRunIds: runId ? [runId] : [],
-    logRunIds: isActive ? [runId] : [],
+    runIds: runId ? [runId] : [],
+    logRunIds: isActive && canReadLogs ? [runId] : [],
     logPriority: priority,
     enabled: isActive
   });
 
-  // Only suppress log fallback polling when BOTH the stream is connected AND
-  // this runId was actually admitted into the 8-log stream cap.
   const logIsLive = isActive && logStatus.isLive;
   const logOverflowed = isActive && logStatus.overflow;
 
-  const logPollInterval = !isActive
-    ? false
-    : logIsLive
-      ? false
-      : LIVE_EVENTS_FALLBACK_POLL_MS;
-  const stepsPollInterval = !isActive
-    ? false
-    : liveConnected
-      ? false
-      : LIVE_EVENTS_FALLBACK_POLL_MS;
+  const logPollInterval =
+    !isActive || !canReadLogs ? false : logIsLive ? false : LIVE_EVENTS_FALLBACK_POLL_MS;
+  const stepsPollInterval = !isActive ? false : liveConnected ? false : LIVE_EVENTS_FALLBACK_POLL_MS;
 
   const logsQuery = useQuery({
-    ...automationRunLogsQuery(api, runId),
-    enabled: Boolean(runId),
+    ...workflowRunLogsQuery(api, runId),
+    enabled: Boolean(runId && canReadLogs && typeof api.listRunLogs === "function"),
     refetchInterval: logPollInterval
   });
   const stepsQuery = useQuery({
-    ...automationRunStepsQuery(api, runId),
-    enabled: Boolean(runId && isPipeline),
+    ...workflowRunStepsQuery(api, runId),
+    enabled: Boolean(runId && isPipeline && typeof api.listRuns === "function"),
     refetchInterval: stepsPollInterval
   });
 
@@ -412,19 +541,51 @@ export function AutomationRunLog({
     () => stepRows.filter((row) => row.status === "skipped").length,
     [stepRows]
   );
-  const isQueued = (run.status ?? "").toLowerCase() === "queued";
+  const phase = (run.phase ?? "").toLowerCase();
+  const isQueued = phase === "queued";
   const queueReason = isQueued ? (run.queueReason ?? "").trim() : "";
-  const downloadFilename = `${(run.automationId || runId || "automation-run").replace(/[^a-zA-Z0-9._-]+/g, "-")}.log`;
+  const waitingNotice =
+    phase === "waiting" && run.waitingReason ? formatWaitingReason(run.waitingReason) : "";
+  const downloadFilename = `${(run.workflowId || runId || "workflow-run").replace(/[^a-zA-Z0-9._-]+/g, "-")}.log`;
 
   return (
-    <div className="border-t border-slate-100 dark:border-zinc-800 bg-slate-950 px-3 py-3 md:px-5">
-      {showArtifacts && runId ? <RunArtifactsStrip runId={runId} variant="dark" /> : null}
+    <div className="border-t border-slate-100 bg-slate-950 px-3 py-3 dark:border-zinc-800 md:px-5">
+      {showArtifacts && runId && canReadArtifacts ? (
+        <RunArtifactsStrip runId={runId} variant="dark" />
+      ) : null}
       {queueReason ? (
         <div
           className="mb-2 rounded-md border border-amber-800/70 bg-amber-950/40 px-3 py-2 font-mono text-xs text-amber-200"
           role="status"
         >
           Queued: {queueReason}
+        </div>
+      ) : null}
+      {waitingNotice && !isPipeline ? (
+        <div
+          className="mb-2 rounded-md border border-sky-800/70 bg-sky-950/40 px-3 py-2 font-mono text-xs text-sky-200"
+          role="status"
+        >
+          {waitingNotice}
+        </div>
+      ) : null}
+      {logGap ? (
+        <div
+          className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-700/70 bg-amber-950/50 px-3 py-2 text-xs text-amber-200"
+          data-testid="run-log-gap-banner"
+          role="status"
+        >
+          <span>
+            Live log window trimmed through seq #{logGap.droppedThroughSeq} (
+            <code className="font-mono">{logGap.reason}</code>).
+          </span>
+          <button
+            className="rounded border border-amber-600/70 bg-amber-900/50 px-2 py-0.5 text-[11px] font-medium text-amber-100 hover:bg-amber-900"
+            onClick={() => void logsQuery.refetch()}
+            type="button"
+          >
+            Reload archived logs
+          </button>
         </div>
       ) : null}
       {outputs.length > 0 ? (
@@ -466,9 +627,16 @@ export function AutomationRunLog({
                   ([a], [b]) => a.localeCompare(b)
                 );
                 const stepActive =
-                  canExpand && !isFinalAutomationStatus(row.status) && row.status !== "pending";
+                  canExpand && !isWorkflowRunTerminal(step) && row.status !== "pending";
                 const showCondition =
                   Boolean(row.condition) && row.condition !== "success";
+                const canRetryStep = Boolean(
+                  onRerunStep &&
+                    row.stepKey &&
+                    step &&
+                    isWorkflowRunTerminal(step) &&
+                    (step.allowedActions?.rerun ?? run.allowedActions?.rerun)
+                );
 
                 return (
                   <li data-step-status={row.status} key={row.key}>
@@ -486,12 +654,12 @@ export function AutomationRunLog({
                           <span className="font-mono font-semibold text-slate-100">
                             {row.label}
                           </span>
-                          {row.stepId && row.label !== row.stepId ? (
+                          {row.stepKey && row.label !== row.stepKey ? (
                             <span className="font-mono text-[11px] text-slate-500">
-                              {row.stepId}
+                              {row.stepKey}
                             </span>
                           ) : null}
-                          <AutomationStatusBadge status={row.status} />
+                          <StatusBadge status={row.status} />
                           {row.action ? (
                             <span className="text-slate-400">{row.action}</span>
                           ) : null}
@@ -527,12 +695,12 @@ export function AutomationRunLog({
                           >
                             {row.label}
                           </span>
-                          {row.stepId && row.label !== row.stepId ? (
+                          {row.stepKey && row.label !== row.stepKey ? (
                             <span className="font-mono text-[11px] text-slate-500">
-                              {row.stepId}
+                              {row.stepKey}
                             </span>
                           ) : null}
-                          <AutomationStatusBadge status={row.status} />
+                          <StatusBadge status={row.status} />
                           {row.action ? (
                             <span className="text-slate-500">{row.action}</span>
                           ) : null}
@@ -544,6 +712,16 @@ export function AutomationRunLog({
                         </div>
                       )}
                       <div className="flex shrink-0 items-center gap-3">
+                        {canRetryStep ? (
+                          <button
+                            className="text-[11px] font-medium text-amber-300 underline-offset-2 hover:text-amber-200 hover:underline disabled:opacity-50"
+                            disabled={rerunningStepKey === row.stepKey}
+                            onClick={() => onRerunStep?.(row.stepKey)}
+                            type="button"
+                          >
+                            {rerunningStepKey === row.stepKey ? "Retrying…" : "Retry step"}
+                          </button>
+                        ) : null}
                         {sid ? (
                           <Link
                             className="text-[11px] font-medium text-sky-300 underline-offset-2 hover:text-sky-200 hover:underline"
@@ -592,7 +770,7 @@ export function AutomationRunLog({
                       </p>
                     ) : null}
                     {expanded && step ? (
-                      <AutomationRunLog priority={priority} run={step} />
+                      <RunLogViewer priority={priority} run={step} />
                     ) : null}
                   </li>
                 );
@@ -602,155 +780,123 @@ export function AutomationRunLog({
         </div>
       ) : null}
 
-      {text || !isPipeline ? (
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            {isActive ? (
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-semibold",
-                  logIsLive
-                    ? "bg-emerald-400/10 text-emerald-200"
-                    : "bg-amber-400/10 text-amber-200"
+      {!canReadLogs ? (
+        <p className="rounded-md bg-zinc-950 p-3 font-mono text-xs text-slate-400">
+          Logs are restricted for your access tier.
+        </p>
+      ) : (
+        <>
+          {text || !isPipeline ? (
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                {isActive ? (
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-semibold",
+                      logIsLive
+                        ? "bg-emerald-400/10 text-emerald-200"
+                        : "bg-amber-400/10 text-amber-200"
+                    )}
+                    data-log-state={logStatus.state}
+                    data-testid="run-log-live-badge"
+                    title={
+                      logOverflowed
+                        ? "Maximum of 8 concurrent live log streams active; this panel is updating via fallback polling."
+                        : undefined
+                    }
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "h-1.5 w-1.5 animate-pulse rounded-full",
+                        logIsLive ? "bg-emerald-300" : "bg-amber-300"
+                      )}
+                    />
+                    {logIsLive
+                      ? "Live"
+                      : logOverflowed
+                        ? "Polling (stream limit)"
+                        : "Live (polling)"}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-white/10 px-2 py-0.5 text-xs font-semibold text-slate-200">
+                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-slate-400" />
+                    Log
+                  </span>
                 )}
-                data-log-state={logStatus.state}
-                data-testid="automation-log-live-badge"
-                title={
-                  logOverflowed
-                    ? "Maximum of 8 concurrent live log streams active; this panel is updating via fallback polling."
-                    : undefined
-                }
-              >
-                <span
-                  aria-hidden
-                  className={cn(
-                    "h-1.5 w-1.5 animate-pulse rounded-full",
-                    logIsLive ? "bg-emerald-300" : "bg-amber-300"
-                  )}
-                />
-                {logIsLive
-                  ? "Live"
-                  : logOverflowed
-                    ? "Polling (stream limit)"
-                    : "Live (polling)"}
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-md bg-white/10 px-2 py-0.5 text-xs font-semibold text-slate-200">
-                <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-slate-400" />
-                Log
-              </span>
-            )}
-            {mergedEntries.length > 0 ? (
-              <span className="font-mono text-[11px] text-slate-400">
-                {mergedEntries.length} {mergedEntries.length === 1 ? "chunk" : "chunks"}
-              </span>
-            ) : null}
-          </div>
-          {text ? (
-            <div className="flex items-center gap-1.5">
-              <CopyButton
-                ariaLabel="Copy log output"
-                className="border-zinc-700 bg-zinc-900 text-slate-200 hover:border-zinc-600 hover:bg-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-slate-200"
-                copiedLabel="Copied"
-                label="Copy log"
-                size="xs"
-                value={text}
-                variant="secondary"
-              />
-              <button
-                className="inline-flex min-h-6 items-center rounded-md border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-xs font-medium text-slate-200 transition hover:border-zinc-600 hover:bg-zinc-800"
-                onClick={() => downloadTextFile(text, downloadFilename)}
-                type="button"
-              >
-                Download
-              </button>
+                {mergedEntries.length > 0 ? (
+                  <span className="font-mono text-[11px] text-slate-400">
+                    {mergedEntries.length} {mergedEntries.length === 1 ? "chunk" : "chunks"}
+                  </span>
+                ) : null}
+              </div>
+              {text ? (
+                <div className="flex items-center gap-1.5">
+                  <CopyButton
+                    ariaLabel="Copy log output"
+                    className="border-zinc-700 bg-zinc-900 text-slate-200 hover:border-zinc-600 hover:bg-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-slate-200"
+                    copiedLabel="Copied"
+                    label="Copy log"
+                    size="xs"
+                    value={text}
+                    variant="secondary"
+                  />
+                  <button
+                    className="inline-flex min-h-6 items-center rounded-md border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-xs font-medium text-slate-200 transition hover:border-zinc-600 hover:bg-zinc-800"
+                    onClick={() => downloadTextFile(text, downloadFilename)}
+                    type="button"
+                  >
+                    Download
+                  </button>
+                </div>
+              ) : null}
             </div>
           ) : null}
-        </div>
-      ) : null}
 
-      {logsQuery.isError ? (
-        <p className="text-sm text-rose-200">{getErrorMessage(logsQuery.error, "Request failed.")}</p>
-      ) : text ? (
-        <div className="relative">
-          <pre
-            className={cn(
-              maxLogHeightClassName,
-              "overflow-auto whitespace-pre-wrap break-words rounded-md bg-zinc-950 p-3 font-mono text-xs leading-5 text-slate-100"
-            )}
-            ref={preRef}
-          >
-            {hasStderr
-              ? segments.map((seg, idx) =>
-                  seg.stream === "stderr" ? (
-                    <span className="text-rose-300" data-stream="stderr" key={idx}>
-                      {seg.text}
-                    </span>
-                  ) : (
-                    <span data-stream="stdout" key={idx}>
-                      {seg.text}
-                    </span>
-                  )
-                )
-              : text}
-          </pre>
-          {showJumpToBottom ? (
-            <button
-              className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full border border-zinc-700 bg-zinc-900/95 px-3 py-1 text-xs font-semibold text-slate-100 shadow-md backdrop-blur transition hover:border-zinc-500 hover:bg-zinc-800"
-              onClick={jumpToBottom}
-              type="button"
-            >
-              Jump to bottom ↓
-            </button>
-          ) : null}
-        </div>
-      ) : isPipeline || queueReason ? null : (
-        <p className="rounded-md bg-zinc-950 p-3 font-mono text-xs text-slate-400">
-          {logsQuery.isPending ? "Loading log..." : "No log output."}
-        </p>
+          {logsQuery.isError ? (
+            <p className="text-sm text-rose-200">
+              {getErrorMessage(logsQuery.error, "Request failed.")}
+            </p>
+          ) : text ? (
+            <div className="relative">
+              <pre
+                className={cn(
+                  maxLogHeightClassName,
+                  "overflow-auto whitespace-pre-wrap break-words rounded-md bg-zinc-950 p-3 font-mono text-xs leading-5 text-slate-100"
+                )}
+                ref={preRef}
+              >
+                {hasStderr
+                  ? segments.map((seg, idx) =>
+                      seg.stream === "stderr" ? (
+                        <span className="text-rose-300" data-stream="stderr" key={idx}>
+                          {seg.text}
+                        </span>
+                      ) : (
+                        <span data-stream="stdout" key={idx}>
+                          {seg.text}
+                        </span>
+                      )
+                    )
+                  : text}
+              </pre>
+              {showJumpToBottom ? (
+                <button
+                  className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-full border border-zinc-700 bg-zinc-900/95 px-3 py-1 text-xs font-semibold text-slate-100 shadow-md backdrop-blur transition hover:border-zinc-500 hover:bg-zinc-800"
+                  onClick={jumpToBottom}
+                  type="button"
+                >
+                  Jump to bottom ↓
+                </button>
+              ) : null}
+            </div>
+          ) : isPipeline || queueReason ? null : (
+            <p className="rounded-md bg-zinc-950 p-3 font-mono text-xs text-slate-400">
+              {logsQuery.isPending ? "Loading log..." : "No log output."}
+            </p>
+          )}
+        </>
       )}
     </div>
-  );
-}
-
-export function AutomationStatusBadge({ status }: { status?: string }) {
-  const s = (status ?? "queued").toLowerCase();
-  const tone =
-    s === "succeeded"
-      ? "border-emerald-200 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200"
-      : s === "failed" || s === "errored" || s === "timed_out"
-        ? "border-rose-200 dark:border-rose-900/60 bg-rose-50 dark:bg-rose-950/30 text-rose-800 dark:text-rose-200"
-        : s === "waiting"
-          ? "border-sky-200 dark:border-sky-900/60 bg-sky-50 dark:bg-sky-950/30 text-sky-900 dark:text-sky-200"
-          : s === "running"
-            ? "border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200"
-            : s === "skipped"
-              ? "border-dashed border-slate-300 dark:border-zinc-700 bg-slate-50/70 dark:bg-zinc-900/70 text-slate-500 dark:text-zinc-400"
-              : "border-slate-200 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 text-slate-700 dark:text-zinc-300";
-  const dotTone =
-    s === "succeeded"
-      ? "bg-emerald-500"
-      : s === "failed" || s === "errored" || s === "timed_out"
-        ? "bg-rose-500"
-        : s === "waiting"
-          ? "animate-pulse bg-sky-500"
-          : s === "running"
-            ? "animate-pulse bg-amber-500"
-            : s === "skipped"
-              ? "bg-slate-400/70"
-              : "bg-slate-400";
-  const label =
-    s === "timed_out" ? "Timed out" : s.charAt(0).toUpperCase() + s.slice(1);
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] font-semibold md:text-xs",
-        tone
-      )}
-      title={s}
-    >
-      <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", dotTone)} />
-      {label}
-    </span>
   );
 }

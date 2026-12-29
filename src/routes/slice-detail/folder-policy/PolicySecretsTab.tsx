@@ -41,7 +41,7 @@ export function PolicySecretsTab({
     <div className="grid gap-4 px-4 py-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="max-w-md text-xs leading-5 text-slate-600 dark:text-zinc-400">
-          Checks and automations resolve secrets from the folder where they are defined.
+          Checks and workflows resolve secrets from the folder where they are defined.
           For duplicate names, the closest folder wins.
         </p>
         {canManageSecrets && !addingSecret ? (

@@ -108,7 +108,9 @@ function ConfigObjectBlock({
 }
 
 const GUIDE_HASH_BY_SLUG: Partial<Record<string, string>> = {
-  config: "slice-config",
+  config: "workflows-yaml",
+  workflows: "workflows-yaml",
+  templates: "reusable-templates",
   slice: "slice-config"
 };
 
@@ -156,19 +158,24 @@ export function ConfigReferenceDoc() {
   return (
     <div>
       <PageHeader
-        description="Complete YAML syntax reference for .gitslice/config.yaml and .gitslice/slices/<slice>.yaml, generated directly from proto/config/v1/*.proto."
+        description="Complete YAML syntax reference for .gitslice/config.yaml (v2), .gitslice/workflows/<name>.yaml, reusable workflow templates, and .gitslice/slices/<slice>.yaml, generated directly from proto/config/v2/*.proto."
         section="config"
         title="Config Reference"
       />
 
       <DocSectionCard id="overview" title="Overview & shared rules">
         <p>
-          Configure each folder in a single <InlineCode>.gitslice/config.yaml</InlineCode> for CI
-          checks, automations, code owners, merge rules, warm build-cache mounts, local hooks, file
-          schemas, and agent harness settings. Large automation suites can also split individual
-          definitions into <InlineCode>.gitslice/automations/*.yaml</InlineCode>, and account-root
-          slice manifests live in <InlineCode>.gitslice/slices/&lt;slice&gt;.yaml</InlineCode>. All
-          schemas below are generated from the canonical protobuf definitions in{" "}
+          Configure each folder in <InlineCode>.gitslice/config.yaml</InlineCode> (
+          <InlineCode>version: 2</InlineCode>) for code owners, merge rules, warm build-cache
+          mounts, local hooks, file schemas, coding-agent settings, shared workflow{" "}
+          <InlineCode>defaults:</InlineCode>/<InlineCode>services:</InlineCode>, and concise{" "}
+          <InlineCode>checks:</InlineCode>. Full multi-step pipelines, schedules, webhooks, and BYOA
+          agent workflows live in <InlineCode>.gitslice/workflows/&lt;name&gt;.yaml</InlineCode>,
+          standalone reusable templates live outside <InlineCode>.gitslice/</InlineCode> with{" "}
+          <InlineCode>kind: template</InlineCode>, and account-root slice manifests live in{" "}
+          <InlineCode>.gitslice/slices/&lt;slice&gt;.yaml</InlineCode>. All schemas below are
+          generated from the canonical protobuf definitions in{" "}
+          <InlineCode>proto/config/v2/*.proto</InlineCode> and{" "}
           <InlineCode>proto/config/v1/*.proto</InlineCode>.
         </p>
 
@@ -186,21 +193,23 @@ export function ConfigReferenceDoc() {
 
         <ul className="list-disc space-y-2 pl-5">
           <BulletPoint label="Folder-scoped spine resolution:">
-            <InlineCode>.gitslice/config.yaml</InlineCode> may live in any folder. Policy lookups
-            walk upward nearest-first and stop at{" "}
+            <InlineCode>.gitslice/config.yaml</InlineCode> and{" "}
+            <InlineCode>.gitslice/workflows/*.yaml</InlineCode> may live in any folder. Policy
+            lookups walk upward nearest-first and stop at{" "}
             <InlineCode>/&lt;account&gt;/.gitslice/</InlineCode> — rules never cross account
             boundaries.
           </BulletPoint>
           <BulletPoint label="Landed-base trust model:">
             Server-enforced sections (<InlineCode>checks</InlineCode>,{" "}
-            <InlineCode>automations</InlineCode>, <InlineCode>merge</InlineCode>,{" "}
+            <InlineCode>workflows</InlineCode>, <InlineCode>merge</InlineCode>,{" "}
             <InlineCode>owners</InlineCode>, <InlineCode>schemas</InlineCode>) and local{" "}
             <InlineCode>hooks</InlineCode> are read from landed <InlineCode>main</InlineCode>, never
             from an unsubmitted changeset.
           </BulletPoint>
           <BulletPoint label="Strict schema validation:">
-            Every file requires <InlineCode>version: 1</InlineCode>, rejects unknown YAML keys, and
-            uses relative doublestar globs (<InlineCode>**/*.go</InlineCode>) scoped to the
+            Folder configs, workflows, and templates require <InlineCode>version: 2</InlineCode>{" "}
+            (slice manifests use <InlineCode>version: 1</InlineCode>), reject unknown YAML keys, and
+            use relative doublestar globs (<InlineCode>**/*.go</InlineCode>) scoped to the
             enclosing folder.
           </BulletPoint>
           <BulletPoint label="Duration syntax:">
@@ -216,8 +225,8 @@ export function ConfigReferenceDoc() {
 
       <DocSectionCard id="validate" title="Validate locally & in CI">
         <p>
-          Validate <InlineCode>.gitslice/config.yaml</InlineCode>, split{" "}
-          <InlineCode>.gitslice/automations/*.yaml</InlineCode> files, and{" "}
+          Validate <InlineCode>.gitslice/config.yaml</InlineCode>,{" "}
+          <InlineCode>.gitslice/workflows/&lt;name&gt;.yaml</InlineCode>, reusable templates, and{" "}
           <InlineCode>.gitslice/slices/&lt;slice&gt;.yaml</InlineCode> manifests before pushing or
           landing a changeset:
         </p>
@@ -227,11 +236,11 @@ gs validate
 # Run strictly offline without contacting the server
 gs validate --local
 
-# Validate a specific config file
+# Validate a specific config or workflow file
 gs validate .gitslice/config.yaml
-gs validate .gitslice/automations/deploy.yaml`}</CommandBlock>
+gs validate .gitslice/workflows/deploy.yaml`}</CommandBlock>
         <p>
-          When updating any schema in <InlineCode>proto/config/v1/*.proto</InlineCode>, regenerate
+          When updating any schema in <InlineCode>proto/config/v2/*.proto</InlineCode>, regenerate
           Go stubs and this reference page together with <InlineCode>make proto</InlineCode> (or{" "}
           <InlineCode>cd contracts &amp;&amp; go generate ./configvalidate</InlineCode>).
         </p>

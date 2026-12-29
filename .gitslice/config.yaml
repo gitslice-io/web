@@ -1,6 +1,6 @@
-# Unified configuration (owners, hooks, and CI checks) for //gitslice/web.
+# Unified configuration (owners, hooks, shared CI defaults, and pre-submit checks) for //gitslice/web.
 # Standalone workflows live in .gitslice/workflows/*.yaml.
-version: 1
+version: 2
 
 owners:
   - paths: ["**"]
@@ -17,27 +17,26 @@ hooks:
     timeout: "15s"
 
 defaults:
-  local_ci: trusted
+  runs_on: pool
+  container:
+    build:
+      dockerfile: .gitslice/Dockerfile
+      inputs: [package.json, pnpm-lock.yaml, pnpm-workspace.yaml]
+  check:
+    local_ci: trusted
 
-automations:
+checks:
   build:
     description: "Type-check, build and test the web app"
-    on: [changeset.created, changeset.updated, manual]
-    required: true
     timeout: "20m"
-    action:
-      bash:
-        build:
-          dockerfile: .gitslice/Dockerfile
-          inputs: [package.json, pnpm-lock.yaml, pnpm-workspace.yaml]
-        # The image's install, unless the tree brings its own (gs ci in a
-        # workspace that ran pnpm install). Clean up any symlink we created so
-        # local `gs ci` runs never leave a dirty node_modules symlink behind.
-        run: |
-          created_nm=0
-          if [ ! -e node_modules ]; then
-            ln -s /deps/node_modules node_modules
-            created_nm=1
-          fi
-          trap '[ "$created_nm" = 1 ] && rm -f node_modules' EXIT
-          pnpm run build && pnpm test
+    # The image's install, unless the tree brings its own (gs ci in a
+    # workspace that ran pnpm install). Clean up any symlink we created so
+    # local `gs ci` runs never leave a dirty node_modules symlink behind.
+    run: |
+      created_nm=0
+      if [ ! -e node_modules ]; then
+        ln -s /deps/node_modules node_modules
+        created_nm=1
+      fi
+      trap '[ "$created_nm" = 1 ] && rm -f node_modules' EXIT
+      pnpm run build && pnpm test

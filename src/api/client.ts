@@ -17,15 +17,15 @@ import { ReleaseService } from "../gen/proto/core/v1/release_pb";
 import { RepositoryService } from "../gen/proto/core/v1/repository_pb";
 import { SecretService } from "../gen/proto/core/v1/secret_pb";
 import { SliceService } from "../gen/proto/core/v1/slice_pb";
-import { AutomationService } from "../gen/proto/core/v1/automation_pb";
+import { WorkflowService } from "../gen/proto/core/v1/workflow_pb";
 import type { ApiClient } from "./useApi";
 import { decodeMessage, encodeMessage } from "./codec";
 
 import { RpcError, defaultApiBaseUrl, type CreateApiClientOptions } from "./rpcError";
 
-// The services a browser calls. AutomationRunService, WorkspaceService and the
-// daemon half of RunnerService are for the CLI and agents, and share method
-// names (readFile, listDirectory, getChangeset) with these.
+// The services a browser calls. WorkflowRunService, WorkspaceService and the
+// runner half of RunnerService are for the CLI, executors and agents, and share
+// method names (readFile, listDirectory, getChangeset, reportCheck) with these.
 export const API_SERVICES: readonly DescService[] = [
   AuthService,
   RunnerService,
@@ -40,7 +40,7 @@ export const API_SERVICES: readonly DescService[] = [
   RepositoryService,
   SecretService,
   SliceService,
-  AutomationService
+  WorkflowService
 ];
 
 // RPCs with explicit timeouts: interactive browse/read RPCs fail fast instead of

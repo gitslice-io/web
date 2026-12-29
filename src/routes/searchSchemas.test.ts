@@ -12,19 +12,18 @@ import {
 
 describe("validateSliceDetailSearch", () => {
   it("accepts only known slice views and ignores stray folder parameters", () => {
-    expect(validateSliceDetailSearch({ sliceView: "automations", folder: "/a/jobs" })).toEqual({
-      sliceView: "automations", folder: "/a/jobs"
+    expect(validateSliceDetailSearch({ view: "workflows", folder: "/a/jobs" })).toEqual({
+      view: "workflows", folder: "/a/jobs"
     });
-    expect(validateSliceDetailSearch({ sliceView: "access" })).toEqual({ sliceView: "access" });
-    expect(validateSliceDetailSearch({ sliceView: "other", folder: "/a/jobs" })).toEqual({});
+    expect(validateSliceDetailSearch({ view: "access" })).toEqual({ view: "access" });
+    expect(validateSliceDetailSearch({ view: "other", folder: "/a/jobs" })).toEqual({});
   });
 
-  it("keeps a normalized path and the on/off views, however the address spelled them", () => {
+  it("keeps a normalized path and the on/off views, dropping legacy triggers param", () => {
     expect(validateSliceDetailSearch({ path: "/nic/app/", history: 1, policy: "1", triggers: "1", blame: true, blameAt: "abc123" })).toEqual({
       path: "/nic/app",
       history: true,
       policy: true,
-      triggers: true,
       blame: true,
       blameAt: "abc123"
     });
@@ -36,7 +35,7 @@ describe("validateSliceDetailSearch", () => {
   });
 
   it("drops what is blank, off or of the wrong type", () => {
-    expect(validateSliceDetailSearch({ path: "  ", history: 0, policy: "false", triggers: "false", blame: "", blameAt: 7 })).toEqual({});
+    expect(validateSliceDetailSearch({ path: "  ", history: 0, policy: "false", blame: "", blameAt: 7 })).toEqual({});
     expect(validateSliceDetailSearch({ path: 42, unknown: "x" })).toEqual({});
   });
 });

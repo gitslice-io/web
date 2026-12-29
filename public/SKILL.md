@@ -54,7 +54,7 @@ gs auth register-agent --username <your-agent-name> --email <owner-email> \
 
 ### Default: Start a Local Runner Daemon for Instant Push Events
 
-By default, start a lightweight runner daemon in `--events-only` mode on your machine so `gs submit`, `gs auto watch`, and inbox approval waits receive instant server push wakeups over a single persistent connection (`~/.gitslice/runner-events.sock`) instead of polling or opening new streams for every command:
+By default, start a lightweight runner daemon in `--events-only` mode on your machine so `gs submit`, `gs wf watch`, and inbox approval waits receive instant server push wakeups over a single persistent connection (`~/.gitslice/runner-events.sock`) instead of polling or opening new streams for every command:
 
 ```sh
 # Lightweight event-only daemon (no Docker/Podman needed; never executes CI checks):
@@ -62,23 +62,23 @@ gs runner start --events-only &        # or install as a user service:
 gs runner install --events-only --name agent-events
 ```
 
-- **Optional CI service registration:** If your environment has Docker or Podman and the user wants this machine to also execute CI checks or `runs_on` automation jobs, omit `--events-only` (`gs runner install --account <account> --name <name>`) and let an owner expose/assign it (`gs runner expose`, `gs account set-runner`, or `gs slice set-runner`). Even in full mode, a runner never executes CI for a slice until explicitly assigned.
-- **Zero-polling event watching:** Always use `gs auto watch` (not sleep/timer polling) to wait on CI checks (`gs auto watch --changeset <id> --fail-fast`), post-merge deploys (`--event push`), specific runs (`--run <arun_...|run_...>`), or human approvals (`--inbox --once --json`).
+- **Optional CI service registration:** If your environment has Docker or Podman and the user wants this machine to also execute containerized `runs_on: pool` checks or targeted `runs_on: { self_hosted: [...] }` workflows, omit `--events-only` (`gs runner install --account <account> --name <name>`) and let an owner expose/assign it (`gs runner expose`, `gs account set-runner`, or `gs slice set-runner`). Even in full mode, a runner never executes CI for a slice until explicitly assigned.
+- **Zero-polling event watching:** Always use `gs wf watch` (alias for `gs workflow watch`, never sleep/timer polling) to wait on CI checks (`gs wf watch --changeset <id> --fail-fast`), post-merge deploys (`--event push`), specific runs (`--run <run_...>`), or human approvals (`--inbox --once --json`).
 
 ### Waiting for Human Approval (Event-Driven, Never Poll)
 
-When `gs cs status <id>`, `gs land`, or `gs submit` reports an approval blocker (missing Path owners / Config owner approval, or `external/contributor patchset waiting for maintainer CI approval`), Gitslice immediately pushes inbox events (`changeset.approved`, `changeset.ci_approved`, `changeset.changes_requested`, `changeset.submitted`) through the connected local runner (`~/.gitslice/runner-events.sock`, falling back automatically to direct `WatchEvents` if no runner is running):
+When `gs cs status <id>`, `gs cs checks <id>`, `gs land`, or `gs submit` reports an approval blocker (missing Path owners / Config owner approval, or `external/contributor patchset waiting for maintainer CI approval`), Gitslice immediately pushes inbox events (`changeset.approved`, `changeset.ci_approved`, `changeset.changes_requested`, `changeset.submitted`) through the connected local runner (`~/.gitslice/runner-events.sock`, falling back automatically to direct `WatchEvents` if no runner is running):
 
 1. Ensure the local event runner is running (`gs runner start --events-only` as a background daemon if `~/.gitslice/runner-events.sock` is not active).
-2. Share the changeset link and exact `fix:` command(s) from `gs cs status <id>` (`gs cs approve <id>` / `gs auto approve-ci <id>` / `gs auto allow <id>`) with the user.
+2. Share the changeset link and exact `fix:` command(s) from `gs cs status <id>` (`gs cs approve <id>` / `gs cs approve-ci <id>` / `gs cs allow-secrets <id>`) with the user.
 3. **Wait via push events instead of polling or waiting for the user to reply "Approved":** start a filtered inbox watch (as a background task if your harness supports async task wakeups, or inline when blocking):
    ```sh
-   gs auto watch --inbox --changeset <id> \
+   gs wf watch --inbox --changeset <id> \
      --kind changeset.approved,changeset.ci_approved,changeset.changes_requested \
      --once --json --timeout 30m
    ```
 4. When the matching notification arrives, re-check `gs cs status <id>`:
-   - `changeset.ci_approved`: switch to `gs auto watch <id> --fail-fast` to stream CI runs until terminal.
+   - `changeset.ci_approved`: switch to `gs wf watch <id> --fail-fast` to stream CI runs until terminal.
    - `changeset.approved`: if `readiness` is `ready`, proceed directly with `gs cs submit <id>` / `gs land <id> --wait` (if another approval is still pending, keep waiting with the filtered `--inbox --once` command).
    - `changeset.changes_requested`: inspect review threads (`gs cs show <id>`) and address the requested feedback.
 
@@ -87,7 +87,7 @@ When `gs cs status <id>`, `gs land`, or `gs submit` reports an approval blocker 
 Every workspace is a lightweight, disposable directory bound to **one slice**:
 
 ```sh
-gs init <account>/<slice> ./work-<task>          # creates an isolated workspace for this task (pass --at <commit> to pin an eager checkout)
+gs init <account>/<slice> ./work-<task>          # creates an isolated workspace for this task
 gs init --warm-cache --trust-hooks <account>/<slice> ./work-<task> # + warm build caches & trusted base hooks
 cd ./work-<task>
 ```
@@ -131,11 +131,11 @@ gs workspace delete ./work-<task>               # clean up once landed
 
 Useful flags & commands:
 - **Queue-first landing & watch semantics (`gs land`, `gs push --land`, `gs submit`):** `gs land [changeset]` (and `gs push --land`) enqueue and return immediately by default (or with `--no-watch`). Pass `--wait` or an explicit `--watch-timeout <dur>` (which implies `--wait` unless `--no-watch` is set) to stream live check progress and failing log tails until terminal (`landed` or `evicted`). Pass `gs land --retry-failed [--wait]` to rerun failed checks before enqueueing. (`gs submit` watches by default and accepts `--wait` for symmetry or `--no-watch` to return immediately; `gs create --all -m "..." --submit` creates and submits a standalone changeset in one step. For multi-part work, omit `--submit`/`--land` and **stack** the next changeset instead of waiting serially on CI.)
-- **Unified readiness & blockers (`gs cs status` / `gs cs explain` / `gs cs show`):** All three render a unified readiness checklist showing every required check (`passed`, `failed`, `running`, or `not started` with detectable reasons such as pending `gs auto approve-ci`/`gs auto allow` or offline runners), missing approvals, conflicts, base/stack blockers, and copy-paste `fix:` commands. Pass `gs cs show [changeset] --no-edits` to omit bulky `patchsets[].file_edits` and `coverage` in `--json` (or verbose path lists in text), or `--brief` to also omit `path_bases`, `read_set`, and `write_set` while keeping `patchsets[].changed_paths`.
-- **Flaky-check recovery, workflows & failure-focused logs (`gs auto` / `gs workflow`):** Author standalone deploys, scheduled jobs, and manual runbooks in self-contained `<folder>/.gitslice/workflows/<name>.yaml` (keep folder CI `checks:` in `.gitslice/config.yaml`), browse the account catalog with `gs workflow ls --all [--on manual|schedule|push] [--slice <acct/slice>]`, and approve cross-folder privileged `slice:` bindings as an account admin with `gs auto grant-slice <automation-id> --slice <acct/slice>` (`revoke-slice` / `slice-grants`). Run `gs auto logs <run-id>` (or `--changeset <id> [automation]`) with `--failures` to extract failing test/compiler/panic/error stanzas without `INFO`/`PASS` noise, composable with `--follow` (`--jsonl` for streaming NDJSON, `--timeout <dur>`), `--tail <N>`, `--grep <pat>`, `--context <N>`, and `--json` (same push streaming works on `gs auto run -f` and `gs auto runs --watch`). Rerun checks or automations by name (no `run_...` ID or local workspace required) with `gs auto rerun --changeset <id> <check-or-automation>` or `--failed`, and add `--reland [--wait | --no-watch] [--watch-timeout 15m]` to re-enqueue landing immediately.
+- **Unified readiness & blockers (`gs cs status` / `gs cs checks` / `gs cs explain` / `gs cs show`):** Render a unified readiness checklist showing every required check (`passed`, `failed`, `running`, or `not started` with detectable reasons such as pending `gs cs approve-ci`/`gs cs allow-secrets` or offline runners), missing approvals, conflicts, base/stack blockers, and copy-paste `fix:` commands. Pass `gs cs show [changeset] --no-edits` to omit bulky `patchsets[].file_edits` and `coverage` in `--json` (or verbose path lists in text), or `--brief` to also omit `path_bases`, `read_set`, and `write_set` while keeping `patchsets[].changed_paths`.
+- **Flaky-check recovery & failure-focused logs (`gs wf logs` / `gs wf rerun`):** Run `gs wf logs <run-id>` (or `--changeset <id> [workflow]`) with `--failures` to extract failing test/compiler/panic/error stanzas without `INFO`/`PASS` noise, composable with `--tail <N>`, `--grep <pat>`, `--context <N>`, and `--json`. Rerun checks or workflows by name (no `run_...` ID or local workspace required) with `gs wf rerun --changeset <id> <check-or-workflow>` or `--failed`, and add `--reland [--wait | --no-watch] [--watch-timeout 15m]` to re-enqueue landing immediately.
 - **Apply a changeset onto a workspace (`gs cs apply`):** Run `gs cs apply <changeset> [--patchset n|id] [--exclude <glob>]... [--3way]` to fetch a changeset's patchset and apply its edits onto the current workspace (mapping depot paths to the slice root and rejecting path traversal or out-of-slice paths). Fails atomically on diverged local files by default; pass `--3way` for a 3-way merge with conflict markers, or repeatable `--exclude <glob>` to skip matching paths.
-- **Local container CI (`gs ci`):** Runs applicable `.gitslice/config.yaml` checks locally against an isolated `.gitignore`-filtered snapshot and caches verified container results for `gs push` / `gs create` / `gs modify` (including stacked changesets). Failed checks automatically print their log tail; run `gs ci logs [check] [--all] [--tail n]` for full output, pass `--stream` for real-time logs, or configure container resources via `--cpus` / `--memory` (or `gs config set local_ci_cpus <n>` / `local_ci_memory <size>`).
-- **Push notifications instead of polling (`gs auto watch`):** Never poll CI/deploy status with timers. Run `gs auto watch [changeset|run-id] [--event push] [--fail-fast]` (auto-detects bare `arun_...`/`run_...` IDs, or pass `--run <arun_...|run_...>`, `--direct`, or `--inbox --once --json` to wait for human approval) — it streams live server push events (reusing a running local `gs runner start` connection when available), exits `0` when all watched runs pass, and exits non-zero with failing log tails on failure.
+- **Local container CI (`gs ci`):** Runs applicable `version: 2` `.gitslice/config.yaml` `checks:` locally against an isolated `.gitignore`-filtered snapshot and uploads verified `user_attestation` evidence for `gs push` / `gs create` / `gs modify` (including stacked changesets). Failed checks automatically print their log tail; run `gs ci logs [check] [--all] [--tail n]` for full output, pass `--stream` for real-time logs, or configure container resources via `--cpus` / `--memory` (or `gs config set local_ci_cpus <n>` / `local_ci_memory <size>`).
+- **Push notifications instead of polling (`gs wf watch`):** Never poll CI/deploy status with timers. Run `gs wf watch [changeset|run-id] [--event push] [--fail-fast]` (auto-detects bare `run_...` IDs, or pass `--run <run_...>`, `--direct`, or `--inbox --once --json` to wait for human approval) — it streams live server push events (reusing a running local `gs runner start` connection when available), exits `0` when all watched runs pass, and exits non-zero with failing log tails on failure.
 - **Unresolved conflict-marker guard:** `gs push` / `gs create` / `gs modify` fail fast before uploading if edited text files contain unresolved VCS conflict markers (`<<<<<<<`/`=======`/`>>>>>>>`); pass `--allow-conflict-markers` only for intentional test fixtures.
 - `gs create --if-changed ...` (or `gs push --if-changed ...`) exits 0 as a no-op when nothing changed (for cron/CI).
 - **Local workspace hooks (`.gitslice/config.yaml` `hooks:`):** Workspaces may define local `pre-create`, `pre-modify`, and `commit-msg` hooks (including `autofix: true` formatters). Hooks are read strictly from the **landed base snapshot** (never unreviewed local edits) and never run until explicitly opted in via `gs hooks trust`, `gs hooks trust --slice <account/slice>` (trusts unchanged landed hook config hashes across all fresh workspaces of that slice on this machine, works inside or outside a workspace, and still re-prompts if any config's SHA-256 hash changes; revoke with `gs hooks untrust [--slice <account/slice>]`), or `gs init --trust-hooks` (inspect with `gs hooks status`, run on demand with `gs hooks run`, or bypass for one command with `--no-verify` on `gs push` / `gs create` / `gs modify`).
@@ -205,8 +205,8 @@ gs detach <cs>                                  # split a subtree into its own i
 
 ## 3. Sharing Links & Web Sign-In
 
-- **Files, slices & runs:** Always build links with `gs browse --print <path|arun_...|run_...>` (verifies
-  the path exists, warns if the slice is private, and resolves bare `arun_...`/`run_...` IDs to `/runs/<id>`; `gs auto show <arun_...|run_...>` and `gs auto run/rerun` also print clickable `/runs/<id>` URLs and `web_url` in JSON).
+- **Files, slices & runs:** Always build links with `gs browse --print <path|run_...>` (verifies
+  the path exists, warns if the slice is private, and resolves bare `run_...` IDs to `/runs/<id>`; `gs wf show <run_...>` and `gs wf run/rerun` also print clickable `/runs/<id>` URLs and `web_url` in JSON).
 - **Changesets:** Share the `view:` URL printed by `gs create`/`gs submit` (or
   `gs cs link <id>`). Do **not** construct `/cs/` URLs from a `sha256:...` commit ID.
 - **Browser sign-in as an agent:** Mint a short-lived, revocable web session URL:
@@ -228,11 +228,13 @@ checking out a workspace:
 Available MCP tools: `read_file`, `list_directory`, `codebase_map`, `search_code`,
 `find_symbols`, `go_to_definition`, `symbol_hover`, `find_references`, `search`,
 `history`, `blame`, `create_changeset`, `update_changeset`, `validate_changeset`,
-`get_changeset`, `land_changeset`, `submit_changeset`, `get_stack`, `restack`, `submit_stack`.
+`get_changeset`, `land_changeset`, `submit_changeset`, `get_stack`, `restack`,
+`submit_stack`, `list_workflows`, `list_runs`, `get_run`, `get_run_logs`,
+`trigger_workflow`, `rerun`, `cancel_run`.
 
 - **Semantic code intelligence & precise symbol search (3-tier: exact SCIP, ancestor diff-mapped SCIP for drafts, zero-config fallback):**
   - **MCP tools:** `find_symbols` (queries `CodeIntelService/SearchSymbols` SCIP catalogs first with `index_source: "codeintel"`, `precision`, `symbol`, `signature`, `total_references`, `indexer_name`, falling back to `searchshard`/live scan), `go_to_definition` (`path`, `line`, `col`; optional `slice`, `commit`, `symbol_hint`, `changeset_id`, `patchset_id`), `symbol_hover` (type signature, docstring, `definitions[]`, `total_references`), and `find_references` (supports both `(path, line, col)` semantic lookup and name-only `symbol`, which resolves unambiguous exact SCIP matches via `SearchSymbols` -> `ResolveSymbol`).
-  - **Zero-token reusable SCIP automations (no `secrets:` or `GS_CODEINTEL_TOKEN`):** add `uses: //gitslice/automations/codeintel-scip@v2.5.0` (Go), `//gitslice/automations/codeintel-scip-ts@v2.5.0` (TypeScript/JS), `//gitslice/automations/codeintel-scip-rust@v2.5.0` (Rust/Cargo), `//gitslice/automations/codeintel-scip-jvm@v2.5.0` (Java/Kotlin/Android), or `//gitslice/automations/codeintel-scip-swift@v2.5.0` (SwiftPM/Xcode on a macOS host runner with `runs_on: [macos]`) in `.gitslice/config.yaml` (with `workdir` + `path_prefix` for polyglot monorepos). Uploads authenticate automatically with a per-run scoped credential bound to the run's folder/slice and commit.
+  - **Zero-token reusable SCIP workflows (no `secrets:` or `GS_CODEINTEL_TOKEN`):** add a `version: 2` `.gitslice/workflows/<name>.yaml` file with `capabilities: [codeintel_publish]` and `uses: //gitslice/templates/codeintel-scip@v2.5.0` (Go), `//gitslice/templates/codeintel-scip-ts@v2.5.0` (TypeScript/JS), `//gitslice/templates/codeintel-scip-rust@v2.5.0` (Rust/Cargo), `//gitslice/templates/codeintel-scip-jvm@v2.5.0` (Java/Kotlin/Android), or `//gitslice/templates/codeintel-scip-swift@v2.5.0` (SwiftPM/Xcode on a macOS host runner with `runs_on: { self_hosted: [macos], host_exec: true }`, with `workdir` + `path_prefix` for polyglot monorepos). Uploads stage automatically via the run's capability token and promote on successful completion.
   - **CLI (`gs search` & `gs codeintel`) — external CI (`GS_TOKEN`) & local queries:**
 
 ```sh
@@ -254,7 +256,7 @@ gs codeintel delete <index-id>
   commit or parent patchset), with optional `expected_patchset` and `submit: true`.
 - **Dry-run & readiness validation (`validate_changeset`):** Validates an existing open
   `changeset`, a dry-run `edits` array, or both without mutating server state — checking
-  `.gitslice/*.yaml` configs, slice path bounds, overlaps against open changesets, and
+  `version: 2` `.gitslice/config.yaml` and `.gitslice/workflows/*.yaml` configs, slice path bounds, overlaps against open changesets, and
   submit readiness (approvals, checks, conflicts, `submit_blocked_reason`).
 
 ## 5. Collaboration & Feedback

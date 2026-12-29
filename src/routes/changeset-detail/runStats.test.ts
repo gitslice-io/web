@@ -3,23 +3,22 @@ import { describe, expect, it } from "vitest";
 import {
   buildCacheBadge,
   formatDurationMs,
-  getMergedRunTimingStats,
   getRunTimingStats,
   summarizePatchsetStats
-} from "./runStats";
+} from "../../lib/runStats";
 
 describe("runStats", () => {
-  it("formats millisecond durations compactly", () => {
+  it("formats millisecond durations compactly across number, string, and bigint inputs", () => {
     expect(formatDurationMs(450)).toBe("450ms");
-    expect(formatDurationMs(29_000)).toBe("29s");
-    expect(formatDurationMs(125_000)).toBe("2m05s");
+    expect(formatDurationMs("29000")).toBe("29s");
+    expect(formatDurationMs(125_000n)).toBe("2m05s");
     expect(formatDurationMs(3_725_000)).toBe("1h02m05s");
     expect(formatDurationMs(42_000, true)).toBe("42s…");
   });
 
-  it("computes duration, queue wait, cache badge, and breakdown tooltip for a finished check", () => {
+  it("computes duration, queue wait, cache badge, and breakdown tooltip for a finished workflow run", () => {
     const stats = getRunTimingStats({
-      status: "passed",
+      phase: "completed",
       createdAt: "2026-12-20T09:00:00Z",
       startedAt: "2026-12-20T09:00:15Z",
       finishedAt: "2026-12-20T09:00:44Z",
@@ -49,7 +48,7 @@ describe("runStats", () => {
 
   it("hides sub-2s queue wait and shows cold / partial / image-only cache badges", () => {
     const fast = getRunTimingStats({
-      status: "passed",
+      phase: "completed",
       createdAt: "2026-12-20T09:00:00Z",
       startedAt: "2026-12-20T09:00:01Z",
       finishedAt: "2026-12-20T09:00:05Z",
@@ -70,46 +69,29 @@ describe("runStats", () => {
     });
   });
 
-  it("aggregates patchset wall-clock duration and deduplicated cache hit rate across merged and standalone runs", () => {
-    const summary = summarizePatchsetStats(
-      [
-        {
-          automation: {
-            id: "arun_1",
-            automationId: "turbo/test",
-            status: "succeeded",
-            createdAt: "2026-12-20T09:00:00Z",
-            startedAt: "2026-12-20T09:00:02Z",
-            finishedAt: "2026-12-20T09:00:31Z",
-            metrics: { cacheHits: 1, cacheMisses: 0 }
-          },
-          checks: [
-            {
-              id: "chk_1",
-              checkName: "turbo/test",
-              status: "passed",
-              createdAt: "2026-12-20T09:00:00Z",
-              startedAt: "2026-12-20T09:00:02Z",
-              finishedAt: "2026-12-20T09:00:31Z",
-              durationMs: "29000",
-              metrics: { cacheHits: 1, cacheMisses: 0 }
-            }
-          ]
-        }
-      ],
-      [
-        {
-          id: "chk_2",
-          checkName: "crates/mitm",
-          status: "passed",
-          createdAt: "2026-12-20T09:00:05Z",
-          startedAt: "2026-12-20T09:00:10Z",
-          finishedAt: "2026-12-20T09:01:40Z",
-          durationMs: "90000",
-          metrics: { cacheHits: 2, cacheMisses: 1 }
-        }
-      ]
-    );
+  it("aggregates patchset wall-clock duration, cache hit rate, and slowest run across v2 WorkflowRuns", () => {
+    const summary = summarizePatchsetStats([
+      {
+        id: "run_1",
+        workflowId: "turbo/test",
+        phase: "completed",
+        conclusion: "success",
+        createdAt: "2026-12-20T09:00:00Z",
+        startedAt: "2026-12-20T09:00:02Z",
+        finishedAt: "2026-12-20T09:00:31Z",
+        metrics: { cacheHits: 1, cacheMisses: 0 }
+      },
+      {
+        id: "run_2",
+        workflowId: "crates/mitm",
+        phase: "completed",
+        conclusion: "success",
+        createdAt: "2026-12-20T09:00:05Z",
+        startedAt: "2026-12-20T09:00:10Z",
+        finishedAt: "2026-12-20T09:01:40Z",
+        metrics: { cacheHits: 2, cacheMisses: 1 }
+      }
+    ]);
 
     expect(summary.wallLabel).toBe("1m40s");
     expect(summary.cacheHits).toBe(3);
@@ -117,26 +99,5 @@ describe("runStats", () => {
     expect(summary.cacheRatePct).toBe(75);
     expect(summary.slowestName).toBe("crates/mitm");
     expect(summary.slowestLabel).toBe("1m30s");
-  });
-
-  it("merges check and automation metrics cleanly", () => {
-    const merged = getMergedRunTimingStats(
-      {
-        id: "arun_1",
-        automationId: "turbo/test",
-        status: "succeeded",
-        createdAt: "2026-12-20T09:00:00Z",
-        startedAt: "2026-12-20T09:00:00Z",
-        finishedAt: "2026-12-20T09:00:29Z",
-        metrics: { cacheHits: 1, cacheMisses: 0, runMs: "28500" }
-      },
-      {
-        id: "chk_1",
-        checkName: "turbo/test",
-        status: "passed"
-      }
-    );
-    expect(merged.runLabel).toBe("29s");
-    expect(merged.cacheBadge?.label).toBe("cached");
   });
 });

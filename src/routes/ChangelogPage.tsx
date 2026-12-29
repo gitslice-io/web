@@ -139,7 +139,7 @@ const entries: ChangelogEntry[] = [
       "Updated gs auto run/show/rerun to print clickable /runs/<id> URLs (and web_url in JSON), taught gs browse to open runs/<id> and bare arun_.../run_... IDs, added gs auto show run_..., gs auto watch <arun_...|run_...>, and gs auto logs -f --json.",
       "Hardened backend automations with centralized capability-based RunAccess, transactional schedule claiming, isolated --from-changeset draft previews, reauthorized reruns with rerun_of provenance, and disabled-check alignment."
     ],
-    docSection: "automations"
+    docSection: "workflows"
   },
   {
     date: "2026-12-26",
@@ -303,7 +303,7 @@ const entries: ChangelogEntry[] = [
       "Shipped 6-line zero-token reusable SCIP upload automations requiring no folder secrets or custom base images."
     ],
     blogSlug: "semantic-symbol-navigation",
-    docSection: "automations"
+    docSection: "workflows"
   },
   {
     date: "2026-12-07",
@@ -388,7 +388,7 @@ const entries: ChangelogEntry[] = [
       "Added gs auto inspect <uses-ref>, gs.setOutput / gs-auto set-output, and expandable pipeline step logs in CLI and web UI."
     ],
     blogSlug: "folder-automations",
-    docSection: "automations"
+    docSection: "workflows"
   },
   {
     date: "2026-11-19",
@@ -402,7 +402,7 @@ const entries: ChangelogEntry[] = [
       "Added unified folder Policy drawer combining owners, checks, automations, secrets, and CI runners."
     ],
     blogSlug: "folder-automations",
-    docSection: "automations"
+    docSection: "workflows"
   },
   {
     date: "2026-11-18",

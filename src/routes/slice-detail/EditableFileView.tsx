@@ -317,7 +317,7 @@ export function EditableFileView({
                   className="py-1.5 font-semibold max-sm:hidden"
                   onClick={onOpenPolicy}
                   size="sm"
-                  title="Owners, checks, automations, and secrets for this folder"
+                  title="Owners, checks, workflows, and secrets for this folder"
                   variant="secondary"
                 >
                   Policy

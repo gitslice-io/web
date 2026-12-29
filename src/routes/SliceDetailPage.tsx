@@ -49,7 +49,7 @@ const LazyFileFinder = lazy(() =>
   import("./slice-detail/FileFinder").then((module) => ({ default: module.FileFinder }))
 );
 const LazyFolderPolicyDrawer = lazy(() =>
-  import("./slice-detail/FolderPolicyDrawer").then((module) => ({
+  import("./slice-detail/folder-policy/FolderPolicyDrawer").then((module) => ({
     default: module.FolderPolicyDrawer
   }))
 );
@@ -64,7 +64,7 @@ const LazySliceTools = lazy(() => import("./slice-detail/SliceTools"));
 
 export function SliceDetailPage() {
   const { account = "", slice = "" } = useParams({ from: "/publicApp/slices/$account/$slice" });
-  const { sliceView: view, folder } = useSearch({ from: "/publicApp/slices/$account/$slice" });
+  const { view, folder } = useSearch({ from: "/publicApp/slices/$account/$slice" });
   const routeSliceRef = account && slice ? { account, slice } : undefined;
   const routePermissions = useSlicePermissions(routeSliceRef);
   if (view) {
@@ -103,7 +103,7 @@ function SliceCodePage() {
   const historyOpen = Boolean(search.history);
   const tagsOpen = Boolean(search.tags);
   const at = search.at ?? "";
-  const policyOpen = Boolean(search.policy || search.triggers);
+  const policyOpen = Boolean(search.policy);
   const blameOn = Boolean(search.blame);
   const blameAt = search.blameAt ?? "";
 
@@ -504,18 +504,14 @@ function SliceCodePage() {
             <Suspense fallback={null}>
               <LazyFolderPolicyDrawer
                 api={api}
-                folder={triggersFolder(selectedPath, isFile, includedPaths)}
+                folder={policyFolder(selectedPath, isFile, includedPaths)}
                 onClose={closePolicy}
                 open={policyOpen}
                 readOnlyReason={!isSignedIn ? "Sign in to run" : slice.archived ? "Archived slice" : undefined}
-                sliceCIDaemonNames={
-                  slice.ciDaemonNames && slice.ciDaemonNames.length > 0
-                    ? slice.ciDaemonNames
-                    : slice.ciDaemonId
-                      ? [slice.ciDaemonName || slice.ciDaemonId]
-                      : undefined
-                }
                 sliceRouteParams={sliceRouteParams}
+                sliceRunnerNames={
+                  slice.runnerNames && slice.runnerNames.length > 0 ? slice.runnerNames : undefined
+                }
               />
             </Suspense>
           ) : null}
@@ -558,7 +554,7 @@ function SliceCodePage() {
   );
 }
 
-export function triggersFolder(selectedPath: string, isFile: boolean, includedPaths: string[]) {
+export function policyFolder(selectedPath: string, isFile: boolean, includedPaths: string[]) {
   let folder = selectedPath || includedPaths[0] || "";
   if (selectedPath && isFile) {
     folder = selectedPath.slice(0, selectedPath.lastIndexOf("/")) || folder;

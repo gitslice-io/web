@@ -2,18 +2,10 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
-import type { AutomationRun } from "../api/types";
 import { isDefiniteClientError, isNotFoundError } from "../api/rpcError";
+import type { WorkflowRun } from "../api/types";
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
-import { AutomationStatusBadge } from "../components/automations/AutomationRunLog";
-import { LiveElapsedDuration } from "../components/automations/RunBadges";
-import { manualAccessLabel, RunAutomationModal } from "../components/automations/RunAutomationModal";
-import {
-  NextRunCountdown,
-  WorkflowCapabilityBadges,
-  WorkflowProblemsBanner
-} from "../components/automations/WorkflowBadges";
 import { Breadcrumb, type Crumb } from "../components/Breadcrumb";
 import { useWatchScope } from "../components/LiveEventsProvider";
 import { PageHeader } from "../components/PageHeader";
@@ -24,7 +16,14 @@ import { Button } from "../components/ui/Button";
 import { CopyButton } from "../components/ui/CopyButton";
 import { Select } from "../components/ui/Select";
 import { toast } from "../components/ui/toast";
+import { manualAccessLabel, RunWorkflowModal } from "../components/workflows/RunWorkflowModal";
+import { LiveElapsedDuration, StatusBadge } from "../components/workflows/StatusBadge";
+import {
+  NextRunCountdown,
+  WorkflowCapabilityBadges
+} from "../components/workflows/WorkflowBadges";
 import { canAdmin, membershipFor } from "../lib/accounts";
+import { isWorkflowRunActive } from "../lib/checkStatus";
 import { getErrorMessage } from "../lib/errors";
 import { shortChangesetId, shortHash } from "../lib/objectId";
 import { formatDepotPath } from "../lib/repoPaths";
@@ -35,20 +34,23 @@ import {
   isManualWorkflow,
   isScheduledWorkflow,
   isWorkflowDisabled,
-  mergeWorkflowDefinition,
   normalizeWorkflowId,
+  WORKFLOW_RUN_CONCLUSION_OPTIONS,
   WORKFLOW_RUN_EVENT_OPTIONS,
-  WORKFLOW_RUN_STATUS_OPTIONS,
+  WORKFLOW_RUN_PHASE_OPTIONS,
   workflowDefiningFolder,
   workflowDisplayTitle
 } from "../lib/workflows";
 import {
-  accountWorkflowsCatalogQuery,
-  automationRunsOfKeyPrefix,
-  folderDefinedAutomationsQuery,
+  inspectTemplateQuery,
+  workflowDetailKey,
+  workflowDetailQuery,
   workflowRunsFeedKeyPrefix,
-  workflowRunsFeedQuery
-} from "../queries/automations";
+  workflowRunsFeedQuery,
+  workflowRunsOfKeyPrefix,
+  workflowSliceBindingsKey,
+  workflowSliceBindingsQuery
+} from "../queries/workflows";
 import { useSelection } from "../state/selection";
 
 function useOptionalMemberships() {
@@ -75,88 +77,162 @@ export function WorkflowDetailPage() {
   const canWrite = Boolean(membership) && membership?.role !== "reader";
 
   const [modalOpen, setModalOpen] = useState(false);
-  const [runsStatus, setRunsStatus] = useState("");
+  const [confirmChallenge, setConfirmChallenge] = useState<{ token: string; message: string } | null>(
+    null
+  );
+  const [runsPhase, setRunsPhase] = useState("");
+  const [runsConclusion, setRunsConclusion] = useState("");
   const [runsEventKind, setRunsEventKind] = useState("");
+  const [selectedTemplateRef, setSelectedTemplateRef] = useState("");
+  const [inspectOpen, setInspectOpen] = useState(false);
 
   useWatchScope({
-    accountAutomations: account ? [account] : [],
+    accountWorkflows: account ? [account] : [],
     enabled: Boolean(isLoaded && isSignedIn && account)
   });
 
-  const folderQuery = useQuery({
-    ...folderDefinedAutomationsQuery(api, definingFolder, true),
-    enabled: Boolean(isLoaded && account && workflowId && definingFolder),
-    retry: (failures, error) => !isDefiniteClientError(error) && failures < 2
-  });
-
-  const catalogQuery = useQuery({
-    ...accountWorkflowsCatalogQuery(api, account, true),
+  // Single-RPC GetWorkflow lookup.
+  const detailQuery = useQuery({
+    ...workflowDetailQuery(api, account, workflowId),
     enabled: Boolean(isLoaded && account && workflowId),
     retry: (failures, error) => !isDefiniteClientError(error) && failures < 2
   });
 
+  const definition = detailQuery.data;
+
   const runsQuery = useInfiniteQuery({
     ...workflowRunsFeedQuery(api, {
       account,
-      automationId: workflowId,
-      status: runsStatus || undefined,
+      workflowId,
+      phase: runsPhase || undefined,
+      conclusion: runsConclusion || undefined,
       eventKind: runsEventKind || undefined,
       limit: 25
     }),
     enabled: Boolean(isLoaded && isSignedIn && account && workflowId)
   });
 
-  const folderDef = useMemo(
-    () => (folderQuery.data?.automations ?? []).find((item) => item.id === workflowId),
-    [folderQuery.data?.automations, workflowId]
+  const canManageGrants = Boolean(
+    definition?.allowedActions ? definition.allowedActions.manageGrants : isAccountAdmin
   );
-  const catalogDef = useMemo(
-    () => (catalogQuery.data?.automations ?? []).find((item) => item.id === workflowId),
-    [catalogQuery.data?.automations, workflowId]
-  );
-  const definition = useMemo(
-    () => mergeWorkflowDefinition(folderDef, catalogDef),
-    [folderDef, catalogDef]
-  );
+  const showBindingsSection = Boolean(definition?.targetSlice);
 
-  const relevantProblems = useMemo(() => {
-    const allProblems = [
-      ...(folderQuery.data?.problems ?? []),
-      ...(catalogQuery.data?.problems ?? [])
-    ];
+  const bindingsQuery = useQuery({
+    ...workflowSliceBindingsQuery(api, account, workflowId, "", true),
+    enabled: Boolean(
+      isLoaded &&
+        isSignedIn &&
+        account &&
+        workflowId &&
+        showBindingsSection &&
+        typeof api.listSliceBindings === "function"
+    )
+  });
+
+  const templateRefs = useMemo(() => {
+    const refs: string[] = [];
     const seen = new Set<string>();
-    return allProblems.filter((p) => {
-      if (definingFolder && p.folder && p.folder !== definingFolder) {
-        return false;
+    const push = (raw?: string) => {
+      const trimmed = (raw ?? "").trim();
+      if (!trimmed || seen.has(trimmed)) return;
+      seen.add(trimmed);
+      refs.push(trimmed);
+    };
+    if (definition?.uses?.ref) {
+      push(definition.uses.ref);
+    }
+    for (const step of definition?.steps ?? []) {
+      if (step.uses?.ref) {
+        push(step.uses.ref);
       }
-      const key = `${p.folder ?? ""}:${p.file ?? ""}:${p.name ?? ""}:${p.message ?? ""}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-  }, [catalogQuery.data?.problems, definingFolder, folderQuery.data?.problems]);
+    }
+    return refs;
+  }, [definition?.steps, definition?.uses?.ref]);
 
-  const runMutation = useMutation({
-    mutationFn: (inputs?: Record<string, string>) =>
-      api.runAutomation(
-        inputs && Object.keys(inputs).length > 0
-          ? { account, automationId: workflowId, inputs }
-          : { account, automationId: workflowId }
-      ),
-    onSuccess: async (created) => {
+  const activeTemplateRef =
+    selectedTemplateRef && templateRefs.includes(selectedTemplateRef)
+      ? selectedTemplateRef
+      : templateRefs[0] ?? "";
+
+  const inspectQuery = useQuery({
+    ...inspectTemplateQuery(api, activeTemplateRef, account),
+    enabled: Boolean(
+      inspectOpen && activeTemplateRef && typeof api.inspectTemplate === "function"
+    )
+  });
+
+  const triggerMutation = useMutation({
+    mutationFn: ({
+      inputs,
+      confirmToken
+    }: {
+      inputs?: Record<string, string>;
+      confirmToken?: string;
+    }) =>
+      api.triggerWorkflow({
+        account,
+        workflowId,
+        ...(inputs && Object.keys(inputs).length > 0 ? { inputs } : {}),
+        ...(confirmToken ? { confirmToken } : {})
+      }),
+    onSuccess: async (resp) => {
+      if (resp.confirmationRequired && resp.confirmToken) {
+        setConfirmChallenge({
+          token: resp.confirmToken,
+          message: resp.confirmMessage || "Confirm running this workflow."
+        });
+        return;
+      }
+      setConfirmChallenge(null);
       toast.success(`Started ${workflowId}`);
       setModalOpen(false);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: workflowRunsFeedKeyPrefix }),
-        queryClient.invalidateQueries({ queryKey: automationRunsOfKeyPrefix })
+        queryClient.invalidateQueries({ queryKey: workflowRunsOfKeyPrefix }),
+        queryClient.invalidateQueries({ queryKey: workflowDetailKey(account, workflowId) })
       ]);
-      if (created?.id) {
-        void navigate({ params: { runId: created.id }, to: "/runs/$runId" });
+      if (resp.run?.id) {
+        void navigate({ params: { runId: resp.run.id }, to: "/runs/$runId" });
       }
     }
   });
 
-  const allRuns: AutomationRun[] = useMemo(
+  const approveBindingMutation = useMutation({
+    mutationFn: (targetSlice: string) =>
+      api.approveSliceBinding({ account, workflowId, targetSlice }),
+    onSuccess: async () => {
+      toast.success(`Approved slice binding for ${workflowId}`);
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: workflowSliceBindingsKey(account, workflowId, "", true)
+        }),
+        queryClient.invalidateQueries({ queryKey: workflowDetailKey(account, workflowId) })
+      ]);
+    }
+  });
+
+  const revokeBindingMutation = useMutation({
+    mutationFn: (targetSlice: string) =>
+      api.revokeSliceBinding({ account, workflowId, targetSlice }),
+    onSuccess: async (resp) => {
+      const revoked = resp.revokedGrants ?? 0;
+      const canceled = resp.canceledRuns ?? 0;
+      toast.info(
+        canceled > 0
+          ? `Revoked ${revoked} grant${revoked === 1 ? "" : "s"} and canceled ${canceled} active run${canceled === 1 ? "" : "s"}`
+          : `Revoked ${revoked} slice binding grant${revoked === 1 ? "" : "s"}`
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: workflowSliceBindingsKey(account, workflowId, "", true)
+        }),
+        queryClient.invalidateQueries({ queryKey: workflowDetailKey(account, workflowId) }),
+        queryClient.invalidateQueries({ queryKey: workflowRunsFeedKeyPrefix })
+      ]);
+    }
+  });
+
+  const allRuns: WorkflowRun[] = useMemo(
     () => (runsQuery.data?.pages ?? []).flatMap((page) => page.runs ?? []),
     [runsQuery.data?.pages]
   );
@@ -185,28 +261,33 @@ export function WorkflowDetailPage() {
     );
   }
 
-  const isLoading = !isLoaded || (!definition && folderQuery.isPending && catalogQuery.isPending);
-  const resolvedCommit =
-    definition?.definitionCommit || folderQuery.data?.commitId || catalogQuery.data?.commitId || "";
-  const resolvedRef = folderQuery.data?.sourceRef || catalogQuery.data?.sourceRef || "";
+  const isLoading = !isLoaded || (!definition && detailQuery.isPending);
+  const resolvedCommit = definition?.definitionCommit || "";
   const configLink = configFileSliceLink(account, definition?.configFile, resolvedCommit);
 
   const manual = Boolean(definition && isManualWorkflow(definition));
+  const triggerAllowedByServer =
+    definition?.allowedActions ? Boolean(definition.allowedActions.trigger) : true;
   const blockedReason = !isSignedIn
     ? "Sign in to run"
     : !canWrite
       ? "Requires write access"
       : definition && isWorkflowDisabled(definition)
         ? "Workflow is disabled"
-        : definition?.manual?.roles?.length &&
-            !definition.manual.roles.includes("writer") &&
-            !isAccountAdmin
-          ? "Requires account admin"
-          : undefined;
+        : !triggerAllowedByServer
+          ? "Not permitted to trigger"
+          : definition?.manual?.roles?.length &&
+              !definition.manual.roles.includes("writer") &&
+              !isAccountAdmin
+            ? "Requires account admin"
+            : undefined;
 
   const cron = definition?.schedule?.cron ?? "";
   const cronSummary = describeCronExpression(cron);
   const timeoutMs = definition?.timeoutMs ? Number(definition.timeoutMs) : 0;
+  const grants = bindingsQuery.data ?? [];
+  const activeGrants = grants.filter((g) => !g.revokedAt);
+  const revokedGrants = grants.filter((g) => Boolean(g.revokedAt));
 
   return (
     <section className="mx-auto w-full max-w-5xl space-y-5 pb-12">
@@ -215,16 +296,17 @@ export function WorkflowDetailPage() {
         primaryAction={
           manual ? (
             <Button
-              disabled={Boolean(blockedReason) || runMutation.isPending}
+              disabled={Boolean(blockedReason) || triggerMutation.isPending}
               onClick={() => {
-                runMutation.reset();
+                triggerMutation.reset();
+                setConfirmChallenge(null);
                 setModalOpen(true);
               }}
               size="sm"
               title={blockedReason}
               variant="primary"
             >
-              {runMutation.isPending ? "Starting…" : "Run now"}
+              {triggerMutation.isPending ? "Starting…" : "Run now"}
             </Button>
           ) : undefined
         }
@@ -251,21 +333,19 @@ export function WorkflowDetailPage() {
         }
       />
 
-      {relevantProblems.length > 0 ? <WorkflowProblemsBanner problems={relevantProblems} /> : null}
-
       {isLoading ? (
         <SliceLoadingBlock />
       ) : !definition ? (
         <SliceNotice
           title={
-            folderQuery.isError && !isNotFoundError(folderQuery.error)
+            detailQuery.isError && !isNotFoundError(detailQuery.error)
               ? "Could not load workflow definition"
               : "Workflow definition not found"
           }
-          tone={folderQuery.isError && !isNotFoundError(folderQuery.error) ? "error" : "info"}
+          tone={detailQuery.isError && !isNotFoundError(detailQuery.error) ? "error" : "info"}
         >
-          {folderQuery.isError && !isNotFoundError(folderQuery.error)
-            ? getErrorMessage(folderQuery.error)
+          {detailQuery.isError && !isNotFoundError(detailQuery.error)
+            ? getErrorMessage(detailQuery.error)
             : `No active workflow named "${workflowId}" was found in @${account}. It may have been renamed or deleted; historical runs remain available below if present.`}
         </SliceNotice>
       ) : (
@@ -301,9 +381,20 @@ export function WorkflowDetailPage() {
                 {definition.sourceOrigin}
               </span>
             ) : null}
-            {resolvedRef ? (
-              <span className="font-mono text-[11px] text-slate-500 dark:text-zinc-400">
-                {resolvedRef}
+            {definition.revisionDigest ? (
+              <span
+                className="font-mono text-[11px] text-slate-500 dark:text-zinc-400"
+                title={`Revision digest ${definition.revisionDigest}`}
+              >
+                rev {shortHash(definition.revisionDigest, 8)}
+              </span>
+            ) : null}
+            {definition.authorityDigest ? (
+              <span
+                className="font-mono text-[11px] text-slate-500 dark:text-zinc-400"
+                title={`Authority digest ${definition.authorityDigest}`}
+              >
+                auth {shortHash(definition.authorityDigest, 8)}
               </span>
             ) : null}
           </div>
@@ -365,7 +456,9 @@ export function WorkflowDetailPage() {
               <dl className="space-y-1 text-xs text-slate-600 dark:text-zinc-300">
                 <div className="flex flex-wrap gap-1">
                   <dt className="text-slate-500 dark:text-zinc-400">Folder:</dt>
-                  <dd className="break-all font-mono">{formatDepotPath(definition.folder ?? definingFolder)}</dd>
+                  <dd className="break-all font-mono">
+                    {formatDepotPath(definition.folder ?? definingFolder)}
+                  </dd>
                 </div>
                 {definition.targetSlice ? (
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -422,6 +515,11 @@ export function WorkflowDetailPage() {
                   <dd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-px font-mono text-[11px] dark:border-zinc-700 dark:bg-zinc-800">
                     {definition.action || "unknown"}
                   </dd>
+                  {definition.executionTarget ? (
+                    <dd className="rounded border border-slate-200 bg-slate-50 px-1.5 py-px font-mono text-[11px] dark:border-zinc-700 dark:bg-zinc-800">
+                      {definition.executionTarget}
+                    </dd>
+                  ) : null}
                   {definition.bash?.runtime ? (
                     <dd className="font-mono text-[11px] text-slate-500 dark:text-zinc-400">
                       {definition.bash.runtime}
@@ -450,20 +548,36 @@ export function WorkflowDetailPage() {
                 {(definition.checks ?? []).length > 0 ? (
                   <div className="flex flex-wrap items-center gap-1">
                     <dt className="text-slate-500 dark:text-zinc-400">Checks:</dt>
-                    {(definition.checks ?? []).map((chk) => (
-                      <dd
-                        className="rounded bg-slate-100 px-1.5 py-px font-mono text-[11px] dark:bg-zinc-800"
-                        key={chk}
-                      >
-                        {chk}
-                      </dd>
-                    ))}
+                    {(definition.checks ?? []).map((chk) => {
+                      const label = chk.checkKey || chk.name || "";
+                      return (
+                        <dd
+                          className="rounded bg-slate-100 px-1.5 py-px font-mono text-[11px] dark:bg-zinc-800"
+                          key={label}
+                          title={
+                            [
+                              chk.producerMode,
+                              chk.required ? "required" : "optional",
+                              chk.localCi ? `local_ci: ${chk.localCi}` : ""
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")
+                          }
+                        >
+                          {label}
+                        </dd>
+                      );
+                    })}
                   </div>
                 ) : null}
-                {definition.concurrency ? (
+                {definition.concurrencyMode || definition.concurrencyGroup ? (
                   <div className="flex flex-wrap gap-1">
                     <dt className="text-slate-500 dark:text-zinc-400">Concurrency:</dt>
-                    <dd className="font-mono">{definition.concurrency}</dd>
+                    <dd className="font-mono">
+                      {[definition.concurrencyMode, definition.concurrencyGroup]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </dd>
                   </div>
                 ) : null}
                 {timeoutMs > 0 ? (
@@ -486,6 +600,311 @@ export function WorkflowDetailPage() {
         </div>
       )}
 
+      {/* Slice Binding Grants UI */}
+      {definition && showBindingsSection ? (
+        <section
+          aria-label="Slice binding grants"
+          className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                Slice binding grants
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-400">
+                Cross-folder slice bindings pin checkout scope and workflow authority digest. Revoking
+                a grant immediately cancels active runs bound to it.
+              </p>
+            </div>
+            {canManageGrants && definition.targetSlice ? (
+              <Button
+                disabled={approveBindingMutation.isPending}
+                onClick={() => approveBindingMutation.mutate(definition.targetSlice!)}
+                size="xs"
+                variant="primary"
+              >
+                {approveBindingMutation.isPending ? "Approving…" : "Approve slice binding"}
+              </Button>
+            ) : null}
+          </div>
+
+          {approveBindingMutation.error || revokeBindingMutation.error ? (
+            <Alert tone="error">
+              {getErrorMessage(approveBindingMutation.error ?? revokeBindingMutation.error)}
+            </Alert>
+          ) : null}
+
+          {!isSignedIn ? (
+            <p className="text-xs text-slate-500 dark:text-zinc-400">
+              Sign in to inspect slice binding grants.
+            </p>
+          ) : bindingsQuery.isPending ? (
+            <p className="text-xs text-slate-500 dark:text-zinc-400">Loading slice grants…</p>
+          ) : bindingsQuery.isError ? (
+            <Alert tone="error">{getErrorMessage(bindingsQuery.error)}</Alert>
+          ) : grants.length === 0 ? (
+            <p className="rounded-md border border-dashed border-slate-200 px-3 py-2 text-xs text-slate-500 dark:border-zinc-800 dark:text-zinc-400">
+              No slice binding grants recorded for <code className="font-mono">{definition.targetSlice}</code> yet.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {activeGrants.length > 0 ? (
+                <ul className="divide-y divide-slate-100 rounded-md border border-slate-200 dark:divide-zinc-800 dark:border-zinc-800">
+                  {activeGrants.map((grant) => (
+                    <li
+                      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-xs"
+                      key={`${grant.targetSliceHandle}:${grant.targetSliceVersion}:${grant.authorityDigest}`}
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono font-semibold text-zinc-950 dark:text-zinc-50">
+                            {grant.targetSliceHandle}
+                          </span>
+                          <span className="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-px text-[10px] font-semibold uppercase text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+                            Active
+                          </span>
+                          {grant.targetSliceVersion ? (
+                            <span className="font-mono text-[11px] text-slate-500 dark:text-zinc-400">
+                              v{grant.targetSliceVersion}
+                            </span>
+                          ) : null}
+                          {grant.authorityDigest ? (
+                            <span
+                              className="font-mono text-[11px] text-slate-500 dark:text-zinc-400"
+                              title={`Authority digest ${grant.authorityDigest}`}
+                            >
+                              auth {shortHash(grant.authorityDigest, 8)}
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500 dark:text-zinc-400">
+                          {grant.approvedBy ? <span>Approved by {grant.approvedBy}</span> : null}
+                          {grant.approvedAt ? <Timestamp relative value={grant.approvedAt} /> : null}
+                          {(grant.checkoutPrefixes ?? []).length > 0 ? (
+                            <span className="font-mono">
+                              prefixes: {(grant.checkoutPrefixes ?? []).join(", ")}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                      {canManageGrants && grant.targetSliceHandle ? (
+                        <Button
+                          disabled={revokeBindingMutation.isPending}
+                          onClick={() => revokeBindingMutation.mutate(grant.targetSliceHandle!)}
+                          size="xs"
+                          variant="danger"
+                        >
+                          {revokeBindingMutation.isPending ? "Revoking…" : "Revoke grant"}
+                        </Button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+
+              {revokedGrants.length > 0 ? (
+                <details className="rounded-md border border-slate-200 bg-slate-50/50 text-xs dark:border-zinc-800 dark:bg-zinc-950/40">
+                  <summary className="cursor-pointer px-3 py-2 font-medium text-slate-600 dark:text-zinc-400">
+                    Revoked grants ({revokedGrants.length})
+                  </summary>
+                  <ul className="divide-y divide-slate-100 border-t border-slate-200 dark:divide-zinc-800 dark:border-zinc-800">
+                    {revokedGrants.map((grant) => (
+                      <li
+                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-[11px] text-slate-500 dark:text-zinc-400"
+                        key={`revoked:${grant.targetSliceHandle}:${grant.targetSliceVersion}:${grant.revokedAt}`}
+                      >
+                        <span className="font-mono">
+                          {grant.targetSliceHandle}
+                          {grant.targetSliceVersion ? ` v${grant.targetSliceVersion}` : ""}
+                        </span>
+                        <span>
+                          Revoked {grant.revokedAt ? <Timestamp relative value={grant.revokedAt} /> : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ) : null}
+            </div>
+          )}
+        </section>
+      ) : null}
+
+      {/* Template Inspector UI */}
+      {definition && templateRefs.length > 0 ? (
+        <section
+          aria-label="Template inspector"
+          className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
+                Template inspector
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-600 dark:text-zinc-400">
+                Inspect resolved commit pins, transitive templates, inputs, and security ceilings.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {templateRefs.length > 1 ? (
+                <Select
+                  aria-label="Select template reference"
+                  onChange={(e) => setSelectedTemplateRef(e.target.value)}
+                  size="sm"
+                  value={activeTemplateRef}
+                >
+                  {templateRefs.map((ref) => (
+                    <option key={ref} value={ref}>
+                      {ref}
+                    </option>
+                  ))}
+                </Select>
+              ) : (
+                <code className="rounded bg-slate-100 px-2 py-0.5 font-mono text-xs text-zinc-900 dark:bg-zinc-800 dark:text-zinc-100">
+                  {activeTemplateRef}
+                </code>
+              )}
+              <Button
+                aria-expanded={inspectOpen}
+                onClick={() => setInspectOpen((prev) => !prev)}
+                size="xs"
+                variant="secondary"
+              >
+                {inspectOpen ? "Hide template details" : "Inspect template"}
+              </Button>
+            </div>
+          </div>
+
+          {inspectOpen ? (
+            inspectQuery.isPending ? (
+              <p className="text-xs text-slate-500 dark:text-zinc-400">
+                Resolving template metadata…
+              </p>
+            ) : inspectQuery.isError ? (
+              <Alert tone="error">{getErrorMessage(inspectQuery.error)}</Alert>
+            ) : inspectQuery.data ? (
+              <div
+                className="space-y-3 rounded-md border border-slate-200 bg-slate-50/70 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-950/60"
+                data-testid="template-inspector-details"
+              >
+                <dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  <div>
+                    <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
+                      Resolved ref
+                    </dt>
+                    <dd className="mt-0.5 break-all font-mono text-zinc-900 dark:text-zinc-100">
+                      {inspectQuery.data.resolvedRef || activeTemplateRef}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
+                      Commit
+                    </dt>
+                    <dd className="mt-0.5 font-mono text-zinc-900 dark:text-zinc-100">
+                      {inspectQuery.data.commitId ? shortHash(inspectQuery.data.commitId, 10) : "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
+                      Revision digest
+                    </dt>
+                    <dd className="mt-0.5 font-mono text-zinc-900 dark:text-zinc-100">
+                      {inspectQuery.data.revisionDigest
+                        ? shortHash(inspectQuery.data.revisionDigest, 10)
+                        : "—"}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
+                      Authority digest
+                    </dt>
+                    <dd className="mt-0.5 font-mono text-zinc-900 dark:text-zinc-100">
+                      {inspectQuery.data.authorityDigest
+                        ? shortHash(inspectQuery.data.authorityDigest, 10)
+                        : "—"}
+                    </dd>
+                  </div>
+                </dl>
+
+                {inspectQuery.data.template ? (
+                  <div className="flex flex-wrap gap-3 border-t border-slate-200/80 pt-2 text-slate-600 dark:border-zinc-800 dark:text-zinc-300">
+                    {inspectQuery.data.template.action ? (
+                      <span>
+                        Action:{" "}
+                        <code className="font-mono">{inspectQuery.data.template.action}</code>
+                      </span>
+                    ) : null}
+                    {inspectQuery.data.template.egress ? (
+                      <span>
+                        Egress:{" "}
+                        <code className="font-mono">{inspectQuery.data.template.egress}</code>
+                      </span>
+                    ) : null}
+                    {(inspectQuery.data.template.secrets ?? []).length > 0 ? (
+                      <span>
+                        Secrets:{" "}
+                        <code className="font-mono">
+                          {(inspectQuery.data.template.secrets ?? []).join(", ")}
+                        </code>
+                      </span>
+                    ) : null}
+                    {(inspectQuery.data.template.network ?? []).length > 0 ? (
+                      <span>
+                        Network:{" "}
+                        <code className="font-mono">
+                          {(inspectQuery.data.template.network ?? []).join(", ")}
+                        </code>
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {(inspectQuery.data.availableTags ?? []).length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-200/80 pt-2 dark:border-zinc-800">
+                    <span className="font-semibold text-slate-500 dark:text-zinc-400">
+                      Available tags:
+                    </span>
+                    {(inspectQuery.data.availableTags ?? []).map((tag) => (
+                      <span
+                        className="rounded border border-slate-200 bg-white px-1.5 py-px font-mono text-[11px] dark:border-zinc-700 dark:bg-zinc-900"
+                        key={tag}
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+
+                {(inspectQuery.data.transitivePins ?? []).length > 0 ? (
+                  <div className="space-y-1 border-t border-slate-200/80 pt-2 dark:border-zinc-800">
+                    <p className="font-semibold text-slate-600 dark:text-zinc-300">
+                      Transitive template pins ({inspectQuery.data.transitivePins!.length})
+                    </p>
+                    <ul className="space-y-1 font-mono text-[11px]">
+                      {(inspectQuery.data.transitivePins ?? []).map((pin) => (
+                        <li
+                          className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-200 bg-white px-2 py-1 dark:border-zinc-800 dark:bg-zinc-900"
+                          key={`${pin.depth}:${pin.ref}:${pin.resolvedCommitId}`}
+                        >
+                          <span className="text-zinc-900 dark:text-zinc-100">
+                            {pin.depth ? `d${pin.depth} · ` : ""}
+                            {pin.ref}
+                          </span>
+                          <span className="text-slate-500 dark:text-zinc-400">
+                            {pin.resolvedCommitId ? shortHash(pin.resolvedCommitId, 8) : ""}
+                            {pin.revisionDigest ? ` · rev ${shortHash(pin.revisionDigest, 8)}` : ""}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+            ) : null
+          ) : null}
+        </section>
+      ) : null}
+
       {/* Paginated Run History */}
       <section aria-label="Run history" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -493,15 +912,28 @@ export function WorkflowDetailPage() {
           {isSignedIn ? (
             <div className="flex flex-wrap items-center gap-2">
               <Select
-                aria-label="Filter run history by status"
-                onChange={(e) => setRunsStatus(e.target.value)}
+                aria-label="Filter run history by phase"
+                onChange={(e) => setRunsPhase(e.target.value)}
                 size="sm"
-                value={runsStatus}
+                value={runsPhase}
               >
-                <option value="">All statuses</option>
-                {WORKFLOW_RUN_STATUS_OPTIONS.map((status) => (
-                  <option key={status} value={status}>
-                    {status.replace("_", " ")}
+                <option value="">All phases</option>
+                {WORKFLOW_RUN_PHASE_OPTIONS.map((phase) => (
+                  <option key={phase} value={phase}>
+                    {phase}
+                  </option>
+                ))}
+              </Select>
+              <Select
+                aria-label="Filter run history by conclusion"
+                onChange={(e) => setRunsConclusion(e.target.value)}
+                size="sm"
+                value={runsConclusion}
+              >
+                <option value="">All conclusions</option>
+                {WORKFLOW_RUN_CONCLUSION_OPTIONS.map((conclusion) => (
+                  <option key={conclusion} value={conclusion}>
+                    {conclusion.replace("_", " ")}
                   </option>
                 ))}
               </Select>
@@ -534,7 +966,7 @@ export function WorkflowDetailPage() {
           </Alert>
         ) : allRuns.length === 0 ? (
           <SliceNotice title="No runs yet">
-            {runsStatus || runsEventKind
+            {runsPhase || runsConclusion || runsEventKind
               ? "No runs match the current filters."
               : "Runs for this workflow will appear here once triggered."}
           </SliceNotice>
@@ -544,15 +976,14 @@ export function WorkflowDetailPage() {
               {allRuns.map((run) => {
                 const runId = run.id ?? "";
                 const csHandle = shortChangesetId(run.changesetId ?? "");
-                const status = (run.status ?? "queued").toLowerCase();
-                const active = status === "queued" || status === "running" || status === "waiting";
+                const active = isWorkflowRunActive(run);
                 return (
                   <li
                     className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
                     key={runId}
                   >
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <AutomationStatusBadge status={run.status} />
+                      <StatusBadge run={run} />
                       {runId ? (
                         <Link
                           className="font-mono font-medium text-zinc-900 underline-offset-2 hover:text-sky-700 hover:underline dark:text-zinc-100 dark:hover:text-sky-300"
@@ -637,15 +1068,18 @@ export function WorkflowDetailPage() {
       </section>
 
       {definition ? (
-        <RunAutomationModal
-          automation={definition}
-          busy={runMutation.isPending}
+        <RunWorkflowModal
+          busy={triggerMutation.isPending}
           commitId={resolvedCommit}
-          error={runMutation.error ? getErrorMessage(runMutation.error) : undefined}
-          onClose={() => setModalOpen(false)}
-          onSubmit={(inputs) => runMutation.mutate(inputs)}
+          confirmChallenge={confirmChallenge}
+          error={triggerMutation.error ? getErrorMessage(triggerMutation.error) : undefined}
+          onClose={() => {
+            setModalOpen(false);
+            setConfirmChallenge(null);
+          }}
+          onSubmit={(inputs, confirmToken) => triggerMutation.mutate({ inputs, confirmToken })}
           open={modalOpen}
-          resolvedRef={resolvedRef}
+          workflow={definition}
         />
       ) : null}
     </section>

@@ -2,18 +2,22 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { useApi } from "../../api/useApi";
-import { daemonName, isPoolEligibleDaemon, sortDaemonsOnlineFirst } from "../../lib/runners";
-import { accountCIDaemonsKey, accountCIDaemonsQuery } from "../../queries/accounts";
-import { accountRunnersQuery, runnersKey } from "../../queries/runners";
+import { isPoolEligibleRunner, runnerName, sortRunnersOnlineFirst } from "../../lib/runners";
+import {
+  accountRunnerPoolKey,
+  accountRunnerPoolQuery,
+  accountRunnersQuery,
+  runnersKey
+} from "../../queries/runners";
 import { useWatchScope } from "../LiveEventsProvider";
 import { InfoPopover } from "../ui/InfoPopover";
 import { RunnerPoolManager } from "./RunnerUI";
 import { getErrorMessage } from "./SlicePageParts";
 
 type AccountPoolAction =
-  | { kind: "add"; daemonId: string }
-  | { kind: "remove"; daemonId: string }
-  | { kind: "promote"; daemonId: string };
+  | { kind: "add"; runnerId: string }
+  | { kind: "remove"; runnerId: string }
+  | { kind: "promote"; runnerId: string };
 
 export function AccountRunnerPanel({
   account,
@@ -34,31 +38,31 @@ export function AccountRunnerPanel({
   });
 
   const poolQuery = useQuery({
-    ...accountCIDaemonsQuery(api, account),
+    ...accountRunnerPoolQuery(api, account),
     enabled: Boolean(account)
   });
 
-  const allDaemonsQuery = useQuery({
+  const allRunnersQuery = useQuery({
     ...accountRunnersQuery(api, account),
     enabled: Boolean(account && canEdit && typeof api.listRunners === "function")
   });
 
-  const poolIds = poolQuery.data?.daemonIds ?? [];
-  const poolNames = poolQuery.data?.daemonNames ?? [];
+  const poolIds = poolQuery.data?.runnerIds ?? [];
+  const poolNames = poolQuery.data?.runnerNames ?? [];
 
   const mutation = useMutation({
     mutationFn: async (action: AccountPoolAction) => {
       if (action.kind === "add") {
-        return api.setAccountCIDaemon({ account, daemonId: action.daemonId, add: true });
+        return api.setAccountRunnerPool({ account, runnerId: action.runnerId, add: true });
       }
       if (action.kind === "remove") {
-        return api.setAccountCIDaemon({ account, daemonId: action.daemonId, remove: true });
+        return api.setAccountRunnerPool({ account, runnerId: action.runnerId, remove: true });
       }
       // Promote to primary while preserving the remaining runners in order.
-      let updated = await api.setAccountCIDaemon({ account, daemonId: action.daemonId });
+      let updated = await api.setAccountRunnerPool({ account, runnerId: action.runnerId });
       for (const otherId of poolIds) {
-        if (otherId && otherId !== action.daemonId) {
-          updated = await api.setAccountCIDaemon({ account, daemonId: otherId, add: true });
+        if (otherId && otherId !== action.runnerId) {
+          updated = await api.setAccountRunnerPool({ account, runnerId: otherId, add: true });
         }
       }
       return updated;
@@ -67,37 +71,37 @@ export function AccountRunnerPanel({
     onMutate: () => setSaveMessage(null),
     onSuccess: async (updated) => {
       setSaveMessage("Runner pool updated.");
-      queryClient.setQueryData(accountCIDaemonsKey(account), updated);
+      queryClient.setQueryData(accountRunnerPoolKey(account), updated);
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: accountCIDaemonsKey(account) }),
+        queryClient.invalidateQueries({ queryKey: accountRunnerPoolKey(account) }),
         queryClient.invalidateQueries({ queryKey: runnersKey })
       ]);
     }
   });
 
-  const daemons = sortDaemonsOnlineFirst(allDaemonsQuery.data ?? []);
-  const availableOnline = daemons.filter(
-    (d) =>
-      d.status === "online" &&
-      isPoolEligibleDaemon(d) &&
-      Boolean(d.id) &&
-      !poolIds.includes(d.id ?? "")
+  const runners = sortRunnersOnlineFirst(allRunnersQuery.data ?? []);
+  const availableOnline = runners.filter(
+    (r) =>
+      r.status === "online" &&
+      isPoolEligibleRunner(r) &&
+      Boolean(r.id) &&
+      !poolIds.includes(r.id ?? "")
   );
 
   const pool = poolIds.map((id, index) => {
-    const daemon = daemons.find((d) => d.id === id);
+    const runner = runners.find((r) => r.id === id);
     return {
       id,
-      daemon,
-      name: poolNames[index] || daemonName(daemon, id)
+      runner,
+      name: poolNames[index] || runnerName(runner, id)
     };
   });
   const disabled = poolQuery.isPending || mutation.isPending || !canEdit;
 
   const error = poolQuery.error
     ? getErrorMessage(poolQuery.error)
-    : allDaemonsQuery.error
-      ? getErrorMessage(allDaemonsQuery.error)
+    : allRunnersQuery.error
+      ? getErrorMessage(allRunnersQuery.error)
       : mutation.error
         ? getErrorMessage(mutation.error)
         : "";
@@ -114,7 +118,7 @@ export function AccountRunnerPanel({
             Default runner pool
           </h2>
           <InfoPopover docHash="pools-and-exposure" docSection="runners" label="About default runner pool">
-            Checks and <span className="font-mono">runs_on</span> automations under{" "}
+            Checks and <span className="font-mono">runs_on: pool</span> workflows under{" "}
             <span className="font-mono">/{account}</span> dispatch to online runners in this pool
             (unless a slice overrides it). Adding a runner you own automatically shares it with{" "}
             <span className="font-mono">@{account}</span> in one step.
@@ -134,14 +138,14 @@ export function AccountRunnerPanel({
         emptyState={
           <p className="rounded-lg border border-dashed border-slate-300 bg-white px-4 py-3 text-sm text-slate-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
             No default runners configured for @{account}. Add an online runner below to run checks
-            and label-routed automations.
+            and pool-routed workflows.
           </p>
         }
         error={error}
-        loadingDaemons={allDaemonsQuery.isPending}
-        onAdd={(daemonId) => mutation.mutate({ kind: "add", daemonId })}
-        onMakePrimary={(daemonId) => mutation.mutate({ kind: "promote", daemonId })}
-        onRemove={(daemonId) => mutation.mutate({ kind: "remove", daemonId })}
+        loadingRunners={allRunnersQuery.isPending}
+        onAdd={(runnerId) => mutation.mutate({ kind: "add", runnerId })}
+        onMakePrimary={(runnerId) => mutation.mutate({ kind: "promote", runnerId })}
+        onRemove={(runnerId) => mutation.mutate({ kind: "remove", runnerId })}
         pool={pool}
         saveMessage={saveMessage}
       />

@@ -10,9 +10,10 @@ vi.mock("./client", () => ({
       resolveSlice: async () => {
         throw new Error("no such slice");
       },
-      streamCheckRun: async function* (request: { runId: string }) {
-        yield { text: `${request.runId}:1` };
-        yield { text: `${request.runId}:2` };
+      watchEvents: async function* (request: { runIds?: string[] }) {
+        const id = request.runIds?.[0] ?? "run";
+        yield { kind: "run.log", runId: id, logChunk: `${id}:1` };
+        yield { kind: "run.log", runId: id, logChunk: `${id}:2` };
       }
     };
   }
@@ -45,8 +46,8 @@ describe("createLazyApiClient", () => {
   it("streams through the client's async generators", async () => {
     const api = createLazyApiClient(options);
     const seen: string[] = [];
-    for await (const log of api.streamCheckRun({ runId: "run_1" }, new AbortController().signal)) {
-      seen.push((log as { text: string }).text);
+    for await (const event of api.watchEvents({ runIds: ["run_1"] }, new AbortController().signal)) {
+      seen.push((event as { logChunk?: string }).logChunk ?? "");
     }
     expect(seen).toEqual(["run_1:1", "run_1:2"]);
   });

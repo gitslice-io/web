@@ -157,7 +157,7 @@ export function SliceConfigFilesPanel({
       slice: policySlice,
       title: "Folder config (unified)",
       description:
-        "CI checks, automations, code owners, merge rules, warm caches, local hooks, agent settings, and file schemas."
+        "CI checks, workflows, code owners, merge rules, warm caches, local hooks, agent settings, and file schemas."
     },
     {
       path: manifestPath,

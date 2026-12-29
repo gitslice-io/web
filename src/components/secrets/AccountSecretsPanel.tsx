@@ -5,7 +5,7 @@ import type { Secret } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { cn } from "../../lib/cn";
 import { formatDepotPath } from "../../lib/repoPaths";
-import { folderPolicyKeyPrefix } from "../../queries/automations";
+import { folderPolicyKeyPrefix } from "../../queries/workflows";
 import {
   accountSecretsQuery,
   secretsKey,
@@ -98,7 +98,7 @@ export function AccountSecretsPanel({ account }: { account: string }) {
             <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">Secrets</h2>
             <InfoPopover docHash="how-secrets-work" docSection="secrets" label="About folder secrets">
               Encrypted environment variables scoped to folders and their subfolders for CI checks,
-              automations, and Git mirrors.
+              workflows, and Git mirrors.
             </InfoPopover>
           </div>
           <p className="mt-1 text-sm leading-6 text-slate-600 dark:text-zinc-400">

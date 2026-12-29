@@ -1,5 +1,5 @@
-import type { AutomationRun, CheckRun, RunMetrics } from "../api/types";
-import { isFinalAutomationStatus, isTerminalCheckStatus } from "./checkStatus";
+import type { RunMetrics, WorkflowRun } from "../api/types";
+import { isWorkflowRunActive } from "./checkStatus";
 import { parseTime } from "./time";
 
 export type RunMetricsLike = Partial<{
@@ -57,8 +57,11 @@ function toNonNegativeNumber(v: number | string | bigint | undefined | null): nu
 }
 
 /** Format a millisecond duration compactly: "450ms", "19s", "2m05s", "1h02m05s". */
-export function formatDurationMs(ms: number, active = false): string {
-  const clamped = Math.max(0, ms);
+export function formatDurationMs(
+  ms: number | string | bigint | undefined | null,
+  active = false
+): string {
+  const clamped = toNonNegativeNumber(ms);
   const suffix = active ? "…" : "";
   if (clamped < 1000) {
     return `${Math.round(clamped)}ms${suffix}`;
@@ -76,13 +79,14 @@ export function formatDurationMs(ms: number, active = false): string {
   return `${mins}m${String(secs).padStart(2, "0")}s${suffix}`;
 }
 
-function isRunningStatus(status?: string): boolean {
-  const s = (status ?? "").trim().toLowerCase();
-  return s === "running" || s === "waiting";
+function isRunningPhase(phase?: string): boolean {
+  const p = (phase ?? "").trim().toLowerCase();
+  return p === "running" || p === "waiting";
 }
 
-function isQueuedStatus(status?: string): boolean {
-  return (status ?? "").trim().toLowerCase() === "queued";
+function isQueuedPhase(phase?: string): boolean {
+  const p = (phase ?? "").trim().toLowerCase();
+  return p === "queued" || p === "pending";
 }
 
 export function buildCacheBadge(metrics?: RunMetricsLike | null): RunCacheBadge | null {
@@ -132,6 +136,7 @@ export function buildCacheBadge(metrics?: RunMetricsLike | null): RunCacheBadge 
 
 export function getRunTimingStats(
   input: {
+    phase?: string;
     status?: string;
     createdAt?: string;
     startedAt?: string;
@@ -144,8 +149,9 @@ export function getRunTimingStats(
   const created = parseTime(input.createdAt);
   const started = parseTime(input.startedAt);
   const finished = parseTime(input.finishedAt);
-  const running = isRunningStatus(input.status);
-  const queued = isQueuedStatus(input.status);
+  const phaseOrStatus = input.phase || input.status;
+  const running = isRunningPhase(phaseOrStatus);
+  const queued = isQueuedPhase(phaseOrStatus);
 
   let runMs: number | null = null;
   let activeRun = false;
@@ -215,29 +221,8 @@ export function getRunTimingStats(
   };
 }
 
-export function getMergedRunTimingStats(
-  automation: AutomationRun,
-  check: CheckRun,
-  now: Date | null = new Date()
-): RunTimingStats {
-  const metrics = check.metrics ?? automation.metrics ?? null;
-  const checkStatus = check.status || automation.status;
-  return getRunTimingStats(
-    {
-      status: checkStatus,
-      createdAt: check.createdAt || automation.createdAt,
-      startedAt: check.startedAt || automation.startedAt,
-      finishedAt: check.finishedAt || automation.finishedAt,
-      durationMs: check.durationMs,
-      metrics
-    },
-    now
-  );
-}
-
 export function summarizePatchsetStats(
-  groups: ReadonlyArray<{ automation: AutomationRun; checks: CheckRun[] }>,
-  standaloneChecks: ReadonlyArray<CheckRun>,
+  runs: ReadonlyArray<WorkflowRun>,
   now: Date = new Date()
 ): PatchsetRunStats {
   let earliestStartMs: number | null = null;
@@ -250,13 +235,9 @@ export function summarizePatchsetStats(
   let slowestMs = 0;
   let slowestName = "";
 
-  const recordBounds = (
-    createdAt?: string,
-    startedAt?: string,
-    finishedAt?: string,
-    active = false
-  ) => {
-    const start = parseTime(createdAt) ?? parseTime(startedAt);
+  for (const run of runs) {
+    const active = isWorkflowRunActive(run);
+    const start = parseTime(run.createdAt) ?? parseTime(run.startedAt);
     if (start) {
       const ms = start.getTime();
       if (earliestStartMs === null || ms < earliestStartMs) {
@@ -265,89 +246,36 @@ export function summarizePatchsetStats(
     }
     if (active) {
       anyActive = true;
-      return;
-    }
-    const end = parseTime(finishedAt);
-    if (end) {
-      const ms = end.getTime();
-      if (latestEndMs === null || ms > latestEndMs) {
-        latestEndMs = ms;
+    } else {
+      const end = parseTime(run.finishedAt);
+      if (end) {
+        const ms = end.getTime();
+        if (latestEndMs === null || ms > latestEndMs) {
+          latestEndMs = ms;
+        }
       }
     }
-  };
 
-  const recordMetrics = (metrics?: RunMetricsLike | null) => {
-    if (!metrics) {
-      return;
-    }
-    const hits = Math.max(0, Math.floor(toNonNegativeNumber(metrics.cacheHits)));
-    const misses = Math.max(0, Math.floor(toNonNegativeNumber(metrics.cacheMisses)));
-    if (hits + misses > 0) {
-      cacheHits += hits;
-      cacheTotal += hits + misses;
-    } else if (metrics.imageCached) {
-      imageCachedCount += 1;
-    }
-  };
-
-  const recordSlowest = (name: string, runMs: number | null, active: boolean) => {
-    if (active || runMs === null || runMs <= 0) {
-      return;
-    }
-    finishedCount += 1;
-    if (runMs > slowestMs) {
-      slowestMs = runMs;
-      slowestName = name;
-    }
-  };
-
-  for (const { automation, checks } of groups) {
-    if (checks.length === 1 && automation.automationId && checks[0]?.checkName === automation.automationId) {
-      const check = checks[0]!;
-      const active = !isTerminalCheckStatus(check.status) || !isFinalAutomationStatus(automation.status);
-      recordBounds(
-        check.createdAt || automation.createdAt,
-        check.startedAt || automation.startedAt,
-        check.finishedAt || automation.finishedAt,
-        active
-      );
-      recordMetrics(check.metrics ?? automation.metrics);
-      const stats = getMergedRunTimingStats(automation, check, now);
-      recordSlowest(automation.automationId || check.checkName || "", stats.runMs, active);
-      continue;
-    }
-
-    const autoActive = !isFinalAutomationStatus(automation.status);
-    recordBounds(automation.createdAt, automation.startedAt, automation.finishedAt, autoActive);
-    if (checks.length === 0) {
-      recordMetrics(automation.metrics);
-      const stats = getRunTimingStats(automation, now);
-      recordSlowest(automation.automationId || "", stats.runMs, autoActive);
-      continue;
-    }
-
-    let anyCheckHasMetrics = false;
-    for (const check of checks) {
-      const checkActive = !isTerminalCheckStatus(check.status);
-      recordBounds(check.createdAt, check.startedAt, check.finishedAt, checkActive);
-      if (check.metrics) {
-        anyCheckHasMetrics = true;
-        recordMetrics(check.metrics);
+    const metrics = run.metrics;
+    if (metrics) {
+      const hits = Math.max(0, Math.floor(toNonNegativeNumber(metrics.cacheHits)));
+      const misses = Math.max(0, Math.floor(toNonNegativeNumber(metrics.cacheMisses)));
+      if (hits + misses > 0) {
+        cacheHits += hits;
+        cacheTotal += hits + misses;
+      } else if (metrics.imageCached) {
+        imageCachedCount += 1;
       }
-      const stats = getRunTimingStats(check, now);
-      recordSlowest(check.checkName || "", stats.runMs, checkActive);
     }
-    if (!anyCheckHasMetrics) {
-      recordMetrics(automation.metrics);
-    }
-  }
 
-  for (const check of standaloneChecks) {
-    const checkActive = !isTerminalCheckStatus(check.status);
-    recordBounds(check.createdAt, check.startedAt, check.finishedAt, checkActive);
-    recordMetrics(check.metrics);
-    const stats = getRunTimingStats(check, now);
-    recordSlowest(check.checkName || "", stats.runMs, checkActive);
+    const stats = getRunTimingStats(run, now);
+    if (!active && stats.runMs !== null && stats.runMs > 0) {
+      finishedCount += 1;
+      if (stats.runMs > slowestMs) {
+        slowestMs = stats.runMs;
+        slowestName = run.workflowId || run.id || "";
+      }
+    }
   }
 
   let wallMs: number | null = null;

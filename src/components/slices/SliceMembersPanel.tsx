@@ -15,7 +15,7 @@ import { SliceLoadingBlock, SliceNotice, getErrorMessage } from "./SlicePagePart
 export const SLICE_ROLES: { role: string; help: string }[] = [
   { role: "reader", help: "read and clone the slice" },
   { role: "contributor", help: "also create changesets and push patchsets" },
-  { role: "writer", help: "also submit and review changes, run permitted automations and use secrets in eligible checks" },
+  { role: "writer", help: "also submit and review changes, run permitted workflows and use secrets in eligible checks" },
   { role: "admin", help: "also manage slice members. Account admins manage runners and secrets" }
 ];
 

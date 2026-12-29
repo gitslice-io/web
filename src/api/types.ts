@@ -12,7 +12,7 @@ import type * as ReleaseProto from "../gen/proto/core/v1/release_pb";
 import type * as RepositoryProto from "../gen/proto/core/v1/repository_pb";
 import type * as SecretProto from "../gen/proto/core/v1/secret_pb";
 import type * as SliceProto from "../gen/proto/core/v1/slice_pb";
-import type * as AutomationProto from "../gen/proto/core/v1/automation_pb";
+import type * as WorkflowProto from "../gen/proto/core/v1/workflow_pb";
 import type { NormalizedMessage, NormalizedRequest } from "./generated";
 
 // Proto-derived API types for the web app (type-only imports keep the protobuf
@@ -102,7 +102,6 @@ export type ListSlicesRequest = NormalizedRequest<SliceProto.ListSlicesRequest>;
 export type ListSlicesResponse = NormalizedMessage<SliceProto.ListSlicesResponse>;
 export type CreateSliceRequest = NormalizedRequest<SliceProto.CreateSliceRequest>;
 export type UpdateSliceDefinitionRequest = NormalizedRequest<SliceProto.UpdateSliceDefinitionRequest>;
-export type SetSliceCIDaemonRequest = NormalizedRequest<SliceProto.SetSliceCIDaemonRequest>;
 export type SetSliceDescriptionRequest = NormalizedRequest<SliceProto.SetSliceDescriptionRequest>;
 export type SetSliceMergeOnSubmitRequest = NormalizedRequest<SliceProto.SetSliceMergeOnSubmitRequest>;
 export type SetSliceGitMirrorRequest = NormalizedRequest<SliceProto.SetSliceGitMirrorRequest>;
@@ -173,12 +172,17 @@ export type ListStacksRequest = NormalizedRequest<ChangesetProto.ListStacksReque
 export type ListStacksResponse = NormalizedMessage<ChangesetProto.ListStacksResponse>;
 
 // Checks
-export type CheckRun = NormalizedMessage<CheckProto.CheckRun>;
 export type CheckAnnotation = NormalizedMessage<CheckProto.CheckAnnotation>;
-export type CheckRunLog = NormalizedMessage<CheckProto.CheckRunLog>;
-export type ListCheckRunsRequest = NormalizedRequest<CheckProto.ListCheckRunsRequest>;
-export type ListCheckRunsResponse = NormalizedMessage<CheckProto.ListCheckRunsResponse>;
-export type StreamCheckRunRequest = NormalizedRequest<CheckProto.StreamCheckRunRequest>;
+export type CheckEvidence = NormalizedMessage<CheckProto.CheckEvidence>;
+export type CheckVerdict = NormalizedMessage<CheckProto.CheckVerdict>;
+export type ListChecksRequest = NormalizedRequest<CheckProto.ListChecksRequest>;
+export type ListChecksResponse = NormalizedMessage<CheckProto.ListChecksResponse>;
+export type GetCheckEvidenceLogRequest = NormalizedRequest<CheckProto.GetCheckEvidenceLogRequest>;
+export type GetCheckEvidenceLogResponse = NormalizedMessage<CheckProto.GetCheckEvidenceLogResponse>;
+export type ReportExternalCheckRequest = NormalizedRequest<CheckProto.ReportExternalCheckRequest>;
+export type ApproveLocalAttestationRequest = NormalizedRequest<CheckProto.ApproveLocalAttestationRequest>;
+export type AllowPatchsetSecretsRequest = NormalizedRequest<CheckProto.AllowPatchsetSecretsRequest>;
+export type AllowPatchsetSecretsResponse = NormalizedMessage<CheckProto.AllowPatchsetSecretsResponse>;
 export type ApprovePatchsetCIRequest = NormalizedRequest<CheckProto.ApprovePatchsetCIRequest>;
 export type ApprovePatchsetCIResponse = NormalizedMessage<CheckProto.ApprovePatchsetCIResponse>;
 
@@ -217,22 +221,25 @@ export type DeleteReleaseRequest = NormalizedRequest<ReleaseProto.DeleteReleaseR
 export type UploadReleaseAssetRequest = NormalizedRequest<ReleaseProto.UploadReleaseAssetRequest>;
 export type DeleteReleaseAssetRequest = NormalizedRequest<ReleaseProto.DeleteReleaseAssetRequest>;
 
-// Automation artifacts
-export type AutomationArtifact = NormalizedMessage<AutomationProto.AutomationArtifact>;
-export type ListAutomationRunArtifactsRequest = NormalizedRequest<AutomationProto.ListAutomationRunArtifactsRequest>;
-export type ListAutomationRunArtifactsResponse = NormalizedMessage<AutomationProto.ListAutomationRunArtifactsResponse>;
-
-// Agents
-export type AgentDaemon = NormalizedMessage<RunnerTypesProto.AgentDaemon>;
+// Runners
+export type Runner = NormalizedMessage<RunnerTypesProto.Runner>;
 export type RunnerMetadata = NormalizedMessage<RunnerTypesProto.RunnerMetadata>;
 export type RunnerStatsSummary = NormalizedMessage<RunnerTypesProto.RunnerStatsSummary>;
-export type RunnerCheckStat = NormalizedMessage<RunnerProto.RunnerCheckStat>;
+export type RunnerWorkflowStat = NormalizedMessage<RunnerProto.RunnerWorkflowStat>;
 export type RunnerStatsBucket = NormalizedMessage<RunnerProto.RunnerStatsBucket>;
 export type RunnerRecentRun = NormalizedMessage<RunnerProto.RunnerRecentRun>;
-export type ListDaemonsRequest = NormalizedRequest<RunnerProto.ListDaemonsRequest>;
-export type ListDaemonsResponse = NormalizedMessage<RunnerProto.ListDaemonsResponse>;
-export type GetDaemonStatsRequest = NormalizedRequest<RunnerProto.GetDaemonStatsRequest>;
-export type GetDaemonStatsResponse = NormalizedMessage<RunnerProto.GetDaemonStatsResponse>;
+export type ListRunnersRequest = NormalizedRequest<RunnerProto.ListRunnersRequest>;
+export type ListRunnersResponse = NormalizedMessage<RunnerProto.ListRunnersResponse>;
+export type GetRunnerStatsRequest = NormalizedRequest<RunnerProto.GetRunnerStatsRequest>;
+export type GetRunnerStatsResponse = NormalizedMessage<RunnerProto.GetRunnerStatsResponse>;
+export type RenameRunnerRequest = NormalizedRequest<RunnerProto.RenameRunnerRequest>;
+export type ExposeRunnerRequest = NormalizedRequest<RunnerProto.ExposeRunnerRequest>;
+export type UnexposeRunnerRequest = NormalizedRequest<RunnerProto.UnexposeRunnerRequest>;
+export type SetRunnerLabelsRequest = NormalizedRequest<RunnerProto.SetRunnerLabelsRequest>;
+export type GetAccountRunnerPoolRequest = NormalizedRequest<RunnerProto.GetAccountRunnerPoolRequest>;
+export type SetAccountRunnerPoolRequest = NormalizedRequest<RunnerProto.SetAccountRunnerPoolRequest>;
+export type SetSliceRunnerPoolRequest = NormalizedRequest<RunnerProto.SetSliceRunnerPoolRequest>;
+export type RunnerPoolResponse = NormalizedMessage<RunnerProto.RunnerPoolResponse>;
 
 // Secrets
 export type SecretScope = NormalizedMessage<SecretProto.SecretScope>;
@@ -242,41 +249,55 @@ export type ListSecretsResponse = NormalizedMessage<SecretProto.ListSecretsRespo
 export type CreateSecretRequest = NormalizedRequest<SecretProto.CreateSecretRequest>;
 export type UpdateSecretRequest = NormalizedRequest<SecretProto.UpdateSecretRequest>;
 
-// Automations & folder policy
-export type AutomationInputSpec = NormalizedMessage<AutomationProto.AutomationInputSpec>;
-export type AutomationManualPolicy = NormalizedMessage<AutomationProto.AutomationManualPolicy>;
-export type AutomationBashAction = NormalizedMessage<AutomationProto.AutomationBashAction>;
-export type AutomationAgentAction = NormalizedMessage<AutomationProto.AutomationAgentAction>;
-export type AutomationEventFilter = NormalizedMessage<AutomationProto.AutomationEventFilter>;
-export type AutomationScheduleInfo = NormalizedMessage<AutomationProto.AutomationScheduleInfo>;
-export type AutomationRunSummary = NormalizedMessage<AutomationProto.AutomationRunSummary>;
-export type AutomationDefinition = NormalizedMessage<AutomationProto.AutomationDefinition>;
-export type AutomationUsesAction = NormalizedMessage<AutomationProto.AutomationUsesAction>;
-export type AutomationStepDefinition = NormalizedMessage<AutomationProto.AutomationStepDefinition>;
-export type AutomationPipelineStep = NormalizedMessage<AutomationProto.AutomationPipelineStep>;
-export type AutomationFileProblem = NormalizedMessage<AutomationProto.AutomationFileProblem>;
-export type AutomationRun = NormalizedMessage<AutomationProto.AutomationRun>;
-export type AutomationRunLog = NormalizedMessage<AutomationProto.AutomationRunLog>;
-export type FolderOwnerRule = NormalizedMessage<AutomationProto.FolderOwnerRule>;
-export type FolderCheckDefinition = NormalizedMessage<AutomationProto.FolderCheckDefinition>;
-export type FolderSecretEntry = NormalizedMessage<AutomationProto.FolderSecretEntry>;
-export type FolderPolicyProblem = NormalizedMessage<AutomationProto.FolderPolicyProblem>;
-export type GetFolderPolicyRequest = NormalizedRequest<AutomationProto.GetFolderPolicyRequest>;
-export type FolderPolicyResponse = NormalizedMessage<AutomationProto.FolderPolicyResponse>;
-export type ListAutomationsRequest = NormalizedRequest<AutomationProto.ListAutomationsRequest>;
-export type ListAutomationsResponse = NormalizedMessage<AutomationProto.ListAutomationsResponse>;
-export type ListAutomationRunsRequest = NormalizedRequest<AutomationProto.ListAutomationRunsRequest>;
-export type ListAutomationRunsResponse = NormalizedMessage<AutomationProto.ListAutomationRunsResponse>;
-export type RunAutomationRequest = NormalizedRequest<AutomationProto.RunAutomationRequest>;
-export type ListAutomationRunLogsRequest = NormalizedRequest<AutomationProto.ListAutomationRunLogsRequest>;
-export type ListAutomationRunLogsResponse = NormalizedMessage<AutomationProto.ListAutomationRunLogsResponse>;
-export type InspectAutomationTemplateRequest = NormalizedRequest<AutomationProto.InspectAutomationTemplateRequest>;
-export type InspectAutomationTemplateResponse = NormalizedMessage<AutomationProto.InspectAutomationTemplateResponse>;
-export type AutomationSliceBindingGrant = NormalizedMessage<AutomationProto.AutomationSliceBindingGrant>;
-export type ApproveAutomationSliceBindingRequest = NormalizedRequest<AutomationProto.ApproveAutomationSliceBindingRequest>;
-export type RevokeAutomationSliceBindingRequest = NormalizedRequest<AutomationProto.RevokeAutomationSliceBindingRequest>;
-export type ListAutomationSliceBindingsRequest = NormalizedRequest<AutomationProto.ListAutomationSliceBindingsRequest>;
-export type ListAutomationSliceBindingsResponse = NormalizedMessage<AutomationProto.ListAutomationSliceBindingsResponse>;
+// Workflows & folder policy
+export type AllowedActions = NormalizedMessage<WorkflowProto.AllowedActions>;
+export type WorkflowInputSpec = NormalizedMessage<WorkflowProto.WorkflowInputSpec>;
+export type WorkflowManualPolicy = NormalizedMessage<WorkflowProto.WorkflowManualPolicy>;
+export type WorkflowBashAction = NormalizedMessage<WorkflowProto.WorkflowBashAction>;
+export type WorkflowEventFilter = NormalizedMessage<WorkflowProto.WorkflowEventFilter>;
+export type WorkflowScheduleInfo = NormalizedMessage<WorkflowProto.WorkflowScheduleInfo>;
+export type WorkflowUsesAction = NormalizedMessage<WorkflowProto.WorkflowUsesAction>;
+export type WorkflowAgentAction = NormalizedMessage<WorkflowProto.WorkflowAgentAction>;
+export type WorkflowCheckDeclaration = NormalizedMessage<WorkflowProto.WorkflowCheckDeclaration>;
+export type WorkflowStepDefinition = NormalizedMessage<WorkflowProto.WorkflowStepDefinition>;
+export type WorkflowPipelineStep = NormalizedMessage<WorkflowProto.WorkflowPipelineStep>;
+export type WorkflowRunSummary = NormalizedMessage<WorkflowProto.WorkflowRunSummary>;
+export type WorkflowDefinition = NormalizedMessage<WorkflowProto.WorkflowDefinition>;
+export type WorkflowDefinitionProblem = NormalizedMessage<WorkflowProto.WorkflowDefinitionProblem>;
+export type WorkflowRun = NormalizedMessage<WorkflowProto.WorkflowRun>;
+export type WorkflowRunLog = NormalizedMessage<WorkflowProto.WorkflowRunLog>;
+export type WorkflowRunArtifact = NormalizedMessage<WorkflowProto.WorkflowRunArtifact>;
+export type FolderOwnerRule = NormalizedMessage<WorkflowProto.FolderOwnerRule>;
+export type FolderCheckDefinition = NormalizedMessage<WorkflowProto.FolderCheckDefinition>;
+export type FolderSecretEntry = NormalizedMessage<WorkflowProto.FolderSecretEntry>;
+export type FolderPolicyProblem = NormalizedMessage<WorkflowProto.FolderPolicyProblem>;
+export type GetFolderPolicyRequest = NormalizedRequest<WorkflowProto.GetFolderPolicyRequest>;
+export type FolderPolicyResponse = NormalizedMessage<WorkflowProto.FolderPolicyResponse>;
+export type ListWorkflowsRequest = NormalizedRequest<WorkflowProto.ListWorkflowsRequest>;
+export type ListWorkflowsResponse = NormalizedMessage<WorkflowProto.ListWorkflowsResponse>;
+export type GetWorkflowRequest = NormalizedRequest<WorkflowProto.GetWorkflowRequest>;
+export type ListRunsRequest = NormalizedRequest<WorkflowProto.ListRunsRequest>;
+export type ListRunsResponse = NormalizedMessage<WorkflowProto.ListRunsResponse>;
+export type GetRunRequest = NormalizedRequest<WorkflowProto.GetRunRequest>;
+export type ListRunLogsRequest = NormalizedRequest<WorkflowProto.ListRunLogsRequest>;
+export type ListRunLogsResponse = NormalizedMessage<WorkflowProto.ListRunLogsResponse>;
+export type ListRunArtifactsRequest = NormalizedRequest<WorkflowProto.ListRunArtifactsRequest>;
+export type ListRunArtifactsResponse = NormalizedMessage<WorkflowProto.ListRunArtifactsResponse>;
+export type TriggerWorkflowRequest = NormalizedRequest<WorkflowProto.TriggerWorkflowRequest>;
+export type TriggerWorkflowResponse = NormalizedMessage<WorkflowProto.TriggerWorkflowResponse>;
+export type RerunRunRequest = NormalizedRequest<WorkflowProto.RerunRunRequest>;
+export type RerunRunResponse = NormalizedMessage<WorkflowProto.RerunRunResponse>;
+export type CancelRunRequest = NormalizedRequest<WorkflowProto.CancelRunRequest>;
+export type CancelRunResponse = NormalizedMessage<WorkflowProto.CancelRunResponse>;
+export type InspectTemplateRequest = NormalizedRequest<WorkflowProto.InspectTemplateRequest>;
+export type TransitiveTemplatePin = NormalizedMessage<WorkflowProto.TransitiveTemplatePin>;
+export type InspectTemplateResponse = NormalizedMessage<WorkflowProto.InspectTemplateResponse>;
+export type WorkflowSliceGrant = NormalizedMessage<WorkflowProto.WorkflowSliceGrant>;
+export type ApproveSliceBindingRequest = NormalizedRequest<WorkflowProto.ApproveSliceBindingRequest>;
+export type RevokeSliceBindingRequest = NormalizedRequest<WorkflowProto.RevokeSliceBindingRequest>;
+export type RevokeSliceBindingResponse = NormalizedMessage<WorkflowProto.RevokeSliceBindingResponse>;
+export type ListSliceBindingsRequest = NormalizedRequest<WorkflowProto.ListSliceBindingsRequest>;
+export type ListSliceBindingsResponse = NormalizedMessage<WorkflowProto.ListSliceBindingsResponse>;
 
 // Code intelligence
 export type CodeIntelPrecision = "precise" | "precise_mapped" | "heuristic";

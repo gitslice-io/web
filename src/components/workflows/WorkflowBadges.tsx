@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 
 import type {
-  AutomationDefinition,
-  AutomationFileProblem,
-  AutomationRunSummary
+  WorkflowDefinition,
+  WorkflowDefinitionProblem,
+  WorkflowRunSummary
 } from "../../api/types";
+import { deriveWorkflowRunStatus, humanizeStatus } from "../../lib/checkStatus";
 import { cn } from "../../lib/cn";
-import { isFinalAutomationStatus } from "../../lib/checkStatus";
 import { formatDepotPath } from "../../lib/repoPaths";
 import { formatFullTime, formatUTCDate, parseTime } from "../../lib/time";
 import { useInBrowser } from "../../lib/useInBrowser";
@@ -19,6 +19,7 @@ import {
 } from "../../lib/workflows";
 import { Timestamp } from "../Timestamp";
 import { Alert } from "../ui/Alert";
+import { StatusDot } from "./StatusBadge";
 
 const CAPABILITY_STYLES: Record<WorkflowCapabilityKind, string> = {
   scheduled:
@@ -35,7 +36,7 @@ export function WorkflowCapabilityBadges({
   definition,
   className
 }: {
-  definition: AutomationDefinition;
+  definition: WorkflowDefinition;
   className?: string;
 }) {
   const caps = getWorkflowCapabilities(definition);
@@ -70,8 +71,6 @@ export function WorkflowCapabilityBadges({
 
 /**
  * SSR-safe client-only countdown until a scheduled workflow's next fire time.
- * Renders a deterministic UTC date during SSR/initial hydration, then updates
- * client-side with a live countdown so there is never a hydration mismatch.
  */
 export function NextRunCountdown({
   nextFireAt,
@@ -119,26 +118,11 @@ export function NextRunCountdown({
   );
 }
 
-function statusDotClass(status: string): string {
-  switch (status) {
-    case "succeeded":
-      return "bg-emerald-500";
-    case "failed":
-    case "errored":
-    case "timed_out":
-      return "bg-rose-500";
-    case "waiting":
-      return "animate-pulse bg-sky-500";
-    default:
-      return isFinalAutomationStatus(status) ? "bg-slate-400" : "animate-pulse bg-amber-500";
-  }
-}
-
 export function LastRunPill({
   run,
   className
 }: {
-  run?: AutomationRunSummary;
+  run?: WorkflowRunSummary;
   className?: string;
 }) {
   if (!run?.id) {
@@ -148,7 +132,7 @@ export function LastRunPill({
       </span>
     );
   }
-  const status = (run.status ?? "queued").toLowerCase();
+  const status = deriveWorkflowRunStatus(run);
   const when = run.finishedAt || run.startedAt || run.createdAt;
   return (
     <Link
@@ -160,8 +144,8 @@ export function LastRunPill({
       title={`Open run ${run.id}`}
       to="/runs/$runId"
     >
-      <span aria-hidden className={cn("h-1.5 w-1.5 shrink-0 rounded-full", statusDotClass(status))} />
-      <span>{status.replace("_", " ")}</span>
+      <StatusDot status={status} />
+      <span>{humanizeStatus(status)}</span>
       {when ? (
         <span className="text-[11px] font-normal text-slate-500 dark:text-zinc-400">
           <Timestamp relative value={when} />
@@ -179,7 +163,7 @@ export function LastRunPill({
 export function WorkflowProblemsBanner({
   problems
 }: {
-  problems: AutomationFileProblem[];
+  problems: WorkflowDefinitionProblem[];
 }) {
   if (!problems.length) {
     return null;

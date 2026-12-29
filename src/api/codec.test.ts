@@ -2,9 +2,9 @@ import { create } from "@bufbuild/protobuf";
 import { describe, expect, it } from "vitest";
 
 import {
-  AutomationDefinitionSchema,
-  ListAutomationsRequestSchema
-} from "../gen/proto/core/v1/automation_pb";
+  ListWorkflowsRequestSchema,
+  WorkflowDefinitionSchema
+} from "../gen/proto/core/v1/workflow_pb";
 import { EnrollAgentRequestSchema, SetAccountAvatarRequestSchema } from "../gen/proto/core/v1/auth_pb";
 import { UploadBlobChunkSchema } from "../gen/proto/core/v1/blob_pb";
 import { ListChangesetsRequestSchema } from "../gen/proto/core/v1/changeset_pb";
@@ -102,24 +102,26 @@ describe("decodeMessage", () => {
     expect(decoded.builderCacheUsedBytes).toBeUndefined();
   });
 
-  it("preserves optional bool fields distinct from unset on Stage 2 automation messages", () => {
+  it("preserves optional bool fields distinct from unset on workflow requests", () => {
     expect(
-      encodeMessage(ListAutomationsRequestSchema, {
+      encodeMessage(ListWorkflowsRequestSchema, {
         scope: "account_catalog",
         account: "gitslice",
         hasSchedule: true,
-        hasManual: false
+        hasManual: false,
+        isCheckProducer: true
       })
     ).toEqual({
       scope: "account_catalog",
       account: "gitslice",
       hasSchedule: true,
-      hasManual: false
+      hasManual: false,
+      isCheckProducer: true
     });
 
-    const disabledDef = create(AutomationDefinitionSchema, { id: "ops/old", enabled: false });
-    const legacyDef = create(AutomationDefinitionSchema, { id: "ops/legacy" });
-    expect(decodeMessage<Record<string, unknown>>(AutomationDefinitionSchema, disabledDef).enabled).toBe(false);
-    expect(decodeMessage<Record<string, unknown>>(AutomationDefinitionSchema, legacyDef).enabled).toBeUndefined();
+    const disabledDef = create(WorkflowDefinitionSchema, { id: "ops/old", enabled: false });
+    const enabledDef = create(WorkflowDefinitionSchema, { id: "ops/active", enabled: true });
+    expect(decodeMessage<Record<string, unknown>>(WorkflowDefinitionSchema, disabledDef).enabled).toBe(false);
+    expect(decodeMessage<Record<string, unknown>>(WorkflowDefinitionSchema, enabledDef).enabled).toBe(true);
   });
 });

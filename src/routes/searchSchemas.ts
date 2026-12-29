@@ -39,17 +39,15 @@ function flag(value: unknown): true | undefined {
 }
 
 export interface SliceDetailSearch {
-  sliceView?: "automations" | "access";
+  view?: "workflows" | "access";
   folder?: string;
   // The file or folder shown.
   path?: string;
-  // The history, tags, Folder Policy (and legacy ?triggers=1 alias), and (for
-  // a file) blame views are on, in the address so the back gesture closes them instead
-  // of leaving the slice.
+  // The history, tags, Folder Policy, and (for a file) blame views are on, in
+  // the address so the back gesture closes them instead of leaving the slice.
   history?: true;
   tags?: true;
   policy?: true;
-  triggers?: true;
   blame?: true;
   // The change selected in the blame, a short commit id.
   blameAt?: string;
@@ -63,13 +61,12 @@ export function validateSliceDetailSearch(search: Record<string, unknown>): Slic
   const at = text(search.at);
   return {
     ...(path ? { path } : {}),
-    ...(search.sliceView === "automations" || search.sliceView === "access"
-      ? { sliceView: search.sliceView as "automations" | "access", ...(text(search.folder) ? { folder: text(search.folder) } : {}) }
+    ...(search.view === "workflows" || search.view === "access"
+      ? { view: search.view as "workflows" | "access", ...(text(search.folder) ? { folder: text(search.folder) } : {}) }
       : {}),
     ...(flag(search.history) ? { history: true as const } : {}),
     ...(flag(search.tags) ? { tags: true as const } : {}),
     ...(flag(search.policy) ? { policy: true as const } : {}),
-    ...(flag(search.triggers) ? { triggers: true as const } : {}),
     ...(flag(search.blame) ? { blame: true as const } : {}),
     ...(blameAt ? { blameAt } : {}),
     ...(at ? { at } : {})

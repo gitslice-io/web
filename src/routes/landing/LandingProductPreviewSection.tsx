@@ -318,7 +318,7 @@ export function LandingProductPreviewSection() {
                   </Link>
                   <Link
                     className="text-xs font-semibold text-zinc-700 underline decoration-slate-300 underline-offset-4 hover:decoration-zinc-700 dark:text-zinc-300 dark:decoration-zinc-600"
-                    params={{ section: "automations" }}
+                    params={{ section: "workflows" }}
                     to="/doc/$section"
                   >
                     Automations docs →

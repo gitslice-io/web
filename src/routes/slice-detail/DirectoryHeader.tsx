@@ -188,7 +188,7 @@ export function DirectoryHeader({
       className={cn("px-2 font-medium", hideActionOnPhone)}
       onClick={onOpenPolicy}
       size="sm"
-      title="Owners, checks, automations, and secrets for this folder"
+      title="Owners, checks, workflows, and secrets for this folder"
       variant="ghost"
     >
       Policy

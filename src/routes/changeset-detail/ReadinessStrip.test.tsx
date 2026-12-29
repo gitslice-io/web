@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ReadinessStrip, summarizeChecksAndAutomations } from "./ReadinessStrip";
+import { ReadinessStrip, summarizeChecksAndWorkflows } from "./ReadinessStrip";
 import { summarizeApprovals } from "./approvalSummary";
 
 const apiMock = vi.hoisted(() => ({
@@ -58,18 +58,24 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe("summarizeChecksAndAutomations & ReadinessStrip", () => {
-  it("summarizes passed, running, failed, and signed-out states concisely", () => {
-    expect(summarizeChecksAndAutomations([], [], true)).toEqual({
+describe("summarizeChecksAndWorkflows & ReadinessStrip", () => {
+  it("summarizes passed, overridden, not_applicable, running, failed, config_error, and signed-out states concisely", () => {
+    expect(summarizeChecksAndWorkflows([], [], true)).toEqual({
       label: "Sign in for checks",
       tone: "muted",
       live: false
     });
+    expect(summarizeChecksAndWorkflows([], [], false, true)).toEqual({
+      label: "Check config error",
+      tone: "failed",
+      live: false
+    });
     expect(
-      summarizeChecksAndAutomations(
+      summarizeChecksAndWorkflows(
         [
-          { id: "c1", status: "passed" },
-          { id: "c2", status: "passed" }
+          { checkKey: "c1", status: "passed" },
+          { checkKey: "c2", status: "passed" },
+          { checkKey: "c3", status: "not_applicable", applicability: "not_applicable" }
         ],
         [],
         false
@@ -80,10 +86,10 @@ describe("summarizeChecksAndAutomations & ReadinessStrip", () => {
       live: false
     });
     expect(
-      summarizeChecksAndAutomations(
+      summarizeChecksAndWorkflows(
         [
-          { id: "c1", status: "passed" },
-          { id: "c2", status: "running" }
+          { checkKey: "c1", status: "passed" },
+          { checkKey: "c2", status: "running" }
         ],
         [],
         false
@@ -94,10 +100,10 @@ describe("summarizeChecksAndAutomations & ReadinessStrip", () => {
       live: true
     });
     expect(
-      summarizeChecksAndAutomations(
+      summarizeChecksAndWorkflows(
         [
-          { id: "c1", status: "passed" },
-          { id: "c2", status: "failed" }
+          { checkKey: "c1", status: "passed" },
+          { checkKey: "c2", status: "failed" }
         ],
         [],
         false
@@ -108,34 +114,23 @@ describe("summarizeChecksAndAutomations & ReadinessStrip", () => {
       live: false
     });
     expect(
-      summarizeChecksAndAutomations(
+      summarizeChecksAndWorkflows(
         [],
-        [
-          {
-            automation: { id: "arun_to", automationId: "ci/build", status: "timed_out" },
-            checks: []
-          }
-        ],
+        [{ id: "run_to", workflowId: "ci/build", phase: "completed", conclusion: "timed_out" }],
         false
       )
     ).toEqual({
-      label: "1 automation failed",
+      label: "1 workflow failed",
       tone: "failed",
       live: false
     });
-    // Canceled/superseded automations are neutral, never red failures.
+    // Canceled/superseded runs are neutral, never red failures.
     expect(
-      summarizeChecksAndAutomations(
-        [{ id: "c1", status: "passed" }],
+      summarizeChecksAndWorkflows(
+        [{ checkKey: "c1", status: "passed" }],
         [
-          {
-            automation: { id: "arun_ok", automationId: "web/build", status: "succeeded" },
-            checks: [{ id: "c1", status: "passed" }]
-          },
-          {
-            automation: { id: "arun_sup", automationId: "web/deploy-web", status: "canceled" },
-            checks: []
-          }
+          { id: "run_ok", workflowId: "web/build", phase: "completed", conclusion: "success" },
+          { id: "run_sup", workflowId: "web/deploy-web", phase: "canceled", conclusion: "canceled" }
         ],
         false
       )
@@ -145,23 +140,18 @@ describe("summarizeChecksAndAutomations & ReadinessStrip", () => {
       live: false
     });
     expect(
-      summarizeChecksAndAutomations(
+      summarizeChecksAndWorkflows(
         [],
-        [
-          {
-            automation: { id: "arun_sup", automationId: "web/deploy-web", status: "canceled" },
-            checks: []
-          }
-        ],
+        [{ id: "run_sup", workflowId: "web/deploy-web", phase: "canceled", conclusion: "canceled" }],
         false
       )
     ).toEqual({
-      label: "1 automation canceled",
+      label: "1 workflow canceled",
       tone: "muted",
       live: false
     });
     expect(
-      summarizeChecksAndAutomations([{ id: "c1", status: "canceled" }], [], false)
+      summarizeChecksAndWorkflows([{ checkKey: "c1", status: "canceled" }], [], false)
     ).toEqual({
       label: "1/1 check canceled",
       tone: "muted",
@@ -171,27 +161,34 @@ describe("summarizeChecksAndAutomations & ReadinessStrip", () => {
 
   it("combines approvals and checks into one collapsible disclosure without duplicate Approve buttons", async () => {
     apiMock.current = {
-      listCheckRuns: vi.fn().mockResolvedValue({
-        runs: [
+      listChecks: vi.fn().mockResolvedValue({
+        requirementSetId: "rs_1",
+        checks: [
           {
-            id: "chk_1",
-            checkName: "gitslice/test",
+            checkKey: "gitslice/test",
             status: "passed",
-            provenance: "ci",
-            automationRunId: "trun_1"
+            required: true,
+            activeEvidence: {
+              id: "ev_1",
+              status: "passed",
+              evidenceKind: "runner_execution",
+              runId: "run_1"
+            }
           }
         ]
       }),
-      listAutomationRuns: vi.fn().mockResolvedValue({
+      listRuns: vi.fn().mockResolvedValue({
         runs: [
           {
-            id: "trun_1",
-            automationId: "gitslice/ci",
-            status: "succeeded",
-            action: "check",
+            id: "run_1",
+            workflowId: "gitslice/ci",
+            phase: "completed",
+            conclusion: "success",
+            action: "bash",
             patchsetId: "ps_1"
           }
-        ]
+        ],
+        nextCursor: ""
       })
     };
 
@@ -228,15 +225,14 @@ describe("summarizeChecksAndAutomations & ReadinessStrip", () => {
     expect(await screen.findByText("1/1 check passed")).toBeInTheDocument();
     fireEvent.click(container.querySelector("summary")!);
     expect(await screen.findByText("design/10_execution_log.md (+23 more)")).toBeInTheDocument();
-    // No duplicate Approve button or Waiting for approvals banner inside embedded view.
     expect(screen.queryByRole("button", { name: "Approve" })).not.toBeInTheDocument();
     expect(screen.queryByText("Waiting for approvals")).not.toBeInTheDocument();
   });
 
   it("shows CI awaiting approval and opens the readiness disclosure when an external patchset needs CI approval", async () => {
     apiMock.current = {
-      listCheckRuns: vi.fn().mockResolvedValue({ runs: [] }),
-      listAutomationRuns: vi.fn().mockResolvedValue({ runs: [] })
+      listChecks: vi.fn().mockResolvedValue({ checks: [] }),
+      listRuns: vi.fn().mockResolvedValue({ runs: [], nextCursor: "" })
     };
 
     const approvalSummary = summarizeApprovals({
@@ -265,50 +261,50 @@ describe("summarizeChecksAndAutomations & ReadinessStrip", () => {
     expect(container.querySelector("details")).toHaveAttribute("open");
   });
 
-  it("reports checks passed when earlier failed automations were superseded by passing reruns", async () => {
+  it("reports checks passed when earlier failed workflow runs were superseded by passing reruns", async () => {
     apiMock.current = {
-      listCheckRuns: vi.fn().mockResolvedValue({
-        runs: [
+      listChecks: vi.fn().mockResolvedValue({
+        requirementSetId: "rs_2",
+        checks: [
           {
-            id: "chk_vet_old",
-            checkName: "src/vet",
-            status: "errored",
-            provenance: "ci",
-            automationRunId: "arun_vet_old"
-          },
-          {
-            id: "chk_vet_new",
-            checkName: "src/vet",
+            checkKey: "src/vet",
             status: "passed",
-            provenance: "ci",
-            automationRunId: "arun_vet_new"
+            required: true,
+            activeEvidence: {
+              id: "ev_new",
+              status: "passed",
+              evidenceKind: "runner_execution",
+              runId: "run_vet_new"
+            }
           }
         ]
       }),
-      listAutomationRuns: vi.fn().mockResolvedValue({
+      listRuns: vi.fn().mockResolvedValue({
         runs: [
           {
-            id: "arun_vet_new",
-            automationId: "src/vet",
-            eventId: "evt_1.rerun.1",
+            id: "run_vet_new",
+            workflowId: "src/vet",
             eventKind: "changeset.updated",
-            status: "succeeded",
+            phase: "completed",
+            conclusion: "success",
             action: "bash",
             patchsetId: "ps_1",
             createdAt: "2026-12-14T08:46:17Z"
           },
           {
-            id: "arun_vet_old",
-            automationId: "src/vet",
-            eventId: "evt_1",
+            id: "run_vet_old",
+            workflowId: "src/vet",
             eventKind: "changeset.updated",
-            status: "failed",
+            phase: "completed",
+            conclusion: "failure",
+            supersededByRunId: "run_vet_new",
             error: "timed out waiting for callbacks",
             action: "bash",
             patchsetId: "ps_1",
             createdAt: "2026-12-14T08:24:38Z"
           }
-        ]
+        ],
+        nextCursor: ""
       })
     };
 
@@ -329,6 +325,6 @@ describe("summarizeChecksAndAutomations & ReadinessStrip", () => {
     );
 
     expect(await screen.findByText("1/1 check passed")).toBeInTheDocument();
-    expect(screen.queryByText(/automation.*failed/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/workflow.*failed/i)).not.toBeInTheDocument();
   });
 });

@@ -13,8 +13,8 @@ import {
   dependentChangesetsQuery,
   stackQuery
 } from "../../queries/changesets";
-import { checkRunsQuery, automationRunsQuery } from "../../queries/checks";
-import { isTerminalCheckStatus } from "../../lib/checkStatus";
+import { changesetRunsQuery, checksQuery } from "../../queries/checks";
+import { isTerminalCheckStatus, isWorkflowRunActive } from "../../lib/checkStatus";
 import {
   changedPathsForDiff,
   FULL_DIFF_PATH_LIMIT,
@@ -102,22 +102,28 @@ export async function prefetchChangesetDetailSSR({
   const authoringSlice = changeset.authoringSlice;
 
   const panels: Promise<unknown>[] = [];
-  if (signedIn) {
-    panels.push(queryClient.prefetchQuery(automationRunsQuery(api, canonicalChangesetId)));
-  }
   if (changeset.stackId && typeof api.getStack === "function") {
     panels.push(queryClient.prefetchQuery(stackQuery(api, changeset.stackId)));
   }
   if (signedIn && checkRunsPatchsetId) {
-    const checkRuns = checkRunsQuery(api, canonicalChangesetId, checkRunsPatchsetId);
-    const queryKey = checkRuns.queryKey;
+    const checksOpts = checksQuery(api, canonicalChangesetId, checkRunsPatchsetId);
+    const checksKeyValue = checksOpts.queryKey;
     panels.push(
-      queryClient.prefetchQuery(checkRuns).then(() => {
-        // A run still going shows times that move ("last seen 5s ago");
-        // leave non-terminal runs to the browser, which polls them anyway.
-        const runs = queryClient.getQueryData(queryKey);
-        if (runs?.some((run) => !isTerminalCheckStatus(run.status))) {
-          queryClient.removeQueries({ exact: true, queryKey });
+      queryClient.prefetchQuery(checksOpts).then(() => {
+        // Non-terminal verdicts show live ticking durations; leave them to the browser.
+        const resp = queryClient.getQueryData(checksKeyValue);
+        if (resp?.checks?.some((verdict) => !isTerminalCheckStatus(verdict.status))) {
+          queryClient.removeQueries({ exact: true, queryKey: checksKeyValue });
+        }
+      })
+    );
+    const runsOpts = changesetRunsQuery(api, canonicalChangesetId, checkRunsPatchsetId);
+    const runsKeyValue = runsOpts.queryKey;
+    panels.push(
+      queryClient.prefetchQuery(runsOpts).then(() => {
+        const runs = queryClient.getQueryData(runsKeyValue);
+        if (runs?.some((run) => isWorkflowRunActive(run))) {
+          queryClient.removeQueries({ exact: true, queryKey: runsKeyValue });
         }
       })
     );

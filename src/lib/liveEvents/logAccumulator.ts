@@ -1,50 +1,40 @@
-import type { AutomationRunLog } from "../../api/types";
+import type { WorkflowRunLog } from "../../api/types";
 import type { RunLogEvent } from "./scope";
 
 export type NormalizedLogStream = "stdout" | "stderr";
 
-export interface RunLogSourceIdentity {
-  sourceRunId: string;
-  sourceKind: string;
-  sourceAttempt: number;
-}
+export type AccumulatedRunLogEntry = WorkflowRunLog;
 
-export interface AccumulatedRunLogEntry extends AutomationRunLog {
-  sourceRunId?: string;
-  sourceKind?: string;
-  sourceAttempt?: number;
+export interface RunLogGapInfo {
+  droppedThroughSeq: number;
+  reason: string;
 }
 
 export interface RunLogAccumulatorState {
-  source: RunLogSourceIdentity;
-  hasBoundSource: boolean;
+  executionEpoch: number;
+  hasBoundEpoch: boolean;
   hasDurableSequenced: boolean;
   bySeq: Map<number, AccumulatedRunLogEntry>;
   unsequenced: AccumulatedRunLogEntry[];
   highWaterSeq: number;
+  gap: RunLogGapInfo | null;
   snapshot: AccumulatedRunLogEntry[];
 }
 
 export interface AccumulateLiveChunkResult {
   state: RunLogAccumulatorState;
   changed: boolean;
-  sourceReset: boolean;
+  epochReset: boolean;
   ignoredStale: boolean;
 }
 
-const EMPTY_SOURCE: RunLogSourceIdentity = {
-  sourceRunId: "",
-  sourceKind: "",
-  sourceAttempt: 0
-};
-
 export const EMPTY_RUN_LOG_SNAPSHOT: AccumulatedRunLogEntry[] = [];
 
-export function parsePositiveSeq(raw: string | undefined): number | null {
-  if (!raw) {
+export function parsePositiveSeq(raw: string | number | undefined): number | null {
+  if (raw === undefined || raw === null) {
     return null;
   }
-  const trimmed = raw.trim();
+  const trimmed = String(raw).trim();
   if (!trimmed) {
     return null;
   }
@@ -52,78 +42,42 @@ export function parsePositiveSeq(raw: string | undefined): number | null {
   return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : null;
 }
 
+export function normalizeExecutionEpoch(raw: number | undefined): number {
+  return typeof raw === "number" && Number.isFinite(raw) && raw > 0 ? Math.trunc(raw) : 0;
+}
+
 export function normalizeLogStream(raw: string | undefined): NormalizedLogStream {
   return (raw ?? "").trim().toLowerCase() === "stderr" ? "stderr" : "stdout";
 }
 
-function normalizeSourceIdentity(input?: {
-  sourceRunId?: string;
-  sourceKind?: string;
-  sourceAttempt?: number;
-}): RunLogSourceIdentity {
-  const sourceRunId = (input?.sourceRunId ?? "").trim();
-  const sourceKind = (input?.sourceKind ?? "").trim().toLowerCase();
-  const rawAttempt = input?.sourceAttempt;
-  const sourceAttempt =
-    typeof rawAttempt === "number" && Number.isFinite(rawAttempt) && rawAttempt > 0
-      ? Math.trunc(rawAttempt)
-      : 0;
-  return { sourceRunId, sourceKind, sourceAttempt };
-}
-
-function hasSourceMetadata(source: RunLogSourceIdentity): boolean {
-  return Boolean(source.sourceRunId || source.sourceKind || source.sourceAttempt > 0);
-}
-
-export type SourceTransition = "same" | "bind" | "reset" | "stale";
+export type EpochTransition = "same" | "bind" | "reset" | "stale";
 
 /**
- * Compares an incoming log chunk's authoritative source identity against the
- * accumulator's currently bound source.
- *
- * - `"stale"`: lower attempt number than the bound source (ignored).
- * - `"reset"`: higher attempt number, different source run ID, or different
- *   source kind (automation vs check) — starts a fresh sequence space.
- * - `"bind"`: first explicit source metadata observed for this run.
- * - `"same"`: compatible with the current source.
+ * Compares an incoming log chunk's authoritative `execution_epoch` against the
+ * accumulator's currently bound epoch:
+ * - `"stale"`: lower epoch than bound (ignored).
+ * - `"reset"`: higher epoch — starts a fresh sequence space.
+ * - `"bind"`: first explicit positive epoch observed for this run.
+ * - `"same"`: compatible with the current epoch.
  */
-export function classifySourceTransition(
-  current: RunLogSourceIdentity,
-  hasBoundSource: boolean,
-  incoming: RunLogSourceIdentity
-): SourceTransition {
-  if (!hasSourceMetadata(incoming)) {
+export function classifyEpochTransition(
+  currentEpoch: number,
+  hasBoundEpoch: boolean,
+  incomingEpoch: number
+): EpochTransition {
+  if (incomingEpoch <= 0) {
     return "same";
   }
-  if (!hasBoundSource) {
+  if (!hasBoundEpoch || currentEpoch <= 0) {
     return "bind";
   }
-  if (incoming.sourceAttempt > 0 && current.sourceAttempt > 0) {
-    if (incoming.sourceAttempt < current.sourceAttempt) {
-      return "stale";
-    }
-    if (incoming.sourceAttempt > current.sourceAttempt) {
-      return "reset";
-    }
+  if (incomingEpoch < currentEpoch) {
+    return "stale";
   }
-  if (incoming.sourceKind && current.sourceKind && incoming.sourceKind !== current.sourceKind) {
-    return "reset";
-  }
-  if (incoming.sourceRunId && current.sourceRunId && incoming.sourceRunId !== current.sourceRunId) {
+  if (incomingEpoch > currentEpoch) {
     return "reset";
   }
   return "same";
-}
-
-function mergeSourceIdentity(
-  current: RunLogSourceIdentity,
-  incoming: RunLogSourceIdentity
-): RunLogSourceIdentity {
-  return {
-    sourceRunId: incoming.sourceRunId || current.sourceRunId,
-    sourceKind: incoming.sourceKind || current.sourceKind,
-    sourceAttempt: incoming.sourceAttempt > 0 ? incoming.sourceAttempt : current.sourceAttempt
-  };
 }
 
 function buildSnapshot(
@@ -145,76 +99,66 @@ function unsequencedSignature(entry: AccumulatedRunLogEntry): string {
 
 export function createEmptyRunLogAccumulator(): RunLogAccumulatorState {
   return {
-    source: EMPTY_SOURCE,
-    hasBoundSource: false,
+    executionEpoch: 0,
+    hasBoundEpoch: false,
     hasDurableSequenced: false,
     bySeq: new Map(),
     unsequenced: [],
     highWaterSeq: 0,
+    gap: null,
     snapshot: EMPTY_RUN_LOG_SNAPSHOT
   };
 }
 
 /**
- * Ingests a single live push `run.log` event into the sequence- and
- * source-aware accumulator.
+ * Ingests a single live push `run.log` event into the epoch- and sequence-aware
+ * accumulator.
  */
 export function appendLiveChunkToAccumulator(
   state: RunLogAccumulatorState,
-  event: Pick<
-    RunLogEvent,
-    "chunk" | "offset" | "timestamp" | "stream" | "sourceRunId" | "sourceKind" | "sourceAttempt"
-  >
+  event: Pick<RunLogEvent, "chunk" | "seq" | "timestamp" | "stream" | "executionEpoch">
 ): AccumulateLiveChunkResult {
   const chunk = event.chunk ?? "";
   if (!chunk) {
-    return { state, changed: false, sourceReset: false, ignoredStale: false };
+    return { state, changed: false, epochReset: false, ignoredStale: false };
   }
 
-  const incomingSource = normalizeSourceIdentity({
-    sourceRunId: event.sourceRunId,
-    sourceKind: event.sourceKind,
-    sourceAttempt: event.sourceAttempt
-  });
-  const transition = classifySourceTransition(state.source, state.hasBoundSource, incomingSource);
+  const incomingEpoch = normalizeExecutionEpoch(event.executionEpoch);
+  const transition = classifyEpochTransition(state.executionEpoch, state.hasBoundEpoch, incomingEpoch);
   if (transition === "stale") {
-    return { state, changed: false, sourceReset: false, ignoredStale: true };
+    return { state, changed: false, epochReset: false, ignoredStale: true };
   }
 
-  const sourceReset = transition === "reset";
-  const nextSource = sourceReset
-    ? incomingSource
-    : mergeSourceIdentity(state.source, incomingSource);
-  const nextHasBoundSource =
-    sourceReset || transition === "bind" || state.hasBoundSource || hasSourceMetadata(nextSource);
-  const nextHasDurableSequenced = sourceReset ? false : state.hasDurableSequenced;
-  const nextBySeq = sourceReset ? new Map<number, AccumulatedRunLogEntry>() : new Map(state.bySeq);
-  const nextUnsequenced = sourceReset ? [] : state.unsequenced.slice();
-  let nextHighWater = sourceReset ? 0 : state.highWaterSeq;
+  const epochReset = transition === "reset";
+  const nextEpoch = epochReset
+    ? incomingEpoch
+    : incomingEpoch > 0
+      ? incomingEpoch
+      : state.executionEpoch;
+  const nextHasBoundEpoch = epochReset || transition === "bind" || state.hasBoundEpoch || nextEpoch > 0;
+  const nextHasDurableSequenced = epochReset ? false : state.hasDurableSequenced;
+  const nextBySeq = epochReset ? new Map<number, AccumulatedRunLogEntry>() : new Map(state.bySeq);
+  const nextUnsequenced = epochReset ? [] : state.unsequenced.slice();
+  let nextHighWater = epochReset ? 0 : state.highWaterSeq;
+  const nextGap = epochReset ? null : state.gap;
 
-  const seq = parsePositiveSeq(event.offset);
+  const seq = parsePositiveSeq(event.seq);
   const stream = normalizeLogStream(event.stream);
   const entry: AccumulatedRunLogEntry = {
     chunk,
     stream,
     ...(seq !== null ? { seq: String(seq) } : {}),
     ...(event.timestamp ? { createdAt: event.timestamp } : {}),
-    ...(nextSource.sourceRunId ? { sourceRunId: nextSource.sourceRunId } : {}),
-    ...(nextSource.sourceKind ? { sourceKind: nextSource.sourceKind } : {}),
-    ...(nextSource.sourceAttempt > 0 ? { sourceAttempt: nextSource.sourceAttempt } : {})
+    ...(nextEpoch > 0 ? { executionEpoch: nextEpoch } : {})
   };
 
   if (seq !== null) {
-    if (!sourceReset && nextBySeq.has(seq)) {
+    if (!epochReset && nextBySeq.has(seq)) {
       const existing = nextBySeq.get(seq)!;
       const missingStream = !existing.stream && Boolean(entry.stream);
-      const missingSource =
-        (!existing.sourceRunId && Boolean(entry.sourceRunId)) ||
-        (!existing.sourceKind && Boolean(entry.sourceKind)) ||
-        (!(existing.sourceAttempt && existing.sourceAttempt > 0) &&
-          Boolean(entry.sourceAttempt && entry.sourceAttempt > 0));
-      if (!missingStream && !missingSource) {
-        return { state, changed: false, sourceReset: false, ignoredStale: false };
+      const missingEpoch = !(existing.executionEpoch && existing.executionEpoch > 0) && nextEpoch > 0;
+      if (!missingStream && !missingEpoch) {
+        return { state, changed: false, epochReset: false, ignoredStale: false };
       }
       nextBySeq.set(seq, { ...existing, ...entry });
     } else {
@@ -225,36 +169,68 @@ export function appendLiveChunkToAccumulator(
     }
   } else {
     if (nextHasDurableSequenced) {
-      return { state, changed: false, sourceReset: false, ignoredStale: false };
+      return { state, changed: false, epochReset: false, ignoredStale: false };
     }
     const sig = unsequencedSignature(entry);
     if (nextUnsequenced.some((existing) => unsequencedSignature(existing) === sig)) {
-      return { state, changed: false, sourceReset: false, ignoredStale: false };
+      return { state, changed: false, epochReset: false, ignoredStale: false };
     }
     nextUnsequenced.push(entry);
   }
 
   return {
     state: {
-      source: nextSource,
-      hasBoundSource: nextHasBoundSource,
+      executionEpoch: nextEpoch,
+      hasBoundEpoch: nextHasBoundEpoch,
       hasDurableSequenced: nextHasDurableSequenced,
       bySeq: nextBySeq,
       unsequenced: nextUnsequenced,
       highWaterSeq: nextHighWater,
+      gap: nextGap,
       snapshot: buildSnapshot(nextBySeq, nextUnsequenced)
     },
     changed: true,
-    sourceReset,
+    epochReset,
     ignoredStale: false
   };
 }
 
 /**
- * Reconciles durable log entries returned by `ListAutomationRunLogs` into the
- * accumulator. Durable sequenced entries are authoritative for their sequence
- * numbers and supersede provisional unsequenced live chunks, while newer live
- * chunks (`seq > durableMaxSeq`) remain preserved.
+ * Records a server `run.log.gap` control frame when live retention has moved
+ * past the caller's resume cursor (`after_seq + 1 < min_retained_seq`).
+ */
+export function recordLogGapInAccumulator(
+  state: RunLogAccumulatorState,
+  input: { droppedThroughSeq?: string | number; reason?: string }
+): RunLogAccumulatorState {
+  const dropped = parsePositiveSeq(input.droppedThroughSeq) ?? 0;
+  const reason = (input.reason ?? "").trim() || "retention_window_trimmed";
+  const prevDropped = state.gap?.droppedThroughSeq ?? 0;
+  const nextDropped = Math.max(prevDropped, dropped);
+  const nextHighWater = Math.max(state.highWaterSeq, nextDropped);
+  if (
+    state.gap &&
+    state.gap.droppedThroughSeq === nextDropped &&
+    state.gap.reason === reason &&
+    nextHighWater === state.highWaterSeq
+  ) {
+    return state;
+  }
+  return {
+    ...state,
+    highWaterSeq: nextHighWater,
+    gap: {
+      droppedThroughSeq: nextDropped,
+      reason
+    }
+  };
+}
+
+/**
+ * Reconciles durable log entries returned by `WorkflowService.ListRunLogs` into
+ * the accumulator. Durable sequenced entries are authoritative for their
+ * sequence numbers and supersede provisional unsequenced live chunks, while
+ * newer live chunks (`seq > durableMaxSeq`) remain preserved.
  */
 export function reconcileDurableLogsInAccumulator(
   state: RunLogAccumulatorState,
@@ -264,28 +240,51 @@ export function reconcileDurableLogsInAccumulator(
     return state;
   }
 
-  let nextBySeq = new Map(state.bySeq);
-  let nextHighWater = state.highWaterSeq;
+  // Inspect max durable executionEpoch to handle epoch advancement cleanly.
+  let maxDurableEpoch = 0;
+  for (const raw of durable) {
+    const ep = normalizeExecutionEpoch(raw.executionEpoch);
+    if (ep > maxDurableEpoch) {
+      maxDurableEpoch = ep;
+    }
+  }
+
+  const epochTransition = classifyEpochTransition(
+    state.executionEpoch,
+    state.hasBoundEpoch,
+    maxDurableEpoch
+  );
+  if (epochTransition === "stale") {
+    return state;
+  }
+
+  const epochReset = epochTransition === "reset";
+  const nextEpoch = epochReset
+    ? maxDurableEpoch
+    : maxDurableEpoch > 0
+      ? maxDurableEpoch
+      : state.executionEpoch;
+  const nextHasBoundEpoch =
+    epochReset || epochTransition === "bind" || state.hasBoundEpoch || nextEpoch > 0;
+  const nextBySeq = epochReset ? new Map<number, AccumulatedRunLogEntry>() : new Map(state.bySeq);
+  let nextHighWater = epochReset ? 0 : state.highWaterSeq;
   let sawDurableSequenced = false;
   const durableUnsequenced: AccumulatedRunLogEntry[] = [];
   const durableUnseqSigs = new Set<string>();
 
   for (const raw of durable) {
+    const entryEpoch = normalizeExecutionEpoch(raw.executionEpoch);
+    if (nextEpoch > 0 && entryEpoch > 0 && entryEpoch < nextEpoch) {
+      continue;
+    }
     const seq = parsePositiveSeq(raw.seq);
     const stream = normalizeLogStream(raw.stream);
+    const effectiveEpoch = entryEpoch > 0 ? entryEpoch : nextEpoch;
     const normalized: AccumulatedRunLogEntry = {
       ...raw,
       stream,
       ...(seq !== null ? { seq: String(seq) } : {}),
-      ...(raw.sourceRunId || state.source.sourceRunId
-        ? { sourceRunId: raw.sourceRunId || state.source.sourceRunId }
-        : {}),
-      ...(raw.sourceKind || state.source.sourceKind
-        ? { sourceKind: raw.sourceKind || state.source.sourceKind }
-        : {}),
-      ...(raw.sourceAttempt || state.source.sourceAttempt > 0
-        ? { sourceAttempt: raw.sourceAttempt || state.source.sourceAttempt }
-        : {})
+      ...(effectiveEpoch > 0 ? { executionEpoch: effectiveEpoch } : {})
     };
 
     if (seq !== null) {
@@ -303,15 +302,14 @@ export function reconcileDurableLogsInAccumulator(
     }
   }
 
-  const nextHasDurableSequenced = state.hasDurableSequenced || sawDurableSequenced;
+  const nextHasDurableSequenced = (epochReset ? false : state.hasDurableSequenced) || sawDurableSequenced;
   let nextUnsequenced: AccumulatedRunLogEntry[];
   if (nextHasDurableSequenced) {
-    // Provisional live unsequenced chunks are superseded once durable sequenced rows arrive;
-    // keep any unsequenced rows that came from durable storage itself.
     nextUnsequenced = durableUnsequenced;
   } else {
     nextUnsequenced = [...durableUnsequenced];
-    for (const entry of state.unsequenced) {
+    const priorUnseq = epochReset ? [] : state.unsequenced;
+    for (const entry of priorUnseq) {
       const sig = unsequencedSignature(entry);
       if (!durableUnseqSigs.has(sig)) {
         durableUnseqSigs.add(sig);
@@ -320,10 +318,13 @@ export function reconcileDurableLogsInAccumulator(
     }
   }
 
+  const nextGap = epochReset ? null : state.gap;
   const nextSnapshot = buildSnapshot(nextBySeq, nextUnsequenced);
 
-  // Preserve referential identity if the resulting snapshot is unchanged.
   if (
+    !epochReset &&
+    nextEpoch === state.executionEpoch &&
+    nextHasBoundEpoch === state.hasBoundEpoch &&
     nextHasDurableSequenced === state.hasDurableSequenced &&
     nextHighWater === state.highWaterSeq &&
     nextSnapshot.length === state.snapshot.length &&
@@ -333,28 +334,27 @@ export function reconcileDurableLogsInAccumulator(
         item.chunk === state.snapshot[idx]?.chunk &&
         item.stream === state.snapshot[idx]?.stream &&
         item.createdAt === state.snapshot[idx]?.createdAt &&
-        item.sourceRunId === state.snapshot[idx]?.sourceRunId &&
-        item.sourceKind === state.snapshot[idx]?.sourceKind &&
-        item.sourceAttempt === state.snapshot[idx]?.sourceAttempt
+        item.executionEpoch === state.snapshot[idx]?.executionEpoch
     )
   ) {
     return state;
   }
 
   return {
-    source: state.source,
-    hasBoundSource: state.hasBoundSource,
+    executionEpoch: nextEpoch,
+    hasBoundEpoch: nextHasBoundEpoch,
     hasDurableSequenced: nextHasDurableSequenced,
     bySeq: nextBySeq,
     unsequenced: nextUnsequenced,
     highWaterSeq: nextHighWater,
+    gap: nextGap,
     snapshot: nextSnapshot
   };
 }
 
 /**
  * Pure one-shot merge of durable log entries with live push chunks using the
- * unified sequence- and source-aware accumulator.
+ * unified epoch- and sequence-aware accumulator.
  */
 export function mergeAccumulatedRunLogs(
   durable: readonly AccumulatedRunLogEntry[] | undefined,
@@ -367,12 +367,10 @@ export function mergeAccumulatedRunLogs(
   for (const entry of live) {
     acc = appendLiveChunkToAccumulator(acc, {
       chunk: entry.chunk ?? "",
-      offset: entry.seq ?? "",
+      seq: entry.seq ?? "",
       timestamp: entry.createdAt ?? "",
       stream: entry.stream,
-      sourceRunId: entry.sourceRunId,
-      sourceKind: entry.sourceKind,
-      sourceAttempt: entry.sourceAttempt
+      executionEpoch: entry.executionEpoch
     }).state;
   }
   return acc.snapshot;

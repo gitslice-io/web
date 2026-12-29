@@ -1,36 +1,51 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import type { AgentDaemon, GetDaemonStatsResponse, SliceRef } from "../api/types";
+import type { GetRunnerStatsResponse, Runner, RunnerPoolResponse, SliceRef } from "../api/types";
 import type { ApiClient } from "../api/useApi";
 
-// Agent daemons. The cache holds the arrays, not the wire-level responses;
-// every setQueryData goes through these keys so the shape written is the shape
-// read.
+// Self-hosted workflow runners and runner pools. The cache holds the arrays for
+// list queries so every setQueryData / live-event patch reads and writes the
+// same shape.
 export const runnersKey = ["runners"] as const;
+
+export const accountRunnerPoolKey = (account: string) => ["accountRunnerPool", account] as const;
 
 export function runnersQuery(api: Pick<ApiClient, "listRunners">) {
   return queryOptions({
     queryKey: runnersKey,
-    queryFn: async (): Promise<AgentDaemon[]> => (await api.listRunners({})).daemons ?? []
+    queryFn: async (): Promise<Runner[]> => (await api.listRunners({})).runners ?? []
   });
 }
 
-// The daemons eligible for an account (owned + exposed to the account), under
-// the runners prefix so daemon mutations refresh it automatically.
+// Runners eligible for an account (owned + exposed to the account), under the
+// runners prefix so runner mutations refresh it automatically.
 export function accountRunnersQuery(api: Pick<ApiClient, "listRunners">, account: string) {
   return queryOptions({
     queryKey: [...runnersKey, "forAccount", account] as const,
-    queryFn: async (): Promise<AgentDaemon[]> =>
-      (await api.listRunners({ forAccount: account })).daemons ?? []
+    queryFn: async (): Promise<Runner[]> =>
+      (await api.listRunners({ forAccount: account })).runners ?? []
   });
 }
 
-// The daemons that can run a slice's checks, for its settings page; under
-// the daemons' prefix, so a change to daemons refreshes it too.
+// Runners that can run a slice's workflows, under the runners prefix so runner
+// mutations refresh it too.
 export function sliceRunnersQuery(api: Pick<ApiClient, "listRunners">, slice: SliceRef) {
   return queryOptions({
     queryKey: [...runnersKey, "forSlice", slice.account ?? "", slice.slice ?? ""] as const,
-    queryFn: async (): Promise<AgentDaemon[]> => (await api.listRunners({ forSlice: slice })).daemons ?? []
+    queryFn: async (): Promise<Runner[]> => (await api.listRunners({ forSlice: slice })).runners ?? []
+  });
+}
+
+export function accountRunnerPoolQuery(
+  api: Pick<ApiClient, "getAccountRunnerPool">,
+  account: string
+) {
+  return queryOptions({
+    queryKey: accountRunnerPoolKey(account),
+    queryFn: async (): Promise<RunnerPoolResponse> =>
+      typeof api.getAccountRunnerPool === "function"
+        ? api.getAccountRunnerPool({ account })
+        : { account, runnerIds: [], runnerNames: [] }
   });
 }
 
@@ -38,12 +53,12 @@ export type RunnerStatsWindow = "24h" | "7d" | "30d";
 
 export function runnerStatsQuery(
   api: Pick<ApiClient, "getRunnerStats">,
-  daemonId: string,
+  runnerId: string,
   window: RunnerStatsWindow
 ) {
   return queryOptions({
-    queryKey: [...runnersKey, "stats", daemonId, window] as const,
-    queryFn: async (): Promise<GetDaemonStatsResponse> =>
-      api.getRunnerStats({ daemonId, window })
+    queryKey: [...runnersKey, "stats", runnerId, window] as const,
+    queryFn: async (): Promise<GetRunnerStatsResponse> =>
+      api.getRunnerStats({ runnerId, window })
   });
 }

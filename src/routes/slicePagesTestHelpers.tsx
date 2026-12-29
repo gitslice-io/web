@@ -153,11 +153,11 @@ export type SlicePagesApiMock = Record<
   | "resolvePath"
   | "readFile"
   | "listRunners"
-  | "getAccountCIDaemons"
-  | "setAccountCIDaemon"
+  | "getAccountRunnerPool"
+  | "setAccountRunnerPool"
   | "listCommits"
   | "listChangesets"
-  | "setSliceCIDaemon"
+  | "setSliceRunnerPool"
   | "updateSliceDefinition"
   | "createSlice"
   | "uploadBlob"
@@ -178,8 +178,7 @@ export function makeSlicePagesApi(): SlicePagesApiMock {
       visibility: "public",
       requiredApprovals: 0
     },
-    definitionHash: "sha256:abc",
-    ciDaemonId: ""
+    definitionHash: "sha256:abc"
   };
   const api = {
     resolveSlice: vi.fn().mockResolvedValue(slice),
@@ -222,12 +221,12 @@ export function makeSlicePagesApi(): SlicePagesApiMock {
       entry: { kind: "ENTRY_KIND_DIRECTORY", path: "/nic" }
     }),
     readFile: vi.fn().mockResolvedValue({ data: btoa("hi\n") }),
-    listRunners: vi.fn().mockResolvedValue({ daemons: [] }),
-    getAccountCIDaemons: vi.fn().mockResolvedValue({ account: "nic", daemonIds: [], daemonNames: [] }),
-    setAccountCIDaemon: vi.fn().mockResolvedValue({ account: "nic", daemonIds: [], daemonNames: [] }),
+    listRunners: vi.fn().mockResolvedValue({ runners: [] }),
+    getAccountRunnerPool: vi.fn().mockResolvedValue({ account: "nic", runnerIds: [], runnerNames: [] }),
+    setAccountRunnerPool: vi.fn().mockResolvedValue({ account: "nic", runnerIds: [], runnerNames: [] }),
     listCommits: vi.fn().mockResolvedValue({ commits: [] }),
     listChangesets: vi.fn().mockResolvedValue({ changesets: [] }),
-    setSliceCIDaemon: vi.fn().mockResolvedValue(slice),
+    setSliceRunnerPool: vi.fn().mockResolvedValue(slice),
     updateSliceDefinition: vi.fn().mockResolvedValue(slice.definition),
     createSlice: vi.fn().mockResolvedValue(slice),
     uploadBlob: vi.fn(),

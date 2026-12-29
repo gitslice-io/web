@@ -1,17 +1,17 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import type { AutomationArtifact } from "../../api/types";
+import type { WorkflowRunArtifact } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { useAppAuth } from "../../auth/AppAuthProvider";
 import { downloadApiFile, formatFileSize } from "../../lib/downloads";
-import { automationRunArtifactsQuery } from "../../queries/checks";
+import { workflowRunArtifactsQuery } from "../../queries/workflows";
 
 function RunArtifactsList({
   artifacts,
   variant
 }: {
-  artifacts: AutomationArtifact[];
+  artifacts: WorkflowRunArtifact[];
   variant: "light" | "dark";
 }) {
   const { getToken, isLoaded, isSignedIn } = useAppAuth();
@@ -54,7 +54,7 @@ function RunArtifactsList({
                 ? "inline-flex items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-950 px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-zinc-600 hover:bg-zinc-900"
                 : "inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-zinc-800 shadow-2xs transition hover:border-slate-300 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:border-zinc-600 dark:hover:bg-zinc-800"
             }
-            key={art.name}
+            key={art.id || `${art.name}-${art.attempt ?? 0}`}
             onClick={() => {
               if (!art.downloadUrl || !art.name) return;
               setDownloadError("");
@@ -70,6 +70,11 @@ function RunArtifactsList({
             type="button"
           >
             <span className="font-mono">{art.name}</span>
+            {art.confidential ? (
+              <span className="rounded bg-amber-500/20 px-1 py-px text-[10px] font-medium text-amber-300">
+                confidential
+              </span>
+            ) : null}
             <span
               className={
                 isDark
@@ -88,15 +93,17 @@ function RunArtifactsList({
 
 export function RunArtifactsStrip({
   runId,
-  variant = "light"
+  variant = "light",
+  enabled = true
 }: {
   runId: string;
   variant?: "light" | "dark";
+  enabled?: boolean;
 }) {
   const api = useApi();
   const artifactsQuery = useQuery({
-    ...automationRunArtifactsQuery(api, runId),
-    enabled: Boolean(runId && api.listAutomationRunArtifacts)
+    ...workflowRunArtifactsQuery(api, runId),
+    enabled: Boolean(enabled && runId && typeof api.listRunArtifacts === "function")
   });
 
   const artifacts = artifactsQuery.data ?? [];

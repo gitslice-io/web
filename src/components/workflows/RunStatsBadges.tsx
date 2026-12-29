@@ -98,7 +98,7 @@ export function PatchsetStatsPills({ stats }: { stats: PatchsetRunStats }) {
       ) : hasImageCacheOnly ? (
         <span
           className="rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 font-mono text-[11px] font-medium text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
-          title={`${stats.imageCachedCount} check image${stats.imageCachedCount === 1 ? "" : "s"} reused from cache`}
+          title={`${stats.imageCachedCount} workflow image${stats.imageCachedCount === 1 ? "" : "s"} reused from cache`}
         >
           {stats.imageCachedCount} image{stats.imageCachedCount === 1 ? "" : "s"} cached
         </span>

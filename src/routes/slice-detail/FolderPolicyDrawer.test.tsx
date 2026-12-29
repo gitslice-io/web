@@ -6,8 +6,8 @@ import type { ReactElement, ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { ApiClient } from "../../api/useApi";
-import { FolderPolicyDrawer } from "./FolderPolicyDrawer";
 import { chooseSelectOption } from "../../components/ui/selectMenuTestUtils";
+import { FolderPolicyDrawer } from "./folder-policy/FolderPolicyDrawer";
 
 const apiMock = vi.hoisted(() => ({ current: {} as ApiClient }));
 
@@ -55,39 +55,61 @@ function renderWithQuery(element: ReactElement) {
 afterEach(cleanup);
 
 describe("FolderPolicyDrawer", () => {
-  it("renders checks, triggers, secrets with inheritance, owners, and CI runners across accessible tabs", async () => {
-    const runAutomation = vi.fn().mockResolvedValue({ id: "trun_9" });
+  it("renders checks, workflows, secrets with inheritance, owners, and runners across accessible tabs", async () => {
+    const triggerWorkflow = vi.fn().mockResolvedValue({ run: { id: "run_9" } });
     const createSecret = vi.fn().mockResolvedValue({ id: "sec_3", name: "NEW_KEY" });
     const getFolderPolicy = vi.fn().mockResolvedValue({
       folder: "/acme/web",
       account: "acme",
       commitId: "commit_1",
-      ownerConfigPath: "/acme/.gitslice/owners.yaml",
+      ownerConfigPath: "/acme/.gitslice/config.yaml",
       ownerSourceFolder: "/acme",
       ownerRules: [
         { paths: ["**"], owners: ["alice", "@acme/web"], require: 1, requireHuman: 1 }
       ],
       checks: [
-        { id: "lint", name: "lint", folder: "/acme", configPath: "/acme/.gitslice/automations.yaml", run: "go vet ./...", required: true },
-        { id: "web/build", name: "build", folder: "/acme/web", configPath: "/acme/web/.gitslice/automations.yaml", run: "npm run build", required: false }
+        {
+          checkKey: "lint",
+          name: "lint",
+          folder: "/acme",
+          configPath: "/acme/.gitslice/config.yaml",
+          run: "go vet ./...",
+          required: true
+        },
+        {
+          checkKey: "web/build",
+          name: "build",
+          folder: "/acme/web",
+          configPath: "/acme/web/.gitslice/config.yaml",
+          run: "npm run build",
+          required: false
+        }
       ],
-      automations: [
-        { id: "web/deploy", name: "deploy", folder: "/acme/web", on: ["push", "manual"], action: "http", httpUrl: "https://hooks.example.com/deploy" }
+      workflows: [
+        {
+          id: "web/deploy",
+          name: "deploy",
+          folder: "/acme/web",
+          on: ["push", "manual"],
+          action: "http",
+          httpUrl: "https://hooks.example.com/deploy"
+        }
       ],
       secrets: [
         { name: "SHARED_KEY", secretId: "sec_1", sourceFolder: "/acme", paths: ["/acme"] },
         { name: "WEB_TOKEN", secretId: "sec_2", sourceFolder: "/acme/web", paths: ["/acme/web"] }
       ],
       canManageSecrets: true,
-      ciDaemonIds: ["daemon_1"],
-      ciDaemonNames: ["org-ci"],
+      canViewSecrets: true,
+      runnerIds: ["runner_1"],
+      runnerNames: ["org-ci"],
       problems: []
     });
     const api = {
       getFolderPolicy,
-      listAutomationRuns: vi.fn().mockResolvedValue({ runs: [] }),
-      listAutomationRunLogs: vi.fn().mockResolvedValue({ logs: [] }),
-      runAutomation,
+      listRuns: vi.fn().mockResolvedValue({ runs: [], nextCursor: "" }),
+      listRunLogs: vi.fn().mockResolvedValue({ logs: [], hasMore: false }),
+      triggerWorkflow,
       createSecret,
       listSlices: vi.fn().mockResolvedValue({ slices: [] }),
       getRef: vi.fn().mockResolvedValue({ commitId: "commit_1" }),
@@ -97,7 +119,7 @@ describe("FolderPolicyDrawer", () => {
 
     renderWithQuery(<FolderPolicyDrawer api={api} folder="/acme/web" onClose={() => {}} open />);
 
-    // Automation tab is active by default: checks (with Required + inheritance) & triggers.
+    // Workflows tab is active by default: checks (with Required + inheritance) & workflows.
     expect(await screen.findByText("lint")).toBeInTheDocument();
     expect(screen.getByText("Required")).toBeInTheDocument();
     expect(screen.getAllByText("Inherited from //acme").length).toBeGreaterThan(0);
@@ -105,16 +127,18 @@ describe("FolderPolicyDrawer", () => {
     expect(screen.getByText("web/deploy")).toBeInTheDocument();
     expect(screen.getByText("https://hooks.example.com/deploy")).toBeInTheDocument();
 
-    // Manual trigger run works.
+    // Manual workflow trigger works via WorkflowService.TriggerWorkflow.
     fireEvent.click(screen.getByRole("button", { name: "Run" }));
-    await waitFor(() => expect(runAutomation).toHaveBeenCalledWith({ account: "acme", automationId: "web/deploy" }));
+    await waitFor(() =>
+      expect(triggerWorkflow).toHaveBeenCalledWith({ account: "acme", workflowId: "web/deploy" })
+    );
 
     // Keyboard navigation moves focus + selection to Secrets tab (ArrowRight).
-    const automationTab = screen.getByRole("tab", { name: /Automation/ });
+    const workflowsTab = screen.getByRole("tab", { name: /Workflows/ });
     const secretsTab = screen.getByRole("tab", { name: /Secrets/ });
     const ownersTab = screen.getByRole("tab", { name: /Owners & Runners/ });
 
-    fireEvent.keyDown(automationTab, { key: "ArrowRight" });
+    fireEvent.keyDown(workflowsTab, { key: "ArrowRight" });
     expect(secretsTab).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("SHARED_KEY")).toBeInTheDocument();
     expect(screen.getByText("WEB_TOKEN")).toBeInTheDocument();
@@ -145,19 +169,26 @@ describe("FolderPolicyDrawer", () => {
     { canManageSecrets: true, canViewSecrets: true, title: "No secrets configured for this folder.", tabText: "Secrets0" },
     { canManageSecrets: false, canViewSecrets: true, title: "No secrets configured for this folder.", tabText: "Secrets0" },
     { canManageSecrets: false, canViewSecrets: false, title: "Secret details are restricted.", tabText: /^Secrets$/ }
-  ])("distinguishes authorized-empty from restricted secrets (manage=$canManageSecrets view=$canViewSecrets)", async ({ canManageSecrets, canViewSecrets, title, tabText }) => {
-    const api = {
-      getFolderPolicy: vi.fn().mockResolvedValue({
-        account: "acme", folder: "/acme/web", secrets: [], canManageSecrets, canViewSecrets
-      })
-    } as unknown as ApiClient;
-    renderWithQuery(<FolderPolicyDrawer api={api} folder="/acme/web" onClose={() => {}} open />);
-    await screen.findByText(title);
-    const tab = screen.getByRole("tab", { name: /Secrets/ });
-    fireEvent.click(tab);
-    expect(tab).toHaveTextContent(tabText);
-    expect(screen.getByText(title)).toBeVisible();
-  });
+  ])(
+    "distinguishes authorized-empty from restricted secrets (manage=$canManageSecrets view=$canViewSecrets)",
+    async ({ canManageSecrets, canViewSecrets, title, tabText }) => {
+      const api = {
+        getFolderPolicy: vi.fn().mockResolvedValue({
+          account: "acme",
+          folder: "/acme/web",
+          secrets: [],
+          canManageSecrets,
+          canViewSecrets
+        })
+      } as unknown as ApiClient;
+      renderWithQuery(<FolderPolicyDrawer api={api} folder="/acme/web" onClose={() => {}} open />);
+      await screen.findByText(title);
+      const tab = screen.getByRole("tab", { name: /Secrets/ });
+      fireEvent.click(tab);
+      expect(tab).toHaveTextContent(tabText);
+      expect(screen.getByText(title)).toBeVisible();
+    }
+  );
 
   it("does not load policy until opened", () => {
     const getFolderPolicy = vi.fn();
@@ -172,8 +203,8 @@ describe("FolderPolicyDrawer", () => {
     expect(getFolderPolicy).not.toHaveBeenCalled();
   });
 
-  it("opens RunAutomationModal for bash automations with typed inputs, secrets, and confirmation", async () => {
-    const runAutomation = vi.fn().mockResolvedValue({ id: "trun_bash_1" });
+  it("opens RunWorkflowModal for bash workflows with typed inputs, secrets, and confirmation", async () => {
+    const triggerWorkflow = vi.fn().mockResolvedValue({ run: { id: "run_bash_1" } });
     const getFolderPolicy = vi.fn().mockResolvedValue({
       folder: "/acme/infra",
       account: "acme",
@@ -181,7 +212,7 @@ describe("FolderPolicyDrawer", () => {
       commitId: "sha256:8cf210a123456789",
       ownerRules: [],
       checks: [],
-      automations: [
+      workflows: [
         {
           id: "infra/deploy-staging",
           name: "deploy-staging",
@@ -204,15 +235,15 @@ describe("FolderPolicyDrawer", () => {
       ],
       secrets: [],
       canManageSecrets: true,
-      ciDaemonIds: [],
-      ciDaemonNames: [],
+      runnerIds: [],
+      runnerNames: [],
       problems: []
     });
     const api = {
       getFolderPolicy,
-      listAutomationRuns: vi.fn().mockResolvedValue({ runs: [] }),
-      listAutomationRunLogs: vi.fn().mockResolvedValue({ logs: [] }),
-      runAutomation
+      listRuns: vi.fn().mockResolvedValue({ runs: [], nextCursor: "" }),
+      listRunLogs: vi.fn().mockResolvedValue({ logs: [], hasMore: false }),
+      triggerWorkflow
     } as unknown as ApiClient;
     apiMock.current = api;
 
@@ -222,8 +253,7 @@ describe("FolderPolicyDrawer", () => {
     expect(screen.getByText("Run requirements · Account admin or owner · Human only")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Run" }));
 
-    // Modal shows security boundary, resolved ref/commit, and inputs.
-    expect(await screen.findByText(/Bash container \(cloud · basic\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Bash \(cloud · basic\)/)).toBeInTheDocument();
     expect(screen.getByText("Account admin or owner · Human only")).toBeInTheDocument();
     expect(screen.getByText("refs/accounts/acme/main")).toBeInTheDocument();
     expect(screen.getByText("8cf210a")).toBeInTheDocument();
@@ -231,7 +261,7 @@ describe("FolderPolicyDrawer", () => {
     expect(screen.getByText(/\(sealed\)/)).toBeInTheDocument();
     expect(screen.getByText(/\(revealed\)/)).toBeInTheDocument();
 
-    const submitBtn = screen.getByRole("button", { name: "Run automation" });
+    const submitBtn = screen.getByRole("button", { name: "Run workflow" });
     expect(submitBtn).toBeDisabled();
 
     fireEvent.change(screen.getByLabelText(/version/i), { target: { value: "v1.4.2" } });
@@ -242,26 +272,25 @@ describe("FolderPolicyDrawer", () => {
 
     fireEvent.click(submitBtn);
     await waitFor(() =>
-      expect(runAutomation).toHaveBeenCalledWith({
+      expect(triggerWorkflow).toHaveBeenCalledWith({
         account: "acme",
-        automationId: "infra/deploy-staging",
+        workflowId: "infra/deploy-staging",
         inputs: { version: "v1.4.2", region: "europe-west1", dry_run: "true" }
       })
     );
 
-    // Modal offers immediate navigation to /runs/<id> after starting a manual run.
     const openRunLink = await screen.findByRole("link", { name: /Open run/ });
-    expect(openRunLink).toHaveAttribute("href", "/runs/trun_bash_1");
+    expect(openRunLink).toHaveAttribute("href", "/runs/run_bash_1");
   });
 
-  it("summarizes uses and steps actions and renders Run buttons only for manual automations", async () => {
+  it("summarizes uses and steps actions and renders Run buttons only for manual workflows", async () => {
     const getFolderPolicy = vi.fn().mockResolvedValue({
       folder: "/acme/platform",
       account: "acme",
       commitId: "commit_3",
       ownerRules: [],
       checks: [],
-      automations: [
+      workflows: [
         {
           id: "platform/ci-lint",
           name: "ci-lint",
@@ -285,22 +314,22 @@ describe("FolderPolicyDrawer", () => {
           on: ["manual"],
           action: "steps",
           steps: [
-            { id: "build", action: "bash" },
-            { id: "deploy", action: "uses", uses: { ref: "/acme/platform/templates/deploy-cloudrun" } }
+            { stepKey: "build", action: "bash" },
+            { stepKey: "deploy", action: "uses", uses: { ref: "/acme/platform/templates/deploy-cloudrun" } }
           ]
         }
       ],
       secrets: [],
       canManageSecrets: false,
-      ciDaemonIds: [],
-      ciDaemonNames: [],
+      runnerIds: [],
+      runnerNames: [],
       problems: []
     });
     const api = {
       getFolderPolicy,
-      listAutomationRuns: vi.fn().mockResolvedValue({ runs: [] }),
-      listAutomationRunLogs: vi.fn().mockResolvedValue({ logs: [] }),
-      runAutomation: vi.fn()
+      listRuns: vi.fn().mockResolvedValue({ runs: [], nextCursor: "" }),
+      listRunLogs: vi.fn().mockResolvedValue({ logs: [], hasMore: false }),
+      triggerWorkflow: vi.fn()
     } as unknown as ApiClient;
     apiMock.current = api;
 
@@ -310,18 +339,17 @@ describe("FolderPolicyDrawer", () => {
     expect(screen.getByText("/acme/platform/templates/deploy-cloudrun")).toBeInTheDocument();
     expect(screen.getByText("2 steps")).toBeInTheDocument();
     expect(screen.getAllByText("Run requirements · Writer or higher")).toHaveLength(2);
-    // Only the two manual automations get Run buttons (not the push automation).
     expect(screen.getAllByRole("button", { name: "Run" })).toHaveLength(2);
   });
 
-  it("renders clickable changeset links on automation runs and inside run outputs", async () => {
+  it("renders clickable changeset links on workflow runs and inside run outputs, and reruns via WorkflowService.Rerun", async () => {
     const getFolderPolicy = vi.fn().mockResolvedValue({
       folder: "/acme/app",
       account: "acme",
       commitId: "commit_4",
       ownerRules: [],
       checks: [],
-      automations: [
+      workflows: [
         {
           id: "app/daily-security",
           name: "daily-security",
@@ -332,21 +360,24 @@ describe("FolderPolicyDrawer", () => {
       ],
       secrets: [],
       canManageSecrets: false,
-      ciDaemonIds: [],
-      ciDaemonNames: [],
+      runnerIds: [],
+      runnerNames: [],
       problems: []
     });
+    const rerunRun = vi.fn().mockResolvedValue({ run: { id: "run_agent_2" } });
     const api = {
       getFolderPolicy,
-      listAutomationRuns: vi.fn().mockResolvedValue({
+      listRuns: vi.fn().mockResolvedValue({
         runs: [
           {
-            id: "arun_agent_1",
+            id: "run_agent_1",
             account: "acme",
-            automationId: "app/daily-security",
+            workflowId: "app/daily-security",
             action: "agent",
             eventKind: "schedule",
-            status: "succeeded",
+            phase: "completed",
+            conclusion: "success",
+            allowedActions: { cancel: false, rerun: true },
             createdAt: "2026-12-17T08:00:00Z",
             outputs: {
               harness: "agy",
@@ -354,13 +385,16 @@ describe("FolderPolicyDrawer", () => {
               changeset_ids: "cs_abcdef1234,cs_9988776655"
             }
           }
-        ]
+        ],
+        nextCursor: ""
       }),
-      listAutomationRunLogs: vi.fn().mockResolvedValue({
-        logs: [{ id: "log_1", stream: "stdout", chunk: "pushed changesets\n" }]
+      listRunLogs: vi.fn().mockResolvedValue({
+        logs: [{ seq: "1", stream: "stdout", chunk: "pushed changesets\n" }],
+        hasMore: false
       }),
-      rerunAutomationRun: vi.fn().mockResolvedValue({ id: "arun_agent_2" }),
-      runAutomation: vi.fn()
+      listRunArtifacts: vi.fn().mockResolvedValue({ artifacts: [] }),
+      rerunRun,
+      triggerWorkflow: vi.fn()
     } as unknown as ApiClient;
     apiMock.current = api;
 
@@ -372,15 +406,11 @@ describe("FolderPolicyDrawer", () => {
     expect(cs1Link).toHaveAttribute("href", "/cs/abcdef1234");
     expect(cs2Link).toHaveAttribute("href", "/cs/9988776655");
 
-    // AutomationRunRow surfaces a permalink to /runs/<id> and a Rerun action.
     const openRunLink = screen.getByRole("link", { name: /Open run/ });
-    expect(openRunLink).toHaveAttribute("href", "/runs/arun_agent_1");
+    expect(openRunLink).toHaveAttribute("href", "/runs/run_agent_1");
     fireEvent.click(screen.getByRole("button", { name: "Rerun" }));
-    await waitFor(() =>
-      expect(api.rerunAutomationRun).toHaveBeenCalledWith({ runId: "arun_agent_1" })
-    );
+    await waitFor(() => expect(rerunRun).toHaveBeenCalledWith({ runId: "run_agent_1" }));
 
-    // Expanding the run log also renders clickable links in the Outputs bar.
     fireEvent.click(screen.getByRole("button", { name: /succeeded/i }));
     await waitFor(() => {
       expect(screen.getAllByRole("link", { name: /abcdef1234/ }).length).toBeGreaterThanOrEqual(2);

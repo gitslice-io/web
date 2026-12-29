@@ -1,28 +1,22 @@
-import type { AgentDaemon } from "../../api/types";
-import {
-  isInAnyPool,
-  isStandaloneJobRunner,
-  runnerGroups,
-  runnerLabels
-} from "../../lib/runners";
+import type { Runner } from "../../api/types";
+import { isInAnyPool, runnerGroups, runnerLabels } from "../../lib/runners";
 
 export type RunnerFilter =
   | { kind: "all" }
-  | { kind: "ci_pool" }
-  | { kind: "job_runners" }
+  | { kind: "pool" }
   | { kind: "tag"; value: string };
 
-export function collectRunnerFilterTags(daemons: AgentDaemon[]): string[] {
+export function collectRunnerFilterTags(runners: Runner[]): string[] {
   const filterTags: string[] = [];
   const seenTag = new Set<string>();
-  for (const daemon of daemons) {
-    for (const group of runnerGroups(daemon)) {
+  for (const runner of runners) {
+    for (const group of runnerGroups(runner)) {
       if (!seenTag.has(group)) {
         seenTag.add(group);
         filterTags.push(group);
       }
     }
-    for (const label of runnerLabels(daemon)) {
+    for (const label of runnerLabels(runner)) {
       if (!seenTag.has(label)) {
         seenTag.add(label);
         filterTags.push(label);
@@ -32,19 +26,17 @@ export function collectRunnerFilterTags(daemons: AgentDaemon[]): string[] {
   return filterTags;
 }
 
-export function filterRunners(daemons: AgentDaemon[], filter: RunnerFilter): AgentDaemon[] {
-  return daemons.filter((daemon) => {
+export function filterRunners(runners: Runner[], filter: RunnerFilter): Runner[] {
+  return runners.filter((runner) => {
     switch (filter.kind) {
       case "all":
         return true;
-      case "ci_pool":
-        return isInAnyPool(daemon);
-      case "job_runners":
-        return isStandaloneJobRunner(daemon);
+      case "pool":
+        return isInAnyPool(runner);
       case "tag":
         return (
-          runnerGroups(daemon).includes(filter.value) ||
-          runnerLabels(daemon).includes(filter.value)
+          runnerGroups(runner).includes(filter.value) ||
+          runnerLabels(runner).includes(filter.value)
         );
     }
   });
@@ -59,14 +51,12 @@ function filterPillClass(active: boolean) {
 export function RunnersFilterBar({
   filter,
   filterTags,
-  hasJobRunners,
   hasPoolRunners,
   onFilterChange,
   totalCount
 }: {
   filter: RunnerFilter;
   filterTags: string[];
-  hasJobRunners: boolean;
   hasPoolRunners: boolean;
   onFilterChange(filter: RunnerFilter): void;
   totalCount: number;
@@ -87,22 +77,12 @@ export function RunnersFilterBar({
       </button>
       {hasPoolRunners ? (
         <button
-          aria-pressed={filter.kind === "ci_pool"}
-          className={filterPillClass(filter.kind === "ci_pool")}
-          onClick={() => onFilterChange({ kind: "ci_pool" })}
+          aria-pressed={filter.kind === "pool"}
+          className={filterPillClass(filter.kind === "pool")}
+          onClick={() => onFilterChange({ kind: "pool" })}
           type="button"
         >
-          CI pool
-        </button>
-      ) : null}
-      {hasJobRunners ? (
-        <button
-          aria-pressed={filter.kind === "job_runners"}
-          className={filterPillClass(filter.kind === "job_runners")}
-          onClick={() => onFilterChange({ kind: "job_runners" })}
-          type="button"
-        >
-          Job runners
+          Pool
         </button>
       ) : null}
       {filterTags.map((tag) => {

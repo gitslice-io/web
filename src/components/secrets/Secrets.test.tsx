@@ -54,8 +54,8 @@ describe("AccountSecretsPanel", () => {
       .mockResolvedValueOnce(acmeSlices);
     const getFolderPolicy = vi.fn().mockResolvedValue({
       canManageSecrets: true,
-      ciDaemonNames: ["staging"],
-      automations: [
+      runnerNames: ["staging"],
+      workflows: [
         { id: "api/test", folder: "/acme/api", secrets: ["API_KEY"] },
         { id: "parent-job", folder: "/acme", secrets: ["API_KEY"] }
       ]

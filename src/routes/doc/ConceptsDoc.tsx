@@ -60,7 +60,7 @@ export function ConceptsDoc() {
           </Link>{" "}
           (hover docs, definitions, implementations, and references)—zero-config out of the box and
           upgraded to compiler-exact SCIP via zero-token{" "}
-          <DocLink hash="code-intelligence" section="automations">
+          <DocLink hash="code-intelligence" section="workflows">
             reusable automations
           </DocLink>
           .
@@ -225,7 +225,7 @@ gs cache list
 gs cache delete <snapshot-id>`}</CommandBlock>
         <p>
           Disposable{" "}
-          <DocLink hash="agent-automations" section="automations">
+          <DocLink hash="agent-workflows" section="workflows">
             action.agent
           </DocLink>{" "}
           workspaces automatically hydrate warm build caches via{" "}

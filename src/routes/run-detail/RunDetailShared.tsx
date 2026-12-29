@@ -6,7 +6,7 @@ import {
   isUnauthenticatedError
 } from "../../api/rpcError";
 import { currentPath, rememberReturnTo } from "../../auth/returnTo";
-import { OutputChip } from "../../components/automations/AutomationRunLog";
+import { OutputChip } from "../../components/workflows/RunLogViewer";
 import { SliceNotice } from "../../components/slices/SlicePageParts";
 import { Button } from "../../components/ui/Button";
 import { cn } from "../../lib/cn";
@@ -85,7 +85,7 @@ export function RunAccessNotice({
     return (
       <SliceNotice title="Run not found">
         <p>
-          No automation run or check run matches{" "}
+          No workflow run matches{" "}
           <code className="font-mono text-xs">{runId}</code>. Check the ID or verify you have
           access to its account.
         </p>

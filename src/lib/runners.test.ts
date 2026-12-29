@@ -1,32 +1,32 @@
 import { describe, expect, it } from "vitest";
 
-import { daemonName, formatRunnerCacheUsage, runnerSpecChips } from "./runners";
+import { formatRunnerCacheUsage, runnerName, runnerSpecChips } from "./runners";
 
 const GiB = 1024 ** 3;
 
 describe("runnerSpecChips", () => {
   it("shows single-slot and multi-slot limits in the full view", () => {
-    for (const checkConcurrency of [1, 4]) {
-      expect(runnerSpecChips({ checkConcurrency })).toContainEqual({
+    for (const concurrency of [1, 4]) {
+      expect(runnerSpecChips({ concurrency })).toContainEqual({
         key: "concurrency",
-        label: `${checkConcurrency} parallel`
+        label: `${concurrency} parallel`
       });
     }
   });
 
   it("omits automatic limits and keeps the compact view unchanged", () => {
     expect(runnerSpecChips({})).toEqual([]);
-    expect(runnerSpecChips({ checkConcurrency: 0 })).toEqual([]);
-    expect(runnerSpecChips({ checkConcurrency: 1 }, { compact: true })).toEqual([]);
+    expect(runnerSpecChips({ concurrency: 0 })).toEqual([]);
+    expect(runnerSpecChips({ concurrency: 1 }, { compact: true })).toEqual([]);
   });
 });
 
-describe("daemonName", () => {
+describe("runnerName", () => {
   it("prefers displayName, then name, then id, then fallback", () => {
-    expect(daemonName({ id: "d1", name: "runner-1", displayName: "Prod Runner" })).toBe("Prod Runner");
-    expect(daemonName({ id: "d1", name: "runner-1" })).toBe("runner-1");
-    expect(daemonName({ id: "d1" })).toBe("d1");
-    expect(daemonName(undefined, "unknown")).toBe("unknown");
+    expect(runnerName({ id: "d1", name: "runner-1", displayName: "Prod Runner" })).toBe("Prod Runner");
+    expect(runnerName({ id: "d1", name: "runner-1" })).toBe("runner-1");
+    expect(runnerName({ id: "d1" })).toBe("d1");
+    expect(runnerName(undefined, "unknown")).toBe("unknown");
   });
 });
 

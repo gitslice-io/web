@@ -22,7 +22,7 @@ export interface SliceTabHeaderProps {
 
 /**
  * Shared fixed-height header + tab bar for every slice detail tab
- * (Code, Changesets, Issues, Releases, Automations, Access, Settings).
+ * (Code, Changesets, Issues, Releases, Workflows, Access, Settings).
  *
  * Keeping all tabs on this single header guarantees identical breadcrumbs
  * (`Home › @account › slice`) and zero vertical/horizontal layout shift when

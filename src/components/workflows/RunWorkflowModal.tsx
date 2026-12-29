@@ -1,51 +1,53 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useId, useState, type FormEvent } from "react";
 
-import type { AutomationDefinition } from "../../api/types";
+import type { WorkflowDefinition } from "../../api/types";
 import { Button, buttonClassName } from "../ui/Button";
 import { CopyButton } from "../ui/CopyButton";
 import { ModalDialog } from "../ui/ModalDialog";
 import { Select } from "../ui/Select";
 
-export interface RunAutomationModalProps {
-  automation: AutomationDefinition;
+export interface RunWorkflowModalProps {
+  workflow: WorkflowDefinition;
   busy: boolean;
   commitId?: string;
+  confirmChallenge?: { token: string; message: string } | null;
   error?: string;
   loadingDefinition?: boolean;
   onClose(): void;
-  onSubmit(inputs: Record<string, string>): void;
+  onSubmit(inputs: Record<string, string>, confirmToken?: string): void;
   open: boolean;
   resolvedRef?: string;
   startedRunId?: string;
 }
 
-export function manualAccessLabel(automation: AutomationDefinition): string {
-  const roles = automation.manual?.roles ?? [];
+export function manualAccessLabel(workflow: WorkflowDefinition): string {
+  const roles = workflow.manual?.roles ?? [];
   const access = roles.length && !roles.includes("writer") ? "Account admin or owner" : "Writer or higher";
-  return automation.manual?.requireHuman ? access + " · Human only" : access;
+  return workflow.manual?.requireHuman ? access + " · Human only" : access;
 }
 
-export function needsRunModal(automation: AutomationDefinition): boolean {
+export function needsRunModal(workflow: WorkflowDefinition): boolean {
   return (
-    Boolean(automation.hasInputs) ||
-    (automation.inputs ?? []).length > 0 ||
-    Boolean(automation.manual?.confirm) ||
-    (automation.secrets ?? []).length > 0 ||
-    automation.action === "bash" ||
-    automation.action === "agent" ||
-    automation.action === "steps" ||
-    automation.action === "uses"
+    Boolean(workflow.hasInputs) ||
+    (workflow.inputs ?? []).length > 0 ||
+    Boolean(workflow.manual?.confirm) ||
+    (workflow.secrets ?? []).length > 0 ||
+    workflow.action === "bash" ||
+    workflow.action === "agent" ||
+    workflow.action === "steps" ||
+    workflow.action === "uses"
   );
 }
 
-// RunAutomationModal collects typed inputs, displays the security boundary
-// (secrets sealed vs revealed, egress tier, runtime), and enforces any
-// manual.confirm guard before firing a manual automation.
-export function RunAutomationModal({
-  automation,
+// RunWorkflowModal collects typed inputs, displays the security boundary
+// (secrets sealed vs revealed, egress tier, runtime), enforces manual.confirm,
+// and handles two-step confirm_token challenges before firing TriggerWorkflow.
+export function RunWorkflowModal({
+  workflow,
   busy,
   commitId,
+  confirmChallenge,
   error,
   loadingDefinition = false,
   onClose,
@@ -53,9 +55,9 @@ export function RunAutomationModal({
   open,
   resolvedRef,
   startedRunId
-}: RunAutomationModalProps) {
+}: RunWorkflowModalProps) {
   const baseId = useId();
-  const specs = automation.inputs ?? [];
+  const specs = workflow.inputs ?? [];
   const specsKey = specs.map((s) => `${s.name ?? ""}:${s.defaultValue ?? ""}`).join("|");
   const [values, setValues] = useState<Record<string, string>>({});
   const [confirmed, setConfirmed] = useState(false);
@@ -78,40 +80,40 @@ export function RunAutomationModal({
     }
     setValues(initial);
     setConfirmed(false);
-  }, [open, automation.id, specsKey]);
+  }, [open, workflow.id, specsKey]);
 
   if (!open) {
     return null;
   }
 
-  const secrets = automation.secrets ?? [];
-  const revealed = new Set(automation.reveal ?? []);
-  const network = automation.network ?? [];
-  const confirmPrompt = automation.manual?.confirm ?? "";
+  const secrets = workflow.secrets ?? [];
+  const revealed = new Set(workflow.reveal ?? []);
+  const network = workflow.network ?? [];
+  const confirmPrompt = confirmChallenge?.message || workflow.manual?.confirm || "";
   const displayRef = resolvedRef || "main";
-  const effectiveCommit = commitId || automation.definitionCommit || "";
+  const effectiveCommit = commitId || workflow.definitionCommit || "";
   const shortCommit = effectiveCommit ? effectiveCommit.replace(/^sha256:/, "").slice(0, 7) : "";
 
-  const stepCount = (automation.steps ?? []).length;
+  const stepCount = (workflow.steps ?? []).length;
   const egressLabel =
-    automation.action === "bash"
-      ? automation.egress === "direct"
+    workflow.action === "bash"
+      ? workflow.egress === "direct"
         ? "Direct internet (TCP/UDP)"
-        : automation.egress === "http-gate" || network.length > 0
+        : workflow.egress === "http-gate" || network.length > 0
           ? `HTTPS gate (${network.join(", ")})`
           : "Offline (no internet)"
-      : automation.action === "uses"
+      : workflow.action === "uses"
         ? network.length > 0
           ? `Template via HTTPS gate (${network.join(", ")})`
-          : automation.egress === "direct"
+          : workflow.egress === "direct"
             ? "Template with direct internet"
             : "Template ceiling (caller-bounded)"
-        : automation.action === "steps"
+        : workflow.action === "steps"
           ? `${stepCount} sequential step${stepCount === 1 ? "" : "s"}`
           : network.length > 0
             ? `HTTPS gate (${network.join(", ")})`
-            : automation.action === "http"
-              ? automation.httpUrl || "HTTP webhook"
+            : workflow.action === "http"
+              ? workflow.httpUrl || "HTTP webhook"
               : "Offline";
 
   function handleSubmit(event: FormEvent) {
@@ -128,7 +130,7 @@ export function RunAutomationModal({
         payload[name] = val;
       }
     }
-    onSubmit(payload);
+    onSubmit(payload, confirmChallenge?.token);
   }
 
   return (
@@ -140,23 +142,23 @@ export function RunAutomationModal({
       subtitle={
         <>
           <p className="mt-0.5 break-all font-mono text-xs text-slate-600 dark:text-zinc-300">
-            {automation.id}
+            {workflow.id}
           </p>
-          {automation.action === "uses" && automation.uses?.ref ? (
+          {workflow.action === "uses" && workflow.uses?.ref ? (
             <p className="mt-0.5 break-all font-mono text-[11px] text-indigo-700 dark:text-indigo-300">
-              uses {automation.uses.ref}
+              uses {workflow.uses.ref}
             </p>
-          ) : automation.action === "steps" ? (
+          ) : workflow.action === "steps" ? (
             <p className="mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400">
               Pipeline ({stepCount} step{stepCount === 1 ? "" : "s"})
             </p>
           ) : null}
-          {automation.description ? (
-            <p className="mt-1 text-xs text-slate-600 dark:text-zinc-400">{automation.description}</p>
+          {workflow.description ? (
+            <p className="mt-1 text-xs text-slate-600 dark:text-zinc-400">{workflow.description}</p>
           ) : null}
         </>
       }
-      title={startedRunId ? "Run started" : "Run automation"}
+      title={startedRunId ? "Run started" : "Run workflow"}
     >
       {startedRunId ? (
         <div className="grid gap-4 px-4 py-4">
@@ -164,7 +166,7 @@ export function RunAutomationModal({
             className="rounded-md border border-emerald-200 bg-emerald-50/70 px-3 py-3 text-xs text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-100"
             role="status"
           >
-            <p className="font-semibold">Queued run for {automation.id}</p>
+            <p className="font-semibold">Queued run for {workflow.id}</p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <code className="rounded bg-white/80 px-2 py-0.5 font-mono text-xs text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100">
                 {startedRunId}
@@ -198,12 +200,12 @@ export function RunAutomationModal({
           <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-950">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                {automation.action === "bash"
-                  ? `Bash container (${automation.bash?.runtime || "base"} · ${automation.bash?.size || "basic"})`
-                  : automation.action}
+                {workflow.action === "bash"
+                  ? `Bash (${workflow.bash?.runtime || workflow.executionTarget || "container"}${workflow.bash?.size ? ` · ${workflow.bash.size}` : ""})`
+                  : workflow.action}
               </span>
               <span className="text-xs font-medium text-slate-700 dark:text-zinc-300">
-                {manualAccessLabel(automation)}
+                {manualAccessLabel(workflow)}
               </span>
             </div>
             <p className="mt-1 text-slate-600 dark:text-zinc-400">
@@ -213,12 +215,12 @@ export function RunAutomationModal({
                   {" "}· <span className="font-mono">{shortCommit}</span>
                 </>
               ) : null}{" "}
-              in <span className="font-mono">{automation.folder}</span> · Egress: {egressLabel}
+              in <span className="font-mono">{workflow.folder}</span> · Egress: {egressLabel}
             </p>
-            {(automation.runsOn ?? []).length > 0 ? (
+            {(workflow.runsOn ?? []).length > 0 ? (
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <span className="text-slate-500 dark:text-zinc-400">Runners:</span>
-                {(automation.runsOn ?? []).map((label) => (
+                {(workflow.runsOn ?? []).map((label) => (
                   <span
                     className="rounded border border-slate-200 bg-white px-1.5 py-px font-mono text-[11px] text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
                     key={label}
@@ -285,9 +287,9 @@ export function RunAutomationModal({
                           <Select
                             className="w-full"
                             id={inputId}
-                            size="sm"
                             onChange={(e) => setValues((prev) => ({ ...prev, [name]: e.target.value }))}
                             required={Boolean(spec.required)}
+                            size="sm"
                             value={value}
                           >
                             {(spec.options ?? []).map((opt) => (
@@ -345,7 +347,7 @@ export function RunAutomationModal({
               type="submit"
               variant="primary"
             >
-              {busy ? "Starting…" : "Run automation"}
+              {busy ? "Starting…" : confirmChallenge ? "Confirm & run" : "Run workflow"}
             </Button>
           </div>
         </form>

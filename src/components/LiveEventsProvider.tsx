@@ -10,7 +10,7 @@ import {
   type ReactNode
 } from "react";
 
-import type { AutomationRunLog } from "../api/types";
+import type { WorkflowRunLog } from "../api/types";
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import {
@@ -23,11 +23,20 @@ import {
   serializeWatchScope,
   type AccumulatedRunLogEntry,
   type LogSubscriptionState,
+  type RunLogGapEvent,
+  type RunLogGapInfo,
+  type RunLogGapListener,
   type RunLogListener,
   type WatchScope
 } from "../lib/liveEvents";
 
-export { LIVE_EVENTS_FALLBACK_POLL_MS, type LogSubscriptionState, type WatchScope };
+export {
+  LIVE_EVENTS_FALLBACK_POLL_MS,
+  type LogSubscriptionState,
+  type RunLogGapEvent,
+  type RunLogGapInfo,
+  type WatchScope
+};
 
 const LiveEventsContext = createContext<LiveEventsManager | null>(null);
 
@@ -35,6 +44,7 @@ const NOOP_UNSUBSCRIBE = () => undefined;
 const SERVER_DISCONNECTED = () => false;
 const SERVER_UNSUBSCRIBED = (): LogSubscriptionState => "unsubscribed";
 const SERVER_EMPTY_LOGS = (): AccumulatedRunLogEntry[] => EMPTY_RUN_LOG_SNAPSHOT;
+const SERVER_NO_GAP = (): RunLogGapInfo | null => null;
 
 /**
  * Mounts a single per-tab multiplexed `NotificationService.watchEvents` stream
@@ -132,9 +142,6 @@ export function useWatchScope(scope: WatchScope): void {
 
 /**
  * Returns whether the shared live-events stream is currently connected.
- * Components use this to disable polling while live push is healthy and fall
- * back to low-frequency degraded polling (`LIVE_EVENTS_FALLBACK_POLL_MS`) when
- * disconnected.
  */
 export function useLiveEventsStatus(): { connected: boolean } {
   const manager = useContext(LiveEventsContext);
@@ -186,17 +193,17 @@ export function useLogSubscriptionStatus(runId: string): {
 }
 
 /**
- * Subscribes a component to the single sequence- and source-aware log
+ * Subscribes a component to the single epoch- and sequence-aware log
  * accumulator for `runId`, reconciling durable query snapshots with live push
  * chunks in one place (zero dual buffering).
  */
 export function useAccumulatedRunLogs(
   runId: string,
-  durableLogs: readonly AutomationRunLog[] | undefined
+  durableLogs: readonly WorkflowRunLog[] | undefined
 ): AccumulatedRunLogEntry[] {
   const manager = useContext(LiveEventsContext);
   const trimmed = runId.trim();
-  const lastReconciledRef = useRef<readonly AutomationRunLog[] | undefined>(undefined);
+  const lastReconciledRef = useRef<readonly WorkflowRunLog[] | undefined>(undefined);
 
   useEffect(() => {
     if (!manager || !trimmed || !durableLogs || durableLogs.length === 0) {
@@ -234,7 +241,6 @@ export function useAccumulatedRunLogs(
       return reconcileDurableLogsInAccumulator(createEmptyRunLogAccumulator(), durableLogs)
         .snapshot;
     }
-    // Combine on the first paint when durableLogs arrived before the effect reconciled into manager.
     let acc = createEmptyRunLogAccumulator();
     acc = reconcileDurableLogsInAccumulator(acc, liveSnapshot);
     acc = reconcileDurableLogsInAccumulator(acc, durableLogs);
@@ -243,8 +249,23 @@ export function useAccumulatedRunLogs(
 }
 
 /**
+ * Returns the latest `run.log.gap` metadata observed for `runId` (when live
+ * retention moved past the caller's resume cursor), or `null`.
+ */
+export function useRunLogGap(runId: string): RunLogGapInfo | null {
+  const manager = useContext(LiveEventsContext);
+  const trimmed = runId.trim();
+  return useSyncExternalStore(
+    (onStoreChange) =>
+      manager && trimmed ? manager.subscribeRunLogStore(trimmed, onStoreChange) : NOOP_UNSUBSCRIBE,
+    () => (manager && trimmed ? manager.getRunLogGap(trimmed) : null),
+    SERVER_NO_GAP
+  );
+}
+
+/**
  * Subscribes a lightweight callback to live `run.log` chunks for a specific
- * automation or check run ID.
+ * workflow run ID.
  */
 export function useRunLogListener(
   runId: string,
@@ -260,6 +281,28 @@ export function useRunLogListener(
       return;
     }
     return manager.subscribeRunLogs(runId, (event) => {
+      listenerRef.current(event);
+    });
+  }, [enabled, manager, runId]);
+}
+
+/**
+ * Subscribes a callback to `run.log.gap` control frames for a specific workflow run ID.
+ */
+export function useRunLogGapListener(
+  runId: string,
+  listener: RunLogGapListener,
+  enabled = true
+): void {
+  const manager = useContext(LiveEventsContext);
+  const listenerRef = useRef(listener);
+  listenerRef.current = listener;
+
+  useEffect(() => {
+    if (!manager || !enabled || !runId.trim()) {
+      return;
+    }
+    return manager.subscribeRunLogGaps(runId, (event) => {
       listenerRef.current(event);
     });
   }, [enabled, manager, runId]);

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Changeset, Slice } from "../../api/types";
 import type { ApiClient } from "../../api/useApi";
-import { checkRunsQuery } from "../../queries/checks";
+import { checksQuery } from "../../queries/checks";
 import {
   seedSliceCache,
   sliceDirectoryQueryKey,
@@ -328,10 +328,10 @@ describe("prefetchChangesetDetailSSR", () => {
     const mockApi = {
       getChangeset: vi.fn().mockResolvedValue(mockCs),
       diffChangeset: vi.fn().mockResolvedValue({ diff: "diff --git a/x b/x" }),
-      listAutomationRuns: vi.fn().mockResolvedValue({ runs: [] }),
-      listCheckRuns: vi
+      listRuns: vi.fn().mockResolvedValue({ runs: [], nextCursor: "" }),
+      listChecks: vi
         .fn()
-        .mockResolvedValue({ runs: [{ id: "cr_1", status: "CHECK_RUN_STATUS_RUNNING" }] }),
+        .mockResolvedValue({ checks: [{ checkKey: "web/build", status: "running" }] }),
       resolveSlice: vi.fn().mockResolvedValue({ ref: { account: "acct", slice: "sl" } }),
       listChangesets: vi.fn().mockResolvedValue({
         changesets: [{ id: "cs_child", title: "Child", parentChangesetId: "cs_abc" }]
@@ -357,8 +357,8 @@ describe("prefetchChangesetDetailSSR", () => {
       },
       expect.any(AbortSignal)
     );
-    // Non-terminal check runs are removed from SSR cache so browser polling handles moving timestamps.
-    expect(queryClient.getQueryData(checkRunsQuery(mockApi, "cs_abc", "ps_1").queryKey)).toBeUndefined();
+    // Non-terminal check verdicts are removed from SSR cache so browser live updates handle moving timestamps.
+    expect(queryClient.getQueryData(checksQuery(mockApi, "cs_abc", "ps_1").queryKey)).toBeUndefined();
   });
 
   it("prefetches stats_only diff for large changesets above FULL_DIFF_PATH_LIMIT", async () => {
@@ -377,8 +377,8 @@ describe("prefetchChangesetDetailSSR", () => {
     const mockApi = {
       getChangeset: vi.fn().mockResolvedValue(mockCs),
       diffChangeset: vi.fn().mockResolvedValue({ changedPaths: [], diff: "", fileStats: [] }),
-      listAutomationRuns: vi.fn().mockResolvedValue({ runs: [] }),
-      listCheckRuns: vi.fn().mockResolvedValue({ runs: [] }),
+      listRuns: vi.fn().mockResolvedValue({ runs: [], nextCursor: "" }),
+      listChecks: vi.fn().mockResolvedValue({ checks: [] }),
       resolveSlice: vi.fn().mockResolvedValue({ ref: { account: "acct", slice: "sl" } }),
       listChangesets: vi.fn().mockResolvedValue({ changesets: [] })
     } as unknown as ApiClient;
@@ -418,8 +418,8 @@ describe("prefetchChangesetDetailSSR", () => {
     const mockApi = {
       getChangeset: vi.fn().mockResolvedValue(mockCs),
       diffChangeset: vi.fn().mockResolvedValue({ diff: "diff --git a/x b/x" }),
-      listAutomationRuns: vi.fn().mockResolvedValue({ runs: [] }),
-      listCheckRuns: vi.fn().mockResolvedValue({ runs: [] }),
+      listRuns: vi.fn().mockResolvedValue({ runs: [], nextCursor: "" }),
+      listChecks: vi.fn().mockResolvedValue({ checks: [] }),
       resolveSlice: vi.fn().mockResolvedValue({ ref: { account: "acct", slice: "sl" } }),
       listChangesets: vi.fn().mockResolvedValue({ changesets: [] })
     } as unknown as ApiClient;
@@ -443,8 +443,8 @@ describe("prefetchChangesetDetailSSR", () => {
       },
       expect.any(AbortSignal)
     );
-    // Check runs still target a real patchset ID, never a base: selector.
-    expect(mockApi.listCheckRuns).toHaveBeenCalledWith({
+    // Checks still target a real patchset ID, never a base: selector.
+    expect(mockApi.listChecks).toHaveBeenCalledWith({
       changesetId: "cs_rebased",
       patchsetId: "ps_2"
     });

@@ -1,4 +1,4 @@
-# The image the web app's checks run in (web/.gitslice/checks.yaml): Node and
+# The image the web app's checks run in (web/.gitslice/config.yaml): Node and
 # pnpm with the app's dependencies installed in /deps/node_modules. A CI daemon
 # builds it from this file and the package files, and reuses it until one of
 # them changes (design/31_ci_daemon.md).

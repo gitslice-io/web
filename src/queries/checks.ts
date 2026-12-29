@@ -1,116 +1,207 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 
-import type { AutomationArtifact, CheckRun, AutomationRun, AutomationRunLog } from "../api/types";
+import type {
+  CheckAnnotation,
+  CheckVerdict,
+  GetCheckEvidenceLogResponse,
+  ListChecksResponse,
+  WorkflowRun
+} from "../api/types";
 import type { ApiClient } from "../api/useApi";
+import { isTerminalCheckStatus, isWorkflowRunActive, sortCheckVerdicts } from "../lib/checkStatus";
 
-// Check runs and automation runs of a changeset, plus automation run logs. Written by
-// the SSR loader and polled by their panels; reruns invalidate by the prefixes.
+// Patchset check verdicts, evidence logs, and patchset-filtered workflow runs.
+// Both ChangesetChecksPanel and DiffViewer annotations read through the same
+// shared hook and query keys so verdicts, runs, and annotations never diverge.
 
-export const checkRunKeyPrefix = ["checkRun"] as const;
-export const checkRunKey = (runId: string) => [...checkRunKeyPrefix, runId] as const;
-export const checkRunsAllKeyPrefix = ["checkRuns"] as const;
-export const checkRunsKeyPrefix = (changesetId: string) => ["checkRuns", changesetId] as const;
-export const automationRunsAllKeyPrefix = ["automationRuns"] as const;
-export const automationRunsKey = (changesetId: string) => ["automationRuns", changesetId] as const;
-export const automationRunLogsKey = (runId: string) => ["automationRunLogs", runId] as const;
-export const automationRunArtifactsKey = (runId: string) => ["automationRunArtifacts", runId] as const;
+export const checksAllKeyPrefix = ["checks"] as const;
+export const checksKeyPrefix = (changesetId: string) => ["checks", changesetId] as const;
+export const checksKey = (changesetId: string, patchsetId = "") =>
+  [...checksKeyPrefix(changesetId), patchsetId] as const;
 
-export const AUTOMATION_LOG_PAGE_SIZE = 1000;
-const MAX_AUTOMATION_LOG_PAGES = 50;
+export const checkEvidenceLogKey = (evidenceId: string) =>
+  ["checkEvidenceLog", evidenceId] as const;
 
-function parsePositiveBigIntSeq(raw: string | undefined): bigint | null {
-  const trimmed = (raw ?? "").trim();
-  if (!trimmed || !/^\d+$/.test(trimmed)) {
-    return null;
-  }
-  const value = BigInt(trimmed);
-  return value > 0n ? value : null;
+export const changesetRunsAllKeyPrefix = ["changesetRuns"] as const;
+export const changesetRunsKeyPrefix = (changesetId: string) =>
+  ["changesetRuns", changesetId] as const;
+export const changesetRunsKey = (changesetId: string, patchsetId = "") =>
+  [...changesetRunsKeyPrefix(changesetId), patchsetId] as const;
+
+const CHANGESET_RUNS_PAGE_SIZE = 100;
+const MAX_CHANGESET_RUN_PAGES = 5;
+
+export interface ChangesetAnnotationEntry extends CheckAnnotation {
+  checkKey: string;
+  runId?: string;
+}
+
+export function checksQuery(
+  api: Pick<ApiClient, "listChecks">,
+  changesetId: string,
+  patchsetId = ""
+) {
+  return queryOptions({
+    queryKey: checksKey(changesetId, patchsetId),
+    queryFn: async (): Promise<ListChecksResponse> =>
+      api.listChecks({
+        changesetId,
+        ...(patchsetId ? { patchsetId } : {})
+      })
+  });
+}
+
+export function checkEvidenceLogQuery(
+  api: Pick<ApiClient, "getCheckEvidenceLog">,
+  evidenceId: string
+) {
+  return queryOptions({
+    queryKey: checkEvidenceLogKey(evidenceId),
+    queryFn: async (): Promise<GetCheckEvidenceLogResponse> =>
+      api.getCheckEvidenceLog({ evidenceId })
+  });
 }
 
 /**
- * Pages through durable `ListAutomationRunLogs` until exhausted (up to
- * `MAX_AUTOMATION_LOG_PAGES` pages of 1,000 entries), deduplicating positive
- * sequence numbers and advancing `afterSeq` strictly monotonically so large
- * completed automation or linked check logs are never truncated at page 1.
+ * Fetches patchset-filtered WorkflowRuns via `WorkflowService.ListRuns(patchset_id)`
+ * (server-side patchset filtering BEFORE cursor pagination), paging up to 500
+ * runs so busy changesets are never truncated at 50 runs.
  */
-export async function fetchAutomationRunLogs(
-  api: Pick<ApiClient, "listAutomationRunLogs">,
-  runId: string,
-  initialAfterSeq = "0"
-): Promise<AutomationRunLog[]> {
-  const all: AutomationRunLog[] = [];
-  const seenSeqs = new Set<string>();
-  let afterSeq = (initialAfterSeq ?? "0").trim() || "0";
-  let currentHigh = parsePositiveBigIntSeq(afterSeq) ?? 0n;
-
-  for (let pageIndex = 0; pageIndex < MAX_AUTOMATION_LOG_PAGES; pageIndex += 1) {
-    const resp = await api.listAutomationRunLogs({ runId, afterSeq });
-    const page = resp.logs ?? [];
-    if (page.length === 0) {
-      break;
-    }
-
-    let pageMax = currentHigh;
-    for (const entry of page) {
-      const parsed = parsePositiveBigIntSeq(entry.seq);
-      if (parsed !== null) {
-        const key = parsed.toString();
-        if (seenSeqs.has(key)) {
-          continue;
+export function changesetRunsQuery(
+  api: Pick<ApiClient, "listRuns">,
+  changesetId: string,
+  patchsetId = ""
+) {
+  return queryOptions({
+    queryKey: changesetRunsKey(changesetId, patchsetId),
+    queryFn: async (): Promise<WorkflowRun[]> => {
+      const runs: WorkflowRun[] = [];
+      const seen = new Set<string>();
+      let cursor = "";
+      for (let page = 0; page < MAX_CHANGESET_RUN_PAGES; page += 1) {
+        const resp = await api.listRuns({
+          changesetId,
+          ...(patchsetId ? { patchsetId } : {}),
+          limit: CHANGESET_RUNS_PAGE_SIZE,
+          ...(cursor ? { cursor } : {})
+        });
+        for (const run of resp.runs ?? []) {
+          const id = (run.id ?? "").trim();
+          if (id && seen.has(id)) {
+            continue;
+          }
+          if (id) {
+            seen.add(id);
+          }
+          runs.push(run);
         }
-        seenSeqs.add(key);
-        if (parsed > pageMax) {
-          pageMax = parsed;
+        const next = (resp.nextCursor ?? "").trim();
+        if (!next || next === cursor) {
+          break;
         }
+        cursor = next;
       }
-      all.push(entry);
+      return runs;
     }
+  });
+}
 
-    if (page.length < AUTOMATION_LOG_PAGE_SIZE) {
-      break;
+export function extractCheckAnnotations(
+  verdicts: readonly CheckVerdict[]
+): ChangesetAnnotationEntry[] {
+  const out: ChangesetAnnotationEntry[] = [];
+  for (const verdict of verdicts) {
+    const checkKey = verdict.checkKey ?? "";
+    const evidence = verdict.activeEvidence;
+    if (!evidence?.annotations?.length) {
+      continue;
     }
-    if (pageMax <= currentHigh) {
-      break;
+    for (const annotation of evidence.annotations) {
+      out.push({
+        ...annotation,
+        checkKey,
+        ...(evidence.runId ? { runId: evidence.runId } : {})
+      });
     }
-    currentHigh = pageMax;
-    afterSeq = pageMax.toString();
   }
-
-  return all;
+  return out;
 }
 
-export function checkRunQuery(api: Pick<ApiClient, "getCheckRun">, runId: string) {
-  return queryOptions({
-    queryKey: checkRunKey(runId),
-    queryFn: () => api.getCheckRun({ runId })
-  });
+export interface UsePatchsetChecksAndRunsOptions {
+  api: Pick<ApiClient, "listChecks" | "listRuns">;
+  changesetId: string;
+  patchsetId?: string;
+  enabled?: boolean;
+  /** Degraded fallback polling interval when live push is disconnected (`false` when live). */
+  fallbackPollMs?: number | false;
 }
 
-export function checkRunsQuery(api: Pick<ApiClient, "listCheckRuns">, changesetId: string, patchsetId: string) {
-  return queryOptions({
-    queryKey: [...checkRunsKeyPrefix(changesetId), patchsetId] as const,
-    queryFn: async (): Promise<CheckRun[]> => (await api.listCheckRuns({ changesetId, patchsetId })).runs ?? []
-  });
-}
+/**
+ * Shared React Query hook for patchset-scoped `CheckService.ListChecks` and
+ * `WorkflowService.ListRuns(patchset_id)` so ChangesetChecksPanel,
+ * ReadinessStrip, and DiffViewer annotations stay in lockstep.
+ */
+export function usePatchsetChecksAndRuns({
+  api,
+  changesetId,
+  patchsetId = "",
+  enabled = true,
+  fallbackPollMs = false
+}: UsePatchsetChecksAndRunsOptions) {
+  const activeEnabled = Boolean(enabled && changesetId.trim());
 
-export function automationRunsQuery(api: Pick<ApiClient, "listAutomationRuns">, changesetId: string) {
-  return queryOptions({
-    queryKey: automationRunsKey(changesetId),
-    queryFn: async (): Promise<AutomationRun[]> => (await api.listAutomationRuns({ changesetId, limit: 50 })).runs ?? []
+  const checksResult = useQuery({
+    ...checksQuery(api, changesetId, patchsetId),
+    enabled: activeEnabled,
+    refetchInterval: (query) => {
+      if (!fallbackPollMs) {
+        return false;
+      }
+      const list = query.state.data?.checks ?? [];
+      const hasPending = list.some((v) => !isTerminalCheckStatus(v.status));
+      return hasPending ? fallbackPollMs : false;
+    }
   });
-}
 
-export function automationRunLogsQuery(api: Pick<ApiClient, "listAutomationRunLogs">, runId: string) {
-  return queryOptions({
-    queryKey: automationRunLogsKey(runId),
-    queryFn: () => fetchAutomationRunLogs(api, runId, "0")
+  const runsResult = useQuery({
+    ...changesetRunsQuery(api, changesetId, patchsetId),
+    enabled: activeEnabled,
+    refetchInterval: (query) => {
+      if (!fallbackPollMs) {
+        return false;
+      }
+      const list = query.state.data ?? [];
+      const hasPending = list.some((r) => isWorkflowRunActive(r));
+      return hasPending ? fallbackPollMs : false;
+    }
   });
-}
 
-export function automationRunArtifactsQuery(api: Pick<ApiClient, "listAutomationRunArtifacts">, runId: string) {
-  return queryOptions({
-    queryKey: automationRunArtifactsKey(runId),
-    queryFn: async (): Promise<AutomationArtifact[]> =>
-      (await api.listAutomationRunArtifacts({ runId })).artifacts ?? []
-  });
+  const verdicts = useMemo(
+    () => sortCheckVerdicts(checksResult.data?.checks ?? []),
+    [checksResult.data?.checks]
+  );
+
+  const runs = useMemo(() => runsResult.data ?? [], [runsResult.data]);
+
+  const annotations = useMemo(() => extractCheckAnnotations(verdicts), [verdicts]);
+
+  const hasPending = useMemo(
+    () =>
+      verdicts.some((v) => !isTerminalCheckStatus(v.status)) ||
+      runs.some((r) => isWorkflowRunActive(r)),
+    [runs, verdicts]
+  );
+
+  return {
+    checksQuery: checksResult,
+    runsQuery: runsResult,
+    checksResponse: checksResult.data,
+    verdicts,
+    runs,
+    annotations,
+    hasPending,
+    isLoading: checksResult.isLoading || runsResult.isLoading,
+    isError: checksResult.isError || runsResult.isError
+  };
 }

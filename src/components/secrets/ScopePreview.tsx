@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useApi } from "../../api/useApi";
 import { formatDepotPath, normalizeRepositoryPath } from "../../lib/repoPaths";
-import { folderPolicyQuery } from "../../queries/automations";
+import { folderPolicyQuery } from "../../queries/workflows";
 import { Select } from "../ui/Select";
 
 function covers(root: string, folder: string) {
@@ -86,14 +86,14 @@ function FolderUsage({ folder, name }: { folder: string; name: string }) {
   const query = useQuery(folderPolicyQuery(api, folder));
   if (query.isPending) return <p>Checking folder policy…</p>;
   if (query.isError || !query.data.canManageSecrets) return <p>Folder details unavailable.</p>;
-  const jobs = (query.data.automations ?? []).filter((job) =>
+  const jobs = (query.data.workflows ?? []).filter((job) =>
     normalizeRepositoryPath(job.folder ?? "") === folder &&
     (job.secrets?.includes(name) || Object.values(job.secretBindings ?? {}).includes(name))
   );
   return (
     <div className="break-words">
       {name && <p>Direct references here · {jobs.map((job) => job.id).join(", ") || "None listed"}</p>}
-      <p>Account runner pool · {query.data.ciDaemonNames?.join(", ") || "No named runners listed"}</p>
+      <p>Account runner pool · {query.data.runnerNames?.join(", ") || "No named runners listed"}</p>
       <p>Only this folder’s definitions are checked. Nested jobs, mirrors and runner overrides need separate review.</p>
       {!!query.data.problems?.length && <p>Configuration errors may make this list incomplete.</p>}
     </div>

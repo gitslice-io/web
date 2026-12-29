@@ -252,23 +252,24 @@ export const docNavGroups: DocNavGroup[] = [
     title: "Delivery & security",
     sections: [
       {
-        id: "automations",
+        id: "workflows",
         groupId: "delivery-security",
         groupTitle: "Delivery & security",
-        title: "Automations & CI",
-        description: "Define CI checks in .gitslice/config.yaml and standalone workflows in .gitslice/workflows/<name>.yaml, browse the Account Workflows Hub, follow live /runs/<id> streams, bind multi-folder slices, and run on self-hosted runners or hosted containers.",
+        title: "Workflows & Checks",
+        description:
+          "Define CI checks in .gitslice/config.yaml and standalone workflows in .gitslice/workflows/<name>.yaml (version: 2), browse the Account Workflows Hub, follow live /runs/<id> streams, manage slice binding grants, and run on hosted containers or self-hosted runner pools.",
         toc: [
-          { id: "how-automations-work", title: "How automations work" },
-          { id: "automations-yaml", title: "Write checks & workflows" },
-          { id: "bash-containers", title: "Bash containers" },
+          { id: "how-workflows-work", title: "How workflows & checks work" },
+          { id: "workflows-yaml", title: "Write checks & workflows" },
+          { id: "bash-containers", title: "Bash containers & egress" },
           { id: "check-actions", title: "CI checks, builds & services" },
           { id: "code-intelligence", title: "Code intelligence (SCIP uploads)" },
           { id: "worker-scripts", title: "Worker scripts" },
-          { id: "reusable-templates", title: "Reusable templates" },
+          { id: "reusable-templates", title: "Reusable templates & inspector" },
           { id: "official-templates", title: "Official catalog" },
           { id: "pipelines", title: "Multi-step pipelines" },
-          { id: "agent-automations", title: "Agent automations, schemas & merge queue" },
-          { id: "inspect-run", title: "Inspect, rerun, and allow" },
+          { id: "agent-workflows", title: "Agent workflows, schemas & merge queue" },
+          { id: "inspect-run", title: "Inspect, rerun, and grants" },
           { id: "try-before-landing", title: "Try before landing" }
         ]
       },
@@ -336,11 +337,13 @@ export const docNavGroups: DocNavGroup[] = [
         groupId: "reference",
         groupTitle: "Reference",
         title: "Config Reference",
-        description: "Auto-generated YAML schema reference for .gitslice/config.yaml and .gitslice/slices/<slice>.yaml.",
+        description: "Auto-generated YAML schema reference for .gitslice/config.yaml (v2), .gitslice/workflows/<name>.yaml, reusable templates, and .gitslice/slices/<slice>.yaml.",
         toc: [
           { id: "overview", title: "Overview & shared rules" },
           { id: "validate", title: "Validate locally & in CI" },
-          { id: "config", title: ".gitslice/config.yaml" },
+          { id: "config", title: ".gitslice/config.yaml (v2)" },
+          { id: "workflows", title: ".gitslice/workflows/*.yaml" },
+          { id: "templates", title: "Reusable Workflow Templates" },
           { id: "slice", title: ".gitslice/slices/<slice>.yaml" }
         ]
       },
@@ -362,7 +365,7 @@ export const docNavGroups: DocNavGroup[] = [
           { id: "checks", title: "Folder policy & CI checks" },
           { id: "slices", title: "Slices" },
           { id: "secrets", title: "Secrets" },
-          { id: "automations", title: "Automations" },
+          { id: "workflows", title: "Workflows" },
           { id: "mirrors", title: "Git mirrors" },
           { id: "agents", title: "Agents & MCP" },
           { id: "runners", title: "Runners" },
@@ -398,8 +401,8 @@ export function docPath(section: DocSection) {
 }
 
 export function normalizeSection(value: string | undefined): DocSection {
-  if (value === "triggers" || value === "checks") {
-    return "automations";
+  if (value === "checks" || value === "automations") {
+    return "workflows";
   }
   if (value === "codeintel" || value === "code-intelligence") {
     return "search";
@@ -410,7 +413,7 @@ export function normalizeSection(value: string | undefined): DocSection {
     value === "events" ||
     value === "lazy" ||
     value === "search" ||
-    value === "automations" ||
+    value === "workflows" ||
     value === "runners" ||
     value === "secrets" ||
     value === "mirrors" ||

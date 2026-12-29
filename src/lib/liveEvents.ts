@@ -7,8 +7,8 @@ export {
   DEFAULT_SCOPE_DEBOUNCE_MS,
   isWatchScopeEmpty,
   LIVE_EVENTS_FALLBACK_POLL_MS,
-  MAX_WATCH_ACCOUNT_AUTOMATIONS,
   MAX_WATCH_ACCOUNT_RUNNERS,
+  MAX_WATCH_ACCOUNT_WORKFLOWS,
   MAX_WATCH_EXPLICIT_TARGETS,
   MAX_WATCH_LOG_RUN_IDS,
   MAX_WATCH_SLICE_REFS,
@@ -17,39 +17,43 @@ export {
   normalizeWatchScope,
   serializeWatchScope,
   type LiveEventsClient,
-  type LogSourceCursor,
+  type LogRunCursor,
   type LogSubscriptionPriority,
   type LogSubscriptionState,
   type MergedWatchScopeAdmission,
   type NormalizedSliceRef,
   type NormalizedWatchScope,
   type RunLogEvent,
+  type RunLogGapEvent,
+  type RunLogGapListener,
   type RunLogListener,
   type WatchScope
 } from "./liveEvents/scope";
 export {
   appendLiveChunkToAccumulator,
-  classifySourceTransition,
+  classifyEpochTransition,
   createEmptyRunLogAccumulator,
   EMPTY_RUN_LOG_SNAPSHOT,
   mergeAccumulatedRunLogs,
+  normalizeExecutionEpoch,
   normalizeLogStream,
   parsePositiveSeq,
   reconcileDurableLogsInAccumulator,
+  recordLogGapInAccumulator,
   type AccumulatedRunLogEntry,
   type AccumulateLiveChunkResult,
+  type EpochTransition,
   type NormalizedLogStream,
   type RunLogAccumulatorState,
-  type RunLogSourceIdentity,
-  type SourceTransition
+  type RunLogGapInfo
 } from "./liveEvents/logAccumulator";
 export {
   matchesChangesetId,
-  patchAutomationRunCache,
-  patchCheckRunCache,
+  patchCheckVerdictCache,
   patchNotificationCache,
   patchRunLogCache,
   patchRunnerCache,
+  patchWorkflowRunCache,
   type PatchRunLogMeta
 } from "./liveEvents/cachePatchers";
 export { LiveEventsManager, type LiveEventsManagerOptions } from "./liveEvents/manager";

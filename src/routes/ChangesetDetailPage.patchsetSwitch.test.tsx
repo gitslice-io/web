@@ -144,9 +144,9 @@ describe("ChangesetDetailPage patchset switching without page refresh", () => {
     apiRef.current = {
       diffChangeset,
       getChangeset: vi.fn().mockResolvedValue(changeset),
-      listAutomationRuns: vi.fn().mockResolvedValue({ runs: [] }),
+      listRuns: vi.fn().mockResolvedValue({ runs: [], nextCursor: "" }),
       listChangesets: vi.fn().mockResolvedValue({ changesets: [] }),
-      listCheckRuns: vi.fn().mockResolvedValue({ runs: [] }),
+      listChecks: vi.fn().mockResolvedValue({ checks: [] }),
       resolveSlice: vi.fn().mockResolvedValue({
         ref: { account: "gitslice", slice: "gitslice" }
       })

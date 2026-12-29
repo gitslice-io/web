@@ -1,10 +1,10 @@
 export { ChangesetSkeleton } from "./ChangesetSkeleton";
 export { ApprovalsCard, ApprovalStatusBadge } from "./ApprovalsCard";
-export { ReadinessStrip, summarizeChecksAndAutomations } from "./ReadinessStrip";
+export { ReadinessStrip, summarizeChecksAndWorkflows } from "./ReadinessStrip";
 export { StackStrip } from "./StackStrip";
 export { buildStackViewModel, type StackViewModel, type StackViewRow } from "./stackTree";
 export { summarizeApprovals, type ApprovalSummary } from "./approvalSummary";
-export { AutomationsChecksPanel } from "./AutomationsChecksPanel";
+export { ChangesetChecksPanel } from "./ChangesetChecksPanel";
 export {
   ConversationDrawer,
   ConversationTriggerBadge,

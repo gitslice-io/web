@@ -2,9 +2,10 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 
-import type { AutomationDefinition, AutomationRun } from "../../api/types";
+import type { WorkflowDefinition, WorkflowRun } from "../../api/types";
 import { useApi } from "../../api/useApi";
 import { useAppAuth } from "../../auth/AppAuthProvider";
+import { isWorkflowRunActive } from "../../lib/checkStatus";
 import { cn } from "../../lib/cn";
 import { getErrorMessage } from "../../lib/errors";
 import { shortChangesetId } from "../../lib/objectId";
@@ -17,19 +18,19 @@ import {
   isScheduledWorkflow,
   isTriggeredWorkflow,
   isWorkflowDisabled,
-  mergeWorkflowDefinition,
+  WORKFLOW_RUN_CONCLUSION_OPTIONS,
   WORKFLOW_RUN_EVENT_OPTIONS,
-  WORKFLOW_RUN_STATUS_OPTIONS,
+  WORKFLOW_RUN_PHASE_OPTIONS,
   workflowDisplayTitle,
   workflowRouteParams
 } from "../../lib/workflows";
 import {
   accountWorkflowsCatalogQuery,
-  automationRunsOfKeyPrefix,
-  folderDefinedAutomationsQuery,
+  workflowDetailQuery,
   workflowRunsFeedKeyPrefix,
-  workflowRunsFeedQuery
-} from "../../queries/automations";
+  workflowRunsFeedQuery,
+  workflowRunsOfKeyPrefix
+} from "../../queries/workflows";
 import {
   LIVE_EVENTS_FALLBACK_POLL_MS,
   useLiveEventsStatus,
@@ -42,9 +43,8 @@ import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { Select } from "../ui/Select";
 import { toast } from "../ui/toast";
-import { AutomationStatusBadge } from "./AutomationRunLog";
-import { LiveElapsedDuration } from "./RunBadges";
-import { RunAutomationModal } from "./RunAutomationModal";
+import { RunWorkflowModal } from "./RunWorkflowModal";
+import { LiveElapsedDuration, StatusBadge } from "./StatusBadge";
 import {
   LastRunPill,
   NextRunCountdown,
@@ -76,7 +76,7 @@ export function AccountWorkflowsHub({
   const { connected: liveConnected } = useLiveEventsStatus();
 
   useWatchScope({
-    accountAutomations: account ? [account] : [],
+    accountWorkflows: account ? [account] : [],
     enabled: Boolean(isLoaded && isSignedIn && account)
   });
 
@@ -95,36 +95,33 @@ export function AccountWorkflowsHub({
   // Recent Runs filters
   const [runsFolder, setRunsFolder] = useState("");
   const [runsEventKind, setRunsEventKind] = useState("");
-  const [runsStatus, setRunsStatus] = useState("");
+  const [runsPhase, setRunsPhase] = useState("");
+  const [runsConclusion, setRunsConclusion] = useState("");
 
-  // Active workflow in RunAutomationModal
-  const [modalTarget, setModalTarget] = useState<AutomationDefinition | null>(null);
+  // Active workflow in RunWorkflowModal
+  const [modalTarget, setModalTarget] = useState<WorkflowDefinition | null>(null);
+  const [confirmChallenge, setConfirmChallenge] = useState<{ token: string; message: string } | null>(null);
 
   const catalogQuery = useQuery({
     ...accountWorkflowsCatalogQuery(api, account, true),
     enabled: Boolean(isLoaded && account)
   });
 
-  // Resolve full enriched workflow definition (inputs, manual policy, secrets) when modal is open.
-  const modalFolderQuery = useQuery({
-    ...folderDefinedAutomationsQuery(api, modalTarget?.folder ?? "", true),
-    enabled: Boolean(modalTarget?.folder)
+  // Resolve full workflow definition via single-RPC GetWorkflow when modal is open.
+  const modalDetailQuery = useQuery({
+    ...workflowDetailQuery(api, account, modalTarget?.id ?? ""),
+    enabled: Boolean(modalTarget?.id && typeof api.getWorkflow === "function")
   });
 
-  const modalDefinition = useMemo(() => {
-    if (!modalTarget) return null;
-    const enriched = (modalFolderQuery.data?.automations ?? []).find(
-      (item) => item.id === modalTarget.id
-    );
-    return mergeWorkflowDefinition(enriched, modalTarget) ?? modalTarget;
-  }, [modalFolderQuery.data?.automations, modalTarget]);
+  const modalDefinition = modalDetailQuery.data ?? modalTarget;
 
   const runsQuery = useInfiniteQuery({
     ...workflowRunsFeedQuery(api, {
       account,
       folder: runsFolder || undefined,
       eventKind: runsEventKind || undefined,
-      status: runsStatus || undefined,
+      phase: runsPhase || undefined,
+      conclusion: runsConclusion || undefined,
       limit: 25
     }),
     enabled: Boolean(isLoaded && account && view === "runs" && isSignedIn),
@@ -134,10 +131,7 @@ export function AccountWorkflowsHub({
       }
       const pages = query.state.data?.pages ?? [];
       const hasActive = pages.some((page) =>
-        (page.runs ?? []).some((r) => {
-          const st = (r.status ?? "").toLowerCase();
-          return st === "queued" || st === "running" || st === "waiting";
-        })
+        (page.runs ?? []).some((r) => isWorkflowRunActive(r))
       );
       return hasActive ? LIVE_EVENTS_FALLBACK_POLL_MS : false;
     }
@@ -145,31 +139,42 @@ export function AccountWorkflowsHub({
 
   const runMutation = useMutation({
     mutationFn: ({
-      automationId,
-      inputs
+      workflowId,
+      inputs,
+      confirmToken
     }: {
-      automationId: string;
+      workflowId: string;
       inputs?: Record<string, string>;
+      confirmToken?: string;
     }) =>
-      api.runAutomation(
-        inputs && Object.keys(inputs).length > 0
-          ? { account, automationId, inputs }
-          : { account, automationId }
-      ),
-    onSuccess: async (created, vars) => {
-      toast.success(`Started ${vars.automationId}`);
+      api.triggerWorkflow({
+        account,
+        workflowId,
+        ...(inputs && Object.keys(inputs).length > 0 ? { inputs } : {}),
+        ...(confirmToken ? { confirmToken } : {})
+      }),
+    onSuccess: async (resp, vars) => {
+      if (resp.confirmationRequired && resp.confirmToken) {
+        setConfirmChallenge({
+          token: resp.confirmToken,
+          message: resp.confirmMessage || "Confirm running this workflow?"
+        });
+        return;
+      }
+      setConfirmChallenge(null);
+      toast.success(`Started ${vars.workflowId}`);
       setModalTarget(null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: workflowRunsFeedKeyPrefix }),
-        queryClient.invalidateQueries({ queryKey: automationRunsOfKeyPrefix })
+        queryClient.invalidateQueries({ queryKey: workflowRunsOfKeyPrefix })
       ]);
-      if (created?.id) {
-        void navigate({ params: { runId: created.id }, to: "/runs/$runId" });
+      if (resp.run?.id) {
+        void navigate({ params: { runId: resp.run.id }, to: "/runs/$runId" });
       }
     }
   });
 
-  const allDefinitions = catalogQuery.data?.automations ?? [];
+  const allDefinitions = catalogQuery.data?.workflows ?? [];
   const problems = catalogQuery.data?.problems ?? [];
   const disabledCount = useMemo(
     () => allDefinitions.filter((def) => isWorkflowDisabled(def)).length,
@@ -181,7 +186,6 @@ export function AccountWorkflowsHub({
     [allDefinitions, showDisabled]
   );
 
-  // Independent capability buckets — a workflow can legitimately appear in multiple views.
   const scheduledList = useMemo(
     () => visibleDefinitions.filter(isScheduledWorkflow),
     [visibleDefinitions]
@@ -200,7 +204,7 @@ export function AccountWorkflowsHub({
   );
 
   const queryLower = searchText.trim().toLowerCase();
-  const matchesQuery = (def: AutomationDefinition) => {
+  const matchesQuery = (def: WorkflowDefinition) => {
     if (!queryLower) return true;
     const haystack = [
       def.id,
@@ -210,7 +214,7 @@ export function AccountWorkflowsHub({
       def.targetSlice,
       def.action,
       ...(def.on ?? []),
-      ...(def.checks ?? []),
+      ...(def.checks ?? []).map((c) => c.checkKey || c.name),
       ...(def.runsOn ?? [])
     ]
       .filter(Boolean)
@@ -240,7 +244,7 @@ export function AccountWorkflowsHub({
     [triggeredList, queryLower, triggerFilter]
   );
   const filteredChecksByFolder = useMemo(() => {
-    const grouped = new Map<string, AutomationDefinition[]>();
+    const grouped = new Map<string, WorkflowDefinition[]>();
     for (const def of checksList.filter(matchesQuery)) {
       const folder = def.folder || `/${account}`;
       const existing = grouped.get(folder) ?? [];
@@ -258,7 +262,7 @@ export function AccountWorkflowsHub({
     [allDefinitions]
   );
 
-  const allRuns: AutomationRun[] = useMemo(
+  const allRuns: WorkflowRun[] = useMemo(
     () => (runsQuery.data?.pages ?? []).flatMap((page) => page.runs ?? []),
     [runsQuery.data?.pages]
   );
@@ -268,15 +272,19 @@ export function AccountWorkflowsHub({
     onViewChange?.(next);
   }
 
-  function openRunModal(def: AutomationDefinition) {
+  function openRunModal(def: WorkflowDefinition) {
     runMutation.reset();
+    setConfirmChallenge(null);
     setModalTarget(def);
   }
 
-  function runDisabledReason(def: AutomationDefinition): string | undefined {
+  function runDisabledReason(def: WorkflowDefinition): string | undefined {
     if (!isSignedIn) return "Sign in to run";
-    if (!canRunManual) return "Requires write access";
     if (isWorkflowDisabled(def)) return "Disabled";
+    if (def.allowedActions && def.allowedActions.trigger === false) {
+      return "Not permitted to run";
+    }
+    if (!canRunManual) return "Requires write access";
     if (
       def.manual?.roles?.length &&
       !def.manual.roles.includes("writer") &&
@@ -326,7 +334,7 @@ export function AccountWorkflowsHub({
           ) : null}
           <Link
             className="text-xs font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
-            params={{ section: "automations" }}
+            params={{ section: "workflows" }}
             to="/doc/$section"
           >
             Workflow docs
@@ -419,7 +427,7 @@ export function AccountWorkflowsHub({
           >
             {scheduledList.length
               ? "Try a different search filter."
-              : "Add a schedule cron trigger to any workflow in .gitslice/workflows/<name>.yaml or .gitslice/config.yaml."}
+              : "Add a schedule cron trigger to any workflow in .gitslice/workflows/<name>.yaml."}
           </SliceNotice>
         ) : (
           <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
@@ -713,14 +721,18 @@ export function AccountWorkflowsHub({
                           {producedChecks.length > 0 ? (
                             <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-zinc-400">
                               <span>Produces:</span>
-                              {producedChecks.map((checkName) => (
-                                <code
-                                  className="rounded bg-slate-100 px-1.5 py-px font-mono text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200"
-                                  key={checkName}
-                                >
-                                  {checkName}
-                                </code>
-                              ))}
+                              {producedChecks.map((decl) => {
+                                const checkName = decl.checkKey || decl.name || "";
+                                if (!checkName) return null;
+                                return (
+                                  <code
+                                    className="rounded bg-slate-100 px-1.5 py-px font-mono text-zinc-800 dark:bg-zinc-800 dark:text-zinc-200"
+                                    key={checkName}
+                                  >
+                                    {checkName}
+                                  </code>
+                                );
+                              })}
                             </div>
                           ) : null}
                         </div>
@@ -737,12 +749,12 @@ export function AccountWorkflowsHub({
         )
       ) : null}
 
-      {/* RECENT RUNS VIEW (paginated with next_cursor & filters) */}
+      {/* RECENT RUNS VIEW */}
       {view === "runs" ? (
         <div className="space-y-3">
           {!isSignedIn ? (
             <SliceNotice title="Sign in to view account run history">
-              Recent automation runs across @{account} are available when signed in.
+              Recent workflow runs across @{account} are available when signed in.
             </SliceNotice>
           ) : (
             <>
@@ -774,24 +786,38 @@ export function AccountWorkflowsHub({
                   ))}
                 </Select>
                 <Select
-                  aria-label="Filter runs by status"
-                  onChange={(e) => setRunsStatus(e.target.value)}
+                  aria-label="Filter runs by phase"
+                  onChange={(e) => setRunsPhase(e.target.value)}
                   size="sm"
-                  value={runsStatus}
+                  value={runsPhase}
                 >
-                  <option value="">All statuses</option>
-                  {WORKFLOW_RUN_STATUS_OPTIONS.map((status) => (
-                    <option key={status} value={status}>
-                      {status.replace("_", " ")}
+                  <option value="">All phases</option>
+                  {WORKFLOW_RUN_PHASE_OPTIONS.map((phase) => (
+                    <option key={phase} value={phase}>
+                      {phase}
                     </option>
                   ))}
                 </Select>
-                {runsFolder || runsEventKind || runsStatus ? (
+                <Select
+                  aria-label="Filter runs by conclusion"
+                  onChange={(e) => setRunsConclusion(e.target.value)}
+                  size="sm"
+                  value={runsConclusion}
+                >
+                  <option value="">All outcomes</option>
+                  {WORKFLOW_RUN_CONCLUSION_OPTIONS.map((conclusion) => (
+                    <option key={conclusion} value={conclusion}>
+                      {conclusion.replace("_", " ")}
+                    </option>
+                  ))}
+                </Select>
+                {runsFolder || runsEventKind || runsPhase || runsConclusion ? (
                   <Button
                     onClick={() => {
                       setRunsFolder("");
                       setRunsEventKind("");
-                      setRunsStatus("");
+                      setRunsPhase("");
+                      setRunsConclusion("");
                     }}
                     size="xs"
                     variant="ghost"
@@ -804,7 +830,7 @@ export function AccountWorkflowsHub({
                     className="ml-auto inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-200"
                     data-testid="account-runs-live-pill"
                   >
-                    <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                    <span aria-hidden="true" className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
                     Live
                   </span>
                 ) : null}
@@ -818,7 +844,7 @@ export function AccountWorkflowsHub({
                 </Alert>
               ) : allRuns.length === 0 ? (
                 <SliceNotice title="No matching runs">
-                  {runsFolder || runsEventKind || runsStatus
+                  {runsFolder || runsEventKind || runsPhase || runsConclusion
                     ? "Try clearing one of the run filters."
                     : `No workflow runs have been recorded for @${account} yet.`}
                 </SliceNotice>
@@ -827,17 +853,16 @@ export function AccountWorkflowsHub({
                   <ul className="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-900">
                     {allRuns.map((run) => {
                       const runId = run.id ?? "";
-                      const wfId = run.automationId ?? "";
+                      const wfId = run.workflowId ?? "";
                       const csHandle = shortChangesetId(run.changesetId ?? "");
-                      const status = (run.status ?? "queued").toLowerCase();
-                      const active = status === "queued" || status === "running" || status === "waiting";
+                      const active = isWorkflowRunActive(run);
                       return (
                         <li
                           className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
                           key={runId}
                         >
                           <div className="flex min-w-0 flex-wrap items-center gap-2">
-                            <AutomationStatusBadge status={run.status} />
+                            <StatusBadge run={run} />
                             {wfId ? (
                               <Link
                                 className="truncate font-mono font-semibold text-zinc-950 underline-offset-2 hover:text-sky-700 hover:underline dark:text-zinc-50 dark:hover:text-sky-300"
@@ -915,23 +940,27 @@ export function AccountWorkflowsHub({
       ) : null}
 
       {modalDefinition ? (
-        <RunAutomationModal
-          automation={modalDefinition}
+        <RunWorkflowModal
           busy={runMutation.isPending}
           commitId={modalDefinition.definitionCommit || catalogQuery.data?.commitId}
+          confirmChallenge={confirmChallenge}
           error={runMutation.error ? getErrorMessage(runMutation.error) : undefined}
           loadingDefinition={
             Boolean(modalTarget?.hasInputs) &&
             (modalDefinition.inputs?.length ?? 0) === 0 &&
-            modalFolderQuery.isPending
+            modalDetailQuery.isPending
           }
-          onClose={() => setModalTarget(null)}
-          onSubmit={(inputs) => {
+          onClose={() => {
+            setModalTarget(null);
+            setConfirmChallenge(null);
+          }}
+          onSubmit={(inputs, confirmToken) => {
             if (!modalDefinition.id) return;
-            runMutation.mutate({ automationId: modalDefinition.id, inputs });
+            runMutation.mutate({ workflowId: modalDefinition.id, inputs, confirmToken });
           }}
           open={Boolean(modalTarget)}
           resolvedRef={catalogQuery.data?.sourceRef}
+          workflow={modalDefinition}
         />
       ) : null}
     </section>

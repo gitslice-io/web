@@ -28,25 +28,25 @@ afterEach(() => {
 });
 
 describe("AccountRunnerPanel", () => {
-  it("adds an available online runner to the account pool in one click", async () => {
-    const setAccountCIDaemon = vi.fn().mockResolvedValue({
+  it("adds an available online runner to the account pool in one click via SetAccountRunnerPool", async () => {
+    const setAccountRunnerPool = vi.fn().mockResolvedValue({
       account: "acme",
-      daemonIds: ["daemon_1"],
-      daemonNames: ["main-runner"]
+      runnerIds: ["runner_1"],
+      runnerNames: ["main-runner"]
     });
     apiMock.current = {
-      getAccountCIDaemons: vi.fn().mockResolvedValue({
+      getAccountRunnerPool: vi.fn().mockResolvedValue({
         account: "acme",
-        daemonIds: [],
-        daemonNames: []
+        runnerIds: [],
+        runnerNames: []
       }),
       listRunners: vi.fn().mockResolvedValue({
-        daemons: [
-          { id: "daemon_1", name: "main-runner", status: "online", runtime: "automation", manageable: true },
-          { id: "daemon_2", name: "backup-runner", status: "online", runtime: "automation", manageable: true }
+        runners: [
+          { id: "runner_1", name: "main-runner", status: "online", runtime: "container", manageable: true },
+          { id: "runner_2", name: "backup-runner", status: "online", runtime: "container", manageable: true }
         ]
       }),
-      setAccountCIDaemon
+      setAccountRunnerPool
     };
 
     renderWithQuery(<AccountRunnerPanel account="acme" canEdit />);
@@ -55,34 +55,34 @@ describe("AccountRunnerPanel", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add to pool: main-runner" }));
 
     await waitFor(() =>
-      expect(setAccountCIDaemon).toHaveBeenCalledWith({
+      expect(setAccountRunnerPool).toHaveBeenCalledWith({
         account: "acme",
         add: true,
-        daemonId: "daemon_1"
+        runnerId: "runner_1"
       })
     );
     expect(await screen.findByText("Runner pool updated.")).toBeInTheDocument();
   });
 
-  it("shows structured specs, labels, Make primary, and excludes standalone runs_on pollers from pool candidates", async () => {
-    const setAccountCIDaemon = vi.fn().mockResolvedValue({
+  it("shows structured specs, labels, Make primary, and excludes host_only runners from pool candidates", async () => {
+    const setAccountRunnerPool = vi.fn().mockResolvedValue({
       account: "acme",
-      daemonIds: ["daemon_2", "daemon_1"],
-      daemonNames: ["devbox", "mac-ci"]
+      runnerIds: ["runner_2", "runner_1"],
+      runnerNames: ["devbox", "mac-ci"]
     });
     apiMock.current = {
-      getAccountCIDaemons: vi.fn().mockResolvedValue({
+      getAccountRunnerPool: vi.fn().mockResolvedValue({
         account: "acme",
-        daemonIds: ["daemon_1", "daemon_2"],
-        daemonNames: ["mac-ci", "devbox"]
+        runnerIds: ["runner_1", "runner_2"],
+        runnerNames: ["mac-ci", "devbox"]
       }),
       listRunners: vi.fn().mockResolvedValue({
-        daemons: [
+        runners: [
           {
-            id: "daemon_1",
+            id: "runner_1",
             name: "mac-ci",
             status: "online",
-            runtime: "automation",
+            runtime: "container",
             version: "dev",
             manageable: true,
             metadata: {
@@ -96,24 +96,24 @@ describe("AccountRunnerPanel", () => {
             }
           },
           {
-            id: "daemon_2",
+            id: "runner_2",
             name: "devbox",
             status: "online",
-            runtime: "automation",
+            runtime: "container",
             version: "0.4.38",
             manageable: true
           },
           {
-            id: "daemon_vm",
+            id: "runner_host",
             name: "vm-deployer",
             status: "online",
-            runtime: "runner",
+            runtime: "host_only",
             version: "0.2.0",
             manageable: true
           }
         ]
       }),
-      setAccountCIDaemon
+      setAccountRunnerPool
     };
 
     renderWithQuery(<AccountRunnerPanel account="acme" canEdit />);
@@ -125,51 +125,51 @@ describe("AccountRunnerPanel", () => {
     expect(screen.getByText("Docker")).toBeInTheDocument();
     expect(screen.getByText("dev")).toBeInTheDocument();
     expect(screen.getByText("macos-builder")).toBeInTheDocument();
-    // Standalone runs_on poller is not offered as a check pool candidate.
+    // host_only runners without container runtimes are not offered as pool candidates.
     expect(screen.queryByRole("button", { name: "Add to pool: vm-deployer" })).not.toBeInTheDocument();
 
     // Promoting a fallback preserves the remaining pool members.
     fireEvent.click(screen.getByRole("button", { name: "Make primary (devbox)" }));
     await waitFor(() => {
-      expect(setAccountCIDaemon).toHaveBeenNthCalledWith(1, {
+      expect(setAccountRunnerPool).toHaveBeenNthCalledWith(1, {
         account: "acme",
-        daemonId: "daemon_2"
+        runnerId: "runner_2"
       });
-      expect(setAccountCIDaemon).toHaveBeenNthCalledWith(2, {
+      expect(setAccountRunnerPool).toHaveBeenNthCalledWith(2, {
         account: "acme",
         add: true,
-        daemonId: "daemon_1"
+        runnerId: "runner_1"
       });
     });
   });
 
   it("queries runners forAccount and allows selecting cross-account shared runners", async () => {
     const listRunners = vi.fn().mockResolvedValue({
-      daemons: [
+      runners: [
         {
-          id: "daemon_shared",
+          id: "runner_shared",
           account: "alice",
           name: "t420",
           status: "online",
-          runtime: "automation",
+          runtime: "container",
           manageable: false,
           labels: ["ci"]
         }
       ]
     });
-    const setAccountCIDaemon = vi.fn().mockResolvedValue({
+    const setAccountRunnerPool = vi.fn().mockResolvedValue({
       account: "okou-ai",
-      daemonIds: ["daemon_shared"],
-      daemonNames: ["t420"]
+      runnerIds: ["runner_shared"],
+      runnerNames: ["t420"]
     });
     apiMock.current = {
-      getAccountCIDaemons: vi.fn().mockResolvedValue({
+      getAccountRunnerPool: vi.fn().mockResolvedValue({
         account: "okou-ai",
-        daemonIds: [],
-        daemonNames: []
+        runnerIds: [],
+        runnerNames: []
       }),
       listRunners,
-      setAccountCIDaemon
+      setAccountRunnerPool
     };
 
     renderWithQuery(<AccountRunnerPanel account="okou-ai" canEdit />);
@@ -181,10 +181,10 @@ describe("AccountRunnerPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Add to pool: t420" }));
     await waitFor(() =>
-      expect(setAccountCIDaemon).toHaveBeenCalledWith({
+      expect(setAccountRunnerPool).toHaveBeenCalledWith({
         account: "okou-ai",
         add: true,
-        daemonId: "daemon_shared"
+        runnerId: "runner_shared"
       })
     );
   });

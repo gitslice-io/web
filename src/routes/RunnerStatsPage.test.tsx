@@ -9,7 +9,7 @@ import { RunnerStatsPage } from "./RunnerStatsPage";
 
 const apiMock = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 const routerState = vi.hoisted(() => ({
-  params: { daemonId: "daemon_123" } as Record<string, string>,
+  params: { runnerId: "runner_123" } as Record<string, string>,
   search: {} as Record<string, unknown>,
   navigate: vi.fn()
 }));
@@ -22,7 +22,25 @@ vi.mock("../state/homeTarget", () => ({
   useHomeTarget: () => ({ to: "/", params: undefined })
 }));
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children, to }: { children: ReactNode; to?: string }) => <a href={to}>{children}</a>,
+  Link: ({
+    children,
+    params,
+    to
+  }: {
+    children: ReactNode;
+    params?: Record<string, string>;
+    to?: string;
+  }) => {
+    let href = to ?? "#";
+    if (to === "/runs/$runId" && params?.runId) {
+      href = `/runs/${params.runId}`;
+    } else if (to === "/cs/$id" && params?.id) {
+      href = `/cs/${params.id}`;
+    } else if (to === "/accounts/$account" && params?.account) {
+      href = `/accounts/${params.account}`;
+    }
+    return <a href={href}>{children}</a>;
+  },
   useNavigate: () => routerState.navigate,
   useParams: () => routerState.params,
   useSearch: () => routerState.search
@@ -41,29 +59,38 @@ describe("RunnerStatsPage", () => {
   afterEach(() => {
     cleanup();
     apiMock.current = {};
-    routerState.params = { daemonId: "daemon_123" };
+    routerState.params = { runnerId: "runner_123" };
     routerState.search = {};
     routerState.navigate.mockReset();
   });
 
-  it("renders runner header, specs, KPIs, throughput chart, per-check breakdown, and recent runs", async () => {
+  it("renders runner header, specs, pool assignments, KPIs, throughput chart, per-workflow breakdown, and clickable recent runs", async () => {
+    const setAccountRunnerPool = vi.fn().mockResolvedValue({
+      account: "gitslice",
+      runnerIds: ["runner_123"],
+      runnerNames: ["Mac Studio CI"]
+    });
+    const setSliceRunnerPool = vi.fn().mockResolvedValue({});
     const getRunnerStats = vi.fn().mockResolvedValue({
-      daemonId: "daemon_123",
+      runnerId: "runner_123",
       window: "24h",
-      daemon: {
-        id: "daemon_123",
+      runner: {
+        id: "runner_123",
         account: "gitslice",
         name: "mac-studio-ci",
         displayName: "Mac Studio CI",
         status: "online",
         version: "0.9.1",
+        manageable: true,
+        poolAccounts: [],
+        poolSlices: [{ account: "gitslice", slice: "web" }],
         metadata: {
           os: "darwin",
           arch: "arm64",
           cpuCores: 14,
           memoryBytes: String(36 * 1024 * 1024 * 1024),
           diskFreeBytes: String(120 * 1024 * 1024 * 1024),
-          checkConcurrency: 3,
+          concurrency: 3,
           uptimeSeconds: String(5 * 3600 + 12 * 60),
           checkCacheUsedBytes: String(18 * 1024 * 1024 * 1024),
           checkCacheMaxBytes: String(200 * 1024 * 1024 * 1024),
@@ -86,9 +113,9 @@ describe("RunnerStatsPage", () => {
         totalP50Ms: "51000",
         totalExecMs: "1800000"
       },
-      checks: [
+      workflows: [
         {
-          checkName: "src/e2e-cli",
+          workflowId: "src/e2e-cli",
           totalRuns: 18,
           passedRuns: 17,
           failedRuns: 1,
@@ -119,27 +146,37 @@ describe("RunnerStatsPage", () => {
       ],
       recentRuns: [
         {
-          id: "run_1",
+          id: "run_recent_1",
           changesetId: "cs_abcdef123456",
-          checkName: "src/e2e-cli",
-          status: "passed",
+          workflowId: "src/e2e-cli",
+          phase: "completed",
+          conclusion: "success",
           queueMs: "1800",
           durationMs: "45000",
           createdAt: new Date(Date.now() - 5 * 60 * 1000).toISOString()
         }
       ]
     });
-    apiMock.current = { getRunnerStats };
+    apiMock.current = {
+      getRunnerStats,
+      getAccountRunnerPool: vi.fn().mockResolvedValue({
+        account: "gitslice",
+        runnerIds: [],
+        runnerNames: []
+      }),
+      setAccountRunnerPool,
+      setSliceRunnerPool
+    };
 
     renderPage();
 
     await waitFor(() =>
-      expect(getRunnerStats).toHaveBeenCalledWith({ daemonId: "daemon_123", window: "24h" })
+      expect(getRunnerStats).toHaveBeenCalledWith({ runnerId: "runner_123", window: "24h" })
     );
     expect(await screen.findByRole("heading", { name: "Mac Studio CI" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "@gitslice" })).toHaveAttribute(
       "href",
-      "/accounts/$account"
+      "/accounts/gitslice"
     );
     expect(screen.getByText("Uptime 5h 12m")).toBeInTheDocument();
     expect(screen.getByText("1/3 busy")).toBeInTheDocument();
@@ -151,15 +188,26 @@ describe("RunnerStatsPage", () => {
     expect(screen.getByText("95%")).toBeInTheDocument();
     expect(screen.getByLabelText("Runner throughput chart")).toBeInTheDocument();
     expect(screen.getAllByText("src/e2e-cli").length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByRole("link", { name: "abcdef1234" })).toHaveAttribute("href", "/cs/$id");
+    expect(screen.getByRole("link", { name: "abcdef1234" })).toHaveAttribute("href", "/cs/abcdef1234");
+    expect(screen.getByRole("link", { name: /Open run/ })).toHaveAttribute("href", "/runs/run_recent_1");
+
+    // Pool management via SetAccountRunnerPool
+    fireEvent.click(screen.getByRole("button", { name: "Add to @gitslice default pool" }));
+    await waitFor(() =>
+      expect(setAccountRunnerPool).toHaveBeenCalledWith({
+        account: "gitslice",
+        runnerId: "runner_123",
+        add: true
+      })
+    );
 
     // Switching window updates the URL search param.
     fireEvent.click(screen.getByRole("button", { name: "7d" }));
     expect(routerState.navigate).toHaveBeenCalledWith({
-      params: { daemonId: "daemon_123" },
+      params: { runnerId: "runner_123" },
       replace: true,
       search: { window: "7d" },
-      to: "/runners/$daemonId"
+      to: "/runners/$runnerId"
     });
   });
 
@@ -171,7 +219,7 @@ describe("RunnerStatsPage", () => {
     renderPage();
 
     await waitFor(() =>
-      expect(getRunnerStats).toHaveBeenCalledWith({ daemonId: "daemon_123", window: "30d" })
+      expect(getRunnerStats).toHaveBeenCalledWith({ runnerId: "runner_123", window: "30d" })
     );
     expect(await screen.findByText("Could not load runner stats")).toBeInTheDocument();
     expect(screen.getByText(/runner not found/)).toBeInTheDocument();
@@ -179,10 +227,10 @@ describe("RunnerStatsPage", () => {
 
   it("omits cache rows on older runners without cache telemetry", async () => {
     const getRunnerStats = vi.fn().mockResolvedValue({
-      daemonId: "daemon_123",
+      runnerId: "runner_123",
       window: "24h",
-      daemon: {
-        id: "daemon_123",
+      runner: {
+        id: "runner_123",
         account: "gitslice",
         name: "legacy-ci",
         status: "online",

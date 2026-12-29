@@ -1,15 +1,17 @@
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 
-import type { AutomationRunLog, WatchEvent, WatchEventsRequest } from "../../api/types";
-import { automationRunLogsKey } from "../../queries/checks";
+import type { WatchEvent, WatchEventsRequest, WorkflowRunLog } from "../../api/types";
+import { workflowRunLogsKey } from "../../queries/workflows";
 import { dispatchWatchEvent, invalidateWatchedScopes } from "./eventRouter";
 import {
   appendLiveChunkToAccumulator,
   createEmptyRunLogAccumulator,
   EMPTY_RUN_LOG_SNAPSHOT,
   reconcileDurableLogsInAccumulator,
+  recordLogGapInAccumulator,
   type AccumulatedRunLogEntry,
-  type RunLogAccumulatorState
+  type RunLogAccumulatorState,
+  type RunLogGapInfo
 } from "./logAccumulator";
 import {
   DEFAULT_HIDDEN_PAUSE_MS,
@@ -23,11 +25,13 @@ import {
   normalizeWatchScope,
   serializeWatchScope,
   type LiveEventsClient,
-  type LogSourceCursor,
+  type LogRunCursor,
   type LogSubscriptionState,
   type MergedWatchScopeAdmission,
   type NormalizedWatchScope,
   type RunLogEvent,
+  type RunLogGapEvent,
+  type RunLogGapListener,
   type RunLogListener,
   type WatchScope
 } from "./scope";
@@ -83,6 +87,7 @@ export class LiveEventsManager {
   private readonly scopes = new Map<symbol, NormalizedWatchScope>();
   private readonly statusListeners = new Set<() => void>();
   private readonly runLogListeners = new Map<string, Set<RunLogListener>>();
+  private readonly runLogGapListeners = new Map<string, Set<RunLogGapListener>>();
   private readonly runLogStoreListeners = new Map<string, Set<() => void>>();
   private readonly runLogAccumulators = new Map<string, RunLogAccumulatorState>();
   private readonly pendingInvalidations = new Map<string, QueryKey>();
@@ -263,22 +268,29 @@ export class LiveEventsManager {
     return "unsubscribed";
   }
 
-  /** Returns the tracked `(sourceRunId, sourceKind, sourceAttempt, seq)` high-water cursor for a run. */
-  public getLogCursor(runId: string): LogSourceCursor | undefined {
+  /** Returns the tracked `(executionEpoch, seq)` high-water cursor for a run. */
+  public getLogCursor(runId: string): LogRunCursor | undefined {
     const trimmed = runId.trim();
     if (!trimmed) {
       return undefined;
     }
     const acc = this.runLogAccumulators.get(trimmed);
-    if (!acc || (!acc.hasBoundSource && acc.highWaterSeq <= 0)) {
+    if (!acc || (!acc.hasBoundEpoch && acc.highWaterSeq <= 0)) {
       return undefined;
     }
     return {
-      sourceRunId: acc.source.sourceRunId,
-      sourceKind: acc.source.sourceKind,
-      sourceAttempt: acc.source.sourceAttempt,
+      executionEpoch: acc.executionEpoch,
       seq: acc.highWaterSeq
     };
+  }
+
+  /** Returns any server-signaled `run.log.gap` info for a run. */
+  public getRunLogGap(runId: string): RunLogGapInfo | null {
+    const trimmed = runId.trim();
+    if (!trimmed) {
+      return null;
+    }
+    return this.runLogAccumulators.get(trimmed)?.gap ?? null;
   }
 
   /** Builds the `log_after_seq` request map for reconnect resume across admitted log targets. */
@@ -316,13 +328,13 @@ export class LiveEventsManager {
   }
 
   /**
-   * Reconciles durable `ListAutomationRunLogs` rows into the single per-run
+   * Reconciles durable `WorkflowService.ListRunLogs` rows into the per-run
    * accumulator so durable catch-up, live push chunks, and `log_after_seq`
-   * high-water marks share one authoritative sequence & source model.
+   * high-water marks share one authoritative epoch & sequence model.
    */
   public reconcileDurableLogs(
     runId: string,
-    durable: readonly AutomationRunLog[] | undefined
+    durable: readonly WorkflowRunLog[] | undefined
   ): AccumulatedRunLogEntry[] {
     const trimmed = runId.trim();
     if (!trimmed) {
@@ -395,6 +407,29 @@ export class LiveEventsManager {
     };
   }
 
+  public subscribeRunLogGaps(runId: string, listener: RunLogGapListener): () => void {
+    const trimmed = runId.trim();
+    if (!trimmed) {
+      return () => undefined;
+    }
+    let set = this.runLogGapListeners.get(trimmed);
+    if (!set) {
+      set = new Set();
+      this.runLogGapListeners.set(trimmed, set);
+    }
+    set.add(listener);
+    return () => {
+      const current = this.runLogGapListeners.get(trimmed);
+      if (!current) {
+        return;
+      }
+      current.delete(listener);
+      if (current.size === 0) {
+        this.runLogGapListeners.delete(trimmed);
+      }
+    };
+  }
+
   public setScope(id: symbol, scope: WatchScope | null): void {
     if (this.destroyed) {
       return;
@@ -429,7 +464,6 @@ export class LiveEventsManager {
     if (!this.enabled) {
       return;
     }
-    // Restart stream against the new client instance (fresh auth/baseUrl).
     this.abortActiveStream();
     this.clearReconnectTimer();
     this.reconnectAttempt = 0;
@@ -487,6 +521,7 @@ export class LiveEventsManager {
     this.runLogAccumulators.clear();
     this.statusListeners.clear();
     this.runLogListeners.clear();
+    this.runLogGapListeners.clear();
     this.runLogStoreListeners.clear();
     this.detachListeners();
   }
@@ -503,7 +538,9 @@ export class LiveEventsManager {
       getMergedScope: () => this.getMergedScope(),
       scheduleInvalidation: (queryKey) => this.scheduleInvalidation(queryKey),
       handleRunLog: (payload) => this.handleRunLog(payload),
-      notifyRunLogListeners: (payload) => this.notifyRunLogListeners(payload)
+      handleRunLogGap: (payload) => this.handleRunLogGap(payload),
+      notifyRunLogListeners: (payload) => this.notifyRunLogListeners(payload),
+      notifyRunLogGapListeners: (payload) => this.notifyRunLogGapListeners(payload)
     });
   }
 
@@ -513,8 +550,8 @@ export class LiveEventsManager {
       return false;
     }
     let acc = this.runLogAccumulators.get(trimmed);
-    const key = automationRunLogsKey(trimmed);
-    const cached = this.queryClient.getQueryData<AutomationRunLog[]>(key);
+    const key = workflowRunLogsKey(trimmed);
+    const cached = this.queryClient.getQueryData<WorkflowRunLog[]>(key);
     if (!acc) {
       acc = createEmptyRunLogAccumulator();
       if (Array.isArray(cached) && cached.length > 0) {
@@ -533,10 +570,27 @@ export class LiveEventsManager {
     this.runLogAccumulators.set(trimmed, result.state);
     this.pruneIdleAccumulators();
     if (Array.isArray(cached)) {
-      this.queryClient.setQueryData<AutomationRunLog[]>(key, result.state.snapshot);
+      this.queryClient.setQueryData<WorkflowRunLog[]>(key, result.state.snapshot);
     }
     this.notifyRunLogStoreListeners(trimmed);
     return true;
+  }
+
+  private handleRunLogGap(payload: RunLogGapEvent): void {
+    const trimmed = payload.runId.trim();
+    if (!trimmed) {
+      return;
+    }
+    const prev = this.runLogAccumulators.get(trimmed) ?? createEmptyRunLogAccumulator();
+    const next = recordLogGapInAccumulator(prev, {
+      droppedThroughSeq: payload.droppedThroughSeq,
+      reason: payload.reason
+    });
+    if (next !== prev) {
+      this.runLogAccumulators.set(trimmed, next);
+      this.pruneIdleAccumulators();
+      this.notifyRunLogStoreListeners(trimmed);
+    }
   }
 
   private pruneIdleAccumulators(): void {
@@ -588,6 +642,16 @@ export class LiveEventsManager {
 
   private notifyRunLogListeners(payload: RunLogEvent): void {
     const listeners = this.runLogListeners.get(payload.runId);
+    if (!listeners || listeners.size === 0) {
+      return;
+    }
+    for (const listener of listeners) {
+      listener(payload);
+    }
+  }
+
+  private notifyRunLogGapListeners(payload: RunLogGapEvent): void {
+    const listeners = this.runLogGapListeners.get(payload.runId);
     if (!listeners || listeners.size === 0) {
       return;
     }
@@ -707,10 +771,10 @@ export class LiveEventsManager {
     const logAfterSeq = this.getLogAfterSeqMap(scope.logRunIds);
     const request: WatchEventsRequest = {
       changesetIds: scope.changesetIds,
-      automationRunIds: scope.automationRunIds,
+      runIds: scope.runIds,
       sliceRefs: scope.sliceRefs,
       accountRunners: scope.accountRunners,
-      accountAutomations: scope.accountAutomations,
+      accountWorkflows: scope.accountWorkflows,
       logRunIds: scope.logRunIds,
       includeInbox: scope.includeInbox,
       includeSnapshot: true,
