@@ -1,182 +1,250 @@
 ---
-title: "Stacked changesets without branches: server-side restacking, instant reorders, and zero wasted CI"
-dek: Stack changes without Git branches or force-pushes — break large features into small,
-  reviewable changesets with server-side restacking, one-command reorders, guided conflict
-  resolution, and cryptographic CI check reuse.
-date: 2026-11-29
-readingMinutes: 6
+title: "Stacked changes without Git branches: deep dive into Gitslice's workflow vs. Graphite, jj, and Sapling"
+dek: A technical deep dive into how stacked changes work across branch-emulated, local-DAG, and
+  server-native systems — and how Gitslice eliminates force-pushes, false merge conflicts, and
+  O(N²) CI reruns when stacking changes with humans and coding agents.
+date: 2026-12-29
+readingMinutes: 11
 category: Workflows
 tags:
   - changesets
-  - feature
+  - workflows
   - agents
 keywords:
-  - Gitslice
   - stack change
+  - stacked changes
   - stacked changesets
-  - stacked changes without Git branches
   - stacked diffs
   - stacked PRs
+  - stacked changes workflow
+  - Graphite vs Jujutsu vs Sapling
+  - Gitslice
   - branchless workflow
   - server-side restacking
-  - code review
+  - AST merge
   - CI check reuse
-  - conflict resolution
-  - agent workflows
-imageAlt: "Stacked changesets without branches: server-side restacking, instant reorders, and
-  cryptographic CI check reuse on Gitslice"
+  - land queue
+  - coding agent workflows
+imageAlt: "Technical deep dive into Gitslice's stacked changeset workflow compared to Graphite,
+  Jujutsu, Sapling, GitButler, Gerrit, and chained GitHub PRs"
 highlights:
-  - Server-side restack
-  - 1-command reorder
-  - Zero wasted CI
+  - Server-side DAG
+  - AST-merged restack
+  - Tree-hash CI reuse
 ---
 
-Large changes are hard to review, risky to land, and painful to untangle when a test breaks. Breaking a feature into a stack of small, dependent changes — schema first, backend logic second, CLI or UI third — fixes review size, and coding agents make stacking even more natural because an agent can draft three clean, focused layers in minutes.
+Every team that grows past a handful of engineers eventually rediscovers **stacked changes** (also called *stacked diffs* or *stacked PRs*): instead of opening one 1,800-line pull request that sits unreviewed for days, you break the work into a chain of small, focused, dependent layers — schema first, service logic second, CLI or UI third — and keep building layer 3 while layer 1 is in review.
 
-The catch in traditional Git workflows is that stacks are simulated on top of mutable branches. Reordering two layers means interactive rebases and force-pushes across every branch above them. Merging the bottom pull request leaves child PRs pointing at a dead base or triggers a storm of redundant CI runs across code whose final tree did not change by a single byte.
+Coding agents make stacking even more important. An agent can draft a four-layer change in minutes, or run several stacks in parallel across a monorepo. At that pace, the bottleneck stops being typing code and becomes **restacking, reviewing, resolving conflicts, and running CI** across dependent layers.
 
-Gitslice treats **stacked changesets** as a native server primitive — no branches to name, no force-pushes, one-command reorders, guided bottom-up conflict resolution, clean-restack approval carryover, and automatic CI check reuse when bottom layers land.
+Most stack tools today try to bolt stacking onto mutable Git branches and branch-based pull requests. That works up to a point, until force-pushes wipe approvals, rebasing layer 1 cascades conflict markers into layers 2–5, and merging the bottom PR forces CI to re-run from scratch on every layer above it.
+
+This post is a technical deep dive into **how stacked changes actually work under the hood**, how the three major architectural models compare (**branch-emulated**, **local change-ID DAG**, and **server-native trunk + changeset DAG**), and how Gitslice solves the hardest edge cases natively.
 
 ```bash
-gs create --all -m "Add billing schema"
-gs create --all -m "Implement invoice service"
-gs create --all -m "Expose billing CLI commands"
+# Create a 3-layer stack without naming a single branch
+gs push -m "Add billing schema"
+gs push --new -m "Implement invoice service"
+gs push --new -m "Expose billing CLI commands"
 
-# Inspect checks, approvals, and links across the stack, then land in order
+# Inspect checks, approvals, revisions, and links across the stack, then enqueue landing
 gs stack
-gs submit --stack
+gs land --wait
 ```
 
-## 1. Stacking without branches
+## 1. The three architectures of stacked changes
 
-In Gitslice, every workspace is bound to a [slice](/doc/concepts) rather than a local branch. When you run `gs create` while a draft changeset is active, the new changeset automatically stacks on top of the active changeset's current patchset:
+Almost every stacked-change tool falls into one of three underlying data models. Understanding which model a tool uses explains 90% of its ergonomics and failure modes:
 
 ```mermaid
-flowchart LR
-  M["main (trunk)"] --> C1["1. Billing schema (ps1)"]
-  C1 --> C2["2. Invoice service (ps1)"]
-  C2 --> C3["3. Billing CLI (ps1)"]
+flowchart TB
+  subgraph B["1. Branch-Emulated (GitHub PRs, Graphite, GitButler)"]
+    direction LR
+    B1["branch: feat-1"] --> B2["branch: feat-2"] --> B3["branch: feat-3"]
+    B3 -. "rebase + force-push N branches" .-> B1
+  end
+
+  subgraph L["2. Local Change-ID DAG (Jujutsu jj, Sapling sl, Gerrit)"]
+    direction LR
+    L1["change A (local)"] --> L2["change B (local)"] --> L3["change C (local)"]
+    L3 -. "auto-rebase locally, then export to forge" .-> L1
+  end
+
+  subgraph S["3. Server-Native Changeset DAG (Gitslice)"]
+    direction LR
+    S0["trunk"] --> S1["cs_1 (v1, v2)"] --> S2["cs_2 (v1, v2)"] --> S3["cs_3 (v1)"]
+    S3 -. "server restack + AST merge + tree-hash CI reuse" .-> S0
+  end
 ```
 
-Each layer is its own changeset with its own review page, immutable patchset history, [CI checks](/doc/automations#check-actions), and approvals. You never invent branch names like `feat/billing-part-2-v3` or juggle `git stash` when switching layers:
+1. **Branch-emulated stacks (Chained GitHub PRs, Graphite, GitButler):** Stacks are represented as a chain of named Git branches (`feat-1` → `feat-2` → `feat-3`) mapped 1:1 to pull requests on GitHub or GitLab. Tooling automates the `git rebase` + `git push --force-with-lease` choreography, and a cloud merge queue can keep stacks landing in order. Because the forge itself only sees branches and commit SHAs, history rewrites still mutate refs, force-pushes can invalidate approvals, and CI runs against rebased branch heads.
+2. **Local change-ID DAGs (Jujutsu `jj`, Sapling `sl`, Gerrit):** Each logical change gets a durable identity independent of its commit hash. Editing an earlier change automatically rebases descendants locally — `jj` even stores conflict markers inside commits so rebases never block mid-operation. The seam appears at the remote boundary: unless your forge natively understands the same DAG (like Gerrit's `Change-Id` server or Meta's internal Phabricator/Sapling stack), you still have to project local changes back onto Git branches and pull requests for review and CI.
+3. **Server-native trunk + changeset DAG (Gitslice):** There are no feature branches at all. Every layer is a first-class **changeset** targeting trunk, with an immutable sequence of revisions (`v1`, `v2`, `v3`, …) and explicit parent-child edges stored on the server. Restacking, reordering, approval carryover, AST merging, CI check reuse, and landing all operate directly on the same server-side graph.
+
+## 2. How Gitslice's branchless stack model works
+
+In Gitslice, a workspace is bound to a [slice](/doc/concepts) (the exact directory subtree you need) rather than a Git branch. You never invent branch names like `alice/billing-part-2-rebase-final` or run `git stash` to jump between layers.
+
+### Pushing revisions vs. stacking child layers
+
+- `gs push -m "Add billing schema"` creates a changeset (`v1`) when none is active, or uploads a new immutable revision (`v2`, `v3`, …) onto the active changeset.
+- `gs push --new -m "Implement invoice service"` stacks a new child changeset directly on top of the active changeset's latest revision.
+- `gs push --root -m "..."` starts an unrelated root changeset in the same workspace without stacking on your current draft.
+- `gs push --sibling -m "..."` creates a parallel child off the same parent layer (useful when comparing two implementations or running two agents from a shared base).
+- `--exclude <glob>` (repeatable) leaves local notes or scratch files out of any layer.
+
+Because every revision is immutable (`v1`, `v2`, `v3`), editing layer 1 never destroys earlier review snapshots — reviewers can inspect exact revision interdiffs (`gs diff --from 1 --to 2 <cs>`) or compare overlapping paths against another open changeset (`gs diff --against <other-cs>`).
+
+### Navigating and composing across workspaces
 
 ```bash
-gs stack                        # full stack overview: titles, check tallies, approvals, web URLs
-gs down                         # switch workspace to the base changeset below
-gs up                           # switch workspace to the dependent changeset above
-gs bottom                       # jump to the root of the stack (gs top jumps to the tip)
-gs switch <changeset>           # jump directly to any changeset in the stack
-gs cs diff                      # show only this layer's diff against its parent changeset
-gs diff services/billing/       # scope local diffs to specific files or directories
-gs diff --against <other-cs>    # compare overlapping paths against another open changeset
+gs stack                                # titles, v1/v2 revisions, check tallies, approvals, and URLs
+gs down | gs up                         # step one layer toward trunk or toward the tip
+gs bottom | gs top                      # jump to the root or tip of the current path
+gs switch <changeset>                   # jump directly to any changeset in the stack
+gs cs diff [changeset]                  # diff only this layer against its parent changeset
+
+# Cross-workspace & cross-stack composition
+gs init --changeset <cs> ./work-child   # materialize an open changeset into a fresh workspace
+gs move <cs-b> --onto <cs-a>            # reparent a subtree onto another open stack in the same slice
 ```
 
-If you want to start an unrelated change in the same workspace without stacking on your current draft, pass `gs create --root`. To branch a parallel approach off the same parent layer, pass `gs create --sibling`. When your working tree also has local notes or scratch files you want to leave out of a layer, pass `--exclude <glob>` (repeatable) to `gs create` or `gs modify`. Both eager checkouts (`gs init`) and on-demand [lazy workspaces](/doc/lazy) (`gs init --lazy`) switch layers cleanly without re-cloning.
+That cross-workspace composition (`gs init --changeset <cs>`) is especially useful for multi-agent and human-plus-agent workflows: one teammate or agent can land or iterate on the backend layer while a second workspace immediately builds the frontend or CLI layer on top of that open changeset — without pushing temporary branches or sharing a mutable checkout. Both eager checkouts (`gs init`), copy-on-write workspaces, and on-demand [lazy mounts](/doc/lazy) (`gs init --lazy`) switch layers cleanly without re-cloning.
 
-## 2. Reorder, swap, and split in a single restack
+## 3. Single-pass server restacking, AST merge, and guided conflicts
 
-Stack shapes rarely stay frozen after the first draft. Maybe a reviewer asks to land a refactor before the API change, or you realize a helper belongs in its own changeset underneath your active layer.
+In branch-based tools, reshaping a stack — moving layer 3 below layer 2, or inserting a helper under layer 1 — requires mutating local branches one by one and force-pushing intermediate states.
 
-Gitslice restructures stacks on the server in one topological pass — updating all dependency links first and running a single restack from the lowest affected changeset upward, so intermediate states never mint throwaway patchsets or trigger duplicate CI runs:
+Gitslice performs stack edits **on the server in a single topological pass**: it updates all parent-child links first, then restacks once from the lowest affected changeset upward. Intermediate states never mint throwaway revisions or fire duplicate CI runs.
 
 ```bash
-# Swap the active changeset one step toward main or toward the tip
-gs move --down
-gs move --up
-
-# Splice a changeset immediately below another changeset (even below the current root)
-gs move 97048df407 --before 3a18c204ef
-
-# Reorder an entire chain from base to top in one command
-gs reorder 97048df407 3a18c204ef 8b4ee46085
-
-# Split work by inserting a new changeset directly underneath the active layer
+gs move --down                          # swap the active changeset one step toward trunk
+gs move --up                            # swap the active changeset one step toward the tip
+gs move 97048df407 --before 3a18c204ef  # splice a changeset directly below another (even the root)
+gs reorder 97048df407 3a18c204ef 8b4ee4 # rewrite an entire chain from base to top in one pass
 gs insert --base 3a18c204ef -m "Extract currency rounding helper"
-
-# Split a dependent subtree out into its own independent stack
 gs detach 8b4ee46085 -m "Follow-up CLI polish"
 ```
 
-Whenever you edit an earlier layer in place with `gs modify`, Gitslice uploads the new patchset and automatically restacks every dependent changeset above it using three-way line merge and any folder merge rules in `.gitslice/merge.yaml`.
+### Why server-side AST merge matters for stacks
 
-## 3. Guided bottom-up conflict resolution
+Traditional three-way line merge produces constant false conflicts when you edit layer 1 of a stack: adding an import to the same block, appending a helper function at the bottom of a file, or inserting a neighboring JSON/YAML key causes layer 2's restack to halt even though both edits are semantically disjoint.
 
-In a five-changeset stack, an overlapping edit in layer 1 used to mean watching conflict markers cascade noisily into layers 2, 3, 4, and 5 all at once.
+During server-side restacking and auto-merging, Gitslice runs **fail-safe semistructured AST merge across 48 language and format families** (configurable per folder in [`.gitslice/config.yaml`](/doc/config)). Disjoint imports, adjacent functions, and independent config keys reconcile cleanly in-process without blocking the stack — and if an AST merge fails post-merge syntax validation, it falls back cleanly to standard conflict markers rather than producing broken code. See our [AST merge deep dive](/blogs/ast-merge-for-coding-agents) for the full 66-scenario evaluation.
 
-Gitslice now stops restacking each branch at the **first conflicted changeset** from the bottom up, leaving higher layers untouched until their base is clean:
+### Guided bottom-up conflict resolution
+
+When two layers genuinely edit the same lines, cascading conflicts across layers 2, 3, 4, and 5 simultaneously is miserable. Gitslice stops each branch at the **first conflicted changeset** from the bottom up, leaving higher layers untouched until their base is clean:
 
 ```bash
 $ gs down && $EDITOR acme/billing/invoice.go
-$ gs modify --all
-updated 3a18c204ef patchset 2
+$ gs push
+updated 3a18c204ef v2
 updated dependents: cs_8b4ee46085...
 conflicts: 8b4ee46085
   //acme/billing/invoice.go
 Resolve conflicts in the file(s) above, then run gs restack --continue.
 ```
 
-Your workspace automatically switches to the conflicted changeset and writes standard conflict markers into the affected files. Fix the file, save it, and continue:
+Your workspace automatically switches to the conflicted layer with standard conflict markers written into the affected files. Fix the conflict, save, and resume:
 
 ```bash
 $EDITOR acme/billing/invoice.go
 gs restack --continue
 ```
 
-`gs restack --continue` (also available as `gs update-dependents --continue`) verifies that no `<<<<<<<` / `=======` / `>>>>>>>` markers remain, uploads the resolved patchset, and resumes restacking the remaining layers above it — either finishing with `restack complete` or stopping cleanly at the next conflict.
+`gs restack --continue` (alias for `gs update-dependents --continue`) verifies that no `<<<<<<<` / `=======` / `>>>>>>>` markers remain, uploads the resolved revision, and resumes restacking the remaining layers above it — either finishing cleanly or pausing at the next genuine conflict.
 
-## 4. Reviewing and landing stacks with zero wasted CI
+## 4. Solving the O(N²) CI tax: tree-hash check reuse and the land queue
 
-Three things make landing stacks painful in branch-based tools: losing reviewer approvals on every rebase, orphaned child PRs when only part of a stack lands, and paying full CI runtime all over again for every child layer after its parent merges. Gitslice eliminates all three:
+For large teams and coding-agent fleets, the biggest hidden cost of stacked PRs is not typing `git rebase` — it is **wasted CI and serialized merge queues**.
 
-- **Approvals survive clean restacks.** Rebasing or promoting a changeset onto a newer base no longer forces reviewers to re-approve unchanged diffs. Whenever a mechanical restack merges cleanly and preserves your layer's diff, existing approvals carry forward onto the new patchset automatically.
-- **Approve and submit whole stacks in one action.** Reviewers can approve every open layer in a stack at once with **Approve stack** in the web UI, and authors can land the chain in base-to-tip order with `gs submit --stack` (or `gs submit` on the tip). As each ancestor publishes, remaining layers automatically promote onto the new commit and continue landing without mid-stack stale-base errors.
-- **Automatic child promotion on partial landings.** When layer 1 lands (from the CLI, the web UI, or another workspace), open children automatically advance onto the landed commit. Running `gs sync` in your workspace moves you straight onto layer 2 at the new base — no manual detaching or branch surgery required.
-- **Cryptographic CI check reuse.** Every patchset records the cryptographic hash of the entire resulting repository tree. When layer 1 lands on `refs/global/main` and layer 2 restacks onto that commit without any other interleaved changes, layer 2's resulting tree is byte-for-byte identical to the tree CI already tested. Gitslice carries forward passing check results automatically and skips re-running CI — while never reusing failed or canceled runs so retries always execute fresh.
-- **Live check progress & instant fast-fail.** When checks do need to run, `gs submit` (and `gs create --submit` / `gs modify --submit`) streams check transitions, durations, and `passed/total` counts to `stderr`, aborts immediately if any required slice or `.gitslice/automations.yaml` check fails, and prints the failing run ID and last 30 log lines inline.
+Consider a 5-layer stack where every layer's CI takes 8 minutes:
+- When layer 1 merges into `main`, layers 2, 3, 4, and 5 must be retargeted/rebased and re-tested (4 reruns).
+- When layer 2 merges, layers 3, 4, and 5 re-run again (3 reruns).
+- By the time layer 5 lands, you have paid for **1 + 2 + 3 + 4 + 5 = 15 CI runs** (2 hours of runner time) to test five layers whose combined code didn't change by a single byte after review.
 
-## 5. How Gitslice compares to other stack tools
+```mermaid
+flowchart LR
+  subgraph L1["Layer 1 lands on main"]
+    M1["main (commit C1)"] --> P2["Layer 2 auto-promotes onto C1"]
+  end
+  P2 --> H{"Resulting full-tree hash\n== previously tested hash?"}
+  H -- "Yes (byte-for-byte identical)" --> R["Carry forward passing CI\n+ carry forward approvals\n(0s re-test)"]
+  H -- "No (interleaved change)" --> T["Run affected checks\nvia land queue"]
+```
 
-Stacked diffs pioneered at Google (Critique/Piper and **Gerrit**) and Meta (Phabricator and **Sapling**) have inspired an active ecosystem of tools for Git and GitHub. Each takes a distinct architectural trade-off:
+```callout
+type: benchmark
+title: "Why Full-Tree Digest Reuse Is Safe"
+body: "Every Gitslice changeset revision records a cryptographic digest of the **entire resulting repository tree**. When layer 1 lands and layer 2 promotes onto that exact commit with no other interleaved edits, layer 2's resulting tree is cryptographically identical to the tree CI already verified. Gitslice carries forward passing checks automatically — and **never** reuses failed or canceled runs, so retries always execute fresh."
+```
 
-| Tool | Where stacks live | Reorder & restack | What happens when layer 1 lands | Scope & workspace model |
-|---|---|---|---|---|
-| **GitHub (chained PRs)** | Chained Git branches on GitHub | Manual branch rebases / UI update | Retargets child PR branch; triggers full PR CI again | Full Git repository |
-| **Graphite (`gt`)** | Local Git branches synced to GitHub PRs | `gt reorder` / `gt restack` + force-push | Stack-aware cloud merge queue or branch retarget + CI rerun | Full Git repository |
-| **Jujutsu (`jj`)** | Local change-ID DAG (Git-backed) | Automatic local descendant rebase; first-class conflicts | Push updated branches to remote forge; forge re-runs CI | Full local repository |
-| **Sapling (`sl`)** | Smartlog commit DAG | Automatic local restack + `sl pr submit --stack` | Syncs stacked PRs or lands via Meta-style review | Sapling clone / sparse profiles |
-| **GitButler** | Virtual branches in one local working tree | Drag-and-drop / CLI reorder in local client | Pushes standard branches to GitHub/GitLab | Full local Git clone |
-| **Gerrit** | Independent commits linked by `Change-Id` footer | Local `git rebase -i` + `git push HEAD:refs/for/main` | Server submission queue rebases series | Full Git repository |
-| **Gitslice (`gs`)** | Server-native changeset graph on a single trunk | Server-side `gs reorder`, `gs move`, `gs restack --continue` | Auto-promotes children, carries over approvals, & reuses passing CI on identical trees | Per-slice checkouts, [lazy FUSE mounts](/doc/lazy), or zero-checkout MCP |
+Four properties work together when landing stacks in Gitslice:
 
-If your team's source of truth is GitHub pull requests, **Graphite**, **GitButler**, **Jujutsu**, and **chained GitHub PRs** are great ways to tame multi-branch reviews on top of Git.
+1. **Approvals survive clean restacks.** Whenever a mechanical restack or base promotion merges cleanly without changing a layer's diff, reviewer approvals carry forward onto the new revision automatically. Reviewers can also approve an entire stack in one click with **Approve stack** in the web UI.
+2. **Automatic child promotion on partial landings.** When layer 1 lands (from the CLI, the web UI, or another workspace), open children automatically advance onto the landed commit. Running `gs sync` moves your workspace straight onto layer 2 at the new base with no manual branch surgery.
+3. **Durable land queue with per-path concurrency (`gs land`).** Running `gs land` (or `gs push --land`) enqueues your changeset on the server so it auto-merges as soon as required checks and approvals turn green — without blocking your terminal (add `--wait` to stream live check progress over real-time push events). Because Gitslice enforces concurrency per affected path rather than behind one global repo lock, independent stacks touching different directories land concurrently without invalidating each other's checks.
+4. **Attached context per layer.** With `gs push --attach-conversation`, coding agents attach the scoped conversation transcript that produced each layer directly to its changeset, so human reviewers inspecting a 4-layer stack can see *why* each layer was structured the way it was.
 
-Gitslice builds stacking into the storage and CI model itself for teams and agent fleets working on a shared codebase:
+## 5. Deep comparison: Gitslice vs. Graphite, Jujutsu, Sapling, GitButler, Gerrit, and GitHub
 
-1. **No branch explosion or force-push races.** Stacks are first-class changesets targeting `refs/global/main`, with every revision preserved as an immutable patchset rather than overwritten by force-pushes.
-2. **Server-side restacking plus per-path concurrency.** Stacks compose naturally with `--merge-on-submit` and per-path admission, so dozens of agents and engineers can land independent stacks on the same slice without serializing behind one global merge queue.
-3. **Tree-identical CI reuse.** Landing a 4-changeset stack whose checks already passed does not burn 3x extra CI runner minutes re-testing identical trees as each bottom layer merges.
-4. **Sized to the task, with Git at the boundary.** Stack changes inside a focused [slice](/doc/concepts) or 2-second [lazy mount](/doc/lazy), inspect everything with `--json` and `gs schema`, and still mirror every landed commit automatically to GitHub via [Git Mirrors](/doc/mirrors).
+Each tool in the stacked-changes ecosystem optimizes for a different starting constraint. Here is how they compare across the six dimensions that matter in daily use:
 
-## 6. Try it today
+```compare
+title: Stacked Changes Workflow Architecture Comparison
+columns: [Tool, Stack Model, Restack & Reorder, Conflict Handling, Approvals & CI on Land, Workspace & Multi-Agent Fit]
+rows:
+  - ["**GitHub (chained PRs)**", "Chained Git branches (`pr-2` targets `pr-1`)", "Manual `git rebase -i` + force-push each branch", "Stops mid-rebase; easy to drift across branches", "Force-push can dismiss reviews; full CI reruns on every retarget", "Full Git clone; 1 branch per worktree"]
+  - ["**Graphite (`gt`)**", "Local Git branches synced 1:1 to GitHub PRs", "`gt reorder`, `gt restack`, `gt submit` (force-pushes branches)", "Guided local rebase per branch (`gt continue`)", "Stack-aware cloud merge queue reduces churn; GitHub CI still runs on branch heads", "Full Git clone; great for GitHub PR teams"]
+  - ["**Jujutsu (`jj`)**", "Local change-ID DAG backed by Git storage", "Automatic instant local descendant rebase; `jj rebase`", "**First-class conflicts** stored inside commits; resolve in any order", "Pushes Git bookmarks/branches to forge; forge handles review & CI reruns", "Full local repo; best-in-class local Git UX"]
+  - ["**Sapling (`sl`)**", "Smartlog commit DAG (Meta/Mercurial heritage)", "Automatic local restack (`sl restack`, `sl rebase`)", "Local conflict resolution + `sl rebase --continue`", "Native with Meta-style review; on GitHub uses stacked PR sync (`sl pr submit`)", "Supports sparse profiles & virtual FS on EdenFS/monorepos"]
+  - ["**GitButler**", "Virtual branches applied simultaneously in one working tree", "Drag-and-drop / CLI split & reorder in local workspace", "Local virtual-branch lock/conflict tracking", "Pushes standard branches to GitHub/GitLab for review & CI", "Great for juggling parallel human edits in one local repo"]
+  - ["**Gerrit**", "Independent commits linked by `Change-Id` footer", "Local `git rebase -i` + `git push HEAD:refs/for/main`", "Local rebase before re-uploading patchsets", "Server patchset history + interdiffs + submit queue; per-patchset CI", "Full Git clone; battle-tested for large commit-per-review teams"]
+  - ["**Gitslice (`gs`)**", "Server-native changeset DAG on a single trunk (branchless)", "Single-pass server `gs reorder`, `gs move --before/--onto`, `gs insert`, `gs detach`", "Server **AST merge (48 langs)** + guided bottom-up pause (`gs restack --continue`)", "Clean-restack approval carryover + **full-tree digest CI reuse** + per-path land queue", "Scoped slices, 2s [lazy mounts](/doc/lazy), CoW caches, or zero-checkout MCP"]
+```
 
-Stacked changesets are built into every Gitslice workspace — no plugins, branch naming conventions, or extra setup needed:
+### Key architectural differences up close
+
+- **Versus Graphite (`gt`):** Graphite is the gold standard if your entire organization lives in GitHub PRs and wants a polished CLI + stack-aware merge queue on top of Git. The trade-off is that Graphite still has to work *within* Git branches and GitHub's PR model — every restack rewrites local branch history and force-pushes N refs, and GitHub doesn't have slice-scoped workspaces or server-native AST merge. Gitslice removes the branch layer altogether while still mirroring every landed commit cleanly to GitHub via [Git Mirrors](/doc/mirrors).
+- **Versus Jujutsu (`jj`):** `jj` has the nicest local commit-graph ergonomics in the Git ecosystem — first-class conflict objects and automatic local descendant rebases are genuinely transformative for solo and local Git work. Where `jj` stops is the remote boundary: once you push bookmarks to GitHub, you're back in branch-based PR review and redundant CI runs. Gitslice brings branchless change-ID semantics all the way through the server, code review, CI check reuse, and the land queue.
+- **Versus Sapling (`sl`) & Gerrit:** Both Sapling and Gerrit prove that real monorepo scale requires change identities divorced from branch names and immutable patchset revisions (`v1`, `v2`, …) with interdiffs. Gitslice adopts those same trunk-based principles, adds server-side AST merge and content-addressed tree-digest CI reuse, and packages scoped workspaces + MCP access specifically for modern human-and-agent teams without requiring custom corporate infrastructure.
+- **Versus GitButler:** GitButler excels at letting a developer keep three unrelated threads of edits active in one local working directory before pushing branches to GitHub. Gitslice targets the multi-actor coordination problem: dozens of engineers and coding agents stacking, cross-stacking (`gs init --changeset`), reviewing, and landing changes concurrently against a shared trunk.
+
+### When to pick which tool
+
+- **Pick Graphite** if GitHub Pull Requests are your non-negotiable review UI and you want the smoothest stack experience on top of GitHub today.
+- **Pick Jujutsu (`jj`)** if you want a dramatically better local Git client with first-class conflicts while keeping an unchanged Git/GitHub remote workflow.
+- **Pick Gerrit** if your team already runs a commit-per-change Gerrit workflow (e.g. Android/Chromium-style repositories).
+- **Pick Gitslice** if you want **branchless, server-native stacked changes** with AST-merged restacking, tree-identical CI reuse, per-path concurrent landing, scoped workspaces for coding agents, and automatic GitHub mirroring at the boundary.
+
+## 6. Try a stacked changeset in two minutes
+
+Stacked changesets are built into every Gitslice workspace with zero plugins or branch-naming rules:
 
 ```bash
 curl -fsSL https://gitslice.io/install.sh | sh
 gs init <account>/<slice> work && cd work
 
-# Create a stack of changesets, inspect it, and land it
-gs create --all -m "Step 1: data model"
-gs create --all -m "Step 2: service logic"
+# Draft layer 1, stack layer 2 on top, inspect the stack, and enqueue landing
+gs push -m "Step 1: add billing schema"
+gs push --new -m "Step 2: implement invoice service"
 gs stack
-gs submit --stack
+gs land --wait
 ```
 
-Read the [Concepts guide](/doc/concepts), [Automations & CI docs](/doc/automations), and [CLI Reference](/doc/cli) for every command and flag, or send ideas and friction straight to us with `gs feedback`.
+```callout
+type: tip
+title: "Already using GitHub?"
+body: "You don't have to migrate off GitHub to stack changes in Gitslice. Connect a repository with [Git Mirrors](/doc/mirrors), stack and land changesets in Gitslice with server-side restacking and CI reuse, and every landed commit mirrors automatically back to your GitHub repository."
+```
+
+Explore the [Stacked Changeset Concepts guide](/doc/concepts#stacked-changesets), [Git Users guide](/doc/git-users), [Automations & CI docs](/doc/automations), and [CLI Reference](/doc/cli) for every command and flag.
 
 **Further reading:**
 - [Gitslice vs. Git Worktrees](/doc/vs-worktrees) — side-by-side comparison of stacked changesets, parallel CI with tree-identical check reuse, benchmarks, and when plain Git is simpler.
-- [Fail-Safe AST Merge Across 48 Languages in Pure Go](/blogs/ast-merge-for-coding-agents) — how server-side AST merge eliminates false line-level conflicts when parallel stacks land concurrently.
-- [Warm Build-Cache Slices: Turning 10-Minute Rust & 3-Minute Go Builds Into Seconds](/blogs/warm-build-cache-slices) — FastCDC build-cache hydration (`29.1x` faster Go builds, `24.8x` faster Rust `astral-sh/ruff` builds) for fresh stacked workspaces and CI runners.
-- [The Gitslice Runner Daemon](/blogs/the-gitslice-runner-daemon) — instant local push notifications over a `0600` Unix socket so coding agents stop burning tokens polling stacked CI status.
+- [Fail-Safe AST Merge Across 48 Languages in Pure Go](/blogs/ast-merge-for-coding-agents) — how server-side AST merge eliminates false line-level conflicts when restacking and landing concurrent stacks.
+- [Fast Reads and a Durable Land Queue](/blogs/fast-reads-and-durable-land-queue) — how `gs land` decouples enqueueing from merging with per-path concurrency.
+- [Attached Conversations for Changesets](/blogs/attached-conversations-for-changesets) — attaching coding-agent transcripts to every layer of a stack for faster review.
+- [Warm Build-Cache Slices: Turning 10-Minute Rust & 3-Minute Go Builds Into Seconds](/blogs/warm-build-cache-slices) — FastCDC build-cache hydration for fresh stacked workspaces and CI runners.
 - [Start Here](/doc/start) — install `gs` and land your first stacked changeset alongside GitHub in under two minutes.
