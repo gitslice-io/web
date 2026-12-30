@@ -104,8 +104,12 @@ case "$op" in
     deploy_log="$(mktemp)"
     trap 'rm -f "${deploy_log:-}"' EXIT
     pnpm exec wrangler deploy --env production --message "gitslice workflow $op" 2>&1 | grep -v -i token | tee "$deploy_log" | tail -6
-    deployed_version="$(sed -n 's/^Current Version ID:[[:space:]]*//p' "$deploy_log" | tail -n 1 | tr -cd '0-9a-fA-F-')"
+    deployed_version="$(grep 'Current Version ID:' "$deploy_log" | grep -Eo '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}' | tail -n 1 || true)"
     rm -f "$deploy_log"
+    if [ -z "$deployed_version" ]; then
+      deployed_version="$(api workers/scripts/gitslice-web-production/deployments | json 'v.result.deployments[0]?.versions?.[0]?.version_id' || true)"
+    fi
+    echo "==> Deployed Worker Version ID: ${deployed_version:-<unknown>}"
     EXPECTED_BUILD_ID="$deployed_version" node scripts/post-deploy-smoke.mjs "https://gitslice.io"
     ;;
 

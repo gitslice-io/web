@@ -118,17 +118,16 @@ async function verifyRoutesAndAssets() {
     if (res.status !== 200) {
       throw new Error(`GET ${url} returned HTTP ${res.status}, expected 200`);
     }
-    if (expectedBuildId) {
-      const routeBuild = (
-        res.headers.get("x-gitslice-page-cache-build") ||
-        res.headers.get("x-gitslice-build") ||
-        ""
-      ).trim();
-      if (routeBuild !== expectedBuildId) {
-        throw new RolloutSkewError(
-          `GET ${url} returned build "${routeBuild || "<none>"}", expected "${expectedBuildId}"`
-        );
-      }
+    const routeBuild = (
+      res.headers.get("x-gitslice-page-cache-build") ||
+      res.headers.get("x-gitslice-build") ||
+      ""
+    ).trim();
+    const cacheState = (res.headers.get("x-gitslice-page-cache") || "").trim();
+    if (expectedBuildId && routeBuild !== expectedBuildId) {
+      throw new RolloutSkewError(
+        `GET ${url} returned build "${routeBuild || "<none>"}", expected "${expectedBuildId}"`
+      );
     }
     for (const bad of forbiddenTexts) {
       if (html.includes(bad)) {
@@ -155,7 +154,10 @@ async function verifyRoutesAndAssets() {
     for (const match of html.matchAll(assetPattern)) {
       assets.add(match[1]);
     }
-    console.log(`  OK  ${route.path}`);
+    const meta = [routeBuild && `build=${routeBuild}`, cacheState && `cache=${cacheState}`]
+      .filter(Boolean)
+      .join(", ");
+    console.log(`  OK  ${route.path}${meta ? ` (${meta})` : ""}`);
   }
 
   for (const imageUrl of ogImages) {
@@ -200,18 +202,26 @@ async function main() {
     await waitForBuildConvergence(baseURL, expectedBuildId);
   }
 
-  const maxPasses = expectedBuildId ? 5 : 3;
-  for (let pass = 1; pass <= maxPasses; pass += 1) {
+  // Cloudflare Workers Static Assets can take ~10-30s to finish propagating
+  // across edge nodes even after the new Worker isolate is serving HTML.
+  const propagationTimeoutMs = target === "prod" ? 60_000 : 15_000;
+  const retryIntervalMs = target === "prod" ? 4_000 : 2_000;
+  const deadline = Date.now() + propagationTimeoutMs;
+  let pass = 0;
+  for (;;) {
+    pass += 1;
     try {
       await verifyRoutesAndAssets();
       break;
     } catch (err) {
-      if (!(err instanceof RolloutSkewError) || pass === maxPasses) {
+      if (!(err instanceof RolloutSkewError) || Date.now() >= deadline) {
         throw err;
       }
-      const delayMs = pass * 2000;
-      console.log(`  RETRY (${pass}/${maxPasses}) ${err.message} — waiting ${delayMs}ms for edge asset propagation`);
-      await sleep(delayMs);
+      const remainingSec = Math.max(1, Math.ceil((deadline - Date.now()) / 1000));
+      console.log(
+        `  RETRY (pass ${pass}, ${remainingSec}s left) ${err.message} — waiting ${retryIntervalMs}ms for edge asset propagation`
+      );
+      await sleep(retryIntervalMs);
     }
   }
 

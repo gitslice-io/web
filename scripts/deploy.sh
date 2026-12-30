@@ -62,7 +62,7 @@ fi
 deploy_log="$(mktemp)"
 trap 'rm -f "${deploy_log:-}"' EXIT
 pnpm exec wrangler deploy --env "$ENV" 2>&1 | tee "$deploy_log"
-deployed_version="$(sed -n 's/^Current Version ID:[[:space:]]*//p' "$deploy_log" | tail -n 1 | tr -cd '0-9a-fA-F-')"
+deployed_version="$(grep 'Current Version ID:' "$deploy_log" | grep -Eo '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}' | tail -n 1 || true)"
 rm -f "$deploy_log"
 
 if [[ "${SKIP_POST_DEPLOY_SMOKE:-0}" != "1" ]]; then
