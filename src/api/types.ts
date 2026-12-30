@@ -312,4 +312,16 @@ export type GetFileCodeIntelResponse = NormalizedMessage<CodeIntelProto.GetFileC
 export type CodeIntelLocation = NormalizedMessage<CodeIntelProto.CodeIntelLocation>;
 export type ResolveSymbolRequest = NormalizedRequest<CodeIntelProto.ResolveSymbolRequest>;
 export type ResolveSymbolResponse = NormalizedMessage<CodeIntelProto.ResolveSymbolResponse>;
+export type AnalyzeChangesetImpactRequest = NormalizedRequest<CodeIntelProto.AnalyzeChangesetImpactRequest>;
+export type AnalyzeChangesetImpactResponse = NormalizedMessage<CodeIntelProto.AnalyzeChangesetImpactResponse>;
+export type ImpactReference = NormalizedMessage<CodeIntelProto.ImpactReference>;
+export type ImpactChangedSymbol = NormalizedMessage<CodeIntelProto.ImpactChangedSymbol>;
+export type ImpactFileSummary = NormalizedMessage<CodeIntelProto.ImpactFileSummary>;
+export type ImpactDirectorySummary = NormalizedMessage<CodeIntelProto.ImpactDirectorySummary>;
+export type ImpactSemanticConflict = NormalizedMessage<CodeIntelProto.ImpactSemanticConflict>;
+export type ImpactCoverage = NormalizedMessage<CodeIntelProto.ImpactCoverage>;
+export type GetCodeMapRequest = NormalizedRequest<CodeIntelProto.GetCodeMapRequest>;
+export type GetCodeMapResponse = NormalizedMessage<CodeIntelProto.GetCodeMapResponse>;
+export type CodeMapFile = NormalizedMessage<CodeIntelProto.CodeMapFile>;
+export type CodeMapSymbol = NormalizedMessage<CodeIntelProto.CodeMapSymbol>;
 

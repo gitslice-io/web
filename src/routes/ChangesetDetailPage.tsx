@@ -27,11 +27,13 @@ import {
   type DependentChangeset
 } from "../queries/changesets";
 import { sliceRefQuery } from "../queries/slices";
+import { changesetImpactQuery } from "../queries/codeintel";
 import { useSelection } from "../state/selection";
 import { ChangesetLoadError } from "./changeset-detail/ChangesetLoadError";
 import { ChangesetSkeleton } from "./changeset-detail/ChangesetSkeleton";
 import { ConversationTriggerBadge } from "./changeset-detail/ConversationBadge";
 import { HeaderCard } from "./changeset-detail/HeaderCard";
+import { ImpactCard } from "./changeset-detail/ImpactCard";
 import { PageMessage } from "./changeset-detail/PageMessage";
 import { PatchsetComparePanel } from "./changeset-detail/PatchsetComparePanel";
 import {
@@ -215,6 +217,20 @@ export function ChangesetDetailPage() {
     patchsetId: readinessPatchsetIdForChecks,
     signedOut: viewerSignedOut,
     terminal: changeset ? isTerminalStatus(changeset.status) : false
+  });
+
+  const impactQuery = useQuery({
+    ...changesetImpactQuery(api, {
+      changesetId: changeset?.id ?? "",
+      includeOpenConflicts: Boolean(isSignedIn && changeset && !isTerminalStatus(changeset.status)),
+      patchsetId: readinessPatchsetIdForChecks || undefined,
+      viewerKey: isSignedIn ? viewerSubjectId || viewerAccount || "signed-in" : "anon"
+    }),
+    enabled: Boolean(
+      isLoaded &&
+        changeset?.id &&
+        typeof api.analyzeChangesetImpact === "function"
+    )
   });
 
   const codeIntelCommitId =
@@ -674,6 +690,13 @@ export function ChangesetDetailPage() {
           id="changeset-panel-files"
           role="tabpanel"
         >
+          {impactQuery.data ? (
+            <ImpactCard
+              impact={impactQuery.data}
+              onJumpToFile={handleJumpToFile}
+              pathPrefix={viewModel.pathPrefix}
+            />
+          ) : null}
           <DiffViewer
             codeIntel={
               authoringSlice?.account && authoringSlice?.slice

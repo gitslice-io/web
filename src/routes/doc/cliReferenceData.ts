@@ -210,8 +210,8 @@ export const commandGroups: CommandGroup[] = [
     title: "Changesets & stacks",
     commands: [
       [
-        "gs push [-m <title>] [-d <text>] [--new] [--land [--wait | --no-watch] [--watch-timeout 15m]] [--all] [--if-changed] [--yes] [--no-verify] [--no-local-ci] [--allow-conflict-markers]",
-        "Primary create-or-update command: creates a new changeset (v1) when none is active on the workspace, or pushes a new revision (v2, v3, ...) onto the active changeset and restacks dependents. Fails fast if edited text files contain unresolved VCS conflict markers (pass --allow-conflict-markers for intentional fixtures). Pass --new to stack a new child changeset, --land to enqueue landing immediately (fast enqueue by default or with --no-watch; add --wait or --watch-timeout <dur> to block with live check progress), --if-changed for no-op-safe scripts, --no-verify to skip local hooks, or --no-local-ci to omit cached gs ci results."
+        "gs push [-m <title>] [-d <text>] [--new] [--land [--wait | --no-watch] [--watch-timeout 15m]] [--all] [--if-changed] [--yes] [--no-verify] [--no-local-ci] [--allow-conflict-markers] [--semantic-warnings]",
+        "Primary create-or-update command: creates a new changeset (v1) when none is active on the workspace, or pushes a new revision (v2, v3, ...) onto the active changeset and restacks dependents. Fails fast if edited text files contain unresolved VCS conflict markers (pass --allow-conflict-markers for intentional fixtures). Pass --new to stack a new child changeset, --land to enqueue landing immediately (fast enqueue by default or with --no-watch; add --wait or --watch-timeout <dur> to block with live check progress), --if-changed for no-op-safe scripts, --no-verify to skip local hooks, --no-local-ci to omit cached gs ci results, or --semantic-warnings to check peer open drafts for advisory referencing-file overlaps."
       ],
       [
         "gs land [changeset] [--no-push] [-m <title>] [--retry-failed] [--wait | --no-watch] [--watch-timeout 15m] [--status | --list | --cancel] [--auto-merge] [--override-check <name>] [--override-reason <text>]",
@@ -228,8 +228,8 @@ export const commandGroups: CommandGroup[] = [
         "Inspect changeset details (revisions v1, v2, ...) and unified submit readiness & blockers. Pass --no-edits to omit per-file edit payloads and coverage in --json (or verbose path lists in text), or --brief to also omit path_bases, read_set, and write_set while preserving patchsets[].changed_paths."
       ],
       [
-        "gs cs status [changeset] [--watch] | gs cs explain [changeset]",
-        "Show unified submit readiness and blockers: every required check's state (passed, failed, running, or not started with reasons like pending CI/secret approval or offline runners), missing approvals, conflicts, base/stack blockers, and copy-paste fix commands."
+        "gs cs status [changeset] [--watch] | gs cs explain [changeset] [--impact [--no-conflicts] [--previews]]",
+        "Show unified submit readiness and blockers: every required check's state (passed, failed, running, or not started with reasons like pending CI/secret approval or offline runners), missing approvals, conflicts, base/stack blockers, and copy-paste fix commands. Pass --impact to gs cs explain for language-agnostic semantic impact (changed declarations, signature diffs, SCIP/heuristic references, downstream directories, and open-changeset overlaps)."
       ],
       [
         "gs cs apply <changeset> [--patchset n|id] [--exclude <glob>]... [--3way]",
@@ -316,6 +316,10 @@ export const commandGroups: CommandGroup[] = [
       [
         "gs codeintel resolve <path>:<line>:<col> [--slice <account/slice>] [--commit <id>] [--changeset <id>] [--patchset <id>] [--symbol-hint <name>] [--limit <n>]",
         "Resolve definitions, implementations, references, and hover docs at a 1-based line and column (3-tier: exact SCIP, ancestor diff-mapped SCIP, or import-aware heuristic)."
+      ],
+      [
+        "gs codeintel map [path] [--slice <account/slice>] [--commit <id>] [--signatures=true] [--docs] [--public-only] [--limit <n>] [--max-symbols <n>]",
+        "Print a compact directory-scoped declaration and signature outline across supported languages (Go, TypeScript/JS, Python, Rust, Java, C#, Kotlin, Swift, C/C++, Protobuf), enriched with exact-commit SCIP symbols when indexed."
       ],
       ["gs show <commit|changeset>", "Inspect an accepted native commit or a changeset by ID or handle."],
       ["gs browse [--print] [path|slice|run-id]", "Open or print a verified web URL for a slice, file, changeset (cs/<id>), or workflow run (runs/<id> or bare wrun_... ID; warns if private)."],

@@ -295,7 +295,7 @@ using official reusable templates `//gitslice/automations/codeintel-scip@v2.5.0`
 `//gitslice/automations/codeintel-scip-jvm@v2.5.0` (Java/Kotlin/Android), or
 `//gitslice/automations/codeintel-scip-swift@v2.5.0` (SwiftPM/Xcode on macOS `runs_on: [macos]`)
 in `.gitslice/config.yaml`, or upload from external CI / locally with
-`gs codeintel upload <file.scip>` (`gs codeintel search|resolve|list|delete`,
+`gs codeintel upload <file.scip>` (`gs codeintel search|resolve|map|list|delete`, `gs cs explain --impact`,
 and `gs search --symbols --kind <kind> <query>`).
 
 ## Automations and CI checks

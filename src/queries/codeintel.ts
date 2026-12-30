@@ -7,6 +7,7 @@ import {
   isUnimplementedError
 } from "../api/rpcError";
 import type {
+  AnalyzeChangesetImpactResponse,
   CodeIntelIndex,
   GetFileCodeIntelResponse,
   ResolveSymbolResponse,
@@ -186,5 +187,57 @@ export function listCodeIntelIndexesQuery(
     },
     retry: false,
     staleTime: 60_000
+  });
+}
+
+export interface ChangesetImpactParams {
+  changesetId: string;
+  includeOpenConflicts?: boolean;
+  patchsetId?: string;
+  viewerKey?: string;
+}
+
+export function changesetImpactQueryKey(params: ChangesetImpactParams) {
+  return [
+    "codeIntel",
+    "impact",
+    params.changesetId,
+    params.patchsetId ?? "",
+    params.includeOpenConflicts ? "conflicts" : "static",
+    params.viewerKey ?? "anon"
+  ] as const;
+}
+
+export function changesetImpactQuery(
+  api: Partial<Pick<ApiClient, "analyzeChangesetImpact">>,
+  params: ChangesetImpactParams
+) {
+  return queryOptions({
+    queryKey: changesetImpactQueryKey(params),
+    queryFn: async ({ signal }): Promise<AnalyzeChangesetImpactResponse | null> => {
+      if (typeof api.analyzeChangesetImpact !== "function" || !params.changesetId) {
+        return null;
+      }
+      try {
+        return await api.analyzeChangesetImpact(
+          {
+            changesetId: params.changesetId,
+            includeOpenConflicts: Boolean(params.includeOpenConflicts),
+            includePreviews: false,
+            maxChangedSymbols: 40,
+            maxReferencesPerSymbol: 15,
+            patchsetId: params.patchsetId || undefined
+          },
+          signal
+        );
+      } catch (error) {
+        if (isGracefulNoOpError(error)) {
+          return null;
+        }
+        throw error;
+      }
+    },
+    retry: false,
+    staleTime: 30_000
   });
 }
