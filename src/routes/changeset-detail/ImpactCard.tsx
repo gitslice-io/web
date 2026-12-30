@@ -113,17 +113,17 @@ export function ImpactCard({ impact, onJumpToFile, pathPrefix }: ImpactCardProps
   return (
     <section
       aria-label="Semantic impact summary"
-      className="mt-3 rounded-lg border border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+      className="mt-3 min-w-0 max-w-full overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-950 dark:text-zinc-50">
+      <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-2 px-3 py-2">
+        <div className="flex min-w-0 max-w-full flex-1 flex-wrap items-center gap-2">
+          <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold text-zinc-950 dark:text-zinc-50">
             <Icon className="text-slate-500 dark:text-zinc-400" icon={Layers} size="xs" />
             <span>Impact</span>
           </span>
           <span
             className={cn(
-              "inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-medium leading-none",
+              "inline-flex shrink-0 items-center rounded border px-1.5 py-0.5 text-[11px] font-medium leading-none",
               badge.className
             )}
           >
@@ -131,17 +131,17 @@ export function ImpactCard({ impact, onJumpToFile, pathPrefix }: ImpactCardProps
           </span>
 
           {isCleanImplementationOnly ? (
-            <span className="text-xs text-slate-600 dark:text-zinc-400">
+            <span className="min-w-0 max-w-full break-words text-xs text-slate-600 dark:text-zinc-400">
               Implementation-only across {analyzedCodeFiles} analyzed file{analyzedCodeFiles === 1 ? "" : "s"} — no public API changes detected
             </span>
           ) : (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-zinc-400">
+            <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-zinc-400">
               {(impact.publicApiChangeCount ?? 0) > 0 ? (
                 <span className="font-medium text-zinc-900 dark:text-zinc-100">
                   {impact.publicApiChangeCount} public API change{impact.publicApiChangeCount === 1 ? "" : "s"}
                 </span>
               ) : (
-                <span>
+                <span className="min-w-0 max-w-full break-words">
                   No public API changes detected in {analyzedCodeFiles} analyzed file{analyzedCodeFiles === 1 ? "" : "s"}
                   {incompleteFiles > 0 ? ` (${incompleteFiles} config/skipped)` : ""}
                 </span>
@@ -160,9 +160,9 @@ export function ImpactCard({ impact, onJumpToFile, pathPrefix }: ImpactCardProps
           )}
 
           {conflicts.length > 0 ? (
-            <span className="inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
-              <Icon icon={AlertTriangle} size="xs" />
-              <span>
+            <span className="inline-flex max-w-full items-center gap-1 rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+              <Icon className="shrink-0" icon={AlertTriangle} size="xs" />
+              <span className="min-w-0 break-words">
                 {conflicts.length} open changeset overlap{conflicts.length === 1 ? "" : "s"}
               </span>
             </span>
@@ -172,7 +172,7 @@ export function ImpactCard({ impact, onJumpToFile, pathPrefix }: ImpactCardProps
         {hasDetails ? (
           <button
             aria-expanded={expanded}
-            className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+            className="inline-flex shrink-0 items-center gap-1 rounded px-2 py-1 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
             onClick={() => setExpanded((prev) => !prev)}
             type="button"
           >
@@ -183,41 +183,46 @@ export function ImpactCard({ impact, onJumpToFile, pathPrefix }: ImpactCardProps
       </div>
 
       {expanded && hasDetails ? (
-        <div className="space-y-3 border-t border-slate-200 px-3 py-2.5 dark:border-zinc-800">
+        <div className="min-w-0 max-w-full space-y-3 border-t border-slate-200 px-3 py-2.5 dark:border-zinc-800">
           {conflicts.length > 0 ? (
-            <div className="rounded-md border border-amber-200 bg-amber-50/70 p-2.5 dark:border-amber-900/60 dark:bg-amber-950/30">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
-                <Icon icon={AlertTriangle} size="xs" />
-                <span>Potential semantic overlaps with open changesets</span>
+            <div className="min-w-0 max-w-full overflow-hidden rounded-md border border-amber-200 bg-amber-50/70 p-2.5 dark:border-amber-900/60 dark:bg-amber-950/30">
+              <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-amber-900 dark:text-amber-200">
+                <Icon className="shrink-0" icon={AlertTriangle} size="xs" />
+                <span className="min-w-0 break-words">Potential semantic overlaps with open changesets</span>
               </div>
-              <ul className="mt-1.5 space-y-1.5">
+              <ul className="mt-1.5 min-w-0 max-w-full space-y-1.5">
                 {conflicts.map((conflict, idx) => {
                   const shortId = shortChangesetId(conflict.peerChangesetId ?? "");
                   return (
                     <li
-                      className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-amber-950 dark:text-amber-100"
+                      className="flex min-w-0 max-w-full flex-wrap items-baseline justify-between gap-2 text-xs text-amber-950 dark:text-amber-100"
                       key={`${conflict.peerChangesetId ?? ""}-${conflict.symbolName ?? ""}-${conflict.referencePath ?? ""}-${idx}`}
                     >
-                      <div className="min-w-0">
+                      <div className="min-w-0 max-w-full [overflow-wrap:anywhere]">
                         <Link
-                          className="font-mono font-semibold text-sky-700 hover:underline dark:text-sky-300"
+                          className="font-mono font-semibold text-sky-700 [overflow-wrap:anywhere] hover:underline dark:text-sky-300"
                           params={{ id: shortId }}
                           to="/cs/$id"
                         >
                           {conflict.peerChangesetHandle || shortId}
                         </Link>
                         {conflict.peerAuthor ? (
-                          <span className="ml-1.5 text-slate-600 dark:text-zinc-400">@{conflict.peerAuthor}</span>
+                          <span className="ml-1.5 text-slate-600 [overflow-wrap:anywhere] dark:text-zinc-400">
+                            @{conflict.peerAuthor}
+                          </span>
                         ) : null}
                         <span className="ml-2">
                           touches{" "}
-                          <span className="font-mono text-[11px]">
+                          <span className="font-mono text-[11px] [overflow-wrap:anywhere]">
                             {stripPrefix(conflict.referencePath ?? "", pathPrefix)}:{conflict.referenceLine ?? 0}
                           </span>{" "}
-                          referencing <code className="font-mono font-semibold">{conflict.symbolName}</code>
+                          referencing{" "}
+                          <code className="font-mono font-semibold [overflow-wrap:anywhere]">
+                            {conflict.symbolName}
+                          </code>
                         </span>
                       </div>
-                      <span className="rounded border border-amber-300/80 px-1.5 py-0.5 font-mono text-[10px] uppercase text-amber-800 dark:border-amber-800 dark:text-amber-300">
+                      <span className="max-w-full shrink-0 rounded border border-amber-300/80 px-1.5 py-0.5 font-mono text-[10px] uppercase text-amber-800 [overflow-wrap:anywhere] dark:border-amber-800 dark:text-amber-300">
                         {conflict.severity} · {conflict.precision || "heuristic"}
                       </span>
                     </li>
@@ -228,12 +233,12 @@ export function ImpactCard({ impact, onJumpToFile, pathPrefix }: ImpactCardProps
           ) : null}
 
           {changedSymbols.length > 0 ? (
-            <div>
+            <div className="min-w-0 max-w-full">
               <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
                 Changed symbols ({impact.totalChangedSymbols ?? changedSymbols.length}
                 {impact.symbolsTruncated ? "+" : ""})
               </div>
-              <ul className="divide-y divide-slate-100 rounded-md border border-slate-200 dark:divide-zinc-800 dark:border-zinc-800">
+              <ul className="min-w-0 max-w-full divide-y divide-slate-100 overflow-hidden rounded-md border border-slate-200 dark:divide-zinc-800 dark:border-zinc-800">
                 {changedSymbols.slice(0, 15).map((sym, idx) => {
                   const cb = changeBadge(sym.changeKind ?? "");
                   const line = symbolLine(sym);
@@ -241,42 +246,42 @@ export function ImpactCard({ impact, onJumpToFile, pathPrefix }: ImpactCardProps
                   const relPath = stripPrefix(symPath, pathPrefix);
                   return (
                     <li
-                      className="flex flex-col gap-1 px-2.5 py-1.5 text-xs"
+                      className="flex min-w-0 max-w-full flex-col gap-1 px-2.5 py-1.5 text-xs"
                       key={`${symPath}-${sym.name ?? ""}-${sym.changeKind ?? ""}-${idx}`}
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-1">
                           <span
                             className={cn(
-                              "inline-flex rounded border px-1.5 py-0.5 text-[10px] font-semibold leading-none",
+                              "inline-flex shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold leading-none",
                               cb.className
                             )}
                           >
                             {cb.label}
                           </span>
-                          <span className="font-mono text-[11px] text-slate-500 dark:text-zinc-400">
+                          <span className="min-w-0 max-w-full font-mono text-[11px] text-slate-500 [overflow-wrap:anywhere] dark:text-zinc-400">
                             {sym.visibility || "unknown"} {sym.kind}
                           </span>
-                          <span className="font-mono font-semibold text-zinc-950 dark:text-zinc-50">
+                          <span className="min-w-0 max-w-full font-mono font-semibold text-zinc-950 [overflow-wrap:anywhere] dark:text-zinc-50">
                             {sym.receiver ? `${sym.receiver}.` : ""}
                             {sym.name}
                           </span>
                           {onJumpToFile && symPath ? (
                             <button
-                              className="font-mono text-[11px] text-sky-700 hover:underline dark:text-sky-300"
+                              className="min-w-0 max-w-full text-left font-mono text-[11px] text-sky-700 [overflow-wrap:anywhere] hover:underline dark:text-sky-300"
                               onClick={() => onJumpToFile(symPath)}
                               type="button"
                             >
                               {relPath}:{line}
                             </button>
                           ) : (
-                            <span className="font-mono text-[11px] text-slate-500 dark:text-zinc-400">
+                            <span className="min-w-0 max-w-full font-mono text-[11px] text-slate-500 [overflow-wrap:anywhere] dark:text-zinc-400">
                               {relPath}:{line}
                             </span>
                           )}
                         </div>
                         {(sym.observedReferenceCount ?? 0) > 0 ? (
-                          <span className="font-mono text-[11px] text-slate-600 dark:text-zinc-400">
+                          <span className="min-w-0 max-w-full shrink-0 break-words font-mono text-[11px] text-slate-600 dark:text-zinc-400">
                             {sym.externalReferenceCount} external
                             {(sym.inChangedFileReferenceCount ?? 0) > 0
                               ? ` · ${sym.inChangedFileReferenceCount} in diff`
@@ -286,12 +291,16 @@ export function ImpactCard({ impact, onJumpToFile, pathPrefix }: ImpactCardProps
                         ) : null}
                       </div>
                       {sym.changeKind === "signature_changed" && (sym.oldSignature || sym.newSignature) ? (
-                        <div className="space-y-0.5 pl-1 font-mono text-[11px]">
+                        <div className="w-full min-w-0 max-w-full space-y-0.5 pl-1 font-mono text-[11px]">
                           {sym.oldSignature ? (
-                            <div className="truncate text-rose-700 dark:text-rose-300">- {sym.oldSignature}</div>
+                            <div className="min-w-0 max-w-full text-rose-700 [overflow-wrap:anywhere] dark:text-rose-300">
+                              - {sym.oldSignature}
+                            </div>
                           ) : null}
                           {sym.newSignature ? (
-                            <div className="truncate text-emerald-700 dark:text-emerald-300">+ {sym.newSignature}</div>
+                            <div className="min-w-0 max-w-full text-emerald-700 [overflow-wrap:anywhere] dark:text-emerald-300">
+                              + {sym.newSignature}
+                            </div>
                           ) : null}
                         </div>
                       ) : null}
@@ -303,19 +312,21 @@ export function ImpactCard({ impact, onJumpToFile, pathPrefix }: ImpactCardProps
           ) : null}
 
           {downstreamDirs.length > 0 ? (
-            <div>
-              <div className="mb-1.5 flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
-                <Icon icon={FolderGit2} size="xs" />
-                <span>Downstream directories</span>
+            <div className="min-w-0 max-w-full">
+              <div className="mb-1.5 flex min-w-0 items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
+                <Icon className="shrink-0" icon={FolderGit2} size="xs" />
+                <span className="min-w-0 break-words">Downstream directories</span>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex min-w-0 max-w-full flex-wrap gap-1.5">
                 {downstreamDirs.slice(0, 10).map((dir) => (
                   <span
-                    className="inline-flex items-center gap-1.5 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-700 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300"
+                    className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] text-slate-700 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300"
                     key={dir.path}
                   >
-                    <span>{stripPrefix(dir.path ?? "", pathPrefix)}</span>
-                    <span className="text-slate-500 dark:text-zinc-400">
+                    <span className="min-w-0 max-w-full [overflow-wrap:anywhere]">
+                      {stripPrefix(dir.path ?? "", pathPrefix)}
+                    </span>
+                    <span className="shrink-0 text-slate-500 dark:text-zinc-400">
                       {dir.externalReferenceCount} ref{dir.externalReferenceCount === 1 ? "" : "s"}
                     </span>
                   </span>
@@ -325,7 +336,7 @@ export function ImpactCard({ impact, onJumpToFile, pathPrefix }: ImpactCardProps
           ) : null}
 
           {limitations.length > 0 ? (
-            <div className="text-[11px] text-slate-500 dark:text-zinc-400">
+            <div className="min-w-0 max-w-full text-[11px] text-slate-500 [overflow-wrap:anywhere] dark:text-zinc-400">
               Notes: {limitations.join(" · ")}
             </div>
           ) : null}
