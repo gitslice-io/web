@@ -9,7 +9,7 @@ vi.mock("@tanstack/react-start/server-entry", () => ({
   createServerEntry: <T,>(entry: T) => entry
 }));
 
-import serverEntry from "./server";
+import serverEntry, { BUILD_HEADER, resolveBuildId } from "./server";
 import { gitProxyTarget } from "./server/gitProxy";
 
 describe("gitProxyTarget", () => {
@@ -120,5 +120,20 @@ describe("server fetch dispatch ordering", () => {
     expect(goImport.status).toBe(200);
     expect(await goImport.text()).toContain("go-import");
     expect(mockAppFetch).not.toHaveBeenCalled();
+  });
+
+  it("prefers CF_VERSION_METADATA.id for build ID, falls back to baked build ID then dev, and exposes it on /healthz", async () => {
+    expect(resolveBuildId({ CF_VERSION_METADATA: { id: "ver-uuid-123" } }, "baked-abc")).toBe("ver-uuid-123");
+    expect(resolveBuildId({ CF_VERSION_METADATA: { id: "  " } }, "baked-abc")).toBe("baked-abc");
+    expect(resolveBuildId(undefined, "baked-abc")).toBe("baked-abc");
+    expect(resolveBuildId(undefined, undefined)).toBe("dev");
+
+    (globalThis as { __env__?: unknown }).__env__ = {
+      CF_VERSION_METADATA: { id: "cf-ver-42" }
+    };
+    const res = await serverEntry.fetch(new Request("https://gitslice.io/healthz"));
+    expect(res.status).toBe(200);
+    expect(res.headers.get(BUILD_HEADER)).toBe("cf-ver-42");
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
   });
 });

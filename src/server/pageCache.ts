@@ -27,6 +27,13 @@ export const STATIC_PAGE_STALE_MS = 60 * 60_000;
 const STORED_AT_HEADER = "x-gitslice-page-stored-at";
 // Shown on the response: "hit", "stale" (served, being refreshed) or "miss".
 export const PAGE_CACHE_HEADER = "x-gitslice-page-cache";
+// Build/version namespace baked into the cache key so deploys never serve stale HTML.
+export const PAGE_CACHE_BUILD_HEADER = "x-gitslice-page-cache-build";
+
+function normalizeBuildId(buildId: string): string {
+  const trimmed = buildId.trim();
+  return trimmed || "dev";
+}
 
 const DYNAMIC_CACHEABLE_PATH =
   /^\/(?:slices\/[^/]+\/[^/]+(?:\/(?:issues(?:\/[^/]+)?|releases))?|read\/[^/]+\/[^/]+(?:\/.*)?|cs\/[^/]+|changesets|accounts\/[^/]+|changelog|status|search)\/?$/;
@@ -177,7 +184,8 @@ export function pageCacheKey(request: Request, buildId: string): string | undefi
       ? "1"
       : "0"
     : "none";
-  return `${url.origin}/__page-cache/${encodeURIComponent(buildId)}/banner-${banner}${normalizedPath}${search ? `?${search}` : ""}`;
+  const safeBuildId = normalizeBuildId(buildId);
+  return `${url.origin}/__page-cache/${encodeURIComponent(safeBuildId)}/banner-${banner}${normalizedPath}${search ? `?${search}` : ""}`;
 }
 
 // storablePage says whether a rendered response may be kept: a complete HTML
@@ -216,10 +224,17 @@ function asGetRequest(request: Request): Request {
   });
 }
 
-function withCacheState(response: Response, state: string, noindex: boolean, isHead: boolean): Response {
+function withCacheState(
+  response: Response,
+  state: string,
+  buildId: string,
+  noindex: boolean,
+  isHead: boolean
+): Response {
   const headers = new Headers(response.headers);
   headers.delete(STORED_AT_HEADER);
   headers.set(PAGE_CACHE_HEADER, state);
+  headers.set(PAGE_CACHE_BUILD_HEADER, normalizeBuildId(buildId));
   if (noindex) {
     headers.set("x-robots-tag", "noindex, nofollow");
   }
@@ -281,12 +296,18 @@ export async function servePage(request: Request, options: PageCacheOptions): Pr
   if (stored) {
     const age = (options.now ?? Date.now)() - Number(stored.headers.get(STORED_AT_HEADER) ?? 0);
     if (age >= 0 && age < freshMs) {
-      return withCacheState(stored, "hit", noindex, isHead);
+      return withCacheState(stored, "hit", options.buildId, noindex, isHead);
     }
     if (age >= 0 && age < staleMs && options.waitUntil) {
       options.waitUntil(renderAndStore(request, key, staleMs, withCache, true).catch(() => undefined));
-      return withCacheState(stored, "stale", noindex, isHead);
+      return withCacheState(stored, "stale", options.buildId, noindex, isHead);
     }
   }
-  return withCacheState(await renderAndStore(request, key, staleMs, withCache), "miss", noindex, isHead);
+  return withCacheState(
+    await renderAndStore(request, key, staleMs, withCache),
+    "miss",
+    options.buildId,
+    noindex,
+    isHead
+  );
 }

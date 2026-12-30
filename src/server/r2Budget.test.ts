@@ -16,7 +16,7 @@ vi.mock("@tanstack/react-start/server-entry", () => ({
 }));
 
 import serverEntry from "../server";
-import { PAGE_CACHE_HEADER } from "./pageCache";
+import { PAGE_CACHE_BUILD_HEADER, PAGE_CACHE_HEADER } from "./pageCache";
 import type { ReleaseBucket, ReleaseObject } from "./releases";
 
 interface StoredCacheEntry {
@@ -527,6 +527,45 @@ describe("Web Worker R2 & SSR read-budget E2E", () => {
       expect(worker.cache.putKeys.every((k) => k.startsWith("GET https://gitslice.io/__page-cache/"))).toBe(true);
       expect(worker.r2.totalReads()).toBe(0);
       expect(worker.originFetches).toEqual([]);
+    });
+
+    it("namespaces caches.default by CF_VERSION_METADATA.id on url.origin so new deploys never reuse old HTML", async () => {
+      let activeAsset = "/assets/index-deploy1.js";
+      mockAppFetch.mockImplementation(async (request: Request) => {
+        const { pathname } = new URL(request.url);
+        return new Response(
+          `<!doctype html><html><head><script src="${activeAsset}"></script></head><body>ssr:${pathname}</body></html>`,
+          { status: 200, headers: { "content-type": "text/html; charset=utf-8" } }
+        );
+      });
+
+      const worker = createWorkerHarness({ r2Objects: R2_RELEASE_OBJECTS });
+      const env = (globalThis as { __env__?: { RELEASES?: CountingR2Bucket; CF_VERSION_METADATA?: { id: string } } })
+        .__env__!;
+
+      env.CF_VERSION_METADATA = { id: "ver-deploy-1" };
+      const first = await worker.dispatch("/", { headers: { accept: "text/html" } });
+      expect(first.headers.get(PAGE_CACHE_HEADER)).toBe("miss");
+      expect(first.headers.get(PAGE_CACHE_BUILD_HEADER)).toBe("ver-deploy-1");
+      expect(await first.text()).toContain("/assets/index-deploy1.js");
+
+      const firstWarm = await worker.dispatch("/", { headers: { accept: "text/html" } });
+      expect(firstWarm.headers.get(PAGE_CACHE_HEADER)).toBe("hit");
+      expect(firstWarm.headers.get(PAGE_CACHE_BUILD_HEADER)).toBe("ver-deploy-1");
+
+      // New deploy activates a fresh Worker Version ID with new asset hash on the same warm edge cache.
+      activeAsset = "/assets/index-deploy2.js";
+      env.CF_VERSION_METADATA = { id: "ver-deploy-2" };
+      const second = await worker.dispatch("/", { headers: { accept: "text/html" } });
+      expect(second.headers.get(PAGE_CACHE_HEADER)).toBe("miss");
+      expect(second.headers.get(PAGE_CACHE_BUILD_HEADER)).toBe("ver-deploy-2");
+      expect(await second.text()).toContain("/assets/index-deploy2.js");
+
+      expect(worker.cache.rejectedKeys).toEqual([]);
+      expect(worker.cache.putKeys).toEqual([
+        "GET https://gitslice.io/__page-cache/ver-deploy-1/banner-none/",
+        "GET https://gitslice.io/__page-cache/ver-deploy-2/banner-none/"
+      ]);
     });
   });
 });

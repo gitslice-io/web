@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  PAGE_CACHE_BUILD_HEADER,
   PAGE_CACHE_HEADER,
   PAGE_FRESH_MS,
   PAGE_STALE_MS,
@@ -93,6 +94,11 @@ describe("pageCacheKey", () => {
     expect(pageCacheKey(get("/read/a/b", { ...html, cookie: "gitslice_welcome=1" }), "b1")).toBe(
       pageCacheKey(get("/read/a/b"), "b1")
     );
+    // Keys must stay strictly on the request's zone origin (never *.internal).
+    const parsed = new URL(base!);
+    expect(parsed.origin).toBe("https://gitslice.io");
+    expect(parsed.hostname.endsWith(".internal")).toBe(false);
+    expect(parsed.pathname).toMatch(/^\/__page-cache\/b1\//);
   });
 });
 
@@ -249,5 +255,60 @@ describe("servePage", () => {
     t.advance(PAGE_FRESH_MS + 1);
     const response = await servePage(get("/slices/a/b"), options);
     expect(response.headers.get(PAGE_CACHE_HEADER)).toBe("miss");
+  });
+
+  it("isolates cached HTML across different build IDs so deploys never serve stale asset hashes", async () => {
+    const { cache, entries } = memoryCache();
+    const background: Promise<unknown>[] = [];
+    const waitUntil = (work: Promise<unknown>) => {
+      background.push(work);
+    };
+    const settle = () => Promise.all(background.splice(0));
+    const renderV1 = vi.fn(
+      async () =>
+        new Response('<html><script src="/assets/index-oldhash.js"></script></html>', {
+          headers: { "content-type": "text/html; charset=utf-8" }
+        })
+    );
+    const renderV2 = vi.fn(
+      async () =>
+        new Response('<html><script src="/assets/index-newhash.js"></script></html>', {
+          headers: { "content-type": "text/html; charset=utf-8" }
+        })
+    );
+
+    // Deploy 1 warms the cache and hits on repeat requests with identical buildId.
+    const v1Miss = await servePage(get("/"), { buildId: "build-v1", cache, now: () => 1_000, render: renderV1, waitUntil });
+    await settle();
+    expect(v1Miss.headers.get(PAGE_CACHE_HEADER)).toBe("miss");
+    expect(v1Miss.headers.get(PAGE_CACHE_BUILD_HEADER)).toBe("build-v1");
+    expect(await v1Miss.text()).toContain("/assets/index-oldhash.js");
+
+    const v1Hit = await servePage(get("/"), { buildId: "build-v1", cache, now: () => 2_000, render: renderV1, waitUntil });
+    expect(v1Hit.headers.get(PAGE_CACHE_HEADER)).toBe("hit");
+    expect(v1Hit.headers.get(PAGE_CACHE_BUILD_HEADER)).toBe("build-v1");
+    expect(await v1Hit.text()).toContain("/assets/index-oldhash.js");
+    expect(renderV1).toHaveBeenCalledTimes(1);
+
+    // Deploy 2 shares the same warm caches.default store but uses a new buildId -> must miss and render new assets.
+    const v2Miss = await servePage(get("/"), { buildId: "build-v2", cache, now: () => 3_000, render: renderV2, waitUntil });
+    await settle();
+    expect(v2Miss.headers.get(PAGE_CACHE_HEADER)).toBe("miss");
+    expect(v2Miss.headers.get(PAGE_CACHE_BUILD_HEADER)).toBe("build-v2");
+    expect(await v2Miss.text()).toContain("/assets/index-newhash.js");
+    expect(renderV2).toHaveBeenCalledTimes(1);
+
+    // Subsequent deploy 2 requests hit deploy 2's cached entry without re-rendering.
+    const v2Hit = await servePage(get("/"), { buildId: "build-v2", cache, now: () => 4_000, render: renderV2, waitUntil });
+    expect(v2Hit.headers.get(PAGE_CACHE_HEADER)).toBe("hit");
+    expect(v2Hit.headers.get(PAGE_CACHE_BUILD_HEADER)).toBe("build-v2");
+    expect(await v2Hit.text()).toContain("/assets/index-newhash.js");
+    expect(renderV2).toHaveBeenCalledTimes(1);
+
+    // Both entries live under https://gitslice.io/__page-cache/<buildId>/...
+    expect([...entries.keys()].sort()).toEqual([
+      "https://gitslice.io/__page-cache/build-v1/banner-none/",
+      "https://gitslice.io/__page-cache/build-v2/banner-none/"
+    ]);
   });
 });

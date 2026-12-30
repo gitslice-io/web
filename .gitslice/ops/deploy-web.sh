@@ -101,8 +101,12 @@ case "$op" in
     # Vite client+SSR+Nitro exceeds 1536 MiB V8 heap; 2048 MiB fits under prod-vm's MemoryMax=2560M.
     export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=2048"
     pnpm run build 2>&1 | tail -25
-    pnpm exec wrangler deploy --env production --message "gitslice workflow $op" 2>&1 | grep -v -i token | tail -6
-    node scripts/post-deploy-smoke.mjs "https://gitslice.io"
+    deploy_log="$(mktemp)"
+    trap 'rm -f "${deploy_log:-}"' EXIT
+    pnpm exec wrangler deploy --env production --message "gitslice workflow $op" 2>&1 | grep -v -i token | tee "$deploy_log" | tail -6
+    deployed_version="$(sed -n 's/^Current Version ID:[[:space:]]*//p' "$deploy_log" | tail -n 1 | tr -cd '0-9a-fA-F-')"
+    rm -f "$deploy_log"
+    EXPECTED_BUILD_ID="$deployed_version" node scripts/post-deploy-smoke.mjs "https://gitslice.io"
     ;;
 
   rollback-web)
@@ -113,7 +117,7 @@ case "$op" in
     api workers/scripts/gitslice-web-production/deployments -X POST \
       -d "{\"strategy\":\"percentage\",\"versions\":[{\"version_id\":\"$version\",\"percentage\":100}],\"annotations\":{\"workers/message\":\"gitslice workflow rollback-web\"}}" >/dev/null
     echo "gitslice-web-production serves version $version; the next deploy-web or push to main moves it back"
-    node scripts/post-deploy-smoke.mjs "https://gitslice.io"
+    EXPECTED_BUILD_ID="$version" node scripts/post-deploy-smoke.mjs "https://gitslice.io"
     ;;
 
   *)

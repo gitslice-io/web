@@ -18,6 +18,9 @@
   "vars": {
     "PUBLIC_API_BASE_URL": "https://api.gitslice.io"
   },
+  "version_metadata": {
+    "binding": "CF_VERSION_METADATA"
+  },
   "env": {
     "production": {
       "name": "gitslice-web-production",
@@ -33,7 +36,10 @@
       },
       // gs release files under releases/ (ops/release); the worker reads only
       // that prefix (src/server/releases.ts).
-      "r2_buckets": [{ "binding": "RELEASES", "bucket_name": "gitslice-production" }]
+      "r2_buckets": [{ "binding": "RELEASES", "bucket_name": "gitslice-production" }],
+      "version_metadata": {
+        "binding": "CF_VERSION_METADATA"
+      }
     }
   }
 }

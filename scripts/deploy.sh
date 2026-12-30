@@ -59,9 +59,13 @@ fi
 # Use pnpm exec so the locally-installed wrangler resolves regardless of how
 # this script is invoked (bare `wrangler` only works when node_modules/.bin is
 # on PATH, e.g. under `pnpm run`).
-pnpm exec wrangler deploy --env "$ENV"
+deploy_log="$(mktemp)"
+trap 'rm -f "${deploy_log:-}"' EXIT
+pnpm exec wrangler deploy --env "$ENV" 2>&1 | tee "$deploy_log"
+deployed_version="$(sed -n 's/^Current Version ID:[[:space:]]*//p' "$deploy_log" | tail -n 1 | tr -cd '0-9a-fA-F-')"
+rm -f "$deploy_log"
 
 if [[ "${SKIP_POST_DEPLOY_SMOKE:-0}" != "1" ]]; then
   SMOKE_URL="${SMOKE_BASE_URL:-https://gitslice.io}"
-  node scripts/post-deploy-smoke.mjs "$SMOKE_URL"
+  EXPECTED_BUILD_ID="$deployed_version" node scripts/post-deploy-smoke.mjs "$SMOKE_URL"
 fi

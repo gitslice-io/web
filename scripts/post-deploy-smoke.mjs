@@ -14,6 +14,7 @@ const baseURL = (process.argv[2] || process.env.SMOKE_BASE_URL || "https://gitsl
   ""
 );
 const target = process.env.E2E_TARGET || (baseURL.includes("localhost") ? "selfhost" : "prod");
+const expectedBuildId = (process.env.EXPECTED_BUILD_ID || "").trim();
 
 const routes =
   target === "selfhost"
@@ -46,6 +47,12 @@ const assetPattern = /(?:src|href)="(\/assets\/[^"?#]+)"/g;
 const ogImagePattern = /<meta[^>]+property="og:image"[^>]+content="([^"]+)"/i;
 const twitterCardPattern = /<meta[^>]+name="twitter:card"[^>]+content="([^"]+)"/i;
 
+class RolloutSkewError extends Error {}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function fetchWithRetry(url, attempts = 3) {
   let lastError;
   for (let i = 0; i < attempts; i += 1) {
@@ -57,13 +64,50 @@ async function fetchWithRetry(url, attempts = 3) {
     } catch (err) {
       lastError = err;
     }
-    await new Promise((resolve) => setTimeout(resolve, 1000 * (i + 1)));
+    await sleep(1000 * (i + 1));
   }
   throw lastError || new Error(`Failed to fetch ${url}`);
 }
 
-async function main() {
-  console.log(`==> Post-deploy SSR + asset smoke check against ${baseURL} (${target})`);
+// Wait until the edge PoP consistently serves the newly deployed Worker version
+// before checking SSR HTML + hashed /assets/* bundles. Cloudflare Workers
+// propagation across isolates and static-asset manifests takes a few seconds
+// after `wrangler deploy` returns.
+async function waitForBuildConvergence(origin, wantBuildId, timeoutMs = 60_000) {
+  const deadline = Date.now() + timeoutMs;
+  const requiredConsecutive = 3;
+  let consecutive = 0;
+  let lastSeen = "";
+
+  console.log(`==> Waiting for ${origin}/healthz to converge on build ${wantBuildId}`);
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(`${origin}/healthz?probe=${Date.now()}`, { redirect: "follow" });
+      const seen = (res.headers.get("x-gitslice-build") || "").trim();
+      lastSeen = seen;
+      if (res.status === 200 && seen === wantBuildId) {
+        consecutive += 1;
+        if (consecutive >= requiredConsecutive) {
+          console.log(`  OK  /healthz converged on build ${wantBuildId} (${consecutive}/${requiredConsecutive})`);
+          return;
+        }
+        await sleep(1000);
+        continue;
+      }
+      consecutive = 0;
+      console.log(`  WAIT  /healthz reported build=${seen || "<none>"} (status=${res.status}), expecting ${wantBuildId}`);
+    } catch (err) {
+      consecutive = 0;
+      console.log(`  WAIT  /healthz probe error: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    await sleep(2000);
+  }
+  throw new Error(
+    `Timed out waiting for ${origin}/healthz to serve build ${wantBuildId} (last seen: ${lastSeen || "<none>"})`
+  );
+}
+
+async function verifyRoutesAndAssets() {
   const assets = new Set();
   const ogImages = new Set();
 
@@ -73,6 +117,18 @@ async function main() {
     const html = await res.text();
     if (res.status !== 200) {
       throw new Error(`GET ${url} returned HTTP ${res.status}, expected 200`);
+    }
+    if (expectedBuildId) {
+      const routeBuild = (
+        res.headers.get("x-gitslice-page-cache-build") ||
+        res.headers.get("x-gitslice-build") ||
+        ""
+      ).trim();
+      if (routeBuild !== expectedBuildId) {
+        throw new RolloutSkewError(
+          `GET ${url} returned build "${routeBuild || "<none>"}", expected "${expectedBuildId}"`
+        );
+      }
     }
     for (const bad of forbiddenTexts) {
       if (html.includes(bad)) {
@@ -121,6 +177,9 @@ async function main() {
   for (const assetPath of assets) {
     const url = `${baseURL}${assetPath}`;
     const res = await fetchWithRetry(url);
+    if (res.status === 404) {
+      throw new RolloutSkewError(`GET ${url} returned HTTP 404, expected 200`);
+    }
     if (res.status !== 200) {
       throw new Error(`GET ${url} returned HTTP ${res.status}, expected 200`);
     }
@@ -133,6 +192,28 @@ async function main() {
     }
   }
   console.log(`  OK  Verified ${assets.size} hashed /assets/* bundles`);
+}
+
+async function main() {
+  console.log(`==> Post-deploy SSR + asset smoke check against ${baseURL} (${target})`);
+  if (expectedBuildId) {
+    await waitForBuildConvergence(baseURL, expectedBuildId);
+  }
+
+  const maxPasses = expectedBuildId ? 5 : 3;
+  for (let pass = 1; pass <= maxPasses; pass += 1) {
+    try {
+      await verifyRoutesAndAssets();
+      break;
+    } catch (err) {
+      if (!(err instanceof RolloutSkewError) || pass === maxPasses) {
+        throw err;
+      }
+      const delayMs = pass * 2000;
+      console.log(`  RETRY (${pass}/${maxPasses}) ${err.message} — waiting ${delayMs}ms for edge asset propagation`);
+      await sleep(delayMs);
+    }
+  }
 
   if (process.env.SKIP_BROWSER_SMOKE === "1") {
     console.log("==> Skipping Playwright browser smoke check (SKIP_BROWSER_SMOKE=1)");

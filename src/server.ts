@@ -15,6 +15,31 @@ import { sitemapResponse } from "./server/sitemap";
 import { socialImageResponse } from "./server/socialImage";
 import { handleStatusRequest } from "./server/statusHandler";
 
+export interface WorkerEnvBindings {
+  RELEASES?: ReleaseBucket;
+  CF_VERSION_METADATA?: {
+    id?: string;
+    tag?: string;
+    timestamp?: string;
+  };
+}
+
+export const BUILD_HEADER = "x-gitslice-build";
+
+// Prefer Cloudflare's per-deployment Worker Version ID when bound, falling back
+// to the Vite build-time __BUILD_ID__ constant (and "dev" in Vitest/dev).
+export function resolveBuildId(
+  bindings?: WorkerEnvBindings,
+  bakedBuildId: string | undefined = typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : undefined
+): string {
+  const cfVersionId = bindings?.CF_VERSION_METADATA?.id?.trim();
+  if (cfVersionId) {
+    return cfVersionId;
+  }
+  const baked = bakedBuildId?.trim();
+  return baked || "dev";
+}
+
 export default createServerEntry({
   async fetch(request) {
     const malformed = malformedUriResponse(request);
@@ -22,13 +47,21 @@ export default createServerEntry({
       return malformed;
     }
 
+    // Nitro's Cloudflare entry puts the Worker's bindings on globalThis.__env__.
+    const bindings = (globalThis as { __env__?: WorkerEnvBindings }).__env__;
+    const buildId = resolveBuildId(bindings);
+
     const reqUrl = new URL(request.url);
     if (reqUrl.pathname === "/healthz" && (request.method === "GET" || request.method === "HEAD")) {
       return withSecurityHeaders(
         request,
         new Response(request.method === "GET" ? "ok\n" : null, {
           status: 200,
-          headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" }
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-store",
+            [BUILD_HEADER]: buildId
+          }
         })
       );
     }
@@ -91,8 +124,6 @@ export default createServerEntry({
     if (goImport) {
       return withSecurityHeaders(request, goImport);
     }
-    // Nitro's Cloudflare entry puts the Worker's bindings on globalThis.__env__.
-    const bindings = (globalThis as { __env__?: { RELEASES?: ReleaseBucket } }).__env__;
     const release = await releaseResponse(request, bindings?.RELEASES, {
       apiBaseUrl,
       waitUntil: backgroundWork(request)
@@ -133,7 +164,7 @@ export default createServerEntry({
     return withSecurityHeaders(
       request,
       await servePage(request, {
-        buildId: typeof __BUILD_ID__ === "string" ? __BUILD_ID__ : "dev",
+        buildId,
         cache: edgePageCache(),
         render: async (toRender) => handler.fetch(toRender),
         waitUntil: backgroundWork(request)
