@@ -1,4 +1,11 @@
-import { useMemo, useState, type KeyboardEvent, type MouseEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent
+} from "react";
 
 import type { Patchset } from "../../api/types";
 import { cn } from "../../lib/cn";
@@ -34,6 +41,8 @@ export function PatchsetTimeline({
   toPatchset: string;
 }) {
   const [pickHandle, setPickHandle] = useState<TimelineHandle>("to");
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const activeToStepRef = useRef<HTMLButtonElement | null>(null);
   const timeline = useMemo(() => buildPatchsetTimeline(patchsets), [patchsets]);
   const { steps, rebaseCount } = timeline;
   const selectablePatchsets = useMemo(
@@ -71,6 +80,24 @@ export function PatchsetTimeline({
   const STEP_GAP_PX = 96;
   const trackWidth = maxIndex > 0 ? `${Math.max(maxIndex * STEP_GAP_PX, 220)}px` : undefined;
   const pct = (index: number) => (maxIndex <= 0 ? 0 : (index / maxIndex) * 100);
+
+  // Keep the active target ("To") step visible inside horizontally scrollable
+  // timelines without moving the outer document scroll position.
+  useEffect(() => {
+    const container = scrollContainerRef.current;
+    const activeNode = activeToStepRef.current;
+    if (!container || !activeNode || container.scrollWidth <= container.clientWidth) {
+      return;
+    }
+    const containerRect = container.getBoundingClientRect();
+    const nodeRect = activeNode.getBoundingClientRect();
+    const padding = 16;
+    if (nodeRect.right > containerRect.right - padding) {
+      container.scrollLeft += nodeRect.right - containerRect.right + padding;
+    } else if (nodeRect.left < containerRect.left + padding) {
+      container.scrollLeft -= containerRect.left - nodeRect.left + padding;
+    }
+  }, [effectiveToId, steps.length]);
 
   const applyFromStep = (nextFromId: string) => {
     if (!nextFromId || isMatchingTargetBase(timeline, nextFromId, effectiveToId)) {
@@ -165,52 +192,54 @@ export function PatchsetTimeline({
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="flex min-w-[9.5rem] flex-1 flex-col gap-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
-          <span>From (start)</span>
-          <Select
-            aria-label="Diff base"
-            className="w-full"
-            size="sm"
-            onChange={(event) => applyFromStep(event.target.value)}
-            value={effectiveFromId}
-          >
-            {steps.map((step) => (
-              <option key={`from-${step.id}`} value={step.id}>
-                {formatOptionLabel(step, currentPatchsetId)}
-              </option>
-            ))}
-          </Select>
-        </label>
+    <div className="min-w-0 max-w-full space-y-3">
+      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end">
+        <div className="grid min-w-0 flex-1 grid-cols-1 items-end gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+          <label className="flex min-w-0 flex-col gap-1 text-2xs font-medium text-slate-500 dark:text-zinc-400">
+            <span>From (start)</span>
+            <Select
+              aria-label="Diff base"
+              className="w-full min-w-0 max-w-full"
+              size="sm"
+              onChange={(event) => applyFromStep(event.target.value)}
+              value={effectiveFromId}
+            >
+              {steps.map((step) => (
+                <option key={`from-${step.id}`} value={step.id}>
+                  {formatOptionLabel(step, currentPatchsetId)}
+                </option>
+              ))}
+            </Select>
+          </label>
 
-        <span
-          aria-hidden="true"
-          className="mb-1.5 shrink-0 text-xs font-medium text-slate-400 dark:text-zinc-500"
-        >
-          →
-        </span>
-
-        <label className="flex min-w-[9.5rem] flex-1 flex-col gap-1 text-[11px] font-medium text-slate-500 dark:text-zinc-400">
-          <span>To (end)</span>
-          <Select
-            aria-label="Target patchset"
-            className="w-full"
-            size="sm"
-            onChange={(event) => applyToStep(event.target.value)}
-            value={effectiveToId}
+          <span
+            aria-hidden="true"
+            className="hidden shrink-0 text-xs font-medium text-slate-400 dark:text-zinc-500 sm:mb-1.5 sm:inline"
           >
-            {steps.map((step) => (
-              <option key={`to-${step.id}`} value={step.id}>
-                {formatOptionLabel(step, currentPatchsetId)}
-              </option>
-            ))}
-          </Select>
-        </label>
+            →
+          </span>
+
+          <label className="flex min-w-0 flex-col gap-1 text-2xs font-medium text-slate-500 dark:text-zinc-400">
+            <span>To (end)</span>
+            <Select
+              aria-label="Target patchset"
+              className="w-full min-w-0 max-w-full"
+              size="sm"
+              onChange={(event) => applyToStep(event.target.value)}
+              value={effectiveToId}
+            >
+              {steps.map((step) => (
+                <option key={`to-${step.id}`} value={step.id}>
+                  {formatOptionLabel(step, currentPatchsetId)}
+                </option>
+              ))}
+            </Select>
+          </label>
+        </div>
 
         {isCustomRange ? (
           <button
-            className="h-8 shrink-0 rounded-md border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-100 hover:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300 dark:hover:border-zinc-600 dark:hover:text-zinc-50"
+            className="h-8 shrink-0 self-start rounded-md border border-slate-200 bg-slate-50 px-2.5 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-100 hover:text-zinc-950 dark:border-zinc-700 dark:bg-zinc-800/80 dark:text-zinc-300 dark:hover:border-zinc-600 dark:hover:text-zinc-50 sm:self-end"
             onClick={() => onCompareChange({ from: "", to: "" })}
             type="button"
           >
@@ -219,14 +248,14 @@ export function PatchsetTimeline({
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-zinc-400">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 text-2xs text-slate-500 dark:text-zinc-400">
         <div
           aria-label="Timeline click target"
-          className="inline-flex items-center gap-1"
+          className="inline-flex max-w-full flex-wrap items-center gap-1.5"
           role="group"
         >
           <span>Timeline click sets:</span>
-          <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-950">
+          <div className="inline-flex shrink-0 rounded-md border border-slate-200 bg-slate-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-950">
             {(
               [
                 { id: "from", label: "From" },
@@ -236,7 +265,7 @@ export function PatchsetTimeline({
               <button
                 aria-pressed={pickHandle === item.id}
                 className={cn(
-                  "rounded px-2 py-0.5 text-[11px] font-medium transition",
+                  "rounded px-2 py-0.5 text-2xs font-medium transition",
                   pickHandle === item.id
                     ? "bg-white text-zinc-950 shadow-xs dark:bg-zinc-800 dark:text-zinc-50"
                     : "text-slate-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
@@ -251,37 +280,41 @@ export function PatchsetTimeline({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 text-[10px] text-slate-500 dark:text-zinc-400">
-          <span className="inline-flex items-center gap-1">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2.5 gap-y-1 text-2xs text-slate-500 dark:text-zinc-400">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
             <span
               aria-hidden="true"
-              className="inline-block h-2 w-2 rounded-[2px] border border-slate-400 bg-white dark:border-zinc-500 dark:bg-zinc-900"
+              className="inline-block h-2 w-2 shrink-0 rounded-[2px] border border-slate-400 bg-white dark:border-zinc-500 dark:bg-zinc-900"
             />
             Base
           </span>
           {rebaseCount > 0 ? (
-            <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap text-amber-700 dark:text-amber-300">
               <span
                 aria-hidden="true"
-                className="inline-block h-2 w-2 rotate-45 rounded-[1px] border border-amber-500 bg-amber-100 dark:border-amber-400 dark:bg-amber-950"
+                className="inline-block h-2 w-2 shrink-0 rotate-45 rounded-[1px] border border-amber-500 bg-amber-100 dark:border-amber-400 dark:bg-amber-950"
               />
               Rebase checkpoint
             </span>
           ) : null}
-          <span className="inline-flex items-center gap-1">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
             <span
               aria-hidden="true"
-              className="inline-block h-2 w-2 rounded-full border border-slate-400 bg-white dark:border-zinc-500 dark:bg-zinc-900"
+              className="inline-block h-2 w-2 shrink-0 rounded-full border border-slate-400 bg-white dark:border-zinc-500 dark:bg-zinc-900"
             />
             Patchset
           </span>
         </div>
       </div>
 
-      <div className="overflow-x-auto pb-1">
-        <div className="relative min-h-[4.25rem] px-6 md:px-7">
+      <div
+        className="w-full min-w-0 max-w-full overflow-x-auto overscroll-x-contain pb-1"
+        data-testid="patchset-timeline-scroll"
+        ref={scrollContainerRef}
+      >
+        <div className="flex min-h-[4.25rem] w-max min-w-full justify-center px-3 sm:px-6">
           <div
-            className="relative mx-auto min-h-[4.25rem]"
+            className="relative min-h-[4.25rem]"
             style={{ minWidth: trackWidth, width: trackWidth }}
           >
             {/* Base track line */}
@@ -331,6 +364,7 @@ export function PatchsetTimeline({
                     key={step.id}
                     onClick={(event) => handleStepClick(index, event)}
                     onKeyDown={(event) => handleKeyDown(index, event)}
+                    ref={isTo ? activeToStepRef : undefined}
                     title={stepTooltip(step, isCurrent)}
                     type="button"
                   >

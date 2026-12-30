@@ -452,7 +452,7 @@ export function ChangesetDetailPage() {
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-slate-200 dark:border-zinc-800">
           <div
             aria-label="Changeset review sections"
-            className="-mb-px flex items-center gap-1"
+            className="-mb-px flex min-w-0 max-w-full items-center gap-1"
             role="tablist"
           >
             <button
@@ -522,7 +522,7 @@ export function ChangesetDetailPage() {
           </div>
 
           {activeTab === "files" ? (
-            <div className="pb-1.5">
+            <div className="w-full min-w-0 max-w-full pb-1.5 lg:w-auto">
               <PatchsetComparePanel
                 align="right"
                 currentPatchsetId={changeset.currentPatchsetId}

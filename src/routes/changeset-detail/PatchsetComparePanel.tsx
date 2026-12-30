@@ -91,7 +91,11 @@ export function PatchsetComparePanel({
       if (
         target instanceof Node &&
         !triggerRef.current?.contains(target) &&
-        !panelRef.current?.contains(target)
+        !panelRef.current?.contains(target) &&
+        !(
+          target instanceof Element &&
+          target.closest('[role="listbox"], [data-testid="mobile-overlay-scrim"]')
+        )
       ) {
         setOpen(false);
       }
@@ -112,66 +116,68 @@ export function PatchsetComparePanel({
   }, [open]);
 
   return (
-    <div className="relative">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <h2 className="text-2xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
-            Versions
-          </h2>
-          <button
-            aria-controls="patchset-timeline"
-            aria-expanded={open}
-            aria-haspopup="true"
-            className="inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 text-left shadow-2xs transition hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-zinc-600 dark:hover:bg-zinc-800/80"
-            onClick={() => setOpen((value) => !value)}
-            ref={triggerRef}
-            title="Compare versions"
-            type="button"
-          >
-            <span className="min-w-0 truncate text-xs font-medium text-zinc-950 dark:text-zinc-50">
-              <span
-                className={cn(
-                  fromStep?.stepKind === "rebase-base"
-                    ? "text-amber-700 dark:text-amber-300"
-                    : "text-slate-500 dark:text-zinc-400"
-                )}
-              >
-                {fromLabel}
+    <div className="relative w-full min-w-0 max-w-full lg:w-auto">
+      <div className="flex min-w-0 max-w-full flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 max-w-full flex-1 flex-wrap items-center gap-x-2 gap-y-1.5">
+          <div className="flex min-w-0 max-w-full items-center gap-2">
+            <h2 className="shrink-0 text-2xs font-semibold uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+              Versions
+            </h2>
+            <button
+              aria-controls="patchset-timeline"
+              aria-expanded={open}
+              aria-haspopup="true"
+              className="inline-flex h-8 min-w-0 max-w-full items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 text-left shadow-2xs transition hover:border-slate-400 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-zinc-600 dark:hover:bg-zinc-800/80"
+              onClick={() => setOpen((value) => !value)}
+              ref={triggerRef}
+              title="Compare versions"
+              type="button"
+            >
+              <span className="min-w-0 flex-1 truncate text-xs font-medium text-zinc-950 dark:text-zinc-50">
+                <span
+                  className={cn(
+                    fromStep?.stepKind === "rebase-base"
+                      ? "text-amber-700 dark:text-amber-300"
+                      : "text-slate-500 dark:text-zinc-400"
+                  )}
+                >
+                  {fromLabel}
+                </span>
+                <span className="mx-1 text-slate-400 dark:text-zinc-500">→</span>
+                <span
+                  className={cn(
+                    toStep?.stepKind === "rebase-base" &&
+                      "text-amber-700 dark:text-amber-300"
+                  )}
+                >
+                  {toLabel || "Latest version"}
+                </span>
               </span>
-              <span className="mx-1 text-slate-400 dark:text-zinc-500">→</span>
-              <span
+              {isRefreshing ? (
+                <span
+                  aria-label="Updating diff"
+                  className="inline-block h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-sky-500"
+                />
+              ) : null}
+              <Icon
                 className={cn(
-                  toStep?.stepKind === "rebase-base" &&
-                    "text-amber-700 dark:text-amber-300"
+                  "text-slate-400 transition-transform duration-150 dark:text-zinc-500",
+                  open && "rotate-180"
                 )}
-              >
-                {toLabel || "Latest version"}
-              </span>
-            </span>
-            {isRefreshing ? (
-              <span
-                aria-label="Updating diff"
-                className="inline-block h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-sky-500"
+                icon={ChevronDown}
+                size="xs"
               />
-            ) : null}
-            <Icon
-              className={cn(
-                "text-slate-400 transition-transform duration-150 dark:text-zinc-500",
-                open && "rotate-180"
-              )}
-              icon={ChevronDown}
-              size="xs"
-            />
-          </button>
+            </button>
+          </div>
 
           {timeline.rebaseCount > 0 ? (
             <span
-              className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-200"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-2xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/50 dark:text-amber-200"
               title="This changeset has rebase checkpoints; open Compare versions to diff across bases."
             >
               <span
                 aria-hidden="true"
-                className="inline-block h-1.5 w-1.5 rotate-45 rounded-[1px] bg-amber-500 dark:bg-amber-400"
+                className="inline-block h-1.5 w-1.5 shrink-0 rotate-45 rounded-[1px] bg-amber-500 dark:bg-amber-400"
               />
               {timeline.rebaseCount}{" "}
               {timeline.rebaseCount === 1 ? "rebase" : "rebases"}
@@ -181,7 +187,7 @@ export function PatchsetComparePanel({
       </div>
       <div
         className={cn(
-          "mt-2 rounded-lg border border-slate-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900 lg:absolute lg:top-full lg:z-30 lg:mt-1.5 lg:w-max lg:min-w-[28rem] lg:max-w-[min(48rem,calc(100vw-2rem))] lg:rounded-xl lg:border-0 lg:p-3.5 lg:surface-popover",
+          "mt-2 w-full min-w-0 max-w-full rounded-lg border border-slate-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900 lg:absolute lg:top-full lg:z-30 lg:mt-1.5 lg:w-max lg:min-w-[28rem] lg:max-w-[min(48rem,calc(100vw-2rem))] lg:rounded-xl lg:border-0 lg:p-3.5 lg:surface-popover",
           align === "right" ? "lg:right-0 lg:left-auto" : "lg:left-0",
           open ? "block" : "hidden"
         )}
@@ -190,12 +196,13 @@ export function PatchsetComparePanel({
       >
         {open ? (
           <>
-            <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-slate-100 pb-2 dark:border-zinc-800">
-              <span className="text-xs font-semibold text-zinc-950 dark:text-zinc-50">
+            <div className="mb-2.5 flex min-w-0 items-center justify-between gap-2 border-b border-slate-100 pb-2 dark:border-zinc-800">
+              <span className="truncate text-xs font-semibold text-zinc-950 dark:text-zinc-50">
                 Compare versions
               </span>
               <IconButton
                 aria-label="Close version comparison"
+                className="shrink-0"
                 onClick={() => setOpen(false)}
                 size="xs"
                 variant="ghost"
