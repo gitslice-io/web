@@ -229,6 +229,7 @@ export function useChangesetActions({
     abandonReason,
     setAbandonReason,
     actionError,
+    dismissActionError: () => setActionError(""),
     actionBusy: mergePending || abandonPending || approvePending || approveStackPending,
     approvePending,
     approveStackPending,

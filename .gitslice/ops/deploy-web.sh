@@ -102,7 +102,7 @@ case "$op" in
     export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--max-old-space-size=2048"
     pnpm run build 2>&1 | tail -25
     pnpm exec wrangler deploy --env production --message "gitslice workflow $op" 2>&1 | grep -v -i token | tail -6
-    curl -fsS -o /dev/null --retry 3 --retry-all-errors "https://gitslice.io/" && echo "https://gitslice.io/ answers"
+    node scripts/post-deploy-smoke.mjs "https://gitslice.io"
     ;;
 
   rollback-web)
@@ -113,7 +113,7 @@ case "$op" in
     api workers/scripts/gitslice-web-production/deployments -X POST \
       -d "{\"strategy\":\"percentage\",\"versions\":[{\"version_id\":\"$version\",\"percentage\":100}],\"annotations\":{\"workers/message\":\"gitslice workflow rollback-web\"}}" >/dev/null
     echo "gitslice-web-production serves version $version; the next deploy-web or push to main moves it back"
-    curl -fsS -o /dev/null https://gitslice.io/ && echo "https://gitslice.io/ answers"
+    node scripts/post-deploy-smoke.mjs "https://gitslice.io"
     ;;
 
   *)

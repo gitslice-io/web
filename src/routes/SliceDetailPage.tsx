@@ -7,6 +7,8 @@ import {
   useSearch
 } from "@tanstack/react-router";
 
+import type { ApiClient } from "../api/useApi";
+import type { SliceRef } from "../api/types";
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { MobileDetailsProvider } from "../components/MobileDetails";
@@ -109,7 +111,6 @@ function SliceCodePage() {
 
   const [isCreatingChangeset, setIsCreatingChangeset] = useState(false);
   const [changesetError, setChangesetError] = useState("");
-  const gitCloneOrigin = useGitCloneOrigin();
 
   const explorer = useSlicePathExplorer({
     api,
@@ -176,17 +177,6 @@ function SliceCodePage() {
   const pinnedTagNames = at
     ? (pinnedTagsQuery.data?.tags ?? []).filter((tag) => tag.commitId === at).map((tag) => tag.name ?? "")
     : [];
-
-  const codeIntelIndexesQuery = useQuery({
-    ...listCodeIntelIndexesQuery(api, sliceRef, commitId, 5),
-    enabled: Boolean(
-      isLoaded &&
-        sliceRef?.account &&
-        sliceRef?.slice &&
-        typeof api.listCodeIntelIndexes === "function"
-    )
-  });
-  const codeIntelIndexes = codeIntelIndexesQuery.data ?? [];
 
   const slicePermissions = useSlicePermissions(slice ?? routeSliceRef);
   // An older commit is for reading: changesets start from the latest.
@@ -266,12 +256,6 @@ function SliceCodePage() {
       </PageContainer>
     );
   }
-
-  const gitCloneHint = buildGitCloneHint(
-    slice.ref?.account,
-    slice.ref?.slice,
-    gitCloneOrigin
-  );
 
   function openReaderPath(path: string) {
     if (!sliceRouteParams) {
@@ -367,13 +351,14 @@ function SliceCodePage() {
           )}
           navClassName={cn(selectedPath && "max-lg:hidden")}
           primaryAction={
-            <SliceHeaderActions
+            <SliceHeaderActionsContainer
+              api={api}
               canConfigure={canConfigure}
-              codeIntelIndexes={codeIntelIndexes}
               commitId={commitId}
-              gitUrl={gitCloneHint.url}
+              isLoaded={isLoaded}
               onOpenFinder={() => setFinderOpen(true)}
               sliceLabel={sliceLabel}
+              sliceRef={sliceRef}
               sliceRouteParams={sliceRouteParams}
             />
           }
@@ -551,6 +536,53 @@ function SliceCodePage() {
         ) : null}
       </section>
     </MobileDetailsProvider>
+  );
+}
+
+// Isolates client-only clone-origin hydration and code-intel index polling into
+// the header leaf so neither triggers a synchronous re-render over sibling
+// <Suspense> boundaries (e.g. LazyEditableFileView) during SSR hydration.
+function SliceHeaderActionsContainer({
+  api,
+  canConfigure,
+  commitId,
+  isLoaded,
+  onOpenFinder,
+  sliceLabel,
+  sliceRef,
+  sliceRouteParams
+}: {
+  api: ApiClient;
+  canConfigure: boolean;
+  commitId: string;
+  isLoaded: boolean;
+  onOpenFinder: () => void;
+  sliceLabel: string;
+  sliceRef: SliceRef | undefined;
+  sliceRouteParams: { account: string; slice: string } | null;
+}) {
+  const gitCloneOrigin = useGitCloneOrigin();
+  const codeIntelIndexesQuery = useQuery({
+    ...listCodeIntelIndexesQuery(api, sliceRef, commitId, 5),
+    enabled: Boolean(
+      isLoaded &&
+        sliceRef?.account &&
+        sliceRef?.slice &&
+        typeof api.listCodeIntelIndexes === "function"
+    )
+  });
+  const gitCloneHint = buildGitCloneHint(sliceRef?.account, sliceRef?.slice, gitCloneOrigin);
+
+  return (
+    <SliceHeaderActions
+      canConfigure={canConfigure}
+      codeIntelIndexes={codeIntelIndexesQuery.data ?? []}
+      commitId={commitId}
+      gitUrl={gitCloneHint.url}
+      onOpenFinder={onOpenFinder}
+      sliceLabel={sliceLabel}
+      sliceRouteParams={sliceRouteParams}
+    />
   );
 }
 

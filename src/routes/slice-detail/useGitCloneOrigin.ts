@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { startTransition, useEffect, useState } from "react";
 
 // useGitCloneOrigin returns the origin to use when building the git clone URL.
 //
@@ -14,7 +14,9 @@ export function useGitCloneOrigin(): string | undefined {
   const [origin, setOrigin] = useState<string | undefined>(undefined);
   useEffect(() => {
     if (!import.meta.env.DEV) {
-      setOrigin(window.location.origin);
+      startTransition(() => {
+        setOrigin(window.location.origin);
+      });
     }
   }, []);
   return origin;

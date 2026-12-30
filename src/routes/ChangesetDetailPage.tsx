@@ -427,6 +427,7 @@ export function ChangesetDetailPage() {
               ? () => actions.approveStack(stackId, viewModel.approvableStackIds)
               : undefined
           }
+          onDismissActionError={actions.dismissActionError}
           onMerge={actions.merge}
           onSaveInfo={changesetPermissions.canEditInfo ? actions.saveInfo : undefined}
           onSubmitReview={

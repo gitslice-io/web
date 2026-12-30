@@ -8,14 +8,21 @@ FROM node:22-bookworm
 # CI user with HOME=/home/ci never try to download pnpm at runtime.
 RUN npm install -g pnpm@11.5.0 && rm -rf /root/.npm
 
-# Checks run as the CI daemon's user; give it a HOME it can write.
+# Checks run as the CI daemon's user; give it a HOME it can write and a shared
+# read-only Playwright browser cache outside /root.
 ENV HOME=/home/ci
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 ENV pnpm_config_verify_deps_before_run=false
 RUN mkdir -p /home/ci && chmod 1777 /home/ci
 
 WORKDIR /deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile --store-dir /tmp/pnpm-store && rm -rf /tmp/pnpm-store
+# Pre-install Playwright Chromium and its Debian runtime libraries so real-browser
+# E2E checks run hermetically as a non-root user in CI.
+RUN pnpm exec playwright install --with-deps chromium \
+  && chmod -R a+rX /ms-playwright \
+  && rm -rf /var/lib/apt/lists/*
 # tsc -b and vite keep their caches inside node_modules; let the check's user
 # write them. Each run writes to its own container layer.
 RUN cd node_modules && mkdir -p .tmp .vite && chmod 1777 . .tmp .vite

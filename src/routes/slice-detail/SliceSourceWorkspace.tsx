@@ -1,11 +1,10 @@
-import { lazy, Suspense, useEffect } from "react";
-
 import { cn } from "../../lib/cn";
 import { SlicePanel } from "../../components/slices/SlicePageParts";
 import { SliceNotice } from "../../components/slices/SlicePageParts";
 import { entryKindLabel } from "../../components/source/sourceUtils";
 import type { PendingEdit } from "../../components/source/SliceEditing";
 import { DirectoryHeader } from "./DirectoryHeader";
+import { EditableFileView } from "./EditableFileView";
 import { FolderWithReadme } from "./FolderWithReadme";
 import { SliceDirectoryTable } from "./SliceDirectoryTable";
 import { SourceSkeleton } from "./skeletons";
@@ -13,11 +12,6 @@ import type { BlameControl } from "../../components/source/SourceCodeViewer";
 import type { SliceRef, TreeEntry } from "../../api/types";
 import { readerHref } from "../../lib/readerRoutes";
 import { toSliceRouteParams } from "../../lib/sliceRoutes";
-
-const loadEditableFileView = () =>
-  import("./EditableFileView").then((module) => ({ default: module.EditableFileView }));
-
-const LazyEditableFileView = lazy(loadEditableFileView);
 
 interface SliceSourceWorkspaceProps {
   at?: string;
@@ -88,15 +82,6 @@ export function SliceSourceWorkspace({
   selectedPath,
   sliceRef
 }: SliceSourceWorkspaceProps) {
-  // Overlap downloading EditableFileView + SourceCodeViewer with ResolvePath
-  // and ReadFile when a file path is opened, while keeping slice root / folder
-  // views free of the file viewer bundle.
-  useEffect(() => {
-    if (selectedPath && entry?.kind !== "ENTRY_KIND_DIRECTORY") {
-      void loadEditableFileView();
-    }
-  }, [entry?.kind, selectedPath]);
-
   const sliceParams = toSliceRouteParams(sliceRef);
   const directoryReaderUrl = sliceParams
     ? readerHref(sliceParams, selectedPath, at)
@@ -219,25 +204,23 @@ export function SliceSourceWorkspace({
 
     const filePath = entry.path ?? selectedPath;
     return (
-      <Suspense fallback={<SourceSkeleton />}>
-        <LazyEditableFileView
-          at={at}
-          blame={blame}
-          commitId={commitId}
-          fileContent={fileContent}
-          fileData={fileData}
-          includedPaths={includedPaths}
-          onOpenHistory={onOpenHistory}
-          onOpenPolicy={onOpenPolicy}
-          onOpenReader={onOpenReader ? () => onOpenReader(filePath) : undefined}
-          onSelectLocation={onSelectLocation}
-          onSelectPath={onSelectPath}
-          onStageEdit={onStageEdit}
-          pendingEdits={pendingEdits}
-          selectedPath={filePath}
-          sliceRef={sliceRef}
-        />
-      </Suspense>
+      <EditableFileView
+        at={at}
+        blame={blame}
+        commitId={commitId}
+        fileContent={fileContent}
+        fileData={fileData}
+        includedPaths={includedPaths}
+        onOpenHistory={onOpenHistory}
+        onOpenPolicy={onOpenPolicy}
+        onOpenReader={onOpenReader ? () => onOpenReader(filePath) : undefined}
+        onSelectLocation={onSelectLocation}
+        onSelectPath={onSelectPath}
+        onStageEdit={onStageEdit}
+        pendingEdits={pendingEdits}
+        selectedPath={filePath}
+        sliceRef={sliceRef}
+      />
     );
   }
 

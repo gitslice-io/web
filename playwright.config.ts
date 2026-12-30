@@ -1,6 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL = (process.env.E2E_BASE_URL || "http://localhost:8080").replace(/\/+$/, "");
+const localPreview = process.env.E2E_LOCAL_PREVIEW === "1";
+const previewPort = Number(process.env.E2E_PREVIEW_PORT || 4173);
+const baseURL = (
+  process.env.E2E_BASE_URL ||
+  (localPreview ? `http://127.0.0.1:${previewPort}` : "http://localhost:8080")
+).replace(/\/+$/, "");
 
 export default defineConfig({
   testDir: "./e2e",
@@ -12,6 +17,7 @@ export default defineConfig({
   expect: {
     timeout: 15_000
   },
+  ...(localPreview ? { globalSetup: "./e2e/previewGlobalSetup.ts" } : {}),
   reporter: process.env.CI
     ? [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]]
     : [["list"]],
@@ -33,6 +39,21 @@ export default defineConfig({
     {
       name: "public-mobile",
       testMatch: /public-smoke\.spec\.ts/,
+      use: {
+        ...devices["Pixel 7"]
+      }
+    },
+    {
+      name: "app-desktop",
+      testMatch: /app-flows\.spec\.ts/,
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1280, height: 800 }
+      }
+    },
+    {
+      name: "app-mobile",
+      testMatch: /app-flows\.spec\.ts/,
       use: {
         ...devices["Pixel 7"]
       }

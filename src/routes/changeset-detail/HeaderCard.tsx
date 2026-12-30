@@ -49,6 +49,7 @@ export function HeaderCard({
   onAbandonReasonChange,
   onApprove,
   onApproveStack,
+  onDismissActionError,
   onMerge,
   onSaveInfo,
   onSubmitReview,
@@ -80,6 +81,7 @@ export function HeaderCard({
   onAbandonReasonChange(value: string): void;
   onApprove?(): void;
   onApproveStack?(): void;
+  onDismissActionError?(): void;
   onMerge(): void;
   // Present when the viewer may edit the title and description.
   onSaveInfo?(title: string, description: string): Promise<void>;
@@ -300,7 +302,7 @@ export function HeaderCard({
           </div>
         ) : null}
         {actionError ? (
-          <ErrorBox className="mt-2.5" message={actionError} />
+          <ErrorBox className="mt-2.5" message={actionError} onDismiss={onDismissActionError} />
         ) : null}
       </div>
       {stack}

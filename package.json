@@ -14,6 +14,7 @@
     "blog:og": "node scripts/generate-blog-og.mjs",
     "preview": "vite preview",
     "test:e2e:public": "playwright test --project=public-desktop --project=public-mobile",
+    "test:e2e:browser": "E2E_LOCAL_PREVIEW=1 E2E_TARGET=selfhost playwright test --project=public-desktop --project=public-mobile --project=app-desktop --project=app-mobile",
     "test:e2e:selfhost": "playwright test --project=selfhost",
     "test:smoke:prod": "E2E_BASE_URL=https://gitslice.io E2E_TARGET=prod playwright test --project=public-desktop --project=public-mobile",
     "smoke:post-deploy": "node scripts/post-deploy-smoke.mjs",

@@ -2,6 +2,7 @@ import { useAuth as useClerkAuth, useClerk } from "@clerk/tanstack-react-start";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
+  startTransition,
   useCallback,
   useContext,
   useEffect,
@@ -188,12 +189,18 @@ function OidcAppAuthProvider({
     () => initialOidcSession !== undefined || typeof window === "undefined"
   );
   const tokenRef = useRef<string | null>(null);
+  const sessionExpiresAtRef = useRef<string | null>(
+    initialOidcSession && !isOidcSessionExpired(initialOidcSession.expiresAt)
+      ? initialOidcSession.expiresAt
+      : null
+  );
   const pendingRef = useRef<Promise<string | null> | null>(null);
   const sessionGenRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
 
   const fetchOidcToken = useCallback(async (): Promise<string | null> => {
-    if (tokenRef.current && oidcSession && !isOidcSessionExpired(oidcSession.expiresAt)) {
+    const activeExpiresAt = sessionExpiresAtRef.current ?? oidcSession?.expiresAt ?? null;
+    if (tokenRef.current && activeExpiresAt && !isOidcSessionExpired(activeExpiresAt)) {
       return tokenRef.current;
     }
     if (pendingRef.current) {
@@ -219,7 +226,10 @@ function OidcAppAuthProvider({
         if (!response.ok) {
           if (response.status === 401) {
             tokenRef.current = null;
-            setOidcSession(null);
+            sessionExpiresAtRef.current = null;
+            startTransition(() => {
+              setOidcSession(null);
+            });
           }
           return null;
         }
@@ -229,7 +239,21 @@ function OidcAppAuthProvider({
         }
         tokenRef.current = body.token;
         if (body.session) {
-          setOidcSession(body.session);
+          sessionExpiresAtRef.current = body.session.expiresAt;
+          // Preserve state identity across sliding-expiry token refreshes and mark
+          // session updates as non-urgent so they never abort hydrating Suspense
+          // boundaries with React #421 on SSR pages with lazy children.
+          startTransition(() => {
+            setOidcSession((prev) =>
+              prev &&
+              prev.subjectId === body.session!.subjectId &&
+              (prev.email ?? null) === (body.session!.email ?? null) &&
+              (prev.name ?? null) === (body.session!.name ?? null) &&
+              !isOidcSessionExpired(prev.expiresAt)
+                ? prev
+                : body.session!
+            );
+          });
         }
         return body.token;
       } catch {
@@ -241,7 +265,9 @@ function OidcAppAuthProvider({
         if (pendingRef.current === req) {
           pendingRef.current = null;
         }
-        setIsLoaded(true);
+        startTransition(() => {
+          setIsLoaded(true);
+        });
       }
     })();
     pendingRef.current = req;
@@ -270,6 +296,7 @@ function OidcAppAuthProvider({
     abortRef.current?.abort();
     abortRef.current = null;
     tokenRef.current = null;
+    sessionExpiresAtRef.current = null;
     pendingRef.current = null;
     setOidcSession(null);
   }, []);

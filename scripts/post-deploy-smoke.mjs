@@ -21,6 +21,8 @@ const routes =
         { path: "/", mustContain: ["Sign in with SSO"] },
         { path: "/doc", mustContain: ["Start Here"] },
         { path: "/doc/git-users", mustContain: ["For Git Users"] },
+        { path: "/doc/workflows", mustContain: ["Workflows"] },
+        { path: "/doc/cli", mustContain: ["CLI Reference"] },
         { path: "/doc/mirrors", mustContain: ["mirror"] },
         { path: "/status", mustContain: ["Status"] }
       ]
@@ -28,6 +30,8 @@ const routes =
         { path: "/", mustContain: ["Gitslice"] },
         { path: "/doc", mustContain: ["Start Here"] },
         { path: "/doc/git-users", mustContain: ["For Git Users"] },
+        { path: "/doc/workflows", mustContain: ["Workflows"] },
+        { path: "/doc/cli", mustContain: ["CLI Reference"] },
         { path: "/doc/mirrors", mustContain: ["mirror"] },
         { path: "/blogs", mustContain: ["Blog"] },
         { path: "/status", mustContain: ["Status"] }

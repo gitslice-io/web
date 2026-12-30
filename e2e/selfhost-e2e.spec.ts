@@ -2,7 +2,7 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { devices, expect, test } from "@playwright/test";
 
 import { assertNoErrorBoundary, attachPageHealthGuard } from "./helpers";
 
@@ -241,6 +241,90 @@ test.describe("Self-hosted stack full E2E (OIDC + gs CLI + Web UI)", () => {
       await expect(page.locator("body")).toContainText(csTitle);
       await expect(page.locator("body")).toContainText(fileName);
       await expect(page.locator("body")).toContainText(fileMarker);
+
+      // 5b. Web file editing & changeset review (unified/split toggle + inline comment + submit).
+      const webEditMarker = `Edited via selfhost web E2E ${runId}`;
+      await page.goto(`/slices/${account}/${sliceName}?path=${encodeURIComponent(`${slicePath}/${fileName}`)}`, {
+        waitUntil: "load"
+      });
+      await assertNoErrorBoundary(page);
+      await page.getByRole("button", { name: "File actions" }).click();
+      await page.getByRole("menuitem", { name: "Edit" }).click();
+      const editor = page.getByLabel("File content");
+      await expect(editor).toBeVisible();
+      await editor.fill(`# Self-Hosted Web E2E\n\n${fileMarker}\n${webEditMarker}\n`);
+      await page.getByRole("button", { name: /^Save$/i }).click();
+
+      await page.waitForURL(/\/cs\/[^/?#]+/);
+      await assertNoErrorBoundary(page);
+      await expect(page.locator("body")).toContainText(webEditMarker);
+
+      // Toggle Split <-> Unified diff views.
+      const splitBtn = page.getByRole("button", { name: /^split$/i });
+      const unifiedBtn = page.getByRole("button", { name: /^unified$/i });
+      await splitBtn.click();
+      await expect(splitBtn).toHaveAttribute("aria-pressed", "true");
+      await unifiedBtn.click();
+      await expect(unifiedBtn).toHaveAttribute("aria-pressed", "true");
+
+      // Add an inline review comment on a diff line.
+      const inlineCommentBtn = page.locator('button[aria-label^="Comment on line"]').first();
+      await inlineCommentBtn.focus();
+      await inlineCommentBtn.click({ force: true });
+      await page.getByLabel("Review comment").fill(`Selfhost inline comment ${runId}`);
+      await page.getByRole("button", { name: /^Comment$/i }).click();
+      await expect(page.locator("body")).toContainText(`Selfhost inline comment ${runId}`);
+
+      // Submit the web-edited changeset and confirm persistence.
+      await page.getByRole("button", { name: /^Submit$/i }).first().click();
+      await expect(page.locator("body")).toContainText(/Submitted/i);
+      await assertNoErrorBoundary(page);
+
+      // 5c. Workflows v2 Hub view on the real self-hosted server.
+      await page.goto(`/accounts/${account}?tab=workflows`, { waitUntil: "load" });
+      await assertNoErrorBoundary(page);
+      await expect(page.getByRole("heading", { name: "Workflows" })).toBeVisible();
+      await expect(page.getByRole("tab", { name: /Manual/i })).toBeVisible();
+      await expect(page.getByRole("tab", { name: /Recent Runs/i })).toBeVisible();
+      await page.getByRole("tab", { name: /Recent Runs/i }).click();
+      await assertNoErrorBoundary(page);
+
+      // 5d. Mobile viewport (Pixel 7) verification against the real self-hosted stack:
+      //     check slice browsing and floating menu anchoring within mobile bounds.
+      const storageState = await page.context().storageState();
+      const mobileContext = await browser.newContext({
+        ...devices["Pixel 7"],
+        baseURL,
+        storageState
+      });
+      const mobilePage = await mobileContext.newPage();
+      const mobileGuard = attachPageHealthGuard(mobilePage);
+      try {
+        await mobilePage.goto(`/slices/${account}/${sliceName}`, { waitUntil: "load" });
+        await assertNoErrorBoundary(mobilePage);
+        await expect(mobilePage.getByText(fileName).first()).toBeVisible();
+
+        const mobileCheckoutTrigger = mobilePage.getByRole("button", { name: /^Checkout$/i });
+        await mobileCheckoutTrigger.click();
+        const mobileCheckoutMenu = mobilePage.getByRole("menu").filter({ hasText: "Lazy mount" });
+        await expect(mobileCheckoutMenu).toBeVisible();
+        const [menuRect, vp] = await Promise.all([
+          mobileCheckoutMenu.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+          }),
+          mobilePage.evaluate(() => ({ width: window.innerWidth, height: window.innerHeight }))
+        ]);
+        expect(menuRect.left <= 2 && menuRect.top <= 2, "Mobile Checkout menu jumped to (0, 0)").toBe(false);
+        expect(menuRect.left).toBeGreaterThanOrEqual(0);
+        expect(menuRect.right).toBeLessThanOrEqual(vp.width + 1);
+        expect(menuRect.bottom).toBeLessThanOrEqual(vp.height + 1);
+        await mobilePage.keyboard.press("Escape");
+
+        mobileGuard.assertClean();
+      } finally {
+        await mobileContext.close();
+      }
 
       // 6. Publish a public slice on the account's ref and verify an anonymous (signed-out)
       //    browser context renders both files and README on unpinned /slices/... and /read/... URLs.

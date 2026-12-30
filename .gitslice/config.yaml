@@ -40,3 +40,16 @@ checks:
       fi
       trap '[ "$created_nm" = 1 ] && rm -f node_modules' EXIT
       pnpm run build && pnpm test
+
+  e2e-browser:
+    description: "Run real-browser Playwright desktop and mobile E2E tests"
+    required: true
+    timeout: "15m"
+    run: |
+      created_nm=0
+      if [ ! -e node_modules ]; then
+        ln -s /deps/node_modules node_modules
+        created_nm=1
+      fi
+      trap '[ "$created_nm" = 1 ] && rm -f node_modules' EXIT
+      NITRO_PRESET=node-server pnpm run build && pnpm run test:e2e:browser

@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import { UserButton } from "@clerk/tanstack-react-start";
 import { BookOpen, FileText, GitPullRequest, House } from "lucide-react";
-import { Suspense, lazy, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { cn } from "../lib/cn";
@@ -10,18 +10,13 @@ import { getPublicRuntimeConfig } from "../lib/runtimeConfig";
 import { useHomeTarget } from "../state/homeTarget";
 import { useSelection } from "../state/selection";
 import { AccountSwitcher } from "./AccountSwitcher";
+import { AgentAccountMenu } from "./AgentAccountMenu";
 import { NotificationCenter } from "./NotificationCenter";
+import { OidcAccountMenu } from "./OidcAccountMenu";
 import { BrandMark } from "./BrandMark";
 import { ThemeToggle } from "./ThemeToggle";
 import { TopBarSearch } from "./TopBarSearch";
 import { Icon } from "./ui/Icon";
-
-const AgentAccountMenu = lazy(() =>
-  import("./AgentAccountMenu").then((mod) => ({ default: mod.AgentAccountMenu }))
-);
-const OidcAccountMenu = lazy(() =>
-  import("./OidcAccountMenu").then((mod) => ({ default: mod.OidcAccountMenu }))
-);
 
 const navItems = [
   { label: "Home", to: "/", section: "slices", signedInOnly: false, mdOnly: false },
@@ -276,25 +271,9 @@ export function TopBar() {
               {userAvatarFallback}
             </div>
           ) : authKind === "agent" ? (
-            <Suspense
-              fallback={
-                <div className="flex size-8 shrink-0 items-center justify-center">
-                  {userAvatarFallback}
-                </div>
-              }
-            >
-              <AgentAccountMenu />
-            </Suspense>
+            <AgentAccountMenu />
           ) : authKind === "oidc" ? (
-            <Suspense
-              fallback={
-                <div className="flex size-8 shrink-0 items-center justify-center">
-                  {userAvatarFallback}
-                </div>
-              }
-            >
-              <OidcAccountMenu />
-            </Suspense>
+            <OidcAccountMenu />
           ) : (
             // Pin the avatar to a 2rem box and keep the fallback underlay
             // behind UserButton (plus UserButton's own fallback prop while

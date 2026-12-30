@@ -26,6 +26,8 @@ test.describe("Public web routes and asset health", () => {
     const routes: Array<{ path: string; textMatch: RegExp }> = [
       { path: "/doc", textMatch: /Start Here/i },
       { path: "/doc/git-users", textMatch: /For Git Users/i },
+      { path: "/doc/workflows", textMatch: /Workflows/i },
+      { path: "/doc/cli", textMatch: /CLI Reference/i },
       { path: "/doc/mirrors", textMatch: /Git mirrors/i },
       { path: "/status", textMatch: /Status/i }
     ];
@@ -50,30 +52,50 @@ test.describe("Public web routes and asset health", () => {
 
   test("client-side navigation loads lazy doc route chunks cleanly", async ({ page }) => {
     const guard = attachPageHealthGuard(page);
+    const isMobile = test.info().project.name === "public-mobile";
 
     await page.goto("/doc", { waitUntil: "load" });
     await assertNoErrorBoundary(page);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(/Start Here/i);
 
-    // On mobile viewports the doc nav lives inside a disclosure button/menu; open it if needed.
-    const gitUsersLink = page.getByRole("link", { name: "For Git Users" }).first();
-    if (!(await gitUsersLink.isVisible())) {
-      const menuTrigger = page.getByRole("button", { name: /docs|sections|navigation|menu/i }).first();
-      if (await menuTrigger.isVisible()) {
-        await menuTrigger.click();
-      }
+    // Assert primary top-bar navigation stays inside the viewport without horizontal clipping.
+    const primaryNav = page.getByRole("navigation", { name: "Primary" });
+    await expect(primaryNav).toBeVisible();
+    const navBox = await primaryNav.boundingBox();
+    const viewport = page.viewportSize();
+    expect(navBox, "Primary navigation should have a bounding box").not.toBeNull();
+    expect(viewport, "Viewport size should be set").not.toBeNull();
+    if (navBox && viewport) {
+      expect(navBox.x).toBeGreaterThanOrEqual(0);
+      expect(navBox.x + navBox.width).toBeLessThanOrEqual(viewport.width + 1);
     }
 
-    if (await gitUsersLink.isVisible()) {
-      await gitUsersLink.click();
-    } else {
-      await page.goto("/doc/git-users", { waitUntil: "load" });
-    }
+    // Target the viewport-appropriate doc navigation landmark directly without falling back
+    // to a full page.goto(), ensuring both mobile pill navigation and desktop sidebar work.
+    const docNav = page.getByRole("navigation", {
+      name: isMobile ? "Documentation sections" : "Documentation sidebar"
+    });
+    await expect(docNav).toBeVisible();
+
+    const gitUsersLink = docNav.getByRole("link", { name: "For Git Users" });
+    await gitUsersLink.scrollIntoViewIfNeeded();
+    await expect(gitUsersLink).toBeVisible();
+    await gitUsersLink.click();
 
     await expect(page).toHaveURL(/\/doc\/git-users$/);
     await assertNoErrorBoundary(page);
     await expect(page.getByRole("heading", { level: 1 })).toContainText(/For Git Users/i);
     await expect(page.locator("body")).toContainText(/\.gitslice\/config\.yaml\s*\(hooks: section\)/i);
+
+    // Verify client-side navigation to a second lazy doc section (Workflows & Checks).
+    const workflowsLink = docNav.getByRole("link", { name: /Workflows/i });
+    await workflowsLink.scrollIntoViewIfNeeded();
+    await expect(workflowsLink).toBeVisible();
+    await workflowsLink.click();
+
+    await expect(page).toHaveURL(/\/doc\/workflows$/);
+    await assertNoErrorBoundary(page);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/Workflows/i);
 
     guard.assertClean();
   });
@@ -81,10 +103,8 @@ test.describe("Public web routes and asset health", () => {
   test("stale lazy chunk auto-recovers once and falls back to styled RouteErrorPage on persistent failure", async ({
     page
   }) => {
-    // Only run the network-interception chunk recovery test on desktop to avoid duplicating work on mobile.
-    test.skip(test.info().project.name === "public-mobile", "Covered in public-desktop");
-
-    // 1. Load /doc and record all already-loaded JS bundles.
+    // Runs on BOTH public-desktop and public-mobile (Pixel 7) to verify stale-chunk
+    // recovery works on desktop and mobile viewports alike.
     const initialChunks = new Set<string>();
     page.on("response", (res) => {
       if (res.url().includes("/assets/") && res.url().endsWith(".js")) {
@@ -94,6 +114,9 @@ test.describe("Public web routes and asset health", () => {
 
     await page.goto("/doc", { waitUntil: "load" });
     await assertNoErrorBoundary(page);
+    await page.evaluate(() => {
+      sessionStorage.removeItem("gitslice:chunk-reload-ts");
+    });
 
     // 2. Transient stale deploy: fail the FIRST new lazy route chunk (StatusPage) once with 404 HTML,
     //    then allow the reload to succeed cleanly.
@@ -112,8 +135,11 @@ test.describe("Public web routes and asset health", () => {
       await route.continue();
     });
 
-    // Click the footer Status link (triggers client-side dynamic import of StatusPage).
-    const statusLink = page.getByRole("link", { name: /^Status$/i }).first();
+    // Click the footer Status link (visible on both desktop and mobile viewports;
+    // triggers client-side dynamic import of StatusPage).
+    const footerNav = page.getByRole("navigation", { name: "Footer" });
+    const statusLink = footerNav.getByRole("link", { name: /^Status$/i });
+    await statusLink.scrollIntoViewIfNeeded();
     await expect(statusLink).toBeVisible();
     await statusLink.click();
 
@@ -139,7 +165,9 @@ test.describe("Public web routes and asset health", () => {
       });
     });
 
-    const securityLink = page.getByRole("link", { name: /^Security$/i }).first();
+    // Explicitly click the footer Security link (TopBar hides Security below lg).
+    const securityLink = footerNav.getByRole("link", { name: /^Security$/i });
+    await securityLink.scrollIntoViewIfNeeded();
     await expect(securityLink).toBeVisible();
     await securityLink.click();
 

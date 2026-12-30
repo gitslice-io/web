@@ -9,7 +9,7 @@ export interface PageHealthGuard {
 
 export function attachPageHealthGuard(
   page: Page,
-  options?: { allowAssetFailure?: RegExp }
+  options?: { allowAssetFailure?: RegExp; allowConsoleError?: RegExp }
 ): PageHealthGuard {
   const pageErrors: string[] = [];
   const consoleErrors: string[] = [];
@@ -31,6 +31,9 @@ export function attachPageHealthGuard(
       return;
     }
     if (options?.allowAssetFailure && options.allowAssetFailure.test(text)) {
+      return;
+    }
+    if (options?.allowConsoleError && options.allowConsoleError.test(text)) {
       return;
     }
     consoleErrors.push(text);
