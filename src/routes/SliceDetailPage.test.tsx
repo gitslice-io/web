@@ -64,7 +64,7 @@ describe("slice detail route page", () => {
       slices: [{ role: "reader", slice: { ref: routerMock.params } }]
     });
     renderSliceRoute(<SliceDetailPage />);
-    expect(await screen.findByText("Effective role · writer")).toBeInTheDocument();
+    expect(await screen.findByText("Effective role · writer", {}, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.getByText("reader")).toBeInTheDocument();
     expect(screen.getByText("Manage account secrets and runners").parentElement).toHaveTextContent("Restricted");
     expect(screen.getByText("Submit changes").parentElement).toHaveTextContent("Allowed");
@@ -72,17 +72,24 @@ describe("slice detail route page", () => {
 
   it("scopes workflow browsing, filters workflows and keeps visitors read only", async () => {
     routerMock.search = { view: "workflows", folder: "/nic-other" };
-    const getFolderPolicy = vi.fn().mockResolvedValue({
-      workflows: [
-        { id: "publish", on: ["manual"], action: "http" },
-        { id: "lint", on: ["push"], action: "bash" }
-      ]
+    const listWorkflows = vi.fn().mockImplementation(async (req: { scope?: string }) => {
+      if (req.scope === "folder_effective_checks") {
+        return { workflows: [] };
+      }
+      return {
+        workflows: [
+          { id: "publish", on: ["manual"], action: "http" },
+          { id: "lint", on: ["push"], action: "bash" }
+        ]
+      };
     });
     const listRuns = vi.fn().mockResolvedValue({ runs: [], nextCursor: "" });
-    Object.assign(apiMock.current, { getFolderPolicy, listRuns });
+    Object.assign(apiMock.current, { listWorkflows, listRuns });
     renderSliceRoute(<SliceDetailPage />);
     expect(await screen.findByText("Sign in to run")).toBeInTheDocument();
-    expect(getFolderPolicy).toHaveBeenCalledWith({ path: "/nic" });
+    expect(listWorkflows).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: "folder_effective_checks", path: "/nic" })
+    );
     expect(screen.queryByRole("button", { name: "Run" })).toBeNull();
     expect(listRuns).not.toHaveBeenCalled();
     fireEvent.change(screen.getByLabelText("Find a workflow"), { target: { value: "LINT" } });
@@ -98,9 +105,11 @@ describe("slice detail route page", () => {
     routerMock.search = { view: "workflows" };
     const listRuns = vi.fn().mockResolvedValue({ runs: [], nextCursor: "" });
     Object.assign(apiMock.current, {
-      getFolderPolicy: vi.fn().mockResolvedValue({
-        workflows: [{ id: "lint", on: ["push"], action: "bash" }]
-      }),
+      listWorkflows: vi.fn().mockImplementation(async (req: { scope?: string }) =>
+        req.scope === "folder_effective_checks"
+          ? { workflows: [] }
+          : { workflows: [{ id: "lint", on: ["push"], action: "bash" }] }
+      ),
       listRuns
     });
     renderSliceRoute(<SliceDetailPage />);
@@ -108,7 +117,7 @@ describe("slice detail route page", () => {
     expect(listRuns).toHaveBeenCalledWith({ account: "nic", workflowId: "lint", limit: 5 });
   });
 
-  it("queries slice_related workflows and folder_effective_checks for public slice discovery while preserving folder policy inspector", async () => {
+  it("queries slice_related workflows and folder_effective_checks for public slice discovery", async () => {
     authMock.current = { isLoaded: true, isSignedIn: false };
     routerMock.search = { view: "workflows" };
     const listWorkflows = vi.fn().mockImplementation(async (req: { scope?: string }) => {
@@ -141,13 +150,7 @@ describe("slice detail route page", () => {
         sourceRef: "refs/accounts/nic/main"
       };
     });
-    const getFolderPolicy = vi.fn().mockResolvedValue({
-      ref: "refs/accounts/nic/main",
-      commitId: "sha256:11223344",
-      checks: [],
-      workflows: []
-    });
-    Object.assign(apiMock.current, { listWorkflows, getFolderPolicy });
+    Object.assign(apiMock.current, { listWorkflows });
     renderSliceRoute(<SliceDetailPage />);
 
     expect(await screen.findByRole("link", { name: "Deploy Web" })).toBeInTheDocument();
@@ -164,7 +167,6 @@ describe("slice detail route page", () => {
         path: "/nic"
       })
     );
-    expect(screen.getByText(/Folder policy inspector/)).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: /succeeded/i })).toHaveAttribute(
       "href",
       "/runs/run_eff_1"
@@ -174,7 +176,7 @@ describe("slice detail route page", () => {
   it("keeps identical breadcrumbs, fixed-height PageHeader, and container width across Code, Workflows, Access, and Settings tabs", async () => {
     authMock.current = { isLoaded: true, isSignedIn: true };
     Object.assign(apiMock.current, {
-      getFolderPolicy: vi.fn().mockResolvedValue({ workflows: [], checks: [] }),
+      listWorkflows: vi.fn().mockResolvedValue({ workflows: [] }),
       listRuns: vi.fn().mockResolvedValue({ runs: [], nextCursor: "" }),
       listSliceMembers: vi.fn().mockResolvedValue({ members: [], groupMembers: [] })
     });

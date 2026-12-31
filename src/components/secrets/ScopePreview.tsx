@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useApi } from "../../api/useApi";
 import { formatDepotPath, normalizeRepositoryPath } from "../../lib/repoPaths";
-import { folderPolicyQuery } from "../../queries/workflows";
+import { folderDefinedWorkflowsQuery } from "../../queries/workflows";
 import { Select } from "../ui/Select";
 
 function covers(root: string, folder: string) {
@@ -73,7 +73,7 @@ export function ScopePreview({ account, name, previous, paths, otherPaths, slice
         </div>
       ) : <p>{name ? "Other definitions unavailable. Confirm the final scope before saving." : "Enter a name to compare definitions."}</p>}
       <button className="justify-self-start font-medium text-sky-700 underline dark:text-sky-300" type="button" aria-expanded={inspect} onClick={() => setInspect(!inspect)}>
-        {inspect ? "Hide folder policy" : "Check workflow references and runners"}
+        {inspect ? "Hide workflow references" : "Check workflow references"}
       </button>
       {inspect && <FolderUsage folder={folder} name={name} />}
       <p className="text-slate-600 dark:text-zinc-400">Overlapping slices show where files are shared. Actual use depends on each workflow’s defining folder and permissions.</p>
@@ -83,9 +83,9 @@ export function ScopePreview({ account, name, previous, paths, otherPaths, slice
 
 function FolderUsage({ folder, name }: { folder: string; name: string }) {
   const api = useApi();
-  const query = useQuery(folderPolicyQuery(api, folder));
-  if (query.isPending) return <p>Checking folder policy…</p>;
-  if (query.isError || !query.data.canManageSecrets) return <p>Folder details unavailable.</p>;
+  const query = useQuery(folderDefinedWorkflowsQuery(api, folder));
+  if (query.isPending) return <p>Checking workflow references…</p>;
+  if (query.isError) return <p>Workflow references unavailable.</p>;
   const jobs = (query.data.workflows ?? []).filter((job) =>
     normalizeRepositoryPath(job.folder ?? "") === folder &&
     (job.secrets?.includes(name) || Object.values(job.secretBindings ?? {}).includes(name))
@@ -93,8 +93,7 @@ function FolderUsage({ folder, name }: { folder: string; name: string }) {
   return (
     <div className="break-words">
       {name && <p>Direct references here · {jobs.map((job) => job.id).join(", ") || "None listed"}</p>}
-      <p>Account runner pool · {query.data.runnerNames?.join(", ") || "No named runners listed"}</p>
-      <p>Only this folder’s definitions are checked. Nested jobs, mirrors and runner overrides need separate review.</p>
+      <p>Only workflows defined directly in this folder are checked. Nested jobs and mirrors need separate review.</p>
       {!!query.data.problems?.length && <p>Configuration errors may make this list incomplete.</p>}
     </div>
   );

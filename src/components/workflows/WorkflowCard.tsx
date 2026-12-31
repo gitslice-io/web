@@ -2,144 +2,30 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 
-import type {
-  FolderCheckDefinition,
-  FolderPolicyProblem,
-  SliceRef,
-  WorkflowDefinition,
-  WorkflowRun
-} from "../../../api/types";
-import type { ApiClient } from "../../../api/useApi";
-import { useAppAuth } from "../../../auth/AppAuthProvider";
+import type { SliceRef, WorkflowDefinition, WorkflowRun } from "../../api/types";
+import type { ApiClient } from "../../api/useApi";
+import { useAppAuth } from "../../auth/AppAuthProvider";
 import {
   LIVE_EVENTS_FALLBACK_POLL_MS,
   useLiveEventsStatus,
   useWatchScope
-} from "../../../components/LiveEventsProvider";
-import { SliceNotice } from "../../../components/slices/SlicePageParts";
-import { Timestamp } from "../../../components/Timestamp";
-import { Alert } from "../../../components/ui/Alert";
-import { Button } from "../../../components/ui/Button";
-import { toast } from "../../../components/ui/toast";
-import { extractCreatedChangesetIds, RunLogViewer } from "../../../components/workflows/RunLogViewer";
-import {
-  manualAccessLabel,
-  needsRunModal,
-  RunWorkflowModal
-} from "../../../components/workflows/RunWorkflowModal";
-import { LiveElapsedDuration, StatusDot } from "../../../components/workflows/StatusBadge";
-import { deriveWorkflowRunStatus, isWorkflowRunActive } from "../../../lib/checkStatus";
-import { shortChangesetId } from "../../../lib/objectId";
-import { workflowRouteParams } from "../../../lib/workflows";
+} from "../LiveEventsProvider";
+import { Timestamp } from "../Timestamp";
+import { Alert } from "../ui/Alert";
+import { Button } from "../ui/Button";
+import { toast } from "../ui/toast";
+import { deriveWorkflowRunStatus, isWorkflowRunActive } from "../../lib/checkStatus";
+import { shortChangesetId } from "../../lib/objectId";
+import { workflowRouteParams } from "../../lib/workflows";
 import {
   workflowDetailQuery,
   workflowRunsOfKey,
   workflowRunsOfQuery
-} from "../../../queries/workflows";
-import { CheckCard, InheritanceBadge, ProblemNotices } from "./PolicyShared";
-
-export interface PolicyWorkflowsTabProps {
-  account: string;
-  api: ApiClient;
-  workflows: WorkflowDefinition[];
-  checks: FolderCheckDefinition[];
-  commitId?: string;
-  folder: string;
-  problems: FolderPolicyProblem[];
-  readOnlyReason?: string;
-  resolvedRef?: string;
-  sliceRef?: SliceRef;
-}
-
-export function PolicyWorkflowsTab({
-  account,
-  api,
-  workflows,
-  checks,
-  commitId,
-  folder,
-  problems,
-  readOnlyReason,
-  resolvedRef,
-  sliceRef
-}: PolicyWorkflowsTabProps) {
-  const effectiveSliceRef = sliceRef?.account && sliceRef.slice ? sliceRef : undefined;
-  useWatchScope({
-    sliceRefs: effectiveSliceRef ? [effectiveSliceRef] : [],
-    enabled: Boolean(effectiveSliceRef)
-  });
-  return (
-    <div className="grid min-w-0 gap-5 px-4 py-4">
-      <ProblemNotices problems={problems} />
-
-      <section aria-label="Checks" className="min-w-0">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
-            Checks
-          </h3>
-          <Link
-            className="shrink-0 text-xs font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
-            hash="check-actions"
-            params={{ section: "workflows" } as never}
-            to="/doc/$section"
-          >
-            CI checks docs
-          </Link>
-        </div>
-        {checks.length === 0 ? (
-          <SliceNotice title="No checks apply here.">
-            Add a <code>checks:</code> section in <code>.gitslice/config.yaml</code> in this folder
-            or an ancestor folder (checks default to <code>required: true</code> on changesets).
-          </SliceNotice>
-        ) : (
-          <div className="grid min-w-0 gap-2">
-            {checks.map((check) => (
-              <CheckCard check={check} folder={folder} key={check.checkKey || check.name} />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section aria-label="Workflows" className="min-w-0">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-zinc-400">
-            Workflows
-          </h3>
-          <Link
-            className="text-xs font-medium text-sky-700 underline-offset-2 hover:underline dark:text-sky-300"
-            hash="workflows-yaml"
-            params={{ section: "workflows" } as never}
-            to="/doc/$section"
-          >
-            config.yaml &amp; workflows docs
-          </Link>
-        </div>
-        {workflows.length === 0 ? (
-          <SliceNotice title="No workflows apply here.">
-            Add a <code>workflows:</code> section in <code>.gitslice/config.yaml</code> (or split
-            files under <code>.gitslice/workflows/*.yaml</code>) in this folder or one above it.
-          </SliceNotice>
-        ) : (
-          <div className="grid gap-3">
-            {workflows.map((workflow) => (
-              <WorkflowCard
-                account={account}
-                api={api}
-                commitId={commitId}
-                folder={folder}
-                key={workflow.id}
-                readOnlyReason={readOnlyReason}
-                resolvedRef={resolvedRef}
-                sliceRef={effectiveSliceRef}
-                workflow={workflow}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-    </div>
-  );
-}
+} from "../../queries/workflows";
+import { InheritanceBadge } from "./InheritanceBadge";
+import { extractCreatedChangesetIds, RunLogViewer } from "./RunLogViewer";
+import { manualAccessLabel, needsRunModal, RunWorkflowModal } from "./RunWorkflowModal";
+import { LiveElapsedDuration, StatusDot } from "./StatusBadge";
 
 export function WorkflowCard({
   account,

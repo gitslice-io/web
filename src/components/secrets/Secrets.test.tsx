@@ -52,9 +52,7 @@ describe("AccountSecretsPanel", () => {
     const listSlices = vi.fn()
       .mockResolvedValueOnce({ slices: [], nextCursor: "second" })
       .mockResolvedValueOnce(acmeSlices);
-    const getFolderPolicy = vi.fn().mockResolvedValue({
-      canManageSecrets: true,
-      runnerNames: ["staging"],
+    const listWorkflows = vi.fn().mockResolvedValue({
       workflows: [
         { id: "api/test", folder: "/acme/api", secrets: ["API_KEY"] },
         { id: "parent-job", folder: "/acme", secrets: ["API_KEY"] }
@@ -62,7 +60,7 @@ describe("AccountSecretsPanel", () => {
     });
     const createSecret = vi.fn();
     apiMock.current = {
-      listSlices, getFolderPolicy, createSecret,
+      listSlices, listWorkflows, createSecret,
       listSecrets: vi.fn().mockResolvedValue({
         secrets: [{ id: "old", name: "API_KEY", scope: { paths: ["/acme"] } }]
       })
@@ -75,10 +73,12 @@ describe("AccountSecretsPanel", () => {
     expect(screen.getByText("Before · Other definition at //acme")).toBeInTheDocument();
     expect(screen.getByText("After · This secret at //acme/api")).toBeInTheDocument();
     expect(screen.getByText("Overlapping active slices · api")).toBeInTheDocument();
-    expect(getFolderPolicy).not.toHaveBeenCalled();
+    expect(listWorkflows).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: /Check workflow references/ }));
     expect(await screen.findByText("Direct references here · api/test")).toBeInTheDocument();
-    expect(getFolderPolicy).toHaveBeenCalledWith({ path: "/acme/api" });
+    expect(listWorkflows).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: "folder_defined", path: "/acme/api" })
+    );
     expect(createSecret).not.toHaveBeenCalled();
     expect(screen.getByRole("region", { name: "Scope preview" })).not.toHaveTextContent("draft-only");
   });

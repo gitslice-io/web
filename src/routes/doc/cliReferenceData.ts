@@ -339,7 +339,7 @@ export const commandGroups: CommandGroup[] = [
     commands: [
       [
         "gs policy [folder]",
-        "Inspect effective path owners, projected v2 checks (including required gates), workflows, secrets, and runners from .gitslice/config.yaml and .gitslice/workflows/*.yaml for a folder (default: current directory)."
+        "Inspect effective path owners, governing checks (including required gates), merge policy, file schemas, and effective secrets resolved down the folder spine (default: current directory)."
       ],
       [
         "gs ci [--stream] [--cpus <n>] [--memory <size>]",

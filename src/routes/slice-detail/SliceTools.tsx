@@ -21,12 +21,11 @@ import { workflowDisplayTitle, workflowRouteParams } from "../../lib/workflows";
 import { sliceRefQuery } from "../../queries/slices";
 import {
   folderEffectiveChecksQuery,
-  folderPolicyQuery,
   sliceRelatedWorkflowsQuery
 } from "../../queries/workflows";
 import { useSelection } from "../../state/selection";
-import { InheritanceBadge, CheckCard, ProblemNotices } from "./folder-policy/PolicyShared";
-import { WorkflowCard } from "./folder-policy/PolicyWorkflowsTab";
+import { InheritanceBadge } from "../../components/workflows/InheritanceBadge";
+import { WorkflowCard } from "../../components/workflows/WorkflowCard";
 
 const panel = "min-w-0 rounded-lg border border-slate-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900";
 const muted = "text-sm leading-6 text-slate-600 dark:text-zinc-400";
@@ -244,15 +243,7 @@ function Workflows({
     enabled: Boolean(hasCatalogApi && folder)
   });
 
-  const policy = useQuery({
-    ...folderPolicyQuery(api, folder),
-    enabled: Boolean(folder && typeof api.getFolderPolicy === "function")
-  });
-
-  const usingCatalog = Boolean(hasCatalogApi && relatedQuery.data && !relatedQuery.isError);
-  const all: WorkflowDefinition[] = usingCatalog
-    ? relatedQuery.data?.workflows ?? []
-    : policy.data?.workflows ?? [];
+  const all: WorkflowDefinition[] = relatedQuery.data?.workflows ?? [];
   const effectiveChecks: WorkflowDefinition[] = effectiveChecksQuery.data?.workflows ?? [];
 
   const triggers = Array.from(new Set(all.flatMap((item) => item.on ?? []))).sort();
@@ -275,17 +266,12 @@ function Workflows({
         ? "Requires account administration"
         : undefined;
 
-  const isLoading = hasCatalogApi ? relatedQuery.isPending && policy.isPending : policy.isPending;
-  const isError = hasCatalogApi ? relatedQuery.isError && policy.isError : policy.isError;
+  const isLoading = hasCatalogApi ? relatedQuery.isPending : false;
+  const isError = hasCatalogApi ? relatedQuery.isError : false;
 
-  const commitId = usingCatalog
-    ? relatedQuery.data?.commitId || policy.data?.commitId
-    : policy.data?.commitId;
-  const resolvedRef = usingCatalog
-    ? relatedQuery.data?.sourceRef || policy.data?.ref
-    : policy.data?.ref;
+  const commitId = relatedQuery.data?.commitId;
+  const resolvedRef = relatedQuery.data?.sourceRef;
   const catalogProblems = relatedQuery.data?.problems ?? [];
-  const policyProblems = policy.data?.problems ?? [];
 
   return (
     <>
@@ -345,9 +331,7 @@ function Workflows({
             <div className="mb-4">
               <WorkflowProblemsBanner problems={catalogProblems} />
             </div>
-          ) : (
-            <ProblemNotices problems={policyProblems} />
-          )}
+          ) : null}
 
           {current ? (
             <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(15rem,1fr)_2fr]">
@@ -416,90 +400,47 @@ function Workflows({
           {/* Effective checks for the selected folder */}
           <details className="mt-5" open={effectiveChecks.length > 0}>
             <summary className="cursor-pointer font-semibold">
-              Effective checks for {formatDepotPath(folder)} (
-              {effectiveChecks.length || policy.data?.checks?.length || 0})
+              Effective checks for {formatDepotPath(folder)} ({effectiveChecks.length})
             </summary>
             <div className="mt-3 grid gap-2">
-              {effectiveChecks.length > 0 ? (
-                effectiveChecks.map((chk) => {
-                  const checkKeys = (chk.checks ?? [])
-                    .map((c) => c.checkKey || c.name)
-                    .filter(Boolean);
-                  return (
-                    <div
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 px-3 py-2.5 dark:border-zinc-800"
-                      key={chk.id}
-                    >
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {chk.id ? (
-                            <Link
-                              className="break-all font-mono text-sm font-semibold text-zinc-950 underline-offset-2 hover:text-sky-700 hover:underline dark:text-zinc-50 dark:hover:text-sky-300"
-                              params={workflowRouteParams(account, chk.id)}
-                              to="/accounts/$account/workflows/$"
-                            >
-                              {workflowDisplayTitle(chk)}
-                            </Link>
-                          ) : null}
-                          <WorkflowCapabilityBadges definition={chk} />
-                          <InheritanceBadge
-                            currentFolder={folder}
-                            sourceFolder={chk.inheritedFrom || chk.folder || ""}
-                          />
-                        </div>
-                        {checkKeys.length > 0 ? (
-                          <p className="font-mono text-xs text-slate-500 dark:text-zinc-400">
-                            checks: {checkKeys.join(", ")}
-                          </p>
+              {effectiveChecks.map((chk) => {
+                const checkKeys = (chk.checks ?? [])
+                  .map((c) => c.checkKey || c.name)
+                  .filter(Boolean);
+                return (
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-slate-200 px-3 py-2.5 dark:border-zinc-800"
+                    key={chk.id}
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {chk.id ? (
+                          <Link
+                            className="break-all font-mono text-sm font-semibold text-zinc-950 underline-offset-2 hover:text-sky-700 hover:underline dark:text-zinc-50 dark:hover:text-sky-300"
+                            params={workflowRouteParams(account, chk.id)}
+                            to="/accounts/$account/workflows/$"
+                          >
+                            {workflowDisplayTitle(chk)}
+                          </Link>
                         ) : null}
+                        <WorkflowCapabilityBadges definition={chk} />
+                        <InheritanceBadge
+                          currentFolder={folder}
+                          sourceFolder={chk.inheritedFrom || chk.folder || ""}
+                        />
                       </div>
-                      <LastRunPill run={chk.lastRun} />
+                      {checkKeys.length > 0 ? (
+                        <p className="font-mono text-xs text-slate-500 dark:text-zinc-400">
+                          checks: {checkKeys.join(", ")}
+                        </p>
+                      ) : null}
                     </div>
-                  );
-                })
-              ) : (
-                policy.data?.checks?.map((check) => (
-                  <CheckCard check={check} folder={folder} key={check.checkKey || check.name} />
-                ))
-              )}
+                    <LastRunPill run={chk.lastRun} />
+                  </div>
+                );
+              })}
             </div>
           </details>
-
-          {/* Folder policy inspector preserved for debugging */}
-          {policy.data ? (
-            <details className="mt-4">
-              <summary className="cursor-pointer text-sm font-semibold text-slate-700 dark:text-zinc-300">
-                Folder policy inspector ({formatDepotPath(folder)})
-              </summary>
-              <div className="mt-2 space-y-2 rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-xs dark:border-zinc-800 dark:bg-zinc-950/60">
-                <p className="text-slate-600 dark:text-zinc-400">
-                  Policy ref <code className="font-mono">{policy.data.ref || "main"}</code>
-                  {policy.data.commitId ? (
-                    <>
-                      {" "}
-                      · commit{" "}
-                      <code className="font-mono">
-                        {policy.data.commitId.replace(/^sha256:/, "").slice(0, 7)}
-                      </code>
-                    </>
-                  ) : null}{" "}
-                  · {policy.data.checks?.length ?? 0} checks · {policy.data.workflows?.length ?? 0}{" "}
-                  direct/governing workflows
-                </p>
-                {(policy.data.checks ?? []).length > 0 ? (
-                  <div className="grid gap-2">
-                    {(policy.data.checks ?? []).map((check) => (
-                      <CheckCard
-                        check={check}
-                        folder={folder}
-                        key={check.checkKey || check.name}
-                      />
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-            </details>
-          ) : null}
         </>
       )}
     </>

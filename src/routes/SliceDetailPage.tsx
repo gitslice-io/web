@@ -492,11 +492,7 @@ function SliceCodePage() {
                 folder={policyFolder(selectedPath, isFile, includedPaths)}
                 onClose={closePolicy}
                 open={policyOpen}
-                readOnlyReason={!isSignedIn ? "Sign in to run" : slice.archived ? "Archived slice" : undefined}
                 sliceRouteParams={sliceRouteParams}
-                sliceRunnerNames={
-                  slice.runnerNames && slice.runnerNames.length > 0 ? slice.runnerNames : undefined
-                }
               />
             </Suspense>
           ) : null}
