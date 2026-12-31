@@ -92,14 +92,15 @@ Changeset:            edits inside acme/payments -> v1, v2, ... -> gs land -> na
         <ul className="space-y-2.5">
           <BulletPoint label="Unified folder config (<dir>/.gitslice/config.yaml):">
             Governs every changeset that touches a path under that folder, regardless of authoring
-            slice: <InlineCode>checks:</InlineCode> &amp; <InlineCode>automations:</InlineCode> (CI
-            checks, deploys, label-first <InlineCode>runs_on</InlineCode>),{" "}
+            slice: <InlineCode>checks:</InlineCode> (CI checks, shared{" "}
+            <InlineCode>defaults:</InlineCode> &amp; <InlineCode>services:</InlineCode>),{" "}
             <InlineCode>cache:</InlineCode> (warm build-cache mounts),{" "}
             <InlineCode>owners:</InlineCode>, <InlineCode>hooks:</InlineCode>,{" "}
             <InlineCode>agent:</InlineCode>, <InlineCode>schemas:</InlineCode>, and{" "}
             <InlineCode>merge:</InlineCode> (including{" "}
-            <InlineCode>merge_on_submit: true | false</InlineCode>). Large automation suites can
-            also split definitions into <InlineCode>.gitslice/automations/*.yaml</InlineCode>.
+            <InlineCode>merge_on_submit: true | false</InlineCode>). Full multi-step pipelines,
+            deploys, schedules, webhooks, and BYOA agent workflows live in{" "}
+            <InlineCode>.gitslice/workflows/*.yaml</InlineCode>.
           </BulletPoint>
           <BulletPoint label="Slice manifest (//<account>/.gitslice/slices/<slice>.yaml):">
             Lives at the account root in <InlineCode>&lt;account&gt;/home</InlineCode> and declares
@@ -173,7 +174,7 @@ mirror:
           label="config.yaml warm build-cache example"
           lang="yaml"
           title=".gitslice/config.yaml"
-        >{`version: 1
+        >{`version: 2
 cache:
   mounts:
     - name: cargo-target
@@ -226,10 +227,10 @@ gs cache delete <snapshot-id>`}</CommandBlock>
         <p>
           Disposable{" "}
           <DocLink hash="agent-workflows" section="workflows">
-            action.agent
+            agent
           </DocLink>{" "}
           workspaces automatically hydrate warm build caches via{" "}
-          <InlineCode>gs init --warm-cache</InlineCode> by default (disable per automation with{" "}
+          <InlineCode>gs init --warm-cache</InlineCode> by default (disable per workflow with{" "}
           <InlineCode>warm_cache: false</InlineCode>). See every field and default in{" "}
           <DocLink hash="config" section="config">
             Config Reference (.gitslice/config.yaml)
@@ -366,9 +367,9 @@ gs land --wait                          # enqueue landing and stream progress un
           <InlineCode>.agent/**</InlineCode>, <InlineCode>.gemini/**</InlineCode>,{" "}
           <InlineCode>.opencode/**</InlineCode>, <InlineCode>.pi/**</InlineCode>), and{" "}
           <InlineCode>.gitslice/config.yaml</InlineCode> /{" "}
-          <InlineCode>.gitslice/automations/**</InlineCode>.
+          <InlineCode>.gitslice/workflows/**</InlineCode>.
         </p>
-        <CommandBlock label="config.yaml owners governance example" lang="yaml" title=".gitslice/config.yaml">{`version: 1
+        <CommandBlock label="config.yaml owners governance example" lang="yaml" title=".gitslice/config.yaml">{`version: 2
 owners:
   require_human_review_for_agents: true
   protect_agent_harness: true

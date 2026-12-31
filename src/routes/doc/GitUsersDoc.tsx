@@ -62,7 +62,7 @@ gs land --wait`}</CommandBlock>
           <InlineCode>hooks:</InlineCode> in versioned{" "}
           <InlineCode>.gitslice/config.yaml</InlineCode> files:
         </p>
-        <CommandBlock label="example .gitslice/config.yaml hooks" lang="yaml" title=".gitslice/config.yaml">{`version: 1
+        <CommandBlock label="example .gitslice/config.yaml hooks" lang="yaml" title=".gitslice/config.yaml">{`version: 2
 hooks:
   - name: format-go
     events: [pre-create, pre-modify]

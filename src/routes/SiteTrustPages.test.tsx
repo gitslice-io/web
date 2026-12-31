@@ -47,10 +47,10 @@ describe("Institutional trust & legal pages", () => {
     render(<SecurityPage />);
     expect(screen.getByRole("heading", { level: 1, name: "Security at Gitslice" })).toBeInTheDocument();
     expect(screen.getByText(/protect_agent_harness: true/)).toBeInTheDocument();
-    expect(screen.getByText(/gs auto approve-ci/)).toBeInTheDocument();
-    expect(screen.getByText(/gs auto allow/)).toBeInTheDocument();
+    expect(screen.getByText(/gs cs approve-ci/)).toBeInTheDocument();
+    expect(screen.getByText(/gs cs allow-secrets/)).toBeInTheDocument();
     expect(screen.getByText(/--from-changeset/)).toBeInTheDocument();
-    expect(screen.getByText(/gs auto grant-slice/)).toBeInTheDocument();
+    expect(screen.getByText(/gs workflow grant-slice/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "security@gitslice.io" })).toHaveAttribute(
       "href",
       "mailto:security@gitslice.io"
@@ -100,6 +100,12 @@ describe("Institutional trust & legal pages", () => {
     expect(screen.getByRole("heading", { level: 1, name: "What we've shipped" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "CLI Releases" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "gs v0.4.41" })).toHaveAttribute("href", "/releases/tag/v0.4.41");
+    expect(
+      screen.getByText("Semantic changeset impact, peer conflict overlaps & signature code maps")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Workflows & Checks v2: unified version: 2 YAML, gs workflow, CheckVerdicts & //gitslice/templates")
+    ).toBeInTheDocument();
     expect(
       screen.getByText("Standalone .gitslice/workflows/*.yaml, Account Workflows Hub, push-driven gs auto & slice: bindings")
     ).toBeInTheDocument();

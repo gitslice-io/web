@@ -68,7 +68,7 @@ export const fieldRows: Array<[string, string]> = [
     "Required schema version (version: 2) for .gitslice/config.yaml and .gitslice/workflows/<name>.yaml."
   ],
   [
-    "display_name",
+    "name",
     "Optional human-friendly title shown in the Account Workflows Hub and workflow detail pages while keeping the canonical <folder>/<name> ID stable."
   ],
   [
@@ -105,11 +105,11 @@ export const fieldRows: Array<[string, string]> = [
   ],
   [
     "required / local_ci",
-    "For checks: entries: required: true (default) gates gs land / gs submit via immutable CheckRequirementSets; local_ci controls local gs ci attestation policy (off, review_required, or trusted_writers)."
+    "For checks: entries: required: true (default) gates gs land / gs submit via immutable CheckRequirementSets; local_ci controls local gs ci attestation policy (off, review, or trusted)."
   ],
   [
-    "inputs / manual",
-    "Typed manual inputs (string | choice | boolean | number) and manual.roles, manual.require_human, and manual.confirm (enforced via two-step confirm_token)."
+    "inputs / on.manual",
+    "Typed manual inputs (string | choice | boolean | number) and on.manual roles, require_human, and confirm (enforced via two-step confirm_token)."
   ],
   [
     "secrets / reveal / network / egress",
@@ -120,8 +120,8 @@ export const fieldRows: Array<[string, string]> = [
     "Declared check keys this workflow owns (single-producer ownership enforced server-side)."
   ],
   [
-    "concurrency / concurrency_group",
-    "cancel-superseded (default on changeset events), serial, collapse-queued, or parallel within isolated trusted/untrusted/preview namespaces."
+    "concurrency",
+    "Transactional concurrency config ({ group, scope, policy } or bare group string): cancel-superseded (default on changeset events), serial, collapse-queued, or parallel within isolated trusted/untrusted/preview namespaces."
   ],
   [
     "timeout / retry",
@@ -189,43 +189,59 @@ export const apiRows: Array<[string, string]> = [
 
 export const officialTemplateRows: Array<[string, string]> = [
   [
-    "//gitslice/templates/slack-notify@v2.0.0",
+    "//gitslice/templates/slack-notify@v3.0.0",
     "Secret: SLACK_WEBHOOK_PATH · Host: hooks.slack.com · Output: delivered"
   ],
   [
-    "//gitslice/templates/github-dispatch@v2.0.0",
+    "//gitslice/templates/github-dispatch@v3.0.0",
     "Secret: GITHUB_TOKEN · Host: api.github.com · Outputs: dispatched_url, mode"
   ],
   [
-    "//gitslice/templates/github-actions-ci@v2.0.0",
+    "//gitslice/templates/github-actions-ci@v3.0.0",
     "Secret: GITHUB_TOKEN · Host: api.github.com · Outputs: git_sha, repo, ref, outcome"
   ],
   [
-    "//gitslice/templates/validate-config@v2.0.0",
+    "//gitslice/templates/validate-config@v3.0.0",
     "Secret: none · Hosts: gitslice.io, api.gitslice.io · Outputs: gs_version, severity, target"
   ],
   [
-    "//gitslice/templates/linear-sync@v2.0.0",
+    "//gitslice/templates/linear-sync@v3.0.0",
     "Secret: LINEAR_API_KEY · Host: api.linear.app · Outputs: issue_keys, synced_count"
   ],
   [
-    "//gitslice/templates/vercel-deploy@v2.0.0",
+    "//gitslice/templates/vercel-deploy@v3.0.0",
     "Secret: VERCEL_DEPLOY_HOOK_PATH · Host: api.vercel.com · Outputs: job_id, job_state"
   ],
   [
-    "//gitslice/templates/cloudflare-deploy@v2.0.0",
+    "//gitslice/templates/cloudflare-deploy@v3.0.0",
     "Secret: CLOUDFLARE_API_TOKEN · Hosts: api.cloudflare.com, registry.npmjs.org · Outputs: version_id, deployment_url"
   ],
   [
-    "//gitslice/templates/codeintel-scip@v2.5.0",
-    "Secret: none (staged SCIP promoted on fenced success) · Go SCIP indexing"
+    "//gitslice/templates/cloudflare-ops@v3.0.0",
+    "Secret: CLOUDFLARE_API_TOKEN · Host: api.cloudflare.com · Outputs: worker_count, latest_version_id, deployment_id, deleted, purge_id"
   ],
   [
-    "//gitslice/templates/codeintel-scip-ts@v2.5.0",
-    "Secret: none (staged SCIP promoted on fenced success) · TypeScript/JS SCIP indexing"
+    "//gitslice/templates/forbid-deps@v3.0.0",
+    "Secret: none · Offline boundary check · Outputs: violations_count, checked_files, status"
   ],
   [
-    "//gitslice/templates/codeintel-scip-rust@v2.5.0",
-    "Secret: none (staged SCIP promoted on fenced success) · Rust/Cargo SCIP indexing"
+    "//gitslice/templates/codeintel-scip@v3.0.0",
+    "Secret: none (capability: codeintel_publish) · Go SCIP indexing"
+  ],
+  [
+    "//gitslice/templates/codeintel-scip-ts@v3.0.0",
+    "Secret: none (capability: codeintel_publish) · TypeScript/JS SCIP indexing"
+  ],
+  [
+    "//gitslice/templates/codeintel-scip-rust@v3.0.0",
+    "Secret: none (capability: codeintel_publish) · Rust/Cargo SCIP indexing"
+  ],
+  [
+    "//gitslice/templates/codeintel-scip-jvm@v3.0.0",
+    "Secret: none (capability: codeintel_publish) · Java/Kotlin/Android SCIP indexing"
+  ],
+  [
+    "//gitslice/templates/codeintel-scip-swift@v3.0.0",
+    "Secret: none (capability: codeintel_publish) · SwiftPM/Xcode SCIP indexing (macOS runner)"
   ]
 ];

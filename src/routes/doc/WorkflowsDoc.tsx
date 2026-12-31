@@ -21,34 +21,41 @@ import {
 
 const STANDALONE_WORKFLOW_SNIPPET = `# ops/.gitslice/workflows/deploy-web.yaml  (ID: ops/deploy-web)
 version: 2
-display_name: "Deploy Web App"
+name: "Deploy Web App"
 description: Build and deploy the web slice from main or on demand
 slice: acme/web                         # grant with gs workflow grant-slice
-on: [push, manual]
-paths: ["**"]
-manual:
-  roles: [admin, writer]
-  confirm: "Deploy production web app?"
+on:
+  push:
+    paths: ["**"]
+  manual:
+    roles: [admin, writer]
+    confirm: "Deploy production web app?"
 secrets: [CLOUDFLARE_API_TOKEN]
-concurrency_group: prod-web
-concurrency: collapse-queued
+concurrency:
+  group: prod-web
+  scope: account
+  policy: collapse-queued
 timeout: 10m
 runs_on:
   self_hosted: [prod-vm]
-action:
-  bash:
-    working_dir: web
-    run: ./scripts/deploy.sh`;
+  host_exec: true
+bash:
+  working_dir: web
+  run: ./scripts/deploy.sh`;
 
 const UNIFIED_CI_SNIPPET = `version: 2
 defaults:
   timeout: 20m
   runs_on: pool
-  cache: ["/cache/go-build"]
-  build:
-    dockerfile: .gitslice/Dockerfile
-    context: "."
-    inputs: [go.mod, go.sum]
+  container:
+    build:
+      dockerfile: .gitslice/Dockerfile
+      context: "."
+      inputs: [go.mod, go.sum]
+  caches:
+    - key: "go-build-\${{ hashFiles('go.sum') }}"
+      restore_keys: ["go-build-"]
+      paths: ["/cache/go-build"]
 services:
   postgres:
     image: postgres:16-alpine
@@ -57,7 +64,7 @@ services:
 checks:
   unit:
     paths: ["**/*.go"]
-    local_ci: review_required
+    local_ci: review
     run: go test ./...
   e2e:
     services: [postgres]
@@ -91,41 +98,42 @@ const WORKER_SCRIPT_SNIPPET = `export default {
   },
 };`;
 
-const PIPELINE_SNIPPET = `version: 2
-workflows:
-  release:
-    on: [manual]
-    secrets: [GCP_SA_KEY, SLACK_WEBHOOK_PATH]
-    reveal: [GCP_SA_KEY]
-    egress: direct
-    action:
-      steps:
-        - id: build
-          runs_on: hosted
-          bash:
-            runtime: go
-            checkout: folder
-            run: |
-              TAG="v$(date +%Y%m%d%H%M)"
-              gs-run set-output image "gcr.io/acme/billing:$TAG"
-        - id: deploy
-          uses: //acme/platform/templates/deploy-cloudrun@v1.0.0
-          with:
-            service: billing-api
-            image: \${{ steps.build.outputs.image }}
-        - id: notify
-          if: always
-          uses: //gitslice/templates/slack-notify@v2.0.0`;
+const PIPELINE_SNIPPET = `# services/billing/.gitslice/workflows/release.yaml  (ID: services/billing/release)
+version: 2
+name: Release Billing
+on:
+  manual:
+    roles: [admin, writer]
+secrets: [GCP_SA_KEY, SLACK_WEBHOOK_PATH]
+reveal: [GCP_SA_KEY]
+egress: direct
+steps:
+  - id: build
+    runs_on: hosted
+    bash:
+      runtime: go
+      checkout: folder
+      run: |
+        TAG="v$(date +%Y%m%d%H%M)"
+        gs-run set-output image "gcr.io/acme/billing:$TAG"
+  - id: deploy
+    uses: //acme/platform/templates/deploy-cloudrun@v1.0.0
+    with:
+      service: billing-api
+      image: \${{ steps.build.outputs.image }}
+  - id: notify
+    if: always
+    uses: //gitslice/templates/slack-notify@v3.0.0`;
 
 const INSPECT_CLI_SNIPPET = `gs ci [--stream]                                        # run applicable changeset checks locally
 gs workflow ls --all [--account <acct>] [--on manual]   # browse account workflow catalog (alias: gs wf)
-gs workflow show <workflow-id>                          # inspect definition, digests, checks & grants
-gs workflow inspect //gitslice/templates/slack-notify@v2.0.0 # resolve template pins & security ceilings
+gs workflow show <wrun_...|workflow-id>                 # inspect a run or workflow definition & grants
+gs workflow inspect //gitslice/templates/slack-notify@v3.0.0 # resolve template pins & security ceilings
 gs workflow runs --changeset <id> [--patchset <ps>]     # list patchset-filtered workflow runs
-gs workflow logs -f <run_...>                           # push-stream live logs with gap-free seq replay
+gs workflow logs -f <wrun_...>                          # push-stream live logs with gap-free seq replay
 gs workflow run <id> -i version=v1.4.2 --yes -f         # trigger a manual workflow & follow /runs/<id>
-gs workflow rerun <run_...> [--step <step-key>]         # rerun a workflow or retry a single pipeline step
-gs workflow cancel <run_...>                            # cancel an active run (two-step confirm if privileged)
+gs workflow rerun <wrun_...> [--step <step-key>]        # rerun a workflow or retry a single pipeline step
+gs workflow cancel <wrun_...>                           # cancel an active run (two-step confirm if privileged)
 gs workflow grant-slice <id> --slice <acct/slice>       # approve a cross-folder slice binding grant
 gs workflow revoke-slice <id> --slice <acct/slice>      # revoke a grant & cancel active bound runs
 gs cs checks <changeset-id>                             # view check verdicts, evidence & overrides
@@ -145,7 +153,7 @@ export function WorkflowsDoc() {
         <ul className="space-y-2.5">
           <BulletPoint label="One execution model (WorkflowRun) and immutable check verdicts (CheckVerdict):">
             Every CI check, deploy, scheduled job, pipeline step, and agent task executes as a{" "}
-            <InlineCode>WorkflowRun</InlineCode> (<InlineCode>run_...</InlineCode>) with a single
+            <InlineCode>WorkflowRun</InlineCode> (<InlineCode>wrun_...</InlineCode>) with a single
             canonical live permalink at <InlineCode>/runs/&lt;id&gt;</InlineCode>. Changeset submit
             gating evaluates an immutable <InlineCode>CheckRequirementSet</InlineCode> per patchset,
             tracking <InlineCode>CheckVerdict</InlineCode> + append-only{" "}
@@ -288,8 +296,9 @@ export function WorkflowsDoc() {
 
       <DocSectionCard id="reusable-templates" title="Reusable templates & inspector">
         <p>
-          Publish reusable templates outside <InlineCode>.gitslice/</InlineCode> and invoke them
-          with <InlineCode>action.uses</InlineCode>. Cross-account references must pin immutable
+          Publish reusable templates outside <InlineCode>.gitslice/</InlineCode> with{" "}
+          <InlineCode>kind: template</InlineCode> and invoke them with top-level{" "}
+          <InlineCode>uses:</InlineCode>. Cross-account references must pin immutable
           slice tags or commit SHAs, and security ceilings (secrets, reveal, egress, network,
           timeout) are always bounded by the caller. Inspect resolved commits, authority digests,
           and transitive template pins on any{" "}
@@ -320,7 +329,7 @@ export function WorkflowsDoc() {
 
       <DocSectionCard id="pipelines" title="Multi-step pipelines">
         <p>
-          Chain up to 20 sequential steps with <InlineCode>action.steps</InlineCode>, passing
+          Chain up to 20 sequential steps with top-level <InlineCode>steps:</InlineCode>, passing
           secret-masked outputs via <InlineCode>{"${{ steps.<id>.outputs.<key> }}"}</InlineCode> and
           retrying individual steps from <InlineCode>/runs/&lt;id&gt;</InlineCode> or{" "}
           <InlineCode>gs workflow rerun --step</InlineCode>:
@@ -328,7 +337,7 @@ export function WorkflowsDoc() {
         <CommandBlock
           label="pipeline example"
           lang="yaml"
-          title="services/billing/.gitslice/config.yaml"
+          title="services/billing/.gitslice/workflows/release.yaml"
         >
           {PIPELINE_SNIPPET}
         </CommandBlock>
@@ -336,13 +345,14 @@ export function WorkflowsDoc() {
 
       <DocSectionCard id="agent-workflows" title="Agent workflows, schemas & merge queue">
         <p>
-          Trigger local coding or business agents on issue events, schedules, or webhooks with{" "}
-          <InlineCode>action.agent</InlineCode>. Prompts always load from the trusted landed ref,
-          MCP access is restricted via <InlineCode>allowed_tools</InlineCode>, and ephemeral keys
-          are revoked immediately on completion, cancellation, or grant revocation.
+          Trigger local coding or business agents on issue events, schedules, or webhooks with a
+          top-level <InlineCode>agent:</InlineCode> body in{" "}
+          <InlineCode>.gitslice/workflows/*.yaml</InlineCode>. Prompts always load from the trusted
+          landed ref, MCP access is restricted via <InlineCode>allowed_tools</InlineCode>, and
+          ephemeral keys are revoked immediately on completion, cancellation, or grant revocation.
         </p>
         <DocTable
-          ariaLabel="action.agent YAML fields"
+          ariaLabel="agent workflow YAML fields"
           firstColMono
           head={["Field", "Meaning"]}
           rows={agentActionFieldRows}

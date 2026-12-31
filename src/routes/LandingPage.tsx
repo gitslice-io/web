@@ -443,7 +443,7 @@ export function LandingPage() {
                       params={{ section: "workflows" }}
                       to="/doc/$section"
                     >
-                      Automations
+                      Workflows &amp; CI
                     </Link>
                   </li>
                   <li>

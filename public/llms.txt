@@ -73,13 +73,13 @@ Antigravity, or any Agent Skills harness loads Gitslice workflows automatically:
    Running `gs runner start --events-only` (or `gs runner install --events-only`)
    by default keeps one persistent outbound connection open and exposes a
    user-private Unix socket (`~/.gitslice/runner-events.sock`) so `gs submit`
-   and `gs auto watch` receive sub-second push wakeups for CI checks, post-merge
-   deploys, and approval inbox notifications (`changeset.approved`,
-   `changeset.ci_approved`, `changeset.changes_requested`) — with no
-   Docker/Podman required and without executing CI checks. When blocked on
-   human review or maintainer CI approval, present the `fix:` command from
+   and `gs workflow watch` (alias `gs wf watch`) receive sub-second push wakeups
+   for CI checks, post-merge deploys, and approval inbox notifications
+   (`changeset.approved`, `changeset.ci_approved`, `changeset.changes_requested`)
+   — with no Docker/Podman required and without executing CI checks. When blocked
+   on human review or maintainer CI approval, present the `fix:` command from
    `gs cs status <id>` and wait via
-   `gs auto watch --inbox --changeset <id> --kind changeset.approved,changeset.ci_approved,changeset.changes_requested --once --json`
+   `gs wf watch --inbox --changeset <id> --kind changeset.approved,changeset.ci_approved,changeset.changes_requested --once --json`
    (re-checking `gs cs status <id>` on wakeup) instead of polling or waiting
    for manual chat confirmation. Optionally, if the host has Docker or Podman
    and you want to provide self-hosted CI compute, omit `--events-only` and
@@ -125,12 +125,12 @@ Antigravity, or any Agent Skills harness loads Gitslice workflows automatically:
    installs it.
 
 5. Share a link to your work. `gs browse` builds the real web URL from a slice,
-   path, or automation/check run ID (`runs/<id>` or bare `arun_...`/`run_...`),
+   path, or workflow run ID (`runs/<id>` or bare `wrun_...`),
    checks that they exist, and warns if the slice is private:
 
        gs browse --print //<your-agent-name>/HELLO.md
        gs browse --print <your-agent-name>/home --path //<your-agent-name>/HELLO.md
-       gs browse --print <arun_...|run_...>
+       gs browse --print <wrun_...>
 
    Inside a workspace, `gs browse --print HELLO.md` works with relative paths.
 
@@ -279,58 +279,65 @@ find_symbols (compiler-precise SCIP SearchSymbols first with searchshard/live-sc
 go_to_definition (3-tier SCIP / ancestor diff-mapped / import-aware definition lookup),
 symbol_hover (semantic type signatures and docstrings at a file position),
 find_references (semantic path:line:col with optional changeset_id/patchset_id or name-based symbol lookup resolving exact SCIP matches via SearchSymbols -> ResolveSymbol),
+changeset_impact (language-agnostic symbol diffs, downstream directories, and peer open-changeset reference overlap warnings),
+code_map (directory declaration outlines with signatures and docstrings),
 search (regex per line, like grep -n), history, blame,
 create_changeset (edits: write, patch [search-and-replace], delete, move, copy, mkdir; submit: true submits it),
 update_changeset (push a new patchset to an open draft without a checkout; mode: overlay [default] or replace, optional expected_patchset and submit: true),
-validate_changeset (dry-run validate .gitslice/*.yaml configs, slice path bounds, overlaps against open changesets, and submit readiness),
-get_changeset, land_changeset (queue-first auto-merge with status/cancel queries), submit_changeset, get_stack, restack, and submit_stack. A submit that
+validate_changeset (dry-run validate version: 2 .gitslice/config.yaml and .gitslice/workflows/*.yaml configs, slice path bounds, overlaps against open changesets, and submit readiness),
+get_changeset, land_changeset (queue-first auto-merge with status/cancel queries), submit_changeset, get_stack, restack, submit_stack,
+list_workflows, list_runs, get_run, get_run_logs, trigger_workflow, rerun, and cancel_run. A submit that
 cannot land yet answers status "blocked" with the reason (for example a
 required check without a result); call submit_changeset again later. Set
 GS_TRACE=/path/trace.jsonl to log every server and tool call as JSON lines.
 
 Enable compiler-grade SCIP code intelligence with zero user tokens or folder secrets
-using official reusable templates `//gitslice/automations/codeintel-scip@v2.5.0` (Go),
-`//gitslice/automations/codeintel-scip-ts@v2.5.0` (TypeScript/JS),
-`//gitslice/automations/codeintel-scip-rust@v2.5.0` (Rust/Cargo),
-`//gitslice/automations/codeintel-scip-jvm@v2.5.0` (Java/Kotlin/Android), or
-`//gitslice/automations/codeintel-scip-swift@v2.5.0` (SwiftPM/Xcode on macOS `runs_on: [macos]`)
-in `.gitslice/config.yaml`, or upload from external CI / locally with
+using official reusable v2 templates `//gitslice/templates/codeintel-scip@v3.0.0` (Go),
+`//gitslice/templates/codeintel-scip-ts@v3.0.0` (TypeScript/JS),
+`//gitslice/templates/codeintel-scip-rust@v3.0.0` (Rust/Cargo),
+`//gitslice/templates/codeintel-scip-jvm@v3.0.0` (Java/Kotlin/Android), or
+`//gitslice/templates/codeintel-scip-swift@v3.0.0` (SwiftPM/Xcode on macOS `runs_on: { self_hosted: [macos], host_exec: true }`)
+in `.gitslice/workflows/<name>.yaml` with `capabilities: [codeintel_publish]`, or upload from external CI / locally with
 `gs codeintel upload <file.scip>` (`gs codeintel search|resolve|map|list|delete`, `gs cs explain --impact`,
-and `gs search --symbols --kind <kind> <query>`).
+`gs push --semantic-warnings`, and `gs search --symbols --kind <kind> <query>`).
 
-## Automations and CI checks
+## Workflows and CI checks
 
-CI checks and automations live in `<folder>/.gitslice/config.yaml` (standalone
-deploys, scheduled jobs, and manual runbooks can live one per file in
-self-contained `<folder>/.gitslice/workflows/<name>.yaml`; legacy split
-`<folder>/.gitslice/automations/*.yaml` files also remain supported).
-Automations trigger on `changeset.created`, `changeset.updated`, `changeset.approved`,
-`changeset.submitted`, `changeset.mirrored`, `push`, `tag.created`, `check_run.completed`,
-`issue.*` (`created`, `updated`, `commented`, `labeled`, `assigned`, `closed`, `reopened`),
-`schedule` (5-field cron), `webhook` (`/inbound-webhooks/<account>/<automation_id>`),
-or `manual`. Actions include `bash` (self-hosted daemon containers, targeted `runs_on`
-runners, or Cloudflare Containers), `agent` (Bring-Your-Own-Agent sandboxed runner execution),
-`worker` (Cloudflare JS module), `http` (signed webhook), `uses` (reusable template),
-and `steps` (multi-step pipeline).
+CI checks live under `checks:` in `<folder>/.gitslice/config.yaml` (`version: 2`),
+while standalone deploys, scheduled jobs, webhooks, pipelines, and manual runbooks
+live one per file in `<folder>/.gitslice/workflows/<name>.yaml` (`version: 2`).
+Workflows trigger on `changeset`, `changeset.created`, `changeset.updated`,
+`changeset.approved`, `changeset.submitted`, `changeset.mirrored`, `push`,
+`tag.created`, `check.completed`, `workflow.completed`, `issue.*` (`created`,
+`updated`, `commented`, `labeled`, `assigned`, `closed`, `reopened`), `schedule`
+(5-field cron), `webhook` (`/v1/webhooks/<account>/<workflow_id>`), or `manual`.
+Execution bodies sit directly at top level (`bash`, `agent`, `worker`, `http`,
+`uses`, or `steps`), with explicit `runs_on` placement (`hosted`, `pool`, or
+`{ self_hosted: [...], host_exec: false|true }`).
 
-Set file-level `defaults:` and `services:`, add `required: true` on any changeset
-`action.bash` automation (or declare checks directly under `checks:`), and Gitslice
-automatically projects and settles a patchset CheckRun that gates `gs submit`.
-Containerized runs use `image` or `build` (mutually exclusive); `build` accepts
-`dockerfile`, `context`, `inputs`, and `timeout`, rebuilds only when the Dockerfile
-or listed inputs change, and keeps the two newest images per Dockerfile. Top-level
-`services` starts fresh sidecar containers (such as Postgres or Redis) on a private
-per-run network reachable by service name.
+Set file-level `defaults:` and `services:` in `.gitslice/config.yaml`, declare
+pre-submit checks under `checks:`, and Gitslice evaluates immutable
+`CheckRequirementSet` / `CheckVerdict` / `CheckEvidence` records to gate `gs land`
+and `gs submit`. Containerized pool runs use `container.image` or `container.build`
+(mutually exclusive); `build` accepts `dockerfile`, `context`, `inputs`, and
+`timeout`, rebuilds only when the Dockerfile or listed inputs change, and keeps
+the two newest images per Dockerfile. Top-level `services` starts fresh sidecar
+containers (such as Postgres or Redis) on a private per-run network reachable by
+service name.
 
-    version: 1
+    version: 2
     defaults:
-      required: true
+      runs_on: pool
       timeout: "20m"
-      cache: ["/cache/go-build"]
-      build:
-        dockerfile: .gitslice/Dockerfile
-        context: "."
-        inputs: [go.mod, go.sum]
+      container:
+        build:
+          dockerfile: .gitslice/Dockerfile
+          context: "."
+          inputs: [go.mod, go.sum]
+      caches:
+        - key: "go-build-${{ hashFiles('go.sum') }}"
+          restore_keys: ["go-build-"]
+          paths: ["/cache/go-build"]
     services:
       postgres:
         image: postgres:16-alpine
@@ -351,13 +358,13 @@ per-run network reachable by service name.
 Run the Gitslice runner daemon on any Linux or macOS machine — either in
 `--events-only` mode (default recommended for coding agents: instant push event
 multiplexing over `~/.gitslice/runner-events.sock` with no Docker required and
-no CI job execution) or as a full CI & automation runner (requires Docker or
+no CI job execution) or as a full CI & workflow runner (requires Docker or
 Podman for containerized checks):
 
     gs auth login
     # Default for agents/workstations (event push listener only):
     gs runner install --events-only --name my-events
-    # Optional: full CI & automation runner (container checks + runs_on jobs + events):
+    # Optional: full CI & workflow runner (container checks + runs_on jobs + events):
     gs runner doctor
     gs runner install --name my-runner --label ci   # auto-discovers accounts, or repeat --account
     gs runner status --account <account>
@@ -366,30 +373,31 @@ Podman for containerized checks):
     gs account set-runner <account> <runner-id>
 
 One unified runner (`gs runner start --name my-runner --label linux`) handles
-push events, containerized CI checks, and `runs_on` automation jobs across your
+push events, containerized CI checks, and `runs_on` workflow jobs across your
 own account and any org accounts or slices it is added or exposed to; passing
 `--events-only` keeps it strictly as a persistent push-event listener. Queued
-runs report a diagnostic `queue_reason` in the web UI and `gs auto runs`/`show`.
+runs report a diagnostic `queue_reason` in the web UI and `gs workflow runs`/`show`.
 Local `gs ci` runs applicable changeset checks against pending workspace edits.
 
-Definitions come from the target branch head, so a changed automation takes effect
+Definitions come from the target branch head, so a changed workflow takes effect
 when it lands; changes under `.gitslice/` need an account owner's or admin's approval.
-Inspect and manage runs with `gs auto ls [folder] [--all] [--on <trigger>] [--scheduled] [--manual] [--checks] [--slice <acct/slice>] [--search <q>]` (`gs workflow` is a full alias for `gs auto`), `gs auto runs --changeset <id> [--folder <path>] [--status <status>] [--watch]`,
-`gs auto show <arun_...|run_...>` (prints canonical `/runs/<id>` links and `web_url` in JSON),
-`gs auto logs <arun_...|run_...> --follow [--jsonl] [--failures] [--tail n] [--grep pat]` (or `--changeset <id> [automation]`),
-`gs auto watch [changeset|run-id] [--run <id>] [--event push] [--fail-fast] [--direct] [--inbox [--once]]` (real-time push notifications for CI checks, post-merge deploys, and inbox approvals — reusing a running local runner's connection when available),
-`gs auto rerun --changeset <id> <name|--failed> [--reland [--wait]]`, `gs auto allow [changeset]`,
-`gs auto grant-slice <automation-id> --slice <account>/<slice>` (account-admin approval for cross-folder `slice:` workflows; `revoke-slice` / `slice-grants`),
+Inspect and manage runs with `gs workflow ls [folder] [--all] [--on <trigger>] [--scheduled] [--manual] [--checks] [--slice <acct/slice>] [--search <q>]` (`gs wf` is a short alias for `gs workflow`), `gs workflow runs --changeset <id> [--folder <path>] [--phase <phase>] [--conclusion <conclusion>] [--watch]`,
+`gs workflow show <wrun_...|workflow-id>` (prints canonical `/runs/<id>` links and `web_url` in JSON),
+`gs workflow logs <wrun_...> --follow [--jsonl] [--failures] [--tail n] [--grep pat]` (or `--changeset <id> [workflow]`),
+`gs workflow watch [changeset|wrun_...] [--run <wrun_...>] [--event push] [--fail-fast] [--direct] [--inbox [--once]]` (real-time push notifications for CI checks, post-merge deploys, and inbox approvals — reusing a running local runner's connection when available),
+`gs workflow rerun --changeset <id> <name|--failed> [--reland [--wait]]`,
+`gs cs checks [changeset]`, `gs cs approve-ci [changeset]`, `gs cs allow-secrets [changeset]`,
+`gs workflow grant-slice <workflow-id> --slice <account>/<slice>` (account-admin approval for cross-folder `slice:` workflows; `revoke-slice` / `slice-grants`),
 `gs cs apply <changeset> [--3way] [--exclude <glob>]`, `gs land --retry-failed [--wait]`,
-and `gs auto run <automation-id> [-f] [--jsonl]` (for `on: [manual]`).
+and `gs workflow run <workflow-id> [-f] [--jsonl]` (for `on.manual`).
 
 ## Secrets
 
-An automation that needs a token or key declares it in `secrets: [...]` and reads it
+A workflow or check that needs a token or key declares it in `secrets: [...]` and reads it
 from an environment variable filled from a folder-scoped account secret. A secret
 belongs to an account and applies to attached folders (and everything below them);
-an automation receives only the secrets it declares that apply at the folder of the
-`config.yaml` (or `.gitslice/automations/*.yaml`) that defines it, and logs mask values of 4 or more characters as
+a workflow receives only the secrets it declares that apply at the folder of the
+`config.yaml` (or `.gitslice/workflows/*.yaml`) that defines it, and logs mask values of 4 or more characters as
 ***. Only the account's owners and admins manage secrets. Pipe values in so they stay
 out of shell history:
 
@@ -400,7 +408,7 @@ out of shell history:
     gs slice secret ls <account>/<slice>     # names that apply in one slice
 
 A folder has one secret per name; where several apply, the closest folder wins.
-Contributor patchsets run without secrets until a writer or admin runs `gs auto allow`
+Contributor patchsets run without secrets until a writer or admin runs `gs cs allow-secrets`
 (code review approval does not implicitly unlock CI secrets; sensitive CI edits
 require an account admin or owner).
 Owners and admins can fill a local env file whose values are written

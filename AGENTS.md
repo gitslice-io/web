@@ -8,7 +8,7 @@ Scoped rules and commands for the Gitslice TanStack Start / Vite / Nitro SSR web
 - `src/routes/` — routed pages; `src/routes/doc/` holds docs pages + `docData.ts` + `cliReferenceData.ts`; `src/routes/changeset-detail/` holds changeset detail panels; `src/routes/blog/content/` holds blog markdown posts.
 - `src/components/` — shared UI components.
 - `src/api/types.ts` — proto-derived domain API types (type-only imports from `src/gen/proto/core/v1/*_pb` via `./generated`).
-- `src/gen/` & `src/routes/doc/configReferenceData.generated.ts` — generated Connect/Protobuf-ES v2 stubs and config reference data from `gitslice/src/proto/{core,config}/v1/*.proto` (never edit by hand; regenerate via `make proto` from the sibling `gitslice/src/` slice — see `gitslice/src/.agents/skills/proto-change/SKILL.md`).
+- `src/gen/` & `src/routes/doc/configReferenceData.generated.ts` — generated Connect/Protobuf-ES v2 stubs and config reference data from `gitslice/src/proto/{core/v1,config/v1,config/v2}/*.proto` (never edit by hand; regenerate via `make proto` from the sibling `gitslice/src/` slice — see `gitslice/src/.agents/skills/proto-change/SKILL.md`).
 - `public/vendor/` & `.output/` — copied vendor assets (`scripts/copy-vendor.mjs` via `predev`/`prebuild`) and Nitro build output; do not hand-edit or search inside them.
 
 ## UI Primitives & Library Reuse
@@ -56,7 +56,7 @@ TZ=UTC pnpm exec vitest run src/routes/blog/renderPost.test.ts
   - Keep SSR and client auth initialization aligned: in `src/auth/AppAuthProvider.tsx`, `initialOidcSession !== undefined` (including explicit `null` from `rootData?.oidcSession`) counts as loaded so signed-out SSR does not mismatch or fire a redundant `401` probe to `/auth/oidc/token`.
   - Guard `window`, `document`, and `localStorage` access inside effects or client-only branches.
 - **Docs & blog parity:**
-  - Any new doc page or heading under `src/routes/doc/` must match `docData.ts` (`DocPage.test.tsx`); for CLI or `.gitslice/*.yaml` doc changes, also check `public/SKILL.md`, `public/llms.txt`, `src/routes/doc/cliReferenceData.ts`, `src/routes/doc/AgentsDoc.tsx`, and `src/routes/doc/automations/snippets.ts`.
+  - Any new doc page or heading under `src/routes/doc/` must match `docData.ts` (`DocPage.test.tsx`); for CLI or `.gitslice/*.yaml` doc changes, also check `public/SKILL.md`, `public/llms.txt`, `src/routes/doc/cliReferenceData.ts`, `src/routes/doc/AgentsDoc.tsx`, and `src/routes/doc/WorkflowsDoc.tsx` / `WorkflowsDocData.ts`.
   - Public blog posts (`src/routes/blog/content/`) must use user-facing language — `renderPost.test.ts` rejects internal infra terms (`Cloud Run`, `Cloudflare Workers`, `Cloud Build`, `scale to zero`) and broken doc links.
 - **Testing & container gotchas:**
   - Re-run timed-out Vitest UI tests sequentially/in isolation under CPU contention (inject DOM targets for Node-env listener tests).

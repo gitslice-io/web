@@ -66,28 +66,28 @@ const precisionTierRows: Array<[string, string, string]> = [
 const scipTemplateRows: Array<[string, string, string]> = [
   [
     "Go",
-    "//gitslice/automations/codeintel-scip@v2.5.0",
-    "scip-go · Go toolchain container · network: [proxy.golang.org, sum.golang.org]"
+    "//gitslice/templates/codeintel-scip@v3.0.0",
+    "scip-go · Go toolchain container · network: [proxy.golang.org, sum.golang.org, storage.googleapis.com]"
   ],
   [
     "TypeScript / JavaScript",
-    "//gitslice/automations/codeintel-scip-ts@v2.5.0",
+    "//gitslice/templates/codeintel-scip-ts@v3.0.0",
     "scip-typescript · Node.js 22 container · network: [registry.npmjs.org]"
   ],
   [
     "Rust / Cargo",
-    "//gitslice/automations/codeintel-scip-rust@v2.5.0",
-    "rust-analyzer scip · Rust container with memory-bounded indexing & workspace/crate support"
+    "//gitslice/templates/codeintel-scip-rust@v3.0.0",
+    "rust-analyzer scip · Rust container on runs_on: pool with memory-bounded indexing & workspace/crate support"
   ],
   [
     "Java / Kotlin / Android",
-    "//gitslice/automations/codeintel-scip-jvm@v2.5.0",
-    "scip-java · Gradle / Maven / Bazel / Android SDK support (JDK + scip-java)"
+    "//gitslice/templates/codeintel-scip-jvm@v3.0.0",
+    "scip-java · Gradle / Maven / Bazel / Android SDK support (runs_on: pool, egress: direct)"
   ],
   [
     "Swift / Xcode",
-    "//gitslice/automations/codeintel-scip-swift@v2.5.0",
-    "scip-swift · SwiftPM & Xcode (iOS / macOS) via IndexStoreDB + SwiftSyntax · macOS host runner (runs_on: [macos])"
+    "//gitslice/templates/codeintel-scip-swift@v3.0.0",
+    "scip-swift · SwiftPM & Xcode (iOS / macOS) via IndexStoreDB + SwiftSyntax · macOS host runner (self_hosted: [macos], host_exec: true)"
   ]
 ];
 
@@ -118,6 +118,16 @@ const mcpToolRows: Array<[string, string, string]> = [
     "Cursor-based (path, line, col) uses exact SCIP; name-only symbol resolves unambiguous exact SCIP definitions via SearchSymbols → ResolveSymbol before falling back."
   ],
   [
+    "changeset_impact",
+    "Inspect semantic symbol diffs, downstream callers, and open-changeset conflicts",
+    "Computes language-agnostic signature/body changes across 11 languages, SCIP/searchshard downstream callers, and peer open-changeset reference overlaps."
+  ],
+  [
+    "code_map",
+    "Generate a directory declaration outline with signatures and docs",
+    "Extracts declarations (with optional --signatures, --docs, and --public-only filtering) enriched with exact-commit SCIP symbols."
+  ],
+  [
     "codebase_map",
     "Orient quickly in an unfamiliar slice",
     "Returns directory summary, language counts, and spotted AGENTS.md / CLAUDE.md / README.md / .gitslice/ guides."
@@ -138,67 +148,95 @@ gs codeintel search --slice acme/monorepo --kind fn --path crates is_localhost
 # Resolve definitions, implementations, references & hover at a 1-based cursor
 gs codeintel resolve //acme/monorepo/crates/net/src/endpoint.rs:7:4 --slice acme/monorepo
 
+# Inspect semantic changeset impact, downstream directories, and peer conflict overlaps
+gs cs explain <changeset> --impact
+gs push -m "Tighten backoff" --semantic-warnings
+
+# Print a directory declaration & signature code map
+gs codeintel map server/service --signatures --public-only
+
 # Search Markdown YAML frontmatter alongside code
 gs search 'fm:status=blocked fm:owner=ops-agent'`;
 
-const SINGLE_STACK_SCIP_SNIPPET = `version: 1
-automations:
-  codeintel-go:
-    on: [push, manual]
+const SINGLE_STACK_SCIP_SNIPPET = `# .gitslice/workflows/codeintel-go.yaml
+version: 2
+on:
+  push:
     paths: ["**/*.go", "**/go.mod", "**/go.sum"]
-    network: [proxy.golang.org, sum.golang.org]
-    action:
-      uses: //gitslice/automations/codeintel-scip@v2.5.0`;
+  manual:
+    roles: [admin, writer]
+network: [proxy.golang.org, sum.golang.org, storage.googleapis.com]
+capabilities: [codeintel_publish]
+uses: //gitslice/templates/codeintel-scip@v3.0.0`;
 
-const POLYGLOT_MONOREPO_SNIPPET = `version: 1
-automations:
-  # TypeScript workspace under turbo/
-  codeintel-ts:
-    on: [push, manual]
+const POLYGLOT_MONOREPO_SNIPPET = `# .gitslice/workflows/codeintel-ts.yaml (TypeScript workspace under turbo/)
+version: 2
+on:
+  push:
     paths: ["turbo/**/*.ts", "turbo/**/*.tsx", "turbo/package.json", "turbo/pnpm-lock.yaml"]
-    runs_on: [ci]
-    action:
-      uses: //gitslice/automations/codeintel-scip-ts@v2.5.0
-      with:
-        workdir: turbo
-        path_prefix: turbo
-        install_command: "pnpm install --frozen-lockfile"
+  manual:
+    roles: [admin, writer]
+network: [registry.npmjs.org]
+capabilities: [codeintel_publish]
+runs_on: pool
+uses: //gitslice/templates/codeintel-scip-ts@v3.0.0
+with:
+  workdir: turbo
+  path_prefix: turbo
+  install_command: "pnpm install --frozen-lockfile"
 
-  # Rust workspace under crates/
-  codeintel-rust:
-    on: [push, manual]
+---
+# .gitslice/workflows/codeintel-rust.yaml (Rust workspace under crates/)
+version: 2
+on:
+  push:
     paths: ["crates/**/*.rs", "crates/**/Cargo.toml", "crates/Cargo.lock"]
-    runs_on: [ci]
-    action:
-      uses: //gitslice/automations/codeintel-scip-rust@v2.5.0
-      with:
-        workdir: crates
-        path_prefix: crates
+  manual:
+    roles: [admin, writer]
+egress: direct
+capabilities: [codeintel_publish]
+runs_on: pool
+uses: //gitslice/templates/codeintel-scip-rust@v3.0.0
+with:
+  workdir: crates
+  path_prefix: crates
 
-  # Kotlin / Android app under android/
-  codeintel-kotlin:
-    on: [push, manual]
+---
+# .gitslice/workflows/codeintel-kotlin.yaml (Kotlin / Android app under android/)
+version: 2
+on:
+  push:
     paths: ["android/**/*.kt", "android/**/*.kts", "android/**/build.gradle*"]
-    runs_on: [ci]
-    action:
-      uses: //gitslice/automations/codeintel-scip-jvm@v2.5.0
-      with:
-        workdir: android
-        path_prefix: android
+  manual:
+    roles: [admin, writer]
+egress: direct
+capabilities: [codeintel_publish]
+runs_on: pool
+uses: //gitslice/templates/codeintel-scip-jvm@v3.0.0
+with:
+  workdir: android
+  path_prefix: android
 
-  # Swift / Xcode iOS app under ios/ (requires a macOS runner with --allow-host-exec)
-  codeintel-swift:
-    on: [push, manual]
+---
+# .gitslice/workflows/codeintel-swift.yaml (Swift / Xcode iOS app under ios/)
+version: 2
+on:
+  push:
     paths: ["ios/**/*.swift", "ios/**/Package.swift", "ios/**/*.xcodeproj/project.pbxproj"]
-    action:
-      uses: //gitslice/automations/codeintel-scip-swift@v2.5.0
-      runs_on: [macos]
-      with:
-        workdir: ios
-        path_prefix: ios
-        build_tool: xcodebuild
-        scheme: MyApp
-        destination: "generic/platform=iOS Simulator"`;
+  manual:
+    roles: [admin, writer]
+egress: direct
+capabilities: [codeintel_publish]
+runs_on:
+  self_hosted: [macos]
+  host_exec: true
+uses: //gitslice/templates/codeintel-scip-swift@v3.0.0
+with:
+  workdir: ios
+  path_prefix: ios
+  build_tool: xcodebuild
+  scheme: MyApp
+  destination: "generic/platform=iOS Simulator"`;
 
 const EXTERNAL_CI_SNIPPET = `# Generate a .scip file with any SCIP indexer (scip-python, scip-clang, scip-ruby, etc.)
 scip-python index --output index.scip
@@ -254,10 +292,11 @@ export function SearchDoc() {
           <BulletPoint label="Upgradeable to compiler precision:">
             Uploading a SCIP index (automatically via zero-token{" "}
             <DocLink hash="setup-scip" section="search">
-              reusable automations
+              reusable workflows
             </DocLink>{" "}
             or <InlineCode>gs codeintel upload</InlineCode>) upgrades symbol search, hover,
-            go-to-definition, implementations, and references to exact compiler resolution.
+            go-to-definition, implementations, references, and changeset impact analysis to exact
+            compiler resolution.
           </BulletPoint>
         </ul>
       </DocSectionCard>
@@ -320,6 +359,14 @@ export function SearchDoc() {
             </Link>
             ).
           </BulletPoint>
+          <BulletPoint label="Semantic changeset impact & signature code maps:">
+            Every changeset detail page displays a compact semantic Impact card summarizing
+            changed symbols with signature diffs, downstream directories, and auto-expanded peer
+            open-changeset reference overlap alerts across 11 languages. Inspect the same analysis
+            from the CLI with <InlineCode>gs cs explain --impact</InlineCode>, opt into push-time
+            advisory warnings with <InlineCode>gs push --semantic-warnings</InlineCode>, or print a
+            directory declaration outline with <InlineCode>gs codeintel map</InlineCode>.
+          </BulletPoint>
           <BulletPoint label="Sub-slice inheritance without leakage:">
             If a narrow sub-slice (such as <InlineCode>acme/crates</InlineCode>) has no direct SCIP
             index of its own, Gitslice reuses active indexes from authorized overlapping parent
@@ -334,10 +381,12 @@ export function SearchDoc() {
           <span className="font-semibold text-zinc-950 dark:text-zinc-50">
             Zero tokens, zero folder secrets, zero custom upload scripts:
           </span>{" "}
-          add one of the official first-party reusable SCIP automation templates in{" "}
-          <InlineCode>.gitslice/config.yaml</InlineCode>. Every automation run authenticates SCIP
-          uploads automatically over its scoped per-run bridge token bound strictly to that
-          run&apos;s account, folder/slice, and exact commit.
+          add one of the official first-party reusable SCIP workflow templates in{" "}
+          <InlineCode>.gitslice/workflows/*.yaml</InlineCode> with{" "}
+          <InlineCode>capabilities: [codeintel_publish]</InlineCode>. Every workflow run
+          authenticates SCIP uploads automatically over its scoped per-run bridge token bound
+          strictly to that run&apos;s account, folder/slice, and exact commit, promoting staged
+          indexes atomically only on fenced success.
         </p>
         <DocTable
           ariaLabel="Official reusable SCIP code intelligence templates"
@@ -349,22 +398,22 @@ export function SearchDoc() {
           than 10 lines of YAML:
         </p>
         <CommandBlock
-          label="single-language Go SCIP automation config"
+          label="single-language Go SCIP workflow config"
           lang="yaml"
-          title=".gitslice/config.yaml"
+          title=".gitslice/workflows/codeintel-go.yaml"
         >
           {SINGLE_STACK_SCIP_SNIPPET}
         </CommandBlock>
         <ul className="space-y-2.5">
           <BulletPoint label="Automatic slice resolution:">
             When <InlineCode>with.slice</InlineCode> is omitted, the template resolves the most
-            specific slice covering the automation&apos;s folder automatically.
+            specific slice covering the workflow&apos;s folder automatically.
           </BulletPoint>
           <BulletPoint label="Self-hosted runners for heavy builds:">
             Small Go or TypeScript repos can run on managed cloud containers; large Rust workspaces,
             Gradle/Android builds, or monorepos benefit from adding{" "}
-            <InlineCode>runs_on: [ci]</InlineCode> to run on your{" "}
-            <DocLink section="runners">self-hosted runner</DocLink> with warm build caches.
+            <InlineCode>runs_on: pool</InlineCode> to run on your{" "}
+            <DocLink section="runners">self-hosted runner pool</DocLink> with warm build caches.
           </BulletPoint>
           <BulletPoint label="Verify after the first run:">
             Run <InlineCode>gs codeintel list --slice &lt;account&gt;/&lt;slice&gt;</InlineCode> to
@@ -384,9 +433,9 @@ export function SearchDoc() {
           MCP <InlineCode>find_symbols</InlineCode> search across all of them in parallel:
         </p>
         <CommandBlock
-          label="polyglot monorepo SCIP automation config"
+          label="polyglot monorepo SCIP workflow configs"
           lang="yaml"
-          title=".gitslice/config.yaml"
+          title=".gitslice/workflows/codeintel-*.yaml"
         >
           {POLYGLOT_MONOREPO_SNIPPET}
         </CommandBlock>
@@ -447,9 +496,9 @@ export function SearchDoc() {
 
         <div className="mt-6 grid gap-3 sm:grid-cols-2">
           <NextDocCard
-            description="Configure zero-token SCIP runs, paths triggers, caches, and checks in .gitslice/config.yaml."
+            description="Configure zero-token SCIP workflows, path triggers, caches, and checks in .gitslice/config.yaml and .gitslice/workflows/*.yaml."
             section="workflows"
-            title="Automations & CI"
+            title="Workflows & Checks"
           />
           <NextDocCard
             description="Connect coding agents via hosted /mcp or local gs mcp with commit-exact code intel tools."

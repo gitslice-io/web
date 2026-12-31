@@ -205,7 +205,7 @@ export function LandingProductPreviewSection() {
               <div className="min-w-0 rounded-xl border border-slate-200/90 bg-slate-50/70 p-4 dark:border-zinc-800 dark:bg-zinc-950/70">
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-mono text-xs font-semibold text-zinc-950 dark:text-zinc-50">
-                    .gitslice/config.yaml · //acme/services/billing
+                    .gitslice/workflows/ · //acme/services/billing
                   </p>
                   <span className="rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-medium text-indigo-800 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-200">
                     Templates &amp; BYOA
@@ -226,7 +226,7 @@ export function LandingProductPreviewSection() {
                   <li className="rounded-lg border border-slate-200 bg-white px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-zinc-950 dark:text-zinc-50">
-                        billing/security-review (action.agent)
+                        billing/security-review (agent)
                       </span>
                       <span className="text-indigo-700 dark:text-indigo-300">BYOA runner</span>
                     </div>
@@ -239,7 +239,7 @@ export function LandingProductPreviewSection() {
 
               <div className="min-w-0 rounded-xl border border-slate-200/90 bg-slate-950 p-4 font-mono text-xs text-slate-200 dark:border-zinc-800">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                  Pipeline run · arun_534b3739 (succeeded)
+                  Pipeline run · wrun_534b3739 (succeeded)
                 </p>
                 <ol className="mt-3 space-y-2">
                   <li className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-zinc-900 px-3 py-2">
@@ -321,7 +321,7 @@ export function LandingProductPreviewSection() {
                     params={{ section: "workflows" }}
                     to="/doc/$section"
                   >
-                    Automations docs →
+                    Workflows &amp; CI docs →
                   </Link>
                 </div>
               </div>

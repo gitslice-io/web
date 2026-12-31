@@ -13,8 +13,8 @@ import {
 
 const mcpToolRows: Array<[string, string]> = [
   [
-    "Explore & search (11)",
-    "read_file, list_directory, codebase_map (directory summary with language counts and spotted AGENTS.md/CLAUDE.md/README.md/.gitslice/ guides), search_code (commit-exact literal/regex search with line, column, and scan stats), find_symbols (compiler-precise SCIP SearchSymbols first with searchshard/live-scan fallback), go_to_definition (3-tier SCIP / diff-mapped / import-aware definitions & implementations at path:line:col), symbol_hover (type signature, docstring, and reference count at path:line:col), find_references (semantic path:line:col or name-based cross-file references), search (line regex, like grep -n), history, and blame."
+    "Explore, search & impact (13)",
+    "read_file, list_directory, codebase_map (directory summary with language counts and spotted AGENTS.md/CLAUDE.md/README.md/.gitslice/ guides), search_code (commit-exact literal/regex search with line, column, and scan stats), find_symbols (compiler-precise SCIP SearchSymbols first with searchshard/live-scan fallback), go_to_definition (3-tier SCIP / diff-mapped / import-aware definitions & implementations at path:line:col), symbol_hover (type signature, docstring, and reference count at path:line:col), find_references (semantic path:line:col or name-based cross-file references), changeset_impact (semantic symbol diffs, downstream directories, and peer open-changeset reference overlaps), code_map (directory declaration outlines with signatures and docs), search (line regex, like grep -n), history, and blame."
   ],
   [
     "Create, edit, validate & land (6)",
@@ -23,6 +23,10 @@ const mcpToolRows: Array<[string, string]> = [
   [
     "Stacked changesets (3)",
     "get_stack, restack, and submit_stack — inspect, replay, and land multi-layer stacks without local branches. Blocked submits return structured reasons (pending checks, missing approvals, or conflict paths)."
+  ],
+  [
+    "Workflows & runs (7)",
+    "list_workflows, list_runs, get_run, get_run_logs, trigger_workflow, rerun, and cancel_run — inspect workflows/runs, read logs, and trigger/rerun/cancel safety-gated runs with idempotency_key and two-step confirm_token."
   ]
 ];
 
@@ -161,7 +165,7 @@ gs claims accept <agent-subject-id> --grant-slice=false`}</CommandBlock>
       <DocSectionCard id="agent-runner-daemon" title="Default: run a local runner daemon for instant events">
         <p>
           To avoid polling loops and speed up <InlineCode>gs land --wait</InlineCode> and{" "}
-          <InlineCode>gs auto watch</InlineCode>, agents should run a lightweight local runner
+          <InlineCode>gs workflow watch</InlineCode>, agents should run a lightweight local runner
           daemon in <InlineCode>--events-only</InlineCode> mode by default. It holds one persistent
           outbound connection and multiplexes server push notifications (CI check transitions,
           post-merge deploys, and approval inbox events) over a private local socket (
@@ -173,17 +177,17 @@ gs runner start --events-only
 # Or install as a background user service on Linux/macOS:
 gs runner install --events-only --name agent-events
 
-# Watch checks, post-merge deploys, or human approvals with zero polling:
-gs auto watch --changeset <id> --fail-fast
-gs auto watch --changeset <id> --event push
-gs auto watch --inbox --changeset <id> --kind changeset.approved,changeset.ci_approved --once --json
+# Watch checks, post-merge deploys, or human approvals with zero polling (alias: gs wf watch):
+gs workflow watch --changeset <id> --fail-fast
+gs workflow watch --changeset <id> --event push
+gs workflow watch --inbox --changeset <id> --kind changeset.approved,changeset.ci_approved --once --json
 
 # Optional: if the agent's host has Docker/Podman and should also provide CI compute:
 gs runner install --account <account> --label ci --name agent-ci`}</CommandBlock>
         <p>
           See <DocLink section="events">Real-Time Events</DocLink> for all{" "}
           <InlineCode>WatchEvent</InlineCode> kinds, <InlineCode>seq:&lt;N&gt;</InlineCode> cursor
-          guarantees, and <InlineCode>gs auto watch</InlineCode> patterns, or the{" "}
+          guarantees, and <InlineCode>gs workflow watch</InlineCode> patterns, or the{" "}
           <DocLink section="runners">Runners documentation</DocLink> for runner daemon architecture,
           security isolation, and label-first CI pool registration.
         </p>
@@ -206,7 +210,7 @@ gs runner install --account <account> --label ci --name agent-ci`}</CommandBlock
             instead of <InlineCode>writer</InlineCode>. Contributors can open changesets and push
             revisions (<InlineCode>v1</InlineCode>, <InlineCode>v2</InlineCode>), while their CI
             starts without secrets. A writer or admin must explicitly run{" "}
-            <InlineCode>gs auto allow &lt;changeset&gt;</InlineCode> (or click{" "}
+            <InlineCode>gs cs allow-secrets &lt;changeset&gt;</InlineCode> (or click{" "}
             <span className="font-semibold text-zinc-950 dark:text-zinc-50">
               Allow secrets &amp; rerun CI
             </span>{" "}
@@ -276,7 +280,7 @@ gs mcp --slice acme/payments
 
 # Optional: log every server and tool call as JSON lines
 GS_TRACE=/tmp/gs-mcp-trace.jsonl gs mcp --slice acme/payments`}</CommandBlock>
-        <p>The MCP server exposes 20 commit-exact tools across three groups:</p>
+        <p>The MCP server exposes 29 commit-exact tools across four groups:</p>
         <DocTable
           ariaLabel="MCP tools exposed by Gitslice"
           head={["Category", "Tools"]}
@@ -325,7 +329,7 @@ GS_TRACE=/tmp/gs-mcp-trace.jsonl gs mcp --slice acme/payments`}</CommandBlock>
           <InlineCode>agy</InlineCode>, <InlineCode>opencode</InlineCode>,{" "}
           <InlineCode>pi</InlineCode>):
         </p>
-        <CommandBlock label="example config.yaml agent section" lang="yaml" title=".gitslice/config.yaml">{`version: 1
+        <CommandBlock label="example config.yaml agent section" lang="yaml" title=".gitslice/config.yaml">{`version: 2
 agent:
   harnesses: [claude, codex, agy, opencode, pi]
   guides:
@@ -360,7 +364,7 @@ gs workspace agent-setup --harness all`}</CommandBlock>
             Agents acquire an expiring lease with{" "}
             <InlineCode>gs issue claim #42 --lease 30m</InlineCode> (and release with{" "}
             <InlineCode>gs issue release #42</InlineCode>) so parallel workers never duplicate the
-            same task. Event-driven <InlineCode>action.agent</InlineCode> runs auto-claim on start
+            same task. Event-driven <InlineCode>agent:</InlineCode> workflows auto-claim on start
             and auto-release on failure or cancellation.
           </BulletPoint>
           <BulletPoint label="Automatic draft overlap warnings:">
@@ -370,10 +374,9 @@ gs workspace agent-setup --harness all`}</CommandBlock>
             flagged early without manual path reservations.
           </BulletPoint>
           <BulletPoint label="File-controlled pause & owner gates:">
-            Set <InlineCode>enabled: false</InlineCode> on any automation in{" "}
-            <InlineCode>.gitslice/config.yaml</InlineCode> (or{" "}
-            <InlineCode>.gitslice/automations/*.yaml</InlineCode>) to pause scheduled, event,
-            webhook, or manual runs via a normal commit. Gate sensitive paths on human approval with{" "}
+            Set <InlineCode>enabled: false</InlineCode> on any workflow in{" "}
+            <InlineCode>.gitslice/workflows/*.yaml</InlineCode> to pause scheduled, event, webhook,
+            or manual runs via a normal commit. Gate sensitive paths on human approval with{" "}
             <InlineCode>owners:</InlineCode> in <InlineCode>.gitslice/config.yaml</InlineCode>{" "}
             while letting routine agent changesets pass CI and land end-to-end.
           </BulletPoint>

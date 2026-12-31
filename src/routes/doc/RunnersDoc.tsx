@@ -32,7 +32,7 @@ const agentSandboxFlagRows: Array<[string, string, string, string]> = [
     "--agent-sandbox host|container",
     "GITSLICE_AGENT_SANDBOX",
     "host",
-    "Execution mode for action.agent runs: direct host subprocess or isolated container/microVM."
+    "Execution mode for BYOA agent runs: direct host subprocess or isolated container/microVM."
   ],
   [
     "--agent-runtime auto|container|docker|podman",
@@ -44,7 +44,7 @@ const agentSandboxFlagRows: Array<[string, string, string, string]> = [
     "--agent-image <ref>",
     "GITSLICE_AGENT_IMAGE",
     "auto-built per harness",
-    "Custom OCI image for --agent-sandbox container (overridden by action.agent.image). Built-in claude, codex, and opencode harnesses auto-build a cached image; agy and custom require an explicit image."
+    "Custom OCI image for --agent-sandbox container (overridden by agent.image). Built-in claude, codex, and opencode harnesses auto-build a cached image; agy and custom require an explicit image."
   ],
   [
     "--agent-pass-env <KEY>",
@@ -56,7 +56,7 @@ const agentSandboxFlagRows: Array<[string, string, string, string]> = [
     "--agent-egress-allow <host>",
     "GITSLICE_AGENT_EGRESS_ALLOW",
     "(none)",
-    "Repeatable or comma-separated extra egress hosts allowed through the sandbox proxy (exact domains like registry.npmjs.org or wildcards like *.github.com), merged with action.agent.allowed_hosts."
+    "Repeatable or comma-separated extra egress hosts allowed through the sandbox proxy (exact domains like registry.npmjs.org or wildcards like *.github.com), merged with agent.allowed_hosts."
   ],
   [
     "--agent-proxy",
@@ -108,7 +108,7 @@ export function RunnersDoc() {
             </span>
             . It holds one keepalive-protected connection and exposes a user-private Unix socket (
             <InlineCode>~/.gitslice/runner-events.sock</InlineCode>, mode{" "}
-            <InlineCode>0600</InlineCode>). Local <InlineCode>gs auto watch</InlineCode> and{" "}
+            <InlineCode>0600</InlineCode>). Local <InlineCode>gs workflow watch</InlineCode> and{" "}
             <InlineCode>gs submit</InlineCode> commands automatically multiplex onto that socket for
             sub-second check, deploy, and inbox approval push wakeups — eliminating polling loops
             and redundant edge connections.
@@ -274,8 +274,8 @@ gs runner rename <runner-id> "Mac Studio CI"`}</CommandBlock>
         <p>
           With backup runners configured, each run dispatches to the first online runner in the
           pool, and queued runs waiting on a disconnected runner move automatically to the next one.
-          When a run stays queued, the web UI, <InlineCode>gs auto runs</InlineCode>,{" "}
-          <InlineCode>gs auto show</InlineCode>, and <InlineCode>gs land --wait</InlineCode>{" "}
+          When a run stays queued, the web UI, <InlineCode>gs workflow runs</InlineCode>,{" "}
+          <InlineCode>gs workflow show</InlineCode>, and <InlineCode>gs land --wait</InlineCode>{" "}
           surface a diagnostic <InlineCode>queue_reason</InlineCode> explaining why (for example,
           missing <InlineCode>runs_on</InlineCode> labels or all matching runners offline).
         </p>
@@ -294,21 +294,27 @@ gs runner label <runner-id> ci linux prod-vm
 gs runner label <runner-id> gpu --add
 gs runner label <runner-id> prod-vm --remove
 gs runner label <runner-id> --clear`}</CommandBlock>
-        <CommandBlock label="runs_on targeting example" lang="yaml" title=".gitslice/config.yaml">{`version: 1
+        <CommandBlock label="runs_on targeting example" lang="yaml" title=".gitslice/config.yaml & .gitslice/workflows/deploy-prod.yaml">{`# .gitslice/config.yaml
+version: 2
 checks:
   unit:
-    runs_on: [ci]
+    runs_on:
+      pool: true
+      labels: [ci]
     run: go test ./...
-automations:
-  deploy-prod:
-    on: [push, manual]
-    action:
-      bash:
-        runs_on: [prod-vm]
-        checkout: none
-        run: |
-          gs-auto artifact download api-server /opt/acme/api-server
-          /opt/acme/bin/activate.sh "$GITSLICE_COMMIT"`}</CommandBlock>
+
+---
+# .gitslice/workflows/deploy-prod.yaml
+version: 2
+on: [push, manual]
+runs_on:
+  self_hosted: [prod-vm]
+  host_exec: true
+bash:
+  checkout: none
+  run: |
+    gs-run artifact download api-server /opt/acme/api-server
+    /opt/acme/bin/activate.sh "$GITSLICE_COMMIT"`}</CommandBlock>
         <p>
           Start your runner with <InlineCode>--account &lt;account&gt; --label prod-vm</InlineCode>{" "}
           to poll <InlineCode>runs_on</InlineCode> jobs alongside containerized CI checks in the
@@ -328,9 +334,9 @@ automations:
 
       <DocSectionCard id="byoa-agent-runners" title="Bring-Your-Own-Agent (BYOA) & sandboxed agent runners">
         <p>
-          Opt a local runner into executing <InlineCode>action.agent</InlineCode> automations on
+          Opt a local runner into executing <InlineCode>agent:</InlineCode> workflows on
           your own workstation or VM using your existing coding-agent harnesses — with zero LLM
-          hosting or billing on Gitslice. Runners never claim <InlineCode>action.agent</InlineCode>{" "}
+          hosting or billing on Gitslice. Runners never claim <InlineCode>agent:</InlineCode>{" "}
           jobs unless explicitly started with <InlineCode>--agent-harness</InlineCode>. Pass{" "}
           <InlineCode>--agent-sandbox container</InlineCode> to isolate every agent run inside a
           disposable container or Apple Silicon microVM behind a host-side credential-injecting and
@@ -381,7 +387,7 @@ gs runner poll --account <account> --label coding-agent \\
             the host proxy, which injects real credentials on upstream LLM calls and restricts
             outbound traffic to <InlineCode>api.gitslice.io</InlineCode> (or your configured server),
             LLM APIs, and explicit allowlisted hosts (<InlineCode>--agent-egress-allow</InlineCode>{" "}
-            and <InlineCode>action.agent.allowed_hosts</InlineCode>). Pass{" "}
+            and <InlineCode>agent.allowed_hosts</InlineCode>). Pass{" "}
             <InlineCode>--agent-proxy=false</InlineCode> to forward allowlisted keys directly via{" "}
             <InlineCode>--env-file</InlineCode>.
           </BulletPoint>
@@ -399,7 +405,7 @@ gs runner poll --account <account> --label coding-agent \\
             times out.
           </BulletPoint>
           <BulletPoint label="Live streaming & transcripts:">
-            Harness output streams to <InlineCode>gs auto logs --follow</InlineCode> with secret
+            Harness output streams to <InlineCode>gs workflow logs --follow</InlineCode> with secret
             redaction (including captured provider API keys and proxy tokens), cancellation
             terminates the subprocess group or container immediately, and generated conversation
             transcripts attach automatically to any draft changeset opened during the run.
@@ -421,9 +427,9 @@ gs runner poll --account <account> --label coding-agent \\
             cache: in .gitslice/config.yaml
           </DocLink>
           , <InlineCode>gs runner</InlineCode> automatically hydrates warm build-cache directories
-          before executing checks — and hydrates disposable <InlineCode>action.agent</InlineCode>{" "}
+          before executing checks — and hydrates disposable <InlineCode>agent:</InlineCode>{" "}
           workspaces via <InlineCode>gs init --warm-cache</InlineCode> by default (toggleable with{" "}
-          <InlineCode>action.agent.warm_cache</InlineCode>) — then commits updated build outputs
+          <InlineCode>agent.warm_cache</InlineCode>) — then commits updated build outputs
           back on green builds, keeping ephemeral (<InlineCode>--once</InlineCode>) and autoscaled
           runners fast even on first boot:
         </p>
@@ -477,7 +483,7 @@ gs runner poll --account <account> --label coding-agent \\
           In full CI mode, an idle runner detaches its stream after two minutes (when no checks or
           local event watchers are active) and sleeps on a lightweight server wake signal (doorbell)
           that wakes it immediately when a check is queued — or when a local{" "}
-          <InlineCode>gs auto watch</InlineCode> / <InlineCode>gs submit</InlineCode> connects to{" "}
+          <InlineCode>gs workflow watch</InlineCode> / <InlineCode>gs submit</InlineCode> connects to{" "}
           <InlineCode>~/.gitslice/runner-events.sock</InlineCode> — polling once an hour as a safety
           net (or every 30 seconds on deployments without wake signals). In{" "}
           <InlineCode>--events-only</InlineCode> mode, the daemon defaults to{" "}

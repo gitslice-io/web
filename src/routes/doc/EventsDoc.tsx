@@ -12,27 +12,27 @@ import {
 const watchFlagRows: Array<[string, string]> = [
   [
     "[changeset|run-id]",
-    "Optional changeset ID/handle (defaults to your active workspace changeset) or a bare arun_.../run_... ID to watch a single run directly."
+    "Optional changeset ID/handle (defaults to your active workspace changeset) or a bare wrun_... ID to watch a single workflow run directly."
   ],
   [
     "--changeset <id>",
-    "Watch checks and automations (or with --inbox, filter notifications) for a specific changeset."
+    "Watch check verdicts and workflow runs (or with --inbox, filter notifications) for a specific changeset."
   ],
   [
     "--run <id>",
-    "Watch a single automation run (arun_...) or check run (run_...) until it finishes."
+    "Watch a single workflow run (wrun_...) until it finishes."
   ],
   [
     "--event <kind>",
-    "Filter watched automation runs by trigger event (for example, push for post-merge deploys)."
+    "Filter watched workflow runs by trigger event (for example, push for post-merge deploys)."
   ],
   [
     "--fail-fast",
-    "Exit non-zero immediately on the first failed check or automation run instead of waiting for remaining runs."
+    "Exit non-zero immediately on the first failed check or workflow run instead of waiting for remaining runs."
   ],
   [
     "--inbox",
-    "Stream your live inbox notifications instead of waiting on check or automation runs."
+    "Stream your live inbox notifications instead of waiting on check or workflow runs."
   ],
   [
     "--kind <kinds>",
@@ -63,16 +63,16 @@ const inboxKindRows: Array<[string, string]> = [
   ["changeset.commented", "Someone left a review comment on the changeset."],
   ["changeset.submitted", "The changeset landed."],
   ["changeset.ci_approval_needed", "A contributor or external changeset is waiting for maintainer CI approval."],
-  ["automation.run.failed", "A manual run, scheduled workflow, or post-merge deploy failed (links directly to /runs/<id>)."],
-  ["automation.run.succeeded", "A manual workflow run you triggered finished successfully (links to /runs/<id>)."],
-  ["automation.run.recovered", "A previously failing scheduled workflow succeeded again (links to /runs/<id>)."]
+  ["workflow.run.failed", "A manual run, scheduled workflow, or post-merge deploy failed (links directly to /runs/<id>)."],
+  ["workflow.run.succeeded", "A manual workflow run you triggered finished successfully (links to /runs/<id>)."],
+  ["workflow.run.recovered", "A previously failing scheduled workflow succeeded again (links to /runs/<id>)."]
 ];
 
 const mentalModelSteps = [
   {
     title: "Instant push from Gitslice",
     description:
-      "Changes to checks, automations, changesets, reviews, issues, releases, runners, and your inbox are streamed to connected clients right away instead of waiting for a poll interval."
+      "Changes to checks, workflows, changesets, reviews, issues, releases, runners, and your inbox are streamed to connected clients right away instead of waiting for a poll interval."
   },
   {
     title: "Shared local connection (optional)",
@@ -88,7 +88,7 @@ const mentalModelSteps = [
 
 const troubleshootingItems = [
   {
-    question: "Why didn't gs auto watch use my local runner?",
+    question: "Why didn't gs workflow watch use my local runner?",
     answer:
       "gs only shares ~/.gitslice/runner-events.sock when the running listener is signed in to the same Gitslice server and account. If you switched accounts, re-authenticated after starting the runner, or passed --direct, gs connects directly instead. Restart the runner (or check gs runner status) to share its connection again."
   },
@@ -123,7 +123,7 @@ export function EventsDoc() {
         </p>
         <ul className="space-y-2.5">
           <BulletPoint label="Zero-token waiting for coding agents:">
-            Block in a single command (<InlineCode>gs auto watch</InlineCode>,{" "}
+            Block in a single command (<InlineCode>gs workflow watch</InlineCode>,{" "}
             <InlineCode>gs land --wait</InlineCode>, or <InlineCode>gs submit</InlineCode>) and wake
             immediately when a check fails, a deploy finishes, or a reviewer approves—without
             burning LLM turns on repeated status checks.
@@ -143,12 +143,12 @@ export function EventsDoc() {
       <DocSectionCard id="quick-start" title="Quick start (60 seconds)">
         <ul className="space-y-2.5">
           <BulletPoint label="Works out of the box:">
-            <InlineCode>gs auto watch</InlineCode>, <InlineCode>gs auto run -f</InlineCode>,{" "}
-            <InlineCode>gs auto logs -f</InlineCode>, <InlineCode>gs auto runs --watch</InlineCode>,{" "}
-            <InlineCode>gs submit</InlineCode>, and <InlineCode>gs land --wait</InlineCode> all use
-            live push automatically—no extra setup required (and{" "}
-            <InlineCode>gs workflow</InlineCode> works as an alias for{" "}
-            <InlineCode>gs auto</InlineCode>).
+            <InlineCode>gs workflow watch</InlineCode>, <InlineCode>gs workflow run -f</InlineCode>,{" "}
+            <InlineCode>gs workflow logs -f</InlineCode>,{" "}
+            <InlineCode>gs workflow runs --watch</InlineCode>, <InlineCode>gs submit</InlineCode>,
+            and <InlineCode>gs land --wait</InlineCode> all use live push automatically—no extra
+            setup required (<InlineCode>gs wf</InlineCode> is a short alias for{" "}
+            <InlineCode>gs workflow</InlineCode>).
           </BulletPoint>
           <BulletPoint label="Recommended for coding agents (one shared connection):">
             Start a lightweight listener once with{" "}
@@ -162,7 +162,7 @@ export function EventsDoc() {
           </BulletPoint>
         </ul>
         <CommandBlock label="real-time events quick start" lang="bash">{`# Works immediately with zero setup:
-gs auto watch --fail-fast
+gs workflow watch --fail-fast
 
 # Recommended for coding agents — share one persistent connection (no Docker/Podman needed):
 gs runner start --events-only
@@ -173,60 +173,62 @@ gs runner install --events-only --name my-events`}</CommandBlock>
 
       <DocSectionCard id="workflows" title="Everyday workflows">
         <p>
-          Use <InlineCode>gs auto watch</InlineCode> to wait on CI checks, post-merge deploys,
-          individual runs, or human approvals without writing polling loops.
+          Use <InlineCode>gs workflow watch</InlineCode> (alias <InlineCode>gs wf watch</InlineCode>)
+          to wait on CI checks, post-merge deploys, individual runs, or human approvals without
+          writing polling loops.
         </p>
 
         <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
           Wait for CI checks &amp; fail fast with logs
         </h3>
-        <CommandBlock label="wait for CI checks with fail-fast" lang="bash">{`gs auto watch --fail-fast
-gs auto watch <cs> --fail-fast --json`}</CommandBlock>
+        <CommandBlock label="wait for CI checks with fail-fast" lang="bash">{`gs workflow watch --fail-fast
+gs workflow watch <cs> --fail-fast --json`}</CommandBlock>
         <p>
           Exits <InlineCode>0</InlineCode> once all watched checks pass, and exits non-zero
           immediately on the first failure with the failing log tail printed so you or your agent
           can fix the issue and re-push right away. For compact failure excerpts across a full check
           matrix, pair it with{" "}
-          <InlineCode>gs auto logs --changeset &lt;cs&gt; --failures</InlineCode>.
+          <InlineCode>gs workflow logs --changeset &lt;cs&gt; --failures</InlineCode>.
         </p>
 
         <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
           Wait for post-merge deploys
         </h3>
-        <CommandBlock label="wait for post-merge deploy automations" lang="bash">{`gs auto watch <cs> --event push`}</CommandBlock>
+        <CommandBlock label="wait for post-merge deploy workflows" lang="bash">{`gs workflow watch <cs> --event push`}</CommandBlock>
 
         <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
-          Watch a single check or automation run
+          Watch a single workflow run
         </h3>
-        <CommandBlock label="watch a specific check or automation run" lang="bash">{`gs auto watch --run <arun_...|run_...>
+        <CommandBlock label="watch a specific workflow run" lang="bash">{`gs workflow watch --run <wrun_...>
 # Or pass the run ID directly as a positional argument:
-gs auto watch <arun_...|run_...>`}</CommandBlock>
+gs workflow watch <wrun_...>`}</CommandBlock>
 
         <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
           Follow manual runs, live logs &amp; account activity
         </h3>
         <CommandBlock label="follow manual runs, logs, and account runs via push" lang="bash">{`# Start a manual workflow, print its /runs/<id> URL, and stream live logs over push
-gs auto run <workflow-id> -f
+gs workflow run <workflow-id> -f
 # Or stream newline-delimited JSON events (use --json for one final summary document)
 gs workflow run <workflow-id> -f --jsonl
 
-# Attach to any active automation, pipeline, or check run with gap-free log replay
-gs auto logs -f <arun_...|run_...>
+# Attach to any active workflow or pipeline run with gap-free log replay
+gs workflow logs -f <wrun_...>
 
 # Watch recent workflow runs across an account (live feed matching /accounts/<account>?tab=workflows)
-gs auto runs --account <account> --watch`}</CommandBlock>
+gs workflow runs --account <account> --watch`}</CommandBlock>
         <p>
-          <InlineCode>gs auto run -f</InlineCode> and <InlineCode>gs auto logs -f</InlineCode>{" "}
-          receive log chunks directly over server push (including child steps of multi-step
-          pipelines), automatically catching up without duplicates if your connection reconnects.
-          Open the printed <InlineCode>/runs/&lt;id&gt;</InlineCode> URL at any time to view the
-          same live log stream, artifacts, bound slice, and Cancel/Rerun controls in the browser.
+          <InlineCode>gs workflow run -f</InlineCode> and{" "}
+          <InlineCode>gs workflow logs -f</InlineCode> receive log chunks directly over server push
+          (including child steps of multi-step pipelines), automatically catching up without
+          duplicates if your connection reconnects. Open the printed{" "}
+          <InlineCode>/runs/&lt;id&gt;</InlineCode> URL at any time to view the same live log
+          stream, artifacts, bound slice, and Cancel/Rerun controls in the browser.
         </p>
 
         <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
           Wait for human review or CI approval (agent handoff)
         </h3>
-        <CommandBlock label="wait for inbox approval notification" lang="bash">{`gs auto watch --inbox --changeset <cs> \\
+        <CommandBlock label="wait for inbox approval notification" lang="bash">{`gs workflow watch --inbox --changeset <cs> \\
   --kind changeset.approved,changeset.ci_approved --once --json`}</CommandBlock>
         <p>
           Instead of looping on <InlineCode>sleep</InlineCode> and burning tokens while a reviewer
@@ -258,7 +260,7 @@ gs auto runs --account <account> --watch`}</CommandBlock>
           Useful flags
         </h3>
         <DocTable
-          ariaLabel="gs auto watch flags"
+          ariaLabel="gs workflow watch flags"
           firstColMono
           head={["Flag", "What it does"]}
           rows={watchFlagRows}
@@ -311,12 +313,12 @@ gs auto runs --account <account> --watch`}</CommandBlock>
           <span className="font-semibold text-zinc-950 dark:text-zinc-50">
             Recommended for scripts &amp; agent hooks:
           </span>{" "}
-          pipe <InlineCode>gs auto watch --inbox --json</InlineCode> (newline-delimited JSON
-          stream) or capture <InlineCode>gs auto watch --fail-fast --json</InlineCode> (summary
+          pipe <InlineCode>gs workflow watch --inbox --json</InlineCode> (newline-delimited JSON
+          stream) or capture <InlineCode>gs workflow watch --fail-fast --json</InlineCode> (summary
           JSON) directly from shell scripts, CI glue, or agent hooks:
         </p>
         <CommandBlock label="stream inbox events as NDJSON" lang="bash">{`# Stream incoming approvals and landings as newline-delimited JSON (NDJSON)
-gs auto watch --inbox --kind changeset.approved,changeset.submitted --json \\
+gs workflow watch --inbox --kind changeset.approved,changeset.submitted --json \\
   | jq -r '"\\(.kind)\\t\\(.changeset_id)\\t\\(.title)"'`}</CommandBlock>
 
         <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
@@ -326,8 +328,8 @@ gs auto watch --inbox --kind changeset.approved,changeset.submitted --json \\
           For custom bots, dashboards, or IDE plugins, call the{" "}
           <InlineCode>NotificationService.WatchEvents</InlineCode> streaming RPC (gRPC or Connect).
           Pass the resources you care about (<InlineCode>changeset_ids</InlineCode>,{" "}
-          <InlineCode>automation_run_ids</InlineCode>, <InlineCode>slice_refs</InlineCode>,{" "}
-          <InlineCode>account_runners</InlineCode>, <InlineCode>account_automations</InlineCode>,{" "}
+          <InlineCode>run_ids</InlineCode>, <InlineCode>slice_refs</InlineCode>,{" "}
+          <InlineCode>account_runners</InlineCode>, <InlineCode>account_workflows</InlineCode>,{" "}
           <InlineCode>log_run_ids</InlineCode>, or <InlineCode>include_inbox</InlineCode>), and
           pass the last received <InlineCode>cursor</InlineCode> back as{" "}
           <InlineCode>since_cursor</InlineCode> (plus per-run <InlineCode>log_after_seq</InlineCode>{" "}

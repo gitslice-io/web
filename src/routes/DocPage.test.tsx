@@ -114,7 +114,7 @@ describe("DocPage", () => {
     expect(screen.queryByText(/gs intent/)).not.toBeInTheDocument();
   });
 
-  it("documents Agents: gs agent enroll, self-signup, web sign-in, capability leases, and all 20 MCP tools", async () => {
+  it("documents Agents: gs agent enroll, self-signup, web sign-in, capability leases, and all 29 MCP tools", async () => {
     params.current = { section: "agents" };
     render(<DocPage />);
     expect(await screen.findByRole("heading", { level: 1, name: "Agents" })).toBeInTheDocument();
@@ -123,13 +123,16 @@ describe("DocPage", () => {
     expect(screen.getByText(/gs auth keys revoke <key-id> --agent triage-bot/)).toBeInTheDocument();
     expect(screen.getByText(/gs auth web-login --expires 2h --slice acme\/payments --role reader --open/)).toBeInTheDocument();
     expect(screen.getByText(/gs mcp --slice acme\/payments/)).toBeInTheDocument();
-    expect(screen.getByText(/20 commit-exact tools/)).toBeInTheDocument();
+    expect(screen.getByText(/29 commit-exact tools/)).toBeInTheDocument();
     expect(screen.getAllByText(/go_to_definition/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/symbol_hover/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/find_references/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/changeset_impact/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/code_map/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/list_workflows/).length).toBeGreaterThan(0);
     expect(screen.getByText(/land_changeset/)).toBeInTheDocument();
     expect(screen.getByText(/get_stack, restack, and submit_stack/)).toBeInTheDocument();
-    expect(screen.getByText(/gs auto allow <changeset>/)).toBeInTheDocument();
+    expect(screen.getByText(/gs cs allow-secrets <changeset>/)).toBeInTheDocument();
   });
 
   it("documents Git mirrors: setup, updated Settings panel names, token, retries and recovery", async () => {
@@ -204,15 +207,15 @@ describe("DocPage", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Code intelligence (SCIP uploads)" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Reusable templates & inspector" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Inspect, rerun, and slice grants" })).toBeInTheDocument();
-    expect(screen.getAllByText(/\/\/gitslice\/templates\/codeintel-scip@v2\.5\.0/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\/\/gitslice\/templates\/codeintel-scip-ts@v2\.5\.0/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\/\/gitslice\/templates\/codeintel-scip-rust@v2\.5\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/templates\/codeintel-scip@v3\.0\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/templates\/codeintel-scip-ts@v3\.0\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/templates\/codeintel-scip-rust@v3\.0\.0/).length).toBeGreaterThan(0);
     expect(screen.getByRole("cell", { name: "gs.checks.report(opts)" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "gs.secret(name) / gs.revealSecret(name)" })).toBeInTheDocument();
     expect(screen.getAllByText(/collapse-queued/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/wait_for_callback: true/).length).toBeGreaterThan(0);
     const fieldsTable = screen.getByRole("region", { name: "v2 workflow fields" });
-    expect(within(fieldsTable).getByRole("cell", { name: "display_name" })).toBeInTheDocument();
+    expect(within(fieldsTable).getByRole("cell", { name: "name" })).toBeInTheDocument();
     expect(within(fieldsTable).getByRole("cell", { name: "slice" })).toBeInTheDocument();
     expect(within(fieldsTable).getByRole("cell", { name: "runs_on" })).toBeInTheDocument();
     const articleText = document.querySelector("article")?.textContent ?? "";
@@ -242,12 +245,14 @@ describe("DocPage", () => {
     expect(screen.getByRole("heading", { level: 2, name: "External CI & custom indexers" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Search & code intel via MCP" })).toBeInTheDocument();
     expect(screen.getAllByText(/sym:MainActivity kind:class/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip@v2\.5\.0/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-ts@v2\.5\.0/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-rust@v2\.5\.0/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-jvm@v2\.5\.0/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/\/\/gitslice\/automations\/codeintel-scip-swift@v2\.5\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/templates\/codeintel-scip@v3\.0\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/templates\/codeintel-scip-ts@v3\.0\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/templates\/codeintel-scip-rust@v3\.0\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/templates\/codeintel-scip-jvm@v3\.0\.0/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/\/\/gitslice\/templates\/codeintel-scip-swift@v3\.0\.0/).length).toBeGreaterThan(0);
     expect(screen.getByRole("cell", { name: "find_symbols" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "changeset_impact" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "code_map" })).toBeInTheDocument();
   });
 
   it("documents Git migration, sync, and Go modules for Git users", async () => {
@@ -597,16 +602,16 @@ describe("DocPage", () => {
       .map((el) => el.textContent ?? "")
       .join("\n");
     expect(allCodeText).toContain("gs runner start --events-only");
-    expect(allCodeText).toContain("gs auto watch --fail-fast");
-    expect(allCodeText).toContain("gs auto watch <cs> --event push");
-    expect(allCodeText).toContain("gs auto watch --run <arun_...|run_...>");
-    expect(allCodeText).toContain("gs auto run <workflow-id> -f");
-    expect(allCodeText).toContain("gs auto logs -f <arun_...|run_...>");
-    expect(allCodeText).toContain("gs auto runs --account <account> --watch");
+    expect(allCodeText).toContain("gs workflow watch --fail-fast");
+    expect(allCodeText).toContain("gs workflow watch <cs> --event push");
+    expect(allCodeText).toContain("gs workflow watch --run <wrun_...>");
+    expect(allCodeText).toContain("gs workflow run <workflow-id> -f");
+    expect(allCodeText).toContain("gs workflow logs -f <wrun_...>");
+    expect(allCodeText).toContain("gs workflow runs --account <account> --watch");
     expect(allCodeText).toContain("--kind changeset.approved,changeset.ci_approved --once --json");
-    expect(screen.getByRole("cell", { name: "automation.run.failed" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "automation.run.succeeded" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "automation.run.recovered" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "workflow.run.failed" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "workflow.run.succeeded" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "workflow.run.recovered" })).toBeInTheDocument();
     expect(screen.getAllByText(/GITSLICE_RUNNER_EVENTS_SOCK/).length).toBeGreaterThan(0);
 
     // Internal backend plumbing must not leak into user-facing docs

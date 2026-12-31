@@ -196,17 +196,17 @@ export const docNavGroups: DocNavGroup[] = [
           {
             question: "Do I need Docker or Podman to use real-time events?",
             answer:
-              "No. gs auto watch, gs submit, and gs land --wait work out of the box with no setup. If you want local commands to share one persistent connection, run gs runner start --events-only (or gs runner install --events-only)—it requires no Docker or Podman and never executes CI jobs."
+              "No. gs workflow watch, gs submit, and gs land --wait work out of the box with no setup. If you want local commands to share one persistent connection, run gs runner start --events-only (or gs runner install --events-only)—it requires no Docker or Podman and never executes CI jobs."
           },
           {
-            question: "What happens if my connection drops while gs auto watch is waiting?",
+            question: "What happens if my connection drops while gs workflow watch is waiting?",
             answer:
               "Gitslice automatically reconnects and catches up on missed updates without duplicating notifications. If a local runner daemon restarts or disconnects mid-wait, gs transparently fails over to a direct connection so your command keeps running."
           },
           {
             question: "How do coding agents wait for human review or CI approval without burning tokens?",
             answer:
-              "Run gs auto watch --inbox --changeset <cs> --kind changeset.approved,changeset.ci_approved --once --json. The command blocks in the shell at zero LLM tokens and exits 0 with structured JSON the instant a matching approval arrives."
+              "Run gs workflow watch --inbox --changeset <cs> --kind changeset.approved,changeset.ci_approved --once --json. The command blocks in the shell at zero LLM tokens and exits 0 with structured JSON the instant a matching approval arrives."
           }
         ]
       },
@@ -236,7 +236,7 @@ export const docNavGroups: DocNavGroup[] = [
           {
             question: "How do I upgrade a slice to compiler-precise symbol search and navigation?",
             answer:
-              "Add one of the official zero-token reusable SCIP automation templates in .gitslice/config.yaml (codeintel-scip for Go, codeintel-scip-ts for TypeScript/JS, codeintel-scip-rust for Rust, codeintel-scip-jvm for Java/Kotlin/Android, or codeintel-scip-swift for Swift/Xcode). No user tokens or folder secrets are needed."
+              "Add one of the official zero-token reusable SCIP workflow templates in .gitslice/workflows/*.yaml (//gitslice/templates/codeintel-scip for Go, codeintel-scip-ts for TypeScript/JS, codeintel-scip-rust for Rust, codeintel-scip-jvm for Java/Kotlin/Android, or codeintel-scip-swift for Swift/Xcode) with capabilities: [codeintel_publish]. No user tokens or folder secrets are needed."
           },
           {
             question: "Can a polyglot monorepo have multiple SCIP indexes on the same slice?",

@@ -90,6 +90,32 @@ interface ChangelogEntry {
 
 const entries: ChangelogEntry[] = [
   {
+    date: "2026-12-30",
+    category: "Code Intelligence",
+    title: "Semantic changeset impact, peer conflict overlaps & signature code maps",
+    summary:
+      "Added language-agnostic semantic impact analysis across 11 languages, opt-in cross-agent semantic conflict overlap detection, and directory signature code maps across the web UI, CLI, and MCP.",
+    items: [
+      "Added the compact semantic Impact card on changeset detail pages showing SCIP/syntax coverage, changed symbols with signature diffs and diff-jump buttons, downstream directories, and auto-expanded peer open-changeset reference overlap alerts.",
+      "Added gs cs explain --impact [--no-conflicts] [--previews], opt-in gs push --semantic-warnings, and gs codeintel map [path] [--signatures] [--docs] [--public-only] for quick directory outlines.",
+      "Exposed changeset_impact and code_map MCP tools backed by CodeIntelService.AnalyzeChangesetImpact and GetCodeMap with strict per-request authorization."
+    ],
+    docSection: "search"
+  },
+  {
+    date: "2026-12-30",
+    category: "Workflows & Checks",
+    title: "Workflows & Checks v2: unified version: 2 YAML, gs workflow, CheckVerdicts & //gitslice/templates",
+    summary:
+      "Completed the Workflows & Checks v2 cutover unifying execution onto WorkflowRun (wrun_...) and immutable CheckVerdict / CheckEvidence gating with explicit placement, first-party templates, and upgraded CLI/MCP/web tooling.",
+    items: [
+      "Standardized folder configs and standalone workflows on version: 2 (.gitslice/config.yaml checks: + .gitslice/workflows/*.yaml) with top-level bash/worker/http/agent/uses/steps bodies, explicit runs_on placement (hosted, pool, or self_hosted), and gs validate --migrate.",
+      "Replaced gs auto with gs workflow (alias gs wf), moved patchset gates to gs cs checks / gs cs approve-ci / gs cs allow-secrets, added 7 workflow MCP tools, emitted workflow.run.{failed,succeeded,recovered} inbox notifications, and published versioned v2 templates under gitslice/templates.",
+      "Hardened production delivery with start-relative run deadlines, template revision digest carryover, SSD object diskcache + edge-cache hit optimization, real-browser Playwright CI gating, and Phase 3B global ref write freeze activation."
+    ],
+    docSection: "workflows"
+  },
+  {
     date: "2026-12-28",
     category: "Automations & Workflows",
     title: "Standalone .gitslice/workflows/*.yaml, Account Workflows Hub, push-driven gs auto & slice: bindings",

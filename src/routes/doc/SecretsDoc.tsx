@@ -46,7 +46,7 @@ export function SecretsDoc() {
             secrets in <InlineCode>secrets: [...]</InlineCode> and read them as environment
             variables matching the secret name (such as <InlineCode>DEPLOY_TOKEN</InlineCode>),
             resolved from the folder of the <InlineCode>.gitslice/config.yaml</InlineCode> (or{" "}
-            <InlineCode>.gitslice/automations/*.yaml</InlineCode>) that defines them. A secret
+            <InlineCode>.gitslice/workflows/*.yaml</InlineCode>) that defines them. A secret
             overrides an entry&apos;s own <InlineCode>env</InlineCode> map of
             the same name.{" "}
             <DocLink hash="setup" section="mirrors">
@@ -149,8 +149,8 @@ gs slice secret rm acme/api CI_TOKEN             # detach the slice's folders fr
         </p>
         <p>
           <strong>Review one revision at a time.</strong> For external drafts,{" "}
-          <InlineCode>gs auto approve-ci</InlineCode> permits CI without secrets. In contrast,{" "}
-          <InlineCode>gs auto allow</InlineCode> (or{" "}
+          <InlineCode>gs cs approve-ci</InlineCode> permits CI without secrets. In contrast,{" "}
+          <InlineCode>gs cs allow-secrets</InlineCode> (or{" "}
           <span className="font-semibold text-zinc-950 dark:text-zinc-50">
             Allow secrets &amp; rerun CI
           </span>{" "}
