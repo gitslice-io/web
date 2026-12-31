@@ -88,7 +88,7 @@ export function RunnersDoc() {
   return (
     <div>
       <PageHeader
-        description="Run the Gitslice runner daemon on Linux or macOS for instant local push events (--events-only) and optional self-hosted containerized CI checks and runs_on automation jobs."
+        description="Run the Gitslice runner daemon on Linux or macOS for instant local push events (--events-only) and optional self-hosted containerized CI checks and runs_on workflow jobs."
         section="runners"
         title="Runners"
       />
@@ -113,7 +113,7 @@ export function RunnersDoc() {
             sub-second check, deploy, and inbox approval push wakeups — eliminating polling loops
             and redundant edge connections.
           </BulletPoint>
-          <BulletPoint label="2. Full CI & automation runner mode (label-first within your account):">
+          <BulletPoint label="2. Full CI & workflow runner mode (label-first within your account):">
             Omit <InlineCode>--events-only</InlineCode> on a machine with Docker or Podman to
             register the machine as a self-hosted CI executor alongside local event multiplexing.
             Runners registered under <InlineCode>--account &lt;account&gt;</InlineCode> with{" "}
@@ -138,12 +138,12 @@ gs runner start --events-only
 # Or install it as a persistent user service (systemd / launchd):
 gs runner install --events-only --name my-events
 
-# Label-first CI & automation runner (auto-discovers your accounts & exposed orgs, or pin one/more with --account)
+# Label-first CI & workflow runner (auto-discovers your accounts & exposed orgs, or pin one/more with --account)
 gs runner install --name my-runner --label ci --concurrency 4
 gs runner install --account acme --account okou-ai --name my-runner --label ci --concurrency 4`}</CommandBlock>
       </DocSectionCard>
 
-      <DocSectionCard id="how-runners-work" title="How CI & automation execution works">
+      <DocSectionCard id="how-runners-work" title="How CI & workflow execution works">
         <ul className="space-y-2.5">
           <BulletPoint label="One unified process:">
             A single <InlineCode>gs runner start --name my-runner --label ci</InlineCode> process
@@ -152,7 +152,7 @@ gs runner install --account acme --account okou-ai --name my-runner --label ci -
             <DocLink hash="check-actions" section="workflows">
               .gitslice/config.yaml
             </DocLink>
-            ) and self-hosted <InlineCode>runs_on</InlineCode> automation jobs — automatically
+            ) and self-hosted <InlineCode>runs_on</InlineCode> workflow jobs — automatically
             serving your own account plus any org account or slice the runner is added or exposed
             to (or pass repeatable <InlineCode>--account</InlineCode> flags to scope explicitly).
           </BulletPoint>
@@ -160,9 +160,10 @@ gs runner install --account acme --account okou-ai --name my-runner --label ci -
             Checks run inside isolated containers as the runner&apos;s user (supporting rootful
             Docker, rootless Docker, and rootless Podman with{" "}
             <InlineCode>--userns=keep-id</InlineCode>). Outbound network access is denied by
-            default unless an automation sets <InlineCode>network: true</InlineCode>, and{" "}
-            <InlineCode>cache</InlineCode> directories stay under the runner&apos;s local cache
-            folder so they are writable and easy to prune.
+            default unless a workflow sets <InlineCode>egress: http-gate</InlineCode> with an
+            explicit <InlineCode>network: [hosts...]</InlineCode> allowlist or{" "}
+            <InlineCode>egress: direct</InlineCode>, and <InlineCode>caches</InlineCode> directories
+            stay under the runner&apos;s local cache folder so they are writable and easy to prune.
           </BulletPoint>
           <BulletPoint label="Outbound-only behind NAT:">
             Runners connect out to Gitslice over HTTPS/gRPC — no inbound ports, firewall holes, or
@@ -211,7 +212,7 @@ gs runner doctor
 #    Event-listener only (no Docker required, recommended default for coding agents):
 gs runner install --events-only --name my-events
 
-#    Or label-first CI + automation runner (auto-discovers accounts & exposed orgs, or pass repeatable --account):
+#    Or label-first CI + workflow runner (auto-discovers accounts & exposed orgs, or pass repeatable --account):
 gs runner install --name my-runner --label ci --concurrency 4
 gs runner install --account <account-a> --account <account-b> --name my-runner --label ci --concurrency 4
 
@@ -283,11 +284,13 @@ gs runner rename <runner-id> "Mac Studio CI"`}</CommandBlock>
 
       <DocSectionCard id="runs-on-targeting" title="Labels & targeted runs_on jobs">
         <p>
-          Target specific runners in <InlineCode>.gitslice/config.yaml</InlineCode> using
-          label-first <InlineCode>runs_on</InlineCode> (for example{" "}
-          <InlineCode>runs_on: [prod-vm]</InlineCode>, <InlineCode>[ci]</InlineCode>, or{" "}
-          <InlineCode>[gpu]</InlineCode>). Any runner registered in your account carrying a matching
-          label executes the job directly with no per-slice <InlineCode>expose</InlineCode> needed:
+          Target specific runners in <InlineCode>.gitslice/config.yaml</InlineCode> or{" "}
+          <InlineCode>.gitslice/workflows/*.yaml</InlineCode> using explicit{" "}
+          <InlineCode>runs_on</InlineCode> placement (for example{" "}
+          <InlineCode>{"runs_on: { pool: true, labels: [ci] }"}</InlineCode> or{" "}
+          <InlineCode>{"runs_on: { self_hosted: [prod-vm], host_exec: true }"}</InlineCode>). Any
+          runner registered in your account carrying a matching label executes the job directly with
+          no per-slice <InlineCode>expose</InlineCode> needed:
         </p>
         <CommandBlock label="Runner label and runs_on commands" lang="bash">{`# Assign trusted purpose labels without restarting the runner
 gs runner label <runner-id> ci linux prod-vm
@@ -326,9 +329,11 @@ bash:
           <InlineCode>pwsh</InlineCode>, <InlineCode>powershell.exe</InlineCode>, or{" "}
           <InlineCode>cmd.exe</InlineCode> (override with{" "}
           <InlineCode>GITSLICE_HOST_SHELL</InlineCode>) and clean up child process trees with a
-          Windows Job Object. For minimal deploy-only VMs without Docker or Podman, you can run the
-          lightweight HTTP-only poller directly via{" "}
-          <InlineCode>gs runner poll --account &lt;account&gt; --label prod-vm</InlineCode>.
+          Windows Job Object. For minimal deploy-only VMs without Docker or Podman, run{" "}
+          <InlineCode>
+            gs runner start --account &lt;account&gt; --label prod-vm --allow-host-exec
+          </InlineCode>{" "}
+          (or install it with <InlineCode>gs runner install</InlineCode>).
         </p>
       </DocSectionCard>
 
@@ -363,11 +368,7 @@ gs runner install --account <account> --name my-sandbox-agent \\
   --agent-image ghcr.io/acme/agent-sandbox:latest \\
   --agent-pass-env CUSTOM_TOOL_TOKEN \\
   --agent-egress-allow "*.github.com" \\
-  --label coding-agent
-
-# Lightweight HTTP poller supports the same sandbox flags for minimal VMs
-gs runner poll --account <account> --label coding-agent \\
-  --agent-harness claude --agent-sandbox container --agent-proxy`}</CommandBlock>
+  --label coding-agent`}</CommandBlock>
         <DocTable
           ariaLabel="Sandboxed agent execution flags"
           firstColMono
@@ -404,11 +405,15 @@ gs runner poll --account <account> --label coding-agent \\
             <InlineCode>--cap-drop ALL</InlineCode>, and forcibly cleaned up if a run is canceled or
             times out.
           </BulletPoint>
-          <BulletPoint label="Live streaming & transcripts:">
-            Harness output streams to <InlineCode>gs workflow logs --follow</InlineCode> with secret
-            redaction (including captured provider API keys and proxy tokens), cancellation
-            terminates the subprocess group or container immediately, and generated conversation
-            transcripts attach automatically to any draft changeset opened during the run.
+          <BulletPoint label="Live streaming, exit guards & transcripts:">
+            Harness output streams to <InlineCode>gs workflow logs --follow</InlineCode> with
+            coalesced line formatting, tool/error diagnostics, and secret redaction (including
+            captured provider API keys and proxy tokens). Setting{" "}
+            <InlineCode>GITSLICE_LOCAL_CI: &quot;0&quot;</InlineCode> in{" "}
+            <InlineCode>agent.env</InlineCode> disables local container CI cleanly, cancellation
+            terminates the subprocess group or container immediately, runs fail closed if an agent
+            exits 0 with uncommitted edits and no changeset, and generated conversation transcripts
+            attach automatically to any draft changeset opened during the run.
           </BulletPoint>
           <BulletPoint label="Visible on the Runners tab:">
             Advertised harnesses (<InlineCode>harness:claude</InlineCode>,{" "}

@@ -90,6 +90,20 @@ interface ChangelogEntry {
 
 const entries: ChangelogEntry[] = [
   {
+    date: "2026-12-31",
+    category: "Workflows & Governance",
+    title: "Focused Folder Policy (merge & schema rules), fail-closed secrets & runner reconnect recovery",
+    summary:
+      "Refocused Folder Policy across gs policy and the web drawer on inherited governance rules, hardened workflow secret & runner reconnect reliability, and published our software-factory architecture guide.",
+    items: [
+      "Refocused GetFolderPolicy, gs policy, and the Folder Policy drawer onto a single scrollable view of inherited path owners, governing checks, merge policy (merge_on_submit & path rules), file schemas, and effective secrets.",
+      "Hardened Workflows v2 and runner reliability: authorized runs now fail closed pre-launch when declared secrets are missing, runners recover active leases and capacity across reconnects/server restarts, errored/canceled verdicts map cleanly to failed with remediation, and BYOA agent runs honor falsy GITSLICE_LOCAL_CI, guard uncommitted edits on exit 0, and coalesce streamed agy logs with tool/error diagnostics.",
+      "Published 'Version-Control the Software Factory, Not Just the Source Code' covering checked-in policy, least-privilege agent workflows, self-improving loops, and versioned deploy/rollback runbooks."
+    ],
+    blogSlug: "version-controlling-the-software-factory",
+    docSection: "workflows"
+  },
+  {
     date: "2026-12-30",
     category: "Code Intelligence",
     title: "Semantic changeset impact, peer conflict overlaps & signature code maps",

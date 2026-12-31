@@ -11,11 +11,11 @@ import {
 const securityControls: Array<{ title: string; body: string }> = [
   {
     title: "Encryption in transit and at rest",
-    body: "All web, API, Git, and CLI traffic is encrypted over TLS. Folder secrets are stored encrypted at rest and decrypted only when needed for an authorized check or automation run."
+    body: "All web, API, Git, and CLI traffic is encrypted over TLS. Folder secrets are stored encrypted at rest, decrypted only for an authorized check or workflow run, and fail closed pre-launch if any declared secret is missing at the defining folder."
   },
   {
     title: "Sealed secrets & host-bound egress",
-    body: "By default, automation workers and HTTP-gated containers receive opaque secret placeholders rather than plaintext tokens. Values are unwrapped only on outbound HTTPS requests to hosts you explicitly allowlist in network:, and all logs, step outputs, and attached agent transcripts are scrubbed before storage."
+    body: "By default, workflow workers and HTTP-gated containers receive opaque secret placeholders rather than plaintext tokens. Values are unwrapped only on outbound HTTPS requests to hosts you explicitly allowlist in network:, and all logs, step outputs, and attached agent transcripts are scrubbed before storage."
   },
   {
     title: "Server-enforced admission & harness protection",
@@ -27,7 +27,7 @@ const securityControls: Array<{ title: string; body: string }> = [
   },
   {
     title: "Caller-bounded template ceilings",
-    body: "Standalone reusable automation templates live outside .gitslice/, never read secrets from the template's folder, cannot escalate to plaintext reveal or direct internet egress without explicit caller opt-in, and require immutable tag or commit SHA pins across accounts."
+    body: "Standalone reusable workflow templates live outside .gitslice/, never read secrets from the template's folder, cannot escalate to plaintext reveal or direct internet egress without explicit caller opt-in, and require immutable tag or commit SHA pins across accounts."
   },
   {
     title: "Self-hosted OIDC SSO & open-source auditability",
@@ -42,7 +42,7 @@ export function SecurityPage() {
         description="How Gitslice protects your source code, encrypted folder secrets, CI runners, and agent workflows — and how to report a vulnerability."
         eyebrow="Trust & Security"
         title="Security at Gitslice"
-        updated="2026-12-30"
+        updated="2026-12-31"
       />
 
       <section className="border-b border-slate-200/80 py-8 dark:border-zinc-800/80">

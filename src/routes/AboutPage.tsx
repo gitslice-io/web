@@ -31,7 +31,8 @@ export function AboutPage() {
           Gitslice replaces branch serialization with a native content-addressed source graph,
           focused slice views, warm build-cache slices, 48-language fail-safe AST merge,
           server-enforced admission gates, and unified{" "}
-          <code className="font-mono text-xs">.gitslice/config.yaml</code> automations — while
+          <code className="font-mono text-xs">.gitslice/config.yaml</code> checks &amp;{" "}
+          <code className="font-mono text-xs">.gitslice/workflows/*.yaml</code> workflows — while
           staying fully Git-compatible at the edges so your existing tooling and backup guarantees
           never break.
         </p>
@@ -42,7 +43,7 @@ export function AboutPage() {
           Gitslice is developed inside Gitslice itself. Every changeset lands through our own
           path-level admission checks, required CI runners, human approval gates on{" "}
           <code className="font-mono text-xs">.gitslice/</code> policy files, folder-scoped
-          deployment automations, and real-time mirroring to GitHub.
+          deployment workflows, and real-time mirroring to GitHub.
         </p>
         <ul className="list-disc space-y-1.5 pl-5">
           <li>

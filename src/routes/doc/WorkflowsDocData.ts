@@ -54,7 +54,7 @@ export const agentActionFieldRows: Array<[string, string]> = [
   ],
   [
     "prompt / prompt_file",
-    "Inline prompt or relative path under .gitslice/ loaded from the trusted landed ref."
+    "Inline prompt or relative path (for example, loops/prompts/audit.md or .gitslice/prompts/fix.md) loaded from the trusted landed ref."
   ],
   [
     "image / allowed_hosts / warm_cache",
@@ -73,7 +73,7 @@ export const fieldRows: Array<[string, string]> = [
   ],
   [
     "description",
-    "Short summary shown in the Account Workflows Hub, folder policy drawer, Run modal, and gs workflow ls."
+    "Short summary shown in the Account Workflows Hub, Slice Workflows tab, Run modal, and gs workflow ls."
   ],
   [
     "slice",

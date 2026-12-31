@@ -296,7 +296,7 @@ export const docNavGroups: DocNavGroup[] = [
         groupId: "delivery-security",
         groupTitle: "Delivery & security",
         title: "Secrets",
-        description: "Encrypted folder-scoped secrets for checks, automations, mirrors, and local env files.",
+        description: "Encrypted folder-scoped secrets for checks, workflows, mirrors, and local env files.",
         toc: [
           { id: "how-secrets-work", title: "How secrets work" },
           { id: "manage-secrets", title: "Add and manage secrets" },

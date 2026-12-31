@@ -268,11 +268,11 @@ on:
   manual:
     roles: [admin]
     confirm: "Roll back production API server to the selected release?"
-    inputs:
-      release:
-        type: string
-        default: "previous"
-        description: "Target release SHA or 'previous'"
+inputs:
+  release:
+    type: string
+    default: "previous"
+    description: "Target release SHA or 'previous'"
 runs_on:
   self_hosted: [prod-vm]
   host_exec: true

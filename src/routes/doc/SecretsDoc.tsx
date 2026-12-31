@@ -28,7 +28,7 @@ export function SecretsDoc() {
   return (
     <div>
       <PageHeader
-        description="Store tokens, API keys, and passwords encrypted in Gitslice and scope them to folders for CI checks, automations, Git mirrors, and local env files without ever committing credentials."
+        description="Store tokens, API keys, and passwords encrypted in Gitslice and scope them to folders for CI checks, workflows, Git mirrors, and local env files without ever committing credentials."
         section="secrets"
         title="Secrets"
       />
@@ -41,14 +41,17 @@ export function SecretsDoc() {
             <InlineCode>//acme/services/billing</InlineCode>). Attaching it to{" "}
             <InlineCode>//acme</InlineCode> covers the entire account.
           </BulletPoint>
-          <BulletPoint label="Injected into checks, automations, and mirrors:">
+          <BulletPoint label="Injected into checks, workflows, and mirrors:">
             <DocLink section="workflows">Workflows &amp; CI checks</DocLink> declare needed
             secrets in <InlineCode>secrets: [...]</InlineCode> and read them as environment
             variables matching the secret name (such as <InlineCode>DEPLOY_TOKEN</InlineCode>),
             resolved from the folder of the <InlineCode>.gitslice/config.yaml</InlineCode> (or{" "}
             <InlineCode>.gitslice/workflows/*.yaml</InlineCode>) that defines them. A secret
-            overrides an entry&apos;s own <InlineCode>env</InlineCode> map of
-            the same name.{" "}
+            overrides an entry&apos;s own <InlineCode>env</InlineCode> map of the same name. If an
+            authorized run declares a secret that is missing at its defining folder, the server
+            fails closed pre-launch (<InlineCode>config_error</InlineCode> /{" "}
+            <InlineCode>infra_error</InlineCode>) naming the missing secret and folder rather than
+            launching silently without it.{" "}
             <DocLink hash="setup" section="mirrors">
               Git mirrors
             </DocLink>{" "}
@@ -63,10 +66,10 @@ export function SecretsDoc() {
           </BulletPoint>
           <BulletPoint label="Encrypted and masked in logs:">
             Values are stored encrypted, never shown in the web UI, and masked as{" "}
-            <InlineCode>***</InlineCode> in check and automation logs (multi-line values are masked
+            <InlineCode>***</InlineCode> in check and workflow logs (multi-line values are masked
             line by line; values shorter than 4 characters are not masked).
           </BulletPoint>
-          <BulletPoint label="Sealed by default in Automations:">
+          <BulletPoint label="Sealed by default in Workflows:">
             In <DocLink hash="bash-containers" section="workflows">worker and HTTP-Gate bash workflows</DocLink>,
             secrets stay sealed as opaque placeholders that Cloudflare Gate swaps only on allowlisted
             HTTPS hosts — raw values never enter script or container RAM unless explicitly listed in{" "}
@@ -77,9 +80,10 @@ export function SecretsDoc() {
 
       <DocSectionCard id="manage-secrets" title="Add and manage secrets">
         <p>
-          In the web app, open{" "}
-          <span className="font-semibold text-zinc-950 dark:text-zinc-50">Policy → Secrets</span> on
-          any folder while browsing to see inherited secrets or add one to that folder, or open{" "}
+          In the web app, open the{" "}
+          <span className="font-semibold text-zinc-950 dark:text-zinc-50">Folder policy</span>{" "}
+          drawer on any folder while browsing to see inherited effective secrets alongside path
+          owners, governing checks, merge rules, and file schemas, or open{" "}
           <span className="font-semibold text-zinc-950 dark:text-zinc-50">Secrets</span> on your
           account page to manage every folder secret in one place. From the CLI, pipe the value via
           stdin (omitting <InlineCode>--path</InlineCode> inside a workspace defaults to the current
@@ -101,7 +105,7 @@ printf %s "$NEW" | gs secret update <secret-id|NAME> --value
 gs secret rm <secret-id|NAME>`}</CommandBlock>
         <p>
           In Scope preview, compare which definition applies before and after a change.
-          Select a folder to inspect direct workflow references and the account runner pool.
+          Select a folder to inspect direct workflow references in that folder.
           A slice overlapping the folder does not mean every workflow uses the secret.
           Review nested definitions and mirrors separately.
         </p>

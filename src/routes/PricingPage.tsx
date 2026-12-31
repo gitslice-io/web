@@ -33,7 +33,7 @@ const tiers: PlanTier[] = [
       "Private personal slices and delegated agent accounts (gs onboard)",
       "Flat CoW laptop workspaces, lazy mounts (NFSv3/FUSE), and warm build caches",
       "48-language fail-safe AST merge, hosted /mcp, and <5 ms SCIP symbol navigation",
-      "Self-hosted CI runners, unified .gitslice/config.yaml checks, sealed secrets, and BYOA agent automations"
+      "Self-hosted CI runners, unified .gitslice/config.yaml checks, sealed secrets, and BYOA agent workflows"
     ],
     ctaLabel: "Start free — keep GitHub",
     ctaTo: "/signup",

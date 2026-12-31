@@ -381,6 +381,7 @@ Local `gs ci` runs applicable changeset checks against pending workspace edits.
 
 Definitions come from the target branch head, so a changed workflow takes effect
 when it lands; changes under `.gitslice/` need an account owner's or admin's approval.
+Inspect effective folder governance (inherited path owners, governing checks, merge policy, file schemas, and effective secrets) with `gs policy [folder]`.
 Inspect and manage runs with `gs workflow ls [folder] [--all] [--on <trigger>] [--scheduled] [--manual] [--checks] [--slice <acct/slice>] [--search <q>]` (`gs wf` is a short alias for `gs workflow`), `gs workflow runs --changeset <id> [--folder <path>] [--phase <phase>] [--conclusion <conclusion>] [--watch]`,
 `gs workflow show <wrun_...|workflow-id>` (prints canonical `/runs/<id>` links and `web_url` in JSON),
 `gs workflow logs <wrun_...> --follow [--jsonl] [--failures] [--tail n] [--grep pat]` (or `--changeset <id> [workflow]`),
@@ -397,7 +398,8 @@ A workflow or check that needs a token or key declares it in `secrets: [...]` an
 from an environment variable filled from a folder-scoped account secret. A secret
 belongs to an account and applies to attached folders (and everything below them);
 a workflow receives only the secrets it declares that apply at the folder of the
-`config.yaml` (or `.gitslice/workflows/*.yaml`) that defines it, and logs mask values of 4 or more characters as
+`config.yaml` (or `.gitslice/workflows/*.yaml`) that defines it (authorized runs fail
+closed pre-launch if any declared secret is missing at that folder), and logs mask values of 4 or more characters as
 ***. Only the account's owners and admins manage secrets. Pipe values in so they stay
 out of shell history:
 
