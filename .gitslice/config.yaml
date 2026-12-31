@@ -45,6 +45,27 @@ checks:
     description: "Run real-browser Playwright desktop and mobile E2E tests"
     required: true
     timeout: "15m"
+    # Scope to app/build/E2E code so blog content (.md) and OG images skip Playwright
+    # while still running full build + renderPost.test.ts in web/build.
+    paths:
+      - "src/**/*.ts"
+      - "src/**/*.tsx"
+      - "src/**/*.css"
+      - "src/**/*.json"
+      - "e2e/**"
+      - "scripts/**"
+      - "playwright.config.ts"
+      - "vite.config.ts"
+      - "vitest.config.ts"
+      - "tailwind.config.js"
+      - "postcss.config.js"
+      - "tsconfig*.json"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "wrangler.jsonc"
+      - ".gitslice/Dockerfile"
+      - ".gitslice/config.yaml"
     run: |
       created_nm=0
       if [ ! -e node_modules ]; then
