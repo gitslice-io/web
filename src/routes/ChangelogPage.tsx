@@ -90,6 +90,19 @@ interface ChangelogEntry {
 
 const entries: ChangelogEntry[] = [
   {
+    date: "2027-01-01",
+    category: "Workflows & Code Review",
+    title: "Auto-retries on transient workflow errors & deep-linked review comment notifications",
+    summary:
+      "Added bounded exponential-backoff auto-retries for transient workflow infrastructure errors, direct deep-linking from comment notifications to inline and discussion threads, and mobile-safe unified diff comment wrapping.",
+    items: [
+      "Scheduled policy-matched bounded exponential-backoff auto-retries (5s–60s) on transient infra_error workflow and pipeline step runs while excluding deterministic config, permission, or grant errors and superseded subjects/patchsets.",
+      "Deep-linked changeset.commented notifications directly to ?file=<path>&thread=<threadID> for inline comments and ?tab=discussion&thread=<threadID> for general comments, automatically expanding target files and resolved threads and highlighting #review-thread-<id>.",
+      "Fixed unified diff inline comment text wrapping on mobile and prefetched review threads and reviews in changeset detail loaders so initial Discussion tab counts render cleanly without flashing 0."
+    ],
+    docSection: "workflows"
+  },
+  {
     date: "2026-12-31",
     category: "Workflows & Governance",
     title: "Focused Folder Policy (merge & schema rules), fail-closed secrets & runner reconnect recovery",

@@ -125,7 +125,7 @@ export const fieldRows: Array<[string, string]> = [
   ],
   [
     "timeout / retry",
-    "Maximum run duration and automatic flake retry count (up to 5 attempts competing atomically via WorkflowInvocation)."
+    "Maximum run duration and bounded exponential-backoff auto-retries (5s–60s, up to 5 attempts competing atomically via WorkflowInvocation) for transient infra_error or timed_out runs (excluding deterministic config, grant, or permission errors and superseded subjects)."
   ]
 ];
 

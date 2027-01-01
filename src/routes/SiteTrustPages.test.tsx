@@ -103,6 +103,11 @@ describe("Institutional trust & legal pages", () => {
     expect(screen.getByRole("link", { name: "gs v0.4.41" })).toHaveAttribute("href", "/releases/tag/v0.4.41");
     expect(
       screen.getByText(
+        "Auto-retries on transient workflow errors & deep-linked review comment notifications"
+      )
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
         "Focused Folder Policy (merge & schema rules), fail-closed secrets & runner reconnect recovery"
       )
     ).toBeInTheDocument();

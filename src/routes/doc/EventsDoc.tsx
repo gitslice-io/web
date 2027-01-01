@@ -60,7 +60,10 @@ const inboxKindRows: Array<[string, string]> = [
   ["changeset.approved", "A reviewer approved the changeset."],
   ["changeset.ci_approved", "A maintainer approved CI (and secrets) for an external or contributor patchset."],
   ["changeset.changes_requested", "A reviewer requested changes on the changeset."],
-  ["changeset.commented", "Someone left a review comment on the changeset."],
+  [
+    "changeset.commented",
+    "Someone left a review comment on the changeset (deep-links directly to ?file=<path>&thread=<id> for inline threads or ?tab=discussion&thread=<id> for general comments)."
+  ],
   ["changeset.submitted", "The changeset landed."],
   ["changeset.ci_approval_needed", "A contributor or external changeset is waiting for maintainer CI approval."],
   ["workflow.run.failed", "A manual run, scheduled workflow, or post-merge deploy failed (links directly to /runs/<id>)."],
