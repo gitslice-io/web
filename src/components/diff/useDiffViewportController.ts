@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import type { ReviewThread } from "../../api/types";
 import type { RevealState } from "./collapse";
 import { EMPTY_REVEAL, type ExpandFn } from "./diffViewShared";
 import {
@@ -11,6 +12,7 @@ import {
   resolveCurrentActiveFileId,
   retainValidIds
 } from "./diffViewportMath";
+import { normalizeReviewPath, reviewThreadElementId } from "./InlineReviewWidgets";
 import type { DiffFile } from "./parseDiff";
 import { fileFingerprint, isViewed } from "./reviewState";
 import { useViewedFiles } from "./useViewedFiles";
@@ -21,7 +23,10 @@ export const SCROLL_SPY_ROOT_MARGIN = "-112px 0px -65% 0px";
 export interface UseDiffViewportControllerOptions {
   files: DiffFile[];
   diffText?: string;
+  focusComment?: boolean;
   focusFilePath?: string;
+  focusThreadId?: string;
+  threadsByPath?: ReadonlyMap<string, readonly ReviewThread[]>;
   viewedScope?: string;
   onFileNeeded?: (path: string) => void;
 }
@@ -29,7 +34,10 @@ export interface UseDiffViewportControllerOptions {
 export function useDiffViewportController({
   files,
   diffText,
+  focusComment = false,
   focusFilePath,
+  focusThreadId,
+  threadsByPath,
   viewedScope,
   onFileNeeded
 }: UseDiffViewportControllerOptions) {
@@ -57,7 +65,12 @@ export function useDiffViewportController({
   const lazyMountObserverRef = useRef<IntersectionObserver | null>(null);
   const pinnedActiveIdRef = useRef<string | null>(null);
   const focusAppliedRef = useRef<string | null>(null);
-  const [focusTargetId, setFocusTargetId] = useState<string | null>(null);
+  const threadFocusAppliedRef = useRef<string | null>(null);
+  const [focusTarget, setFocusTarget] = useState<{
+    block: ScrollLogicalPosition;
+    elementId: string;
+    fileId: string;
+  } | null>(null);
 
   const currentActiveId = resolveCurrentActiveFileId(files, activeId);
   const firstFileId = files[0]?.id;
@@ -249,14 +262,51 @@ export function useDiffViewportController({
     [filePathsById, mountFileBody, onFileNeeded]
   );
 
-  // Keep deep-linked target file in view while surrounding diffs load.
+  const resolvedFocusFilePath = useMemo(() => {
+    if (focusFilePath) {
+      return focusFilePath;
+    }
+    if (focusThreadId && threadsByPath) {
+      for (const [path, list] of threadsByPath.entries()) {
+        if (list.some((th) => th.id === focusThreadId)) {
+          return path;
+        }
+      }
+    }
+    return undefined;
+  }, [focusFilePath, focusThreadId, threadsByPath]);
+
+  const highlightedThreadId = useMemo(() => {
+    const explicit = (focusThreadId ?? "").trim();
+    if (explicit) {
+      return explicit;
+    }
+    if (focusComment && resolvedFocusFilePath && threadsByPath) {
+      const list = threadsByPath.get(normalizeReviewPath(resolvedFocusFilePath)) ?? [];
+      const firstOpen = list.find((th) => th.status !== "resolved" && Boolean(th.id));
+      const fallback = list.find((th) => Boolean(th.id));
+      return (firstOpen ?? fallback)?.id;
+    }
+    return undefined;
+  }, [focusComment, focusThreadId, resolvedFocusFilePath, threadsByPath]);
+
+  const focusKey = useMemo(() => {
+    if (!resolvedFocusFilePath && !focusThreadId && !focusComment) {
+      return "";
+    }
+    return `${resolvedFocusFilePath ?? ""}\0${focusThreadId ?? ""}\0${focusComment ? "1" : ""}`;
+  }, [focusComment, focusThreadId, resolvedFocusFilePath]);
+
+  // Keep deep-linked target file or inline comment thread in view while surrounding diffs load.
   useEffect(() => {
-    if (!focusTargetId || typeof ResizeObserver === "undefined") {
+    if (!focusTarget || typeof ResizeObserver === "undefined") {
       return;
     }
     const keepInView = () => {
-      if (pinnedActiveIdRef.current === focusTargetId) {
-        document.getElementById(focusTargetId)?.scrollIntoView({ block: "start" });
+      if (pinnedActiveIdRef.current === focusTarget.fileId) {
+        document
+          .getElementById(focusTarget.elementId)
+          ?.scrollIntoView({ block: focusTarget.block });
       }
     };
     const observer = new ResizeObserver(keepInView);
@@ -266,21 +316,68 @@ export function useDiffViewportController({
       observer.disconnect();
       window.clearTimeout(stop);
     };
-  }, [focusTargetId]);
+  }, [focusTarget]);
 
-  // Honor `?file=` deep link once per requested path.
+  // Honor `?file=` (and `?thread=` / `?focus=comment`) deep link once per requested target.
   useEffect(() => {
-    if (!focusFilePath) {
+    if (!resolvedFocusFilePath || !focusKey) {
       return;
     }
-    const target = findFocusTargetFile(files, focusFilePath);
-    if (!target || focusAppliedRef.current === focusFilePath) {
+    const target = findFocusTargetFile(files, resolvedFocusFilePath);
+    if (!target || focusAppliedRef.current === focusKey) {
       return;
     }
-    focusAppliedRef.current = focusFilePath;
+    focusAppliedRef.current = focusKey;
+    threadFocusAppliedRef.current = null;
+    setCollapseOverride((current) =>
+      current[target.id] === false ? current : { ...current, [target.id]: false }
+    );
     selectFile(target.id, "auto");
-    setFocusTargetId(target.id);
-  }, [files, focusFilePath, selectFile]);
+    setFocusTarget({ block: "start", elementId: target.id, fileId: target.id });
+  }, [files, focusKey, resolvedFocusFilePath, selectFile]);
+
+  // Once the target inline review thread card is mounted in the DOM (including
+  // after a lazy per-file diff or thread query resolves), scroll directly to it.
+  useEffect(() => {
+    if (!highlightedThreadId || !focusKey) {
+      return;
+    }
+    const threadElementId = reviewThreadElementId(highlightedThreadId);
+    if (!threadElementId) {
+      return;
+    }
+    const targetFile = resolvedFocusFilePath
+      ? findFocusTargetFile(files, resolvedFocusFilePath)
+      : undefined;
+    const threadAppliedKey = `${focusKey}\0${highlightedThreadId}`;
+    if (threadFocusAppliedRef.current === threadAppliedKey) {
+      return;
+    }
+    const el = document.getElementById(threadElementId);
+    if (!el) {
+      return;
+    }
+    threadFocusAppliedRef.current = threadAppliedKey;
+    const fileId = targetFile?.id ?? pinnedActiveIdRef.current ?? "";
+    if (fileId) {
+      pinnedActiveIdRef.current = fileId;
+      setActiveId(fileId);
+      setFocusTarget({ block: "center", elementId: threadElementId, fileId });
+    }
+    window.setTimeout(() => {
+      document.getElementById(threadElementId)?.scrollIntoView({
+        behavior: "smooth",
+        block: "center"
+      });
+    }, 0);
+  }, [
+    files,
+    focusKey,
+    highlightedThreadId,
+    mountedDiffBodies,
+    resolvedFocusFilePath,
+    threadsByPath
+  ]);
 
   const viewedIds = useMemo(
     () => new Set(files.filter((file) => isViewed(file, viewed)).map((file) => file.id)),
@@ -367,6 +464,7 @@ export function useDiffViewportController({
   return {
     activeId,
     currentActiveId,
+    highlightedThreadId,
     mountedDiffBodies,
     viewedIds,
     revealed,

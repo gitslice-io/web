@@ -147,6 +147,7 @@ export function SplitDiff({
           {orphanThreads.map((thread) => (
             <InlineThreadCard
               canComment={review?.canComment}
+              highlighted={Boolean(review?.highlightedThreadId && thread.id === review.highlightedThreadId)}
               key={thread.id}
               onReply={review?.onReplyThread}
               onSetStatus={review?.onSetThreadStatus}
@@ -208,6 +209,7 @@ export function SplitDiff({
                         {rowThreads.map((thread) => (
                           <InlineThreadCard
                             canComment={review?.canComment}
+                            highlighted={Boolean(review?.highlightedThreadId && thread.id === review.highlightedThreadId)}
                             key={thread.id}
                             onReply={review?.onReplyThread}
                             onSetStatus={review?.onSetThreadStatus}

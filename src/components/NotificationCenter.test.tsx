@@ -40,25 +40,33 @@ vi.mock("../state/selection", () => ({ useSelection: () => selection.current }))
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
     children,
+    hash,
     onClick,
+    search,
     to,
     ...rest
   }: {
     children: ReactNode;
+    hash?: string;
     onClick?: () => void;
+    search?: Record<string, string>;
     to: string;
-  }) => (
-    <a
-      href={to}
-      onClick={(event) => {
-        event.preventDefault();
-        onClick?.();
-      }}
-      {...rest}
-    >
-      {children}
-    </a>
-  )
+  }) => {
+    const query = search && Object.keys(search).length > 0 ? `?${new URLSearchParams(search).toString()}` : "";
+    const hashPart = hash ? `#${hash}` : "";
+    return (
+      <a
+        href={`${to}${query}${hashPart}`}
+        onClick={(event) => {
+          event.preventDefault();
+          onClick?.();
+        }}
+        {...rest}
+      >
+        {children}
+      </a>
+    );
+  }
 }));
 vi.mock("../api/useApi", () => ({ useApi: () => api }));
 
@@ -413,6 +421,62 @@ describe("NotificationCenter", () => {
     expect(screen.getByRole("link", { name: /daily-health recovered/i })).toHaveAttribute(
       "href",
       "/runs/arun_rec_3"
+    );
+  });
+
+  it("deep-links inline and general comment notifications directly to the file/thread or discussion tab", async () => {
+    api.listNotifications.mockResolvedValue({
+      unreadCount: 3,
+      actionableCount: 3,
+      notifications: [
+        {
+          id: "notif_inline_new",
+          kind: "changeset.commented",
+          title: "alice commented on #1366 (/gitslice/src/build/lang/rust/discover.go)",
+          body: "[P1] Transitive Rust dep check",
+          href: "/cs/16fbb727fb?file=%2Fgitslice%2Fsrc%2Fbuild%2Flang%2Frust%2Fdiscover.go&thread=thr_42",
+          read: false,
+          createdAt: new Date().toISOString()
+        },
+        {
+          id: "notif_inline_legacy",
+          kind: "changeset.commented",
+          title: "alice commented on #1366 (/gitslice/src/build/lang/golang/batch.go)",
+          body: "[P1] Working directory fallback",
+          href: "/cs/16fbb727fb",
+          read: false,
+          createdAt: new Date().toISOString()
+        },
+        {
+          id: "notif_general_legacy",
+          kind: "changeset.commented",
+          title: "alice commented on #1366",
+          body: "Design review summary",
+          href: "/cs/16fbb727fb",
+          read: false,
+          createdAt: new Date().toISOString()
+        }
+      ]
+    });
+
+    renderCenter();
+
+    const trigger = await screen.findByRole("button", { name: "Notifications (3 unread or pending)" });
+    fireEvent.click(trigger);
+
+    expect(
+      await screen.findByRole("link", { name: /discover\.go/i })
+    ).toHaveAttribute(
+      "href",
+      "/cs/16fbb727fb?file=%2Fgitslice%2Fsrc%2Fbuild%2Flang%2Frust%2Fdiscover.go&thread=thr_42"
+    );
+    expect(screen.getByRole("link", { name: /batch\.go/i })).toHaveAttribute(
+      "href",
+      "/cs/16fbb727fb?file=%2Fgitslice%2Fsrc%2Fbuild%2Flang%2Fgolang%2Fbatch.go&focus=comment"
+    );
+    expect(screen.getByRole("link", { name: /Design review summary/i })).toHaveAttribute(
+      "href",
+      "/cs/16fbb727fb?tab=discussion"
     );
   });
 });

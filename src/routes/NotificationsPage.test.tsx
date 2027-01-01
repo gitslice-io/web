@@ -24,19 +24,26 @@ vi.mock("../components/slices/PendingInvitations", () => ({ PendingInvitations: 
 vi.mock("@tanstack/react-router", () => ({
   Link: ({
     children,
+    hash,
     onClick,
     params,
+    search,
     to,
     ...rest
   }: {
     children: ReactNode;
+    hash?: string;
     onClick?: () => void;
     params?: Record<string, string>;
+    search?: Record<string, string>;
     to?: string;
     className?: string;
   }) => {
-    const href =
+    const base =
       to === "/runs/$runId" && params?.runId ? `/runs/${params.runId}` : (to ?? "/notifications");
+    const query = search && Object.keys(search).length > 0 ? `?${new URLSearchParams(search).toString()}` : "";
+    const hashPart = hash ? `#${hash}` : "";
+    const href = `${base}${query}${hashPart}`;
     return (
       <a
         href={href}

@@ -79,8 +79,14 @@ export interface ChangesetDetailSearch {
   // The patchsets compared: the base and the one shown.
   from?: string;
   to?: string;
+  // The active review tab ("files" is the default).
+  tab?: "files" | "discussion";
   // The file the diff scrolls to.
   file?: string;
+  // A review thread id to jump to and highlight.
+  thread?: string;
+  // Fallback deep-link hint for legacy comment notifications without a thread id.
+  focus?: "comment";
   // A changed file read in full, and the side of it.
   view?: string;
   side?: DiffSide;
@@ -93,14 +99,20 @@ export interface ChangesetDetailSearch {
 export function validateChangesetDetailSearch(search: Record<string, unknown>): ChangesetDetailSearch {
   const from = text(search.from);
   const to = text(search.to);
+  const tab = search.tab === "files" || search.tab === "discussion" ? search.tab : undefined;
   const file = text(search.file);
+  const thread = text(search.thread);
+  const focus = search.focus === "comment" ? ("comment" as const) : undefined;
   const view = text(search.view);
   const side = search.side === "original" || search.side === "changed" ? search.side : undefined;
   const conversation = typedText(search.conversation);
   return {
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
+    ...(tab ? { tab } : {}),
     ...(file ? { file } : {}),
+    ...(thread ? { thread } : {}),
+    ...(focus ? { focus } : {}),
     ...(view ? { view } : {}),
     ...(side ? { side } : {}),
     ...(search.diff === "split" ? { diff: "split" as const } : {}),

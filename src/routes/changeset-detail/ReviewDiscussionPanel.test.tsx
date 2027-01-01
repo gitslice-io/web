@@ -74,7 +74,7 @@ describe("ReviewDiscussionPanel", () => {
     expect(screen.getByText("Copy unresolved for agent")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("server/main.go:42"));
-    expect(onJumpToFile).toHaveBeenCalledWith("/gitslice/src/server/main.go");
+    expect(onJumpToFile).toHaveBeenCalledWith("/gitslice/src/server/main.go", "thr_inline");
 
     fireEvent.click(screen.getByRole("button", { name: "Resolve" }));
     await waitFor(() =>

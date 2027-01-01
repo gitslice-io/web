@@ -314,6 +314,136 @@ describe("reviewing a changeset's diff", () => {
     expect(card).toHaveClass("whitespace-normal");
     expect(bodyEl.closest(".min-w-0")).not.toHaveClass("p-4");
   });
+
+  it("jumps directly to and highlights a deep-linked inline review thread even in a generated file", async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const diff = [
+      "diff --git a/a.ts b/a.ts",
+      "--- a/a.ts",
+      "+++ a/a.ts",
+      "@@ -1 +1 @@",
+      "-const a = 1;",
+      "+const a = 2;",
+      "diff --git a/proto/x.pb.go b/proto/x.pb.go",
+      "--- a/proto/x.pb.go",
+      "+++ a/proto/x.pb.go",
+      "@@ -1 +1 @@",
+      "-old",
+      "+new",
+      ""
+    ].join("\n");
+    const threadsByPath = new Map([
+      [
+        "/proto/x.pb.go",
+        [
+          {
+            id: "thr_target",
+            path: "/proto/x.pb.go",
+            side: "new",
+            startLine: 1,
+            endLine: 1,
+            status: "resolved",
+            comments: [
+              {
+                id: "c_target",
+                authorUsername: "alice",
+                body: "Deep-linked resolved thread body"
+              }
+            ]
+          }
+        ]
+      ]
+    ]);
+
+    render(
+      <DiffViewer
+        diffResponse={{ changedPaths: ["a.ts", "proto/x.pb.go"], diff }}
+        error={null}
+        focusFilePath="/proto/x.pb.go"
+        focusThreadId="thr_target"
+        isError={false}
+        isLoading={false}
+        review={{ threadsByPath }}
+        viewMode="unified"
+      />
+    );
+
+    // Generated file is automatically expanded, resolved thread is auto-expanded,
+    // highlighted, and scrolled directly into view.
+    await screen.findByText("Deep-linked resolved thread body");
+    const card = document.getElementById("review-thread-thr_target");
+    expect(card).toBeInTheDocument();
+    expect(card).toHaveTextContent("Deep-linked resolved thread body");
+    expect(card).toHaveAttribute("data-highlighted", "true");
+    await waitFor(() => {
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "center" });
+    });
+  });
+
+  it("jumps to the first open inline review thread when focusComment is set (legacy notifications)", async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const diff = [
+      "diff --git a/walk.go b/walk.go",
+      "--- a/walk.go",
+      "+++ b/walk.go",
+      "@@ -1,2 +1,2 @@",
+      "-old1",
+      "+new1",
+      "-old2",
+      "+new2",
+      ""
+    ].join("\n");
+    const threadsByPath = new Map([
+      [
+        "/walk.go",
+        [
+          {
+            id: "thr_done",
+            path: "/walk.go",
+            side: "new",
+            startLine: 1,
+            endLine: 1,
+            status: "resolved",
+            comments: [{ id: "c1", authorUsername: "alice", body: "Resolved note" }]
+          },
+          {
+            id: "thr_open",
+            path: "/walk.go",
+            side: "new",
+            startLine: 2,
+            endLine: 2,
+            status: "open",
+            comments: [{ id: "c2", authorUsername: "bob", body: "Open inline comment" }]
+          }
+        ]
+      ]
+    ]);
+
+    render(
+      <DiffViewer
+        diffResponse={{ changedPaths: ["walk.go"], diff }}
+        error={null}
+        focusComment
+        focusFilePath="/walk.go"
+        isError={false}
+        isLoading={false}
+        review={{ threadsByPath }}
+        viewMode="unified"
+      />
+    );
+
+    await screen.findByText("Open inline comment");
+    expect(document.getElementById("review-thread-thr_open")).toHaveAttribute(
+      "data-highlighted",
+      "true"
+    );
+    await waitFor(() => {
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "center" });
+    });
+  });
 });
+
 
 

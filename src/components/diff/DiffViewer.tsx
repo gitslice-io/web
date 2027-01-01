@@ -39,7 +39,9 @@ interface DiffViewerProps {
   isError: boolean;
   isLoading: boolean;
   isRefreshing?: boolean;
+  focusComment?: boolean;
   focusFilePath?: string;
+  focusThreadId?: string;
   fileStates?: DiffViewerFileState[];
   onFileNeeded?(path: string): void;
   onFileRetry?(path: string): void;
@@ -80,7 +82,9 @@ export function DiffViewer({
   isError,
   isLoading,
   isRefreshing = false,
+  focusComment = false,
   focusFilePath,
+  focusThreadId,
   fileStates,
   onFileNeeded,
   onFileRetry,
@@ -154,6 +158,7 @@ export function DiffViewer({
   const {
     activeId,
     currentActiveId,
+    highlightedThreadId,
     mountedDiffBodies,
     viewedIds,
     revealed,
@@ -166,10 +171,27 @@ export function DiffViewer({
   } = useDiffViewportController({
     files,
     diffText: diffResponse?.diff,
+    focusComment,
     focusFilePath,
+    focusThreadId,
+    threadsByPath: review?.threadsByPath,
     viewedScope,
     onFileNeeded
   });
+
+  const effectiveReview = useMemo<DiffReviewProps | undefined>(() => {
+    if (!review) {
+      return undefined;
+    }
+    const targetHighlight = review.highlightedThreadId ?? highlightedThreadId;
+    if (!targetHighlight) {
+      return review;
+    }
+    return {
+      ...review,
+      highlightedThreadId: targetHighlight
+    };
+  }, [highlightedThreadId, review]);
 
   const changedPathCount =
     fileStates?.length ?? diffResponse?.changedPaths?.length ?? 0;
@@ -321,7 +343,7 @@ export function DiffViewer({
                     setPanelRef(file.id, node);
                   }}
                   revealed={revealed}
-                  review={review}
+                  review={effectiveReview}
                   viewed={viewedIds.has(file.id)}
                   viewMode={viewMode}
                 />

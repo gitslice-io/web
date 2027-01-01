@@ -5,7 +5,8 @@ import { AuthorLabel } from "../../components/AccountAvatar";
 import { useWatchScope } from "../../components/LiveEventsProvider";
 import {
   formatThreadForAgent,
-  InlineThreadCard
+  InlineThreadCard,
+  reviewThreadElementId
 } from "../../components/diff/InlineReviewWidgets";
 import { diffFileId } from "../../components/diff/parseDiff";
 import { MarkdownViewer } from "../../components/source/MarkdownViewer";
@@ -17,6 +18,7 @@ import { formatFullTime, formatRelativeTime } from "../../lib/time";
 export function ReviewDiscussionPanel({
   canComment,
   changesetId,
+  focusThreadId,
   onCreateGeneralThread,
   onJumpToFile,
   onReplyThread,
@@ -27,8 +29,9 @@ export function ReviewDiscussionPanel({
 }: {
   canComment: boolean;
   changesetId?: string;
+  focusThreadId?: string;
   onCreateGeneralThread(body: string): Promise<void>;
-  onJumpToFile?(path: string): void;
+  onJumpToFile?(path: string, threadId?: string): void;
   onReplyThread(input: { body: string; suggestion?: string; threadId: string }): Promise<void>;
   onSetThreadStatus(input: { status: "open" | "resolved"; threadId: string }): Promise<void>;
   pathPrefix?: string;
@@ -50,8 +53,13 @@ export function ReviewDiscussionPanel({
   const openInlineThreads = inlineThreads.filter((t) => t.status !== "resolved");
   const allOpenThreads = threads.filter((t) => t.status !== "resolved");
   const hasContent = reviews.length > 0 || threads.length > 0;
+  const hasFocusedGeneralThread = Boolean(
+    focusThreadId && generalThreads.some((t) => t.id === focusThreadId)
+  );
   const hasAttentionItems =
-    allOpenThreads.length > 0 || reviews.some((r) => r.verdict === "changes_requested");
+    allOpenThreads.length > 0 ||
+    hasFocusedGeneralThread ||
+    reviews.some((r) => r.verdict === "changes_requested");
   const userToggledRef = useRef(false);
   const [detailsOpen, setDetailsOpen] = useState(() => hasAttentionItems);
 
@@ -60,6 +68,23 @@ export function ReviewDiscussionPanel({
       setDetailsOpen(true);
     }
   }, [hasAttentionItems]);
+
+  useEffect(() => {
+    if (!hasFocusedGeneralThread || !focusThreadId) {
+      return;
+    }
+    setDetailsOpen(true);
+    const elementId = reviewThreadElementId(focusThreadId);
+    if (!elementId) {
+      return;
+    }
+    window.setTimeout(() => {
+      document.getElementById(elementId)?.scrollIntoView({
+        behavior: "smooth",
+        block: "center"
+      });
+    }, 0);
+  }, [focusThreadId, hasFocusedGeneralThread]);
 
   if (!hasContent && !canComment) {
     return null;
@@ -290,9 +315,11 @@ export function ReviewDiscussionPanel({
                     key={th.id}
                     onClick={() => {
                       if (th.path) {
-                        onJumpToFile?.(th.path);
-                        const el = document.getElementById(diffFileId(th.path));
-                        el?.scrollIntoView({ behavior: "smooth", block: "start" });
+                        onJumpToFile?.(th.path, th.id);
+                        const targetEl =
+                          (th.id ? document.getElementById(reviewThreadElementId(th.id) ?? "") : null) ??
+                          document.getElementById(diffFileId(th.path));
+                        targetEl?.scrollIntoView({ behavior: "smooth", block: "center" });
                       }
                     }}
                     title={firstBody}
@@ -318,6 +345,7 @@ export function ReviewDiscussionPanel({
             {generalThreads.map((thread) => (
               <InlineThreadCard
                 canComment={canComment}
+                highlighted={Boolean(focusThreadId && thread.id === focusThreadId)}
                 key={thread.id}
                 onReply={onReplyThread}
                 onSetStatus={onSetThreadStatus}

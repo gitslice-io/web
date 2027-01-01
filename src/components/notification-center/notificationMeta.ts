@@ -134,6 +134,68 @@ export function safeInternalHref(href?: string): string {
   return "/notifications";
 }
 
+export interface ParsedNotificationLink {
+  hash?: string;
+  href: string;
+  search?: Record<string, string>;
+  to: string;
+}
+
+// Parses a notification's internal href into TanStack Router { to, search, hash }
+// props so query strings (?file=...&thread=...) are preserved cleanly rather than
+// treated as pathname characters. Also enriches legacy `changeset.commented`
+// notifications stored before server deep-links existed by extracting the file
+// path from the title ("... commented on #123 (/path/to/file.go)").
+export function parseNotificationLink(item: {
+  href?: string;
+  kind?: string;
+  title?: string;
+}): ParsedNotificationLink {
+  const safe = safeInternalHref(item.href);
+  let pathname = safe;
+  const search: Record<string, string> = {};
+  let hash: string | undefined;
+
+  try {
+    const parsed = new URL(safe, "https://gitslice.invalid");
+    pathname = parsed.pathname;
+    parsed.searchParams.forEach((value, key) => {
+      search[key] = value;
+    });
+    const cleanHash = parsed.hash.replace(/^#/, "");
+    hash = cleanHash || undefined;
+  } catch {
+    // Keep safe pathname fallback.
+  }
+
+  if (
+    item.kind === "changeset.commented" &&
+    /^\/cs\/[^/]+$/.test(pathname) &&
+    !search.file &&
+    !search.thread &&
+    !search.tab
+  ) {
+    const pathMatch = /\s+\(([^()\s]+)\)\s*$/.exec((item.title ?? "").trim());
+    if (pathMatch?.[1]) {
+      search.file = pathMatch[1];
+      search.focus = "comment";
+    } else {
+      search.tab = "discussion";
+    }
+  }
+
+  const hasSearch = Object.keys(search).length > 0;
+  const query = hasSearch ? `?${new URLSearchParams(search).toString()}` : "";
+  const hashPart = hash ? `#${hash}` : "";
+
+  return {
+    ...(hash ? { hash } : {}),
+    href: `${pathname}${query}${hashPart}`,
+    ...(hasSearch ? { search } : {}),
+    to: pathname
+  };
+}
+
 const PANEL_WIDTH = 384;
 const PANEL_MARGIN = 8;
 

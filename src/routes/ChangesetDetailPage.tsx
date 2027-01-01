@@ -86,10 +86,18 @@ export function ChangesetDetailPage() {
   const navigate = useNavigate();
   const search = useSearch({ from: "/publicApp/cs/$id" });
 
-  const [activeTab, setActiveTab] = useState<ReviewTab>("files");
+  const [activeTab, setActiveTab] = useState<ReviewTab>(() =>
+    search.tab === "discussion" && !search.file ? "discussion" : "files"
+  );
   useEffect(() => {
-    setActiveTab("files");
-  }, [changesetId]);
+    if (search.file) {
+      setActiveTab("files");
+    } else if (search.tab === "discussion") {
+      setActiveTab("discussion");
+    } else {
+      setActiveTab("files");
+    }
+  }, [changesetId, search.file, search.focus, search.tab, search.thread]);
 
   const { connected: liveConnected } = useLiveEventsStatus();
 
@@ -335,9 +343,9 @@ export function ChangesetDetailPage() {
   const conversationSummary = viewModel.preferredConversationPatchset?.conversationSummary;
   const conversationTurnCount = conversationSummary?.turnCount ?? 0;
 
-  const handleJumpToFile = (path: string) => {
+  const handleJumpToFile = (path: string, threadId?: string) => {
     setActiveTab("files");
-    urlState.focusDiffFile(path);
+    urlState.focusDiffFile(path, threadId);
   };
 
   const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -715,7 +723,9 @@ export function ChangesetDetailPage() {
             diffResponse={diffQuery.data}
             error={diffQuery.error}
             fileStates={fileStates}
+            focusComment={search.focus === "comment"}
             focusFilePath={search.file}
+            focusThreadId={search.thread}
             isError={diffQuery.isError}
             isLoading={!usesLazyFileDiffs && diffQuery.isPending && !diffQuery.data}
             isRefreshing={isDiffRefreshing}
@@ -756,6 +766,7 @@ export function ChangesetDetailPage() {
               <ReviewDiscussionPanel
                 canComment={Boolean(isSignedIn)}
                 changesetId={canonicalChangesetId}
+                focusThreadId={search.thread}
                 key={`discussion:${canonicalChangesetId || changesetId}`}
                 onCreateGeneralThread={reviewState.handleCreateGeneralThread}
                 onJumpToFile={handleJumpToFile}

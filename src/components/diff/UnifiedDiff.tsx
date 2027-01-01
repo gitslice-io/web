@@ -158,6 +158,7 @@ export function UnifiedDiff({
           {orphanThreads.map((thread) => (
             <InlineThreadCard
               canComment={review?.canComment}
+              highlighted={Boolean(review?.highlightedThreadId && thread.id === review.highlightedThreadId)}
               key={thread.id}
               onReply={review?.onReplyThread}
               onSetStatus={review?.onSetThreadStatus}
@@ -250,6 +251,7 @@ export function UnifiedDiff({
                       {lineThreads.map((thread) => (
                         <InlineThreadCard
                           canComment={review?.canComment}
+                          highlighted={Boolean(review?.highlightedThreadId && thread.id === review.highlightedThreadId)}
                           key={thread.id}
                           onReply={review?.onReplyThread}
                           onSetStatus={review?.onSetThreadStatus}

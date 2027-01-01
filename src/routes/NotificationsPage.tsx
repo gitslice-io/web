@@ -10,7 +10,7 @@ import { NotificationKindIcon } from "../components/notification-center/Notifica
 import {
   extractRunIdFromHref,
   notificationKindMeta,
-  safeInternalHref
+  parseNotificationLink
 } from "../components/notification-center/notificationMeta";
 import { PageHeader } from "../components/PageHeader";
 import { PendingClaims } from "../components/slices/PendingClaims";
@@ -147,7 +147,7 @@ export function NotificationsPage() {
           <ul className="overflow-hidden rounded-lg border border-slate-200 bg-white divide-y divide-slate-100 dark:border-zinc-800 dark:bg-zinc-900 dark:divide-zinc-800">
             {notifications.map((item) => {
               const meta = notificationKindMeta(item.kind);
-              const href = safeInternalHref(item.href);
+              const link = parseNotificationLink(item);
               const runId = extractRunIdFromHref(item.href);
               return (
                 <li
@@ -193,12 +193,14 @@ export function NotificationsPage() {
                           "mt-1 block text-sm text-zinc-950 hover:underline dark:text-zinc-50",
                           !item.read && "font-semibold"
                         )}
+                        hash={link.hash}
                         onClick={() => {
                           if (!item.read && item.id) {
                             markReadMutation.mutate(item.id);
                           }
                         }}
-                        to={href as never}
+                        search={link.search as never}
+                        to={link.to as never}
                       >
                         {item.title}
                       </Link>

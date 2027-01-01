@@ -7,7 +7,7 @@ import { NotificationKindIcon } from "./NotificationKindIcon";
 import {
   extractRunIdFromHref,
   notificationKindMeta,
-  safeInternalHref
+  parseNotificationLink
 } from "./notificationMeta";
 
 export function ClaimActionRow({
@@ -117,7 +117,7 @@ export function NotificationItemRow({
   onSelect: () => void;
 }) {
   const meta = notificationKindMeta(item.kind);
-  const href = safeInternalHref(item.href);
+  const link = parseNotificationLink(item);
   const runId = extractRunIdFromHref(item.href);
 
   return (
@@ -127,8 +127,10 @@ export function NotificationItemRow({
           "block border-l-2 px-4 py-3 transition hover:bg-slate-50 dark:hover:bg-zinc-800/60",
           !item.read ? meta.unreadRowClass : "border-l-transparent"
         )}
+        hash={link.hash}
         onClick={onSelect}
-        to={href as never}
+        search={link.search as never}
+        to={link.to as never}
       >
         <div className="flex items-start gap-2.5">
           <span

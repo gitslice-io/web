@@ -29,7 +29,7 @@ export function useChangesetUrlState({
   fileMetadataByPath,
   search
 }: UseChangesetUrlStateOptions) {
-  const navigate = useNavigate();
+  const navigate = useNavigate({ from: "/cs/$id" });
   const router = useRouter();
 
   const updateCompareSearch = useCallback(
@@ -212,13 +212,20 @@ export function useChangesetUrlState({
   }, [changesetId, conversationOpen, navigate, router.history]);
 
   const focusDiffFile = useCallback(
-    (path: string) => {
+    (path: string, threadId?: string) => {
       void navigate({
         params: { id: changesetId },
         replace: true,
         resetScroll: false,
         search: (prev) => {
           const next = { ...prev, file: path };
+          if (threadId) {
+            next.thread = threadId;
+          } else {
+            delete next.thread;
+          }
+          delete next.focus;
+          delete next.tab;
           delete next.conversation;
           return next;
         },

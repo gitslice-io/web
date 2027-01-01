@@ -15,7 +15,8 @@ import {
   changedPathsForDiff,
   diffFileForResponse,
   diffFilesForResponse,
-  fileMetadataForPath
+  fileMetadataForPath,
+  samePath
 } from "./diffFiles";
 import {
   buildPatchsetTimeline,
@@ -213,7 +214,7 @@ export function usePatchsetDiffComparison({
     return changedPaths.filter(
       (path) =>
         !eagerPathSet.has(path) &&
-        (demandedFilePaths?.has(path) || focusFilePath === path)
+        (demandedFilePaths?.has(path) || (focusFilePath ? samePath(focusFilePath, path) : false))
     );
   }, [changedPaths, demandedFilePaths, eagerPathSet, focusFilePath, usesLazyFileDiffs]);
 

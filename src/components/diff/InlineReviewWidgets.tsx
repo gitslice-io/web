@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import type { CheckAnnotation, ReviewThread } from "../../api/types";
 import { AuthorLabel } from "../AccountAvatar";
@@ -9,6 +9,7 @@ import { formatFullTime, formatRelativeTime } from "../../lib/time";
 export interface DiffReviewProps {
   annotationsByPath?: ReadonlyMap<string, readonly CheckAnnotation[]>;
   canComment?: boolean;
+  highlightedThreadId?: string;
   onCreateThread?: (input: {
     body: string;
     endLine: number;
@@ -20,6 +21,11 @@ export interface DiffReviewProps {
   onReplyThread?: (input: { body: string; suggestion?: string; threadId: string }) => Promise<void>;
   onSetThreadStatus?: (input: { status: "open" | "resolved"; threadId: string }) => Promise<void>;
   threadsByPath?: ReadonlyMap<string, readonly ReviewThread[]>;
+}
+
+export function reviewThreadElementId(threadId?: string): string | undefined {
+  const cleaned = (threadId ?? "").trim();
+  return cleaned ? `review-thread-${cleaned}` : undefined;
 }
 
 export function normalizeReviewPath(path?: string): string {
@@ -194,24 +200,33 @@ export function InlineCommentComposer({
 
 export function InlineThreadCard({
   canComment = false,
+  highlighted = false,
   onReply,
   onSetStatus,
   thread
 }: {
   canComment?: boolean;
+  highlighted?: boolean;
   onReply?: (input: { body: string; suggestion?: string; threadId: string }) => Promise<void>;
   onSetStatus?: (input: { status: "open" | "resolved"; threadId: string }) => Promise<void>;
   thread: ReviewThread;
 }) {
   const isResolved = thread.status === "resolved";
-  const [expanded, setExpanded] = useState(!isResolved);
+  const [expanded, setExpanded] = useState(!isResolved || highlighted);
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyBody, setReplyBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (highlighted) {
+      setExpanded(true);
+    }
+  }, [highlighted]);
+
   const threadId = thread.id ?? "";
+  const elementId = reviewThreadElementId(threadId);
   const comments = thread.comments ?? [];
 
   const handleReply = async (event: FormEvent) => {
@@ -256,7 +271,11 @@ export function InlineThreadCard({
 
   if (isResolved && !expanded) {
     return (
-      <div className="mx-2 my-1.5 flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50/90 px-3 py-1.5 font-sans text-xs whitespace-normal text-slate-600 dark:border-zinc-800 dark:bg-zinc-950/80 dark:text-zinc-400 sm:mx-4">
+      <div
+        className="mx-2 my-1.5 flex scroll-mt-32 items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50/90 px-3 py-1.5 font-sans text-xs whitespace-normal text-slate-600 dark:border-zinc-800 dark:bg-zinc-950/80 dark:text-zinc-400 sm:mx-4"
+        data-review-thread-id={threadId || undefined}
+        id={elementId}
+      >
         <span className="truncate">
           Resolved{thread.resolvedByUsername ? ` by ${thread.resolvedByUsername}` : ""} ·{" "}
           {comments.length} {comments.length === 1 ? "comment" : "comments"}
@@ -287,11 +306,16 @@ export function InlineThreadCard({
   return (
     <div
       className={cn(
-        "mx-2 my-2 overflow-hidden rounded-lg border bg-white font-sans whitespace-normal shadow-xs dark:bg-zinc-900 sm:mx-4",
-        isResolved
-          ? "border-slate-200 dark:border-zinc-800"
-          : "border-amber-200/90 dark:border-amber-900/60"
+        "mx-2 my-2 scroll-mt-32 overflow-hidden rounded-lg border bg-white font-sans whitespace-normal shadow-xs dark:bg-zinc-900 sm:mx-4",
+        highlighted
+          ? "border-sky-400 ring-2 ring-sky-500/35 dark:border-sky-500 dark:ring-sky-400/35"
+          : isResolved
+            ? "border-slate-200 dark:border-zinc-800"
+            : "border-amber-200/90 dark:border-amber-900/60"
       )}
+      data-highlighted={highlighted ? "true" : undefined}
+      data-review-thread-id={threadId || undefined}
+      id={elementId}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-3 py-1.5 text-xs dark:border-zinc-800 dark:bg-zinc-950/70">
         <div className="flex items-center gap-2">
