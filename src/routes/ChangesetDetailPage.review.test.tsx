@@ -367,4 +367,92 @@ describe("changeset detail dependencies, errors, and review gating", () => {
       "true"
     );
   });
+
+  it("shows server summary discussion count immediately while review queries are still pending and avoids flashing 0", async () => {
+    routerMock.params = { id: "cs_summary" };
+    routerMock.search = {};
+
+    let resolveThreads!: (value: { threads: unknown[] }) => void;
+    let resolveReviews!: (value: { reviews: unknown[] }) => void;
+    const api = {
+      ...makeChangesetApi(),
+      listReviewThreads: vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveThreads = resolve;
+          })
+      ),
+      listChangesetReviews: vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveReviews = resolve;
+          })
+      )
+    };
+    api.getChangeset = vi.fn().mockResolvedValue({
+      ...changeset("cs_summary", "dozens of discussions"),
+      reviewThreadCount: 19,
+      reviewCount: 5,
+      unresolvedThreadCount: 3
+    });
+    apiMock.current = api;
+
+    renderChangesetRoute(<ChangesetDetailPage />);
+    await screen.findByRole("heading", { level: 1, name: "dozens of discussions" });
+
+    // Before listReviewThreads / listChangesetReviews resolve, the tab already shows 24 (never 0).
+    const discussionTab = screen.getByRole("tab", { name: /Discussion & Reviews \(24\), 3 unresolved/i });
+    expect(discussionTab).toHaveTextContent("24");
+    expect(discussionTab).not.toHaveTextContent("0");
+
+    // Once the live lists resolve, live counts take over.
+    resolveThreads({
+      threads: [
+        { id: "t1", status: "open", comments: [] },
+        { id: "t2", status: "resolved", comments: [] }
+      ]
+    });
+    resolveReviews({
+      reviews: [{ id: "r1", verdict: "commented", username: "bob", body: "hi" }]
+    });
+    await waitFor(() => expect(discussionTab).toHaveTextContent("3"));
+  });
+
+  it("shows a loading ellipsis instead of 0 when summary counts are absent and review queries are pending", async () => {
+    routerMock.params = { id: "cs_pending_zero" };
+    routerMock.search = {};
+
+    let resolveThreads!: (value: { threads: unknown[] }) => void;
+    let resolveReviews!: (value: { reviews: unknown[] }) => void;
+    const api = {
+      ...makeChangesetApi(),
+      listReviewThreads: vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveThreads = resolve;
+          })
+      ),
+      listChangesetReviews: vi.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveReviews = resolve;
+          })
+      )
+    };
+    api.getChangeset = vi.fn().mockResolvedValue(changeset("cs_pending_zero", "cold changeset"));
+    apiMock.current = api;
+
+    renderChangesetRoute(<ChangesetDetailPage />);
+    await screen.findByRole("heading", { level: 1, name: "cold changeset" });
+
+    const discussionTab = screen.getByRole("tab", { name: /^Discussion & Reviews$/i });
+    expect(discussionTab).toHaveTextContent("…");
+    expect(discussionTab).not.toHaveTextContent("0");
+
+    resolveThreads({ threads: [] });
+    resolveReviews({ reviews: [] });
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: /Discussion & Reviews \(0\)/i })).toHaveTextContent("0")
+    );
+  });
 });

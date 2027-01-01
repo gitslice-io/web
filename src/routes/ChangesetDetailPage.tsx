@@ -327,8 +327,17 @@ export function ChangesetDetailPage() {
     changeset.unresolvedThreadCount ?? 0,
     openThreadCountFromList
   );
-  const discussionCount =
+  const summaryDiscussionCount =
+    (changeset.reviewThreadCount ?? 0) + (changeset.reviewCount ?? 0);
+  const loadedDiscussionCount =
     reviewState.changesetReviews.length + reviewState.reviewThreads.length;
+  const discussionCountKnown =
+    reviewState.discussionLoaded ||
+    summaryDiscussionCount > 0 ||
+    unresolvedThreadsCount > 0;
+  const discussionCount = reviewState.discussionLoaded
+    ? loadedDiscussionCount
+    : Math.max(summaryDiscussionCount, unresolvedThreadsCount);
 
   const activeVersionNumber =
     selectedToPatchsetMetadata?.number || changeset.currentPatchsetNumber || "";
@@ -512,7 +521,7 @@ export function ChangesetDetailPage() {
 
             <button
               aria-controls="changeset-panel-discussion"
-              aria-label={`Discussion & Reviews (${discussionCount})${unresolvedThreadsCount ? `, ${unresolvedThreadsCount} unresolved` : ""}`}
+              aria-label={`Discussion & Reviews${discussionCountKnown ? ` (${discussionCount})` : ""}${unresolvedThreadsCount ? `, ${unresolvedThreadsCount} unresolved` : ""}`}
               aria-selected={activeTab === "discussion"}
               className={cn(
                 "inline-flex items-center gap-1 border-b-2 px-1.5 py-2 text-xs font-semibold sm:gap-1.5 sm:px-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sky-500 sm:text-[13px]",
@@ -529,6 +538,7 @@ export function ChangesetDetailPage() {
             >
               <span>Discussion<span className="max-sm:hidden"> &amp; Reviews</span></span>
               <span
+                aria-busy={!discussionCountKnown || undefined}
                 className={cn(
                   "inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums leading-none",
                   activeTab === "discussion"
@@ -536,7 +546,7 @@ export function ChangesetDetailPage() {
                     : "bg-slate-100 text-slate-600 dark:bg-zinc-800 dark:text-zinc-400"
                 )}
               >
-                {discussionCount}
+                {discussionCountKnown ? discussionCount : "…"}
               </span>
               {unresolvedThreadsCount > 0 ? (
                 <span className="text-[11px] font-medium text-amber-800 max-sm:hidden dark:text-amber-200">

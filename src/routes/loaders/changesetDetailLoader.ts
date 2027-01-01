@@ -10,7 +10,9 @@ import {
   changesetDiffStatsQuery,
   changesetKey,
   changesetQuery,
+  changesetReviewsQuery,
   dependentChangesetsQuery,
+  reviewThreadsQuery,
   stackQuery
 } from "../../queries/changesets";
 import { changesetRunsQuery, checksQuery } from "../../queries/checks";
@@ -102,6 +104,12 @@ export async function prefetchChangesetDetailSSR({
   const authoringSlice = changeset.authoringSlice;
 
   const panels: Promise<unknown>[] = [];
+  if (typeof api.listReviewThreads === "function") {
+    panels.push(queryClient.prefetchQuery(reviewThreadsQuery(api, canonicalChangesetId)));
+  }
+  if (typeof api.listChangesetReviews === "function") {
+    panels.push(queryClient.prefetchQuery(changesetReviewsQuery(api, canonicalChangesetId)));
+  }
   if (changeset.stackId && typeof api.getStack === "function") {
     panels.push(queryClient.prefetchQuery(stackQuery(api, changeset.stackId)));
   }
@@ -205,6 +213,12 @@ async function prefetchChangesetDetailClient({
       void queryClient.prefetchQuery(
         changesetDiffQuery(api, canonicalId, fromPatchset, toPatchset)
       );
+    }
+    if (typeof api.listReviewThreads === "function") {
+      void queryClient.prefetchQuery(reviewThreadsQuery(api, canonicalId));
+    }
+    if (typeof api.listChangesetReviews === "function") {
+      void queryClient.prefetchQuery(changesetReviewsQuery(api, canonicalId));
     }
     if (changeset.stackId && typeof api.getStack === "function") {
       void queryClient.prefetchQuery(stackQuery(api, changeset.stackId));

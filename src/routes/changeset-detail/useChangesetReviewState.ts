@@ -176,6 +176,7 @@ export function useChangesetReviewState({
   return {
     annotationsByPath,
     changesetReviews,
+    discussionLoaded: !reviewThreadsQ.isPending && !changesetReviewsQ.isPending,
     handleCreateGeneralThread,
     handleCreateReviewThread,
     handleReplyReviewThread,

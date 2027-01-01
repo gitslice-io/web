@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Changeset, Slice } from "../../api/types";
 import type { ApiClient } from "../../api/useApi";
+import { changesetReviewsKey, reviewThreadsKey } from "../../queries/changesets";
 import { checksQuery } from "../../queries/checks";
 import {
   seedSliceCache,
@@ -332,6 +333,12 @@ describe("prefetchChangesetDetailSSR", () => {
       listChecks: vi
         .fn()
         .mockResolvedValue({ checks: [{ checkKey: "web/build", status: "running" }] }),
+      listReviewThreads: vi.fn().mockResolvedValue({
+        threads: [{ id: "th_1", status: "open", comments: [] }]
+      }),
+      listChangesetReviews: vi.fn().mockResolvedValue({
+        reviews: [{ id: "rev_1", verdict: "commented", body: "Nice!" }]
+      }),
       resolveSlice: vi.fn().mockResolvedValue({ ref: { account: "acct", slice: "sl" } }),
       listChangesets: vi.fn().mockResolvedValue({
         changesets: [{ id: "cs_child", title: "Child", parentChangesetId: "cs_abc" }]
@@ -349,6 +356,14 @@ describe("prefetchChangesetDetailSSR", () => {
 
     expect(social?.title).toBe("Feature");
     expect(mockApi.getChangeset).toHaveBeenCalledWith({ changesetId: "cs_abc" });
+    expect(mockApi.listReviewThreads).toHaveBeenCalledWith({ changesetId: "cs_abc" });
+    expect(mockApi.listChangesetReviews).toHaveBeenCalledWith({ changesetId: "cs_abc" });
+    expect(queryClient.getQueryData(reviewThreadsKey("cs_abc"))).toEqual([
+      { id: "th_1", status: "open", comments: [] }
+    ]);
+    expect(queryClient.getQueryData(changesetReviewsKey("cs_abc"))).toEqual([
+      { id: "rev_1", verdict: "commented", body: "Nice!" }
+    ]);
     expect(mockApi.diffChangeset).toHaveBeenCalledWith(
       {
         changesetId: "cs_abc",
