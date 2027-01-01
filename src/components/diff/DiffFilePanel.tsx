@@ -6,6 +6,7 @@ import { type RevealState } from "./collapse";
 import { type DiffFile } from "./parseDiff";
 
 import {
+  type DiffFileStats,
   type DiffViewerFileState,
   type DiffFileLoadStatus
 } from "./DiffViewer";
@@ -14,6 +15,7 @@ import {
   type ViewMode,
   largeDiffLineLimit,
   estimatedDiffBodyHeight,
+  estimatedPendingBodyHeight,
   splitDisplayPath,
   stripPathPrefix
 } from "./diffViewShared";
@@ -81,7 +83,7 @@ export function DiffFilePanel({
 
   return (
     <article
-      className="-mx-4 min-w-0 scroll-mt-28 overflow-hidden rounded-none border-y border-x-0 border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 sm:mx-0 sm:rounded-lg sm:border lg:scroll-mt-24"
+      className="-mx-4 min-w-0 scroll-mt-[calc(var(--page-header-height,3rem)+3.75rem)] overflow-clip rounded-none border-y border-x-0 border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 sm:mx-0 sm:rounded-lg sm:border lg:scroll-mt-[calc(var(--page-header-height,3.25rem)+0.75rem)]"
       id={file.id}
       ref={refCallback}
     >
@@ -208,7 +210,9 @@ export function DiffFilePanel({
           <PendingDiffBody
             error={fileState?.error}
             onRetry={onRetry ? () => onRetry(file.path) : undefined}
+            stats={fileState?.stats}
             status={status}
+            viewMode={viewMode}
           />
         ) : isLargeDiff && !showLargeDiff ? (
           <LargeDiffGuard
@@ -235,11 +239,15 @@ export function DiffFilePanel({
 function PendingDiffBody({
   error,
   onRetry,
-  status
+  stats,
+  status,
+  viewMode
 }: {
   error?: unknown;
   onRetry?(): void;
+  stats?: DiffFileStats;
   status: Exclude<DiffFileLoadStatus, "loaded">;
+  viewMode: ViewMode;
 }) {
   if (status === "error") {
     return (
@@ -258,11 +266,18 @@ function PendingDiffBody({
     );
   }
 
+  const minHeight = estimatedPendingBodyHeight(stats, viewMode);
+
   return (
-    <div className="flex min-h-20 items-center bg-white dark:bg-zinc-900 px-4 py-4 text-sm text-slate-500 dark:text-zinc-400">
-      {status === "loading"
-        ? "Loading diff…"
-        : "Diff loads as this file nears the viewport."}
+    <div
+      className="bg-white text-sm text-slate-500 dark:bg-zinc-900 dark:text-zinc-400"
+      style={{ minHeight }}
+    >
+      <div className="sticky top-[calc(var(--page-header-height,3rem)+3.75rem)] flex min-h-20 items-center px-4 py-4 lg:top-[calc(var(--page-header-height,3.25rem)+0.75rem)]">
+        {status === "loading"
+          ? "Loading diff…"
+          : "Diff loads as this file nears the viewport."}
+      </div>
     </div>
   );
 }

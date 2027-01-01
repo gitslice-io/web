@@ -18,7 +18,15 @@ import { fileFingerprint, isViewed } from "./reviewState";
 import { useViewedFiles } from "./useViewedFiles";
 
 export const LAZY_DIFF_BODY_ROOT_MARGIN = "1200px 0px 1200px 0px";
-export const SCROLL_SPY_ROOT_MARGIN = "-112px 0px -65% 0px";
+export const SCROLL_SPY_ROOT_MARGIN = "-156px 0px -65% 0px";
+const STICKY_ANCHOR_OFFSET_PX = 156;
+
+interface FocusTarget {
+  block: ScrollLogicalPosition;
+  elementId: string;
+  fileId: string;
+  seq: number;
+}
 
 export interface UseDiffViewportControllerOptions {
   files: DiffFile[];
@@ -30,6 +38,16 @@ export interface UseDiffViewportControllerOptions {
   viewedScope?: string;
   onFileNeeded?: (path: string) => void;
 }
+
+const SCROLL_KEYS = new Set([
+  "ArrowDown",
+  "ArrowUp",
+  "PageDown",
+  "PageUp",
+  "Home",
+  "End",
+  " "
+]);
 
 export function useDiffViewportController({
   files,
@@ -60,25 +78,63 @@ export function useDiffViewportController({
   const { viewed, mark } = useViewedFiles(viewedScope);
   const [collapseOverride, setCollapseOverride] = useState<Record<string, boolean>>({});
   const [revealed, setRevealed] = useState<Record<string, RevealState>>({});
+  const filesRef = useRef<DiffFile[]>(files);
+  filesRef.current = files;
   const panelRefs = useRef<Record<string, HTMLElement | null>>({});
+  const [listNode, setListNode] = useState<HTMLElement | null>(null);
   const scrollSpyObserverRef = useRef<IntersectionObserver | null>(null);
   const lazyMountObserverRef = useRef<IntersectionObserver | null>(null);
   const pinnedActiveIdRef = useRef<string | null>(null);
   const focusAppliedRef = useRef<string | null>(null);
   const threadFocusAppliedRef = useRef<string | null>(null);
-  const [focusTarget, setFocusTarget] = useState<{
-    block: ScrollLogicalPosition;
-    elementId: string;
-    fileId: string;
-  } | null>(null);
+  const jumpSeqRef = useRef(0);
+  const pendingScrollTimerRef = useRef<number | null>(null);
+  const scrollAnchorRef = useRef<{ id: string; top: number } | null>(null);
+  const [focusTarget, setFocusTarget] = useState<FocusTarget | null>(null);
+  const focusTargetRef = useRef<FocusTarget | null>(null);
+  focusTargetRef.current = focusTarget;
 
   const currentActiveId = resolveCurrentActiveFileId(files, activeId);
   const firstFileId = files[0]?.id;
+
+  const captureScrollAnchor = useCallback(() => {
+    if (typeof window === "undefined") {
+      return;
+    }
+    if (window.scrollY <= 1) {
+      scrollAnchorRef.current = null;
+      return;
+    }
+    const existing = scrollAnchorRef.current;
+    if (existing) {
+      const existingNode = panelRefs.current[existing.id];
+      if (existingNode) {
+        const rect = existingNode.getBoundingClientRect();
+        if (rect.top <= STICKY_ANCHOR_OFFSET_PX && rect.bottom > STICKY_ANCHOR_OFFSET_PX) {
+          scrollAnchorRef.current = { id: existing.id, top: rect.top };
+          return;
+        }
+      }
+    }
+    for (const file of filesRef.current) {
+      const node = panelRefs.current[file.id];
+      if (!node) {
+        continue;
+      }
+      const rect = node.getBoundingClientRect();
+      if (rect.bottom > STICKY_ANCHOR_OFFSET_PX) {
+        scrollAnchorRef.current = { id: file.id, top: rect.top };
+        return;
+      }
+    }
+    scrollAnchorRef.current = null;
+  }, []);
 
   // Reset collapse state whenever a new diff loads.
   useEffect(() => {
     setRevealed({});
     setCollapseOverride({});
+    scrollAnchorRef.current = null;
   }, [diffText, fileListKey]);
 
   const expandGap = useCallback<ExpandFn>((key, action, hiddenTotal) => {
@@ -91,6 +147,7 @@ export function useDiffViewportController({
   useEffect(() => {
     if (pinnedActiveIdRef.current && !fileIds.has(pinnedActiveIdRef.current)) {
       pinnedActiveIdRef.current = null;
+      setFocusTarget(null);
     }
     if (!fileIds.size) {
       setActiveId(undefined);
@@ -101,18 +158,44 @@ export function useDiffViewportController({
     );
   }, [fileIds, firstFileId]);
 
-  // Release the active-file pin as soon as the user scrolls themselves.
+  // Release the active-file pin as soon as the user scrolls themselves, and
+  // keep a viewport anchor updated so late-loading diffs above never yank scroll.
   useEffect(() => {
-    const release = () => {
+    const release = (event: Event) => {
+      if (event.type === "keydown" && !SCROLL_KEYS.has((event as KeyboardEvent).key)) {
+        return;
+      }
+      if (pendingScrollTimerRef.current !== null) {
+        window.clearTimeout(pendingScrollTimerRef.current);
+        pendingScrollTimerRef.current = null;
+      }
       pinnedActiveIdRef.current = null;
+      setFocusTarget(null);
+      captureScrollAnchor();
+    };
+    const onScroll = () => {
+      if (!pinnedActiveIdRef.current) {
+        captureScrollAnchor();
+      }
     };
     window.addEventListener("wheel", release, { passive: true });
     window.addEventListener("touchmove", release, { passive: true });
     window.addEventListener("keydown", release);
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       window.removeEventListener("wheel", release);
       window.removeEventListener("touchmove", release);
       window.removeEventListener("keydown", release);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [captureScrollAnchor]);
+
+  useEffect(() => {
+    return () => {
+      if (pendingScrollTimerRef.current !== null) {
+        window.clearTimeout(pendingScrollTimerRef.current);
+        pendingScrollTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -244,15 +327,25 @@ export function useDiffViewportController({
   }, []);
 
   const selectFile = useCallback(
-    (id: string, behavior: ScrollBehavior = "smooth") => {
+    (id: string, behavior: ScrollBehavior = "auto") => {
       pinnedActiveIdRef.current = id;
+      scrollAnchorRef.current = null;
       setActiveId(id);
       mountFileBody(id);
       const path = filePathsById.get(id);
       if (path) {
         onFileNeeded?.(path);
       }
-      window.setTimeout(() => {
+      const seq = ++jumpSeqRef.current;
+      setFocusTarget({ block: "start", elementId: id, fileId: id, seq });
+      if (pendingScrollTimerRef.current !== null) {
+        window.clearTimeout(pendingScrollTimerRef.current);
+      }
+      pendingScrollTimerRef.current = window.setTimeout(() => {
+        pendingScrollTimerRef.current = null;
+        if (pinnedActiveIdRef.current !== id) {
+          return;
+        }
         document.getElementById(id)?.scrollIntoView({
           behavior,
           block: "start"
@@ -297,26 +390,83 @@ export function useDiffViewportController({
     return `${resolvedFocusFilePath ?? ""}\0${focusThreadId ?? ""}\0${focusComment ? "1" : ""}`;
   }, [focusComment, focusThreadId, resolvedFocusFilePath]);
 
-  // Keep deep-linked target file or inline comment thread in view while surrounding diffs load.
+  // Stabilize viewport position whenever lazy diffs expand or mount:
+  // - While pinned to a selected file or deep-linked thread, keep it aligned.
+  // - After manual scroll, compensate height changes above the visible anchor
+  //   so late-arriving diffs never yank the reader onto another file.
   useEffect(() => {
-    if (!focusTarget || typeof ResizeObserver === "undefined") {
+    if (typeof ResizeObserver === "undefined") {
       return;
     }
-    const keepInView = () => {
-      if (pinnedActiveIdRef.current === focusTarget.fileId) {
-        document
-          .getElementById(focusTarget.elementId)
-          ?.scrollIntoView({ block: focusTarget.block });
+    const targetNode = listNode ?? document.body;
+    if (!targetNode) {
+      return;
+    }
+    const handleResize = () => {
+      const activeFocus = focusTargetRef.current;
+      if (activeFocus && pinnedActiveIdRef.current === activeFocus.fileId) {
+        document.getElementById(activeFocus.elementId)?.scrollIntoView({
+          behavior: "auto",
+          block: activeFocus.block
+        });
+        return;
+      }
+      const anchor = scrollAnchorRef.current;
+      if (!anchor || window.scrollY <= 1) {
+        return;
+      }
+      const anchorEl = panelRefs.current[anchor.id] ?? document.getElementById(anchor.id);
+      if (!anchorEl) {
+        return;
+      }
+      const currentTop = anchorEl.getBoundingClientRect().top;
+      const drift = currentTop - anchor.top;
+      if (Math.abs(drift) > 1) {
+        window.scrollBy(0, drift);
+        scrollAnchorRef.current = {
+          id: anchor.id,
+          top: anchorEl.getBoundingClientRect().top
+        };
       }
     };
-    const observer = new ResizeObserver(keepInView);
-    observer.observe(document.body);
-    const stop = window.setTimeout(() => observer.disconnect(), 20_000);
+    const observer = new ResizeObserver(handleResize);
+    observer.observe(targetNode);
     return () => {
       observer.disconnect();
+    };
+  }, [listNode]);
+
+  // Re-align once on the next paint after a jump (covers closing mobile picker
+  // overlays) and expire the active jump pin after surrounding diffs settle.
+  useEffect(() => {
+    if (!focusTarget) {
+      return;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      if (
+        focusTargetRef.current?.seq === focusTarget.seq &&
+        pinnedActiveIdRef.current === focusTarget.fileId
+      ) {
+        document.getElementById(focusTarget.elementId)?.scrollIntoView({
+          behavior: "auto",
+          block: focusTarget.block
+        });
+      }
+    });
+    const stop = window.setTimeout(() => {
+      if (focusTargetRef.current?.seq === focusTarget.seq) {
+        setFocusTarget(null);
+        if (pinnedActiveIdRef.current === focusTarget.fileId) {
+          pinnedActiveIdRef.current = null;
+          captureScrollAnchor();
+        }
+      }
+    }, 20_000);
+    return () => {
+      window.cancelAnimationFrame(frame);
       window.clearTimeout(stop);
     };
-  }, [focusTarget]);
+  }, [captureScrollAnchor, focusTarget]);
 
   // Honor `?file=` (and `?thread=` / `?focus=comment`) deep link once per requested target.
   useEffect(() => {
@@ -333,7 +483,6 @@ export function useDiffViewportController({
       current[target.id] === false ? current : { ...current, [target.id]: false }
     );
     selectFile(target.id, "auto");
-    setFocusTarget({ block: "start", elementId: target.id, fileId: target.id });
   }, [files, focusKey, resolvedFocusFilePath, selectFile]);
 
   // Once the target inline review thread card is mounted in the DOM (including
@@ -361,8 +510,14 @@ export function useDiffViewportController({
     const fileId = targetFile?.id ?? pinnedActiveIdRef.current ?? "";
     if (fileId) {
       pinnedActiveIdRef.current = fileId;
+      scrollAnchorRef.current = null;
       setActiveId(fileId);
-      setFocusTarget({ block: "center", elementId: threadElementId, fileId });
+      setFocusTarget({
+        block: "center",
+        elementId: threadElementId,
+        fileId,
+        seq: ++jumpSeqRef.current
+      });
     }
     window.setTimeout(() => {
       document.getElementById(threadElementId)?.scrollIntoView({
@@ -461,6 +616,10 @@ export function useDiffViewportController({
     }
   }, []);
 
+  const setListRef = useCallback((node: HTMLElement | null) => {
+    setListNode(node);
+  }, []);
+
   return {
     activeId,
     currentActiveId,
@@ -473,6 +632,7 @@ export function useDiffViewportController({
     toggleCollapsed,
     toggleViewed,
     selectFile,
+    setListRef,
     setPanelRef
   };
 }

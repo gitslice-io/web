@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { cn } from "../../lib/cn";
 import { Icon } from "../ui/Icon";
@@ -103,11 +103,19 @@ export function FilePickerSheet({
   viewedIds
 }: FilePickerSheetProps) {
   const [entered, setEntered] = useState(false);
+  const previousOverflowRef = useRef<string | null>(null);
   const unknownCount = unloadedIds?.size ?? 0;
   const knownCount = statsKnownCount ?? files.length - unknownCount;
 
+  const restoreBodyScroll = () => {
+    if (previousOverflowRef.current !== null) {
+      document.body.style.overflow = previousOverflowRef.current;
+      previousOverflowRef.current = null;
+    }
+  };
+
   useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
+    previousOverflowRef.current = document.body.style.overflow;
     document.body.style.overflow = "hidden";
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -119,7 +127,7 @@ export function FilePickerSheet({
     document.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
+      restoreBodyScroll();
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [onClose]);
@@ -146,8 +154,11 @@ export function FilePickerSheet({
   }, [onClose]);
 
   const handleSelectFile = (id: string) => {
-    onSelectFile(id);
+    // Restore body scroll immediately so mobile browsers never drop or clamp
+    // the upcoming scrollIntoView while the sheet is unmounting.
+    restoreBodyScroll();
     onClose();
+    onSelectFile(id);
   };
 
   return (

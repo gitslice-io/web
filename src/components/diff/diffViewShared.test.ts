@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   estimatedDiffBodyHeight,
+  estimatedPendingBodyHeight,
   minDiffBodyPlaceholderHeight,
+  minPendingDiffBodyHeight,
   splitDisplayPath,
   splitSegments,
   stripPathPrefix,
@@ -62,6 +64,30 @@ describe("estimatedDiffBodyHeight", () => {
 
     const empty = parseDiff("diff --git a/x b/x\nBinary files a/x and b/x differ\n", ["x"])[0];
     expect(estimatedDiffBodyHeight(empty, "unified")).toBeGreaterThanOrEqual(minDiffBodyPlaceholderHeight);
+  });
+});
+
+describe("estimatedPendingBodyHeight", () => {
+  it("falls back to the compact floor for unknown, empty, binary, or large-diff-guarded files", () => {
+    expect(estimatedPendingBodyHeight(undefined, "unified")).toBe(minPendingDiffBodyHeight);
+    expect(estimatedPendingBodyHeight({ additions: 0, deletions: 0 }, "unified")).toBe(
+      minPendingDiffBodyHeight
+    );
+    expect(estimatedPendingBodyHeight({ additions: 400, binary: true, deletions: 0 }, "unified")).toBe(
+      minPendingDiffBodyHeight
+    );
+    expect(estimatedPendingBodyHeight({ additions: 5001, deletions: 0 }, "unified")).toBe(
+      minPendingDiffBodyHeight
+    );
+  });
+
+  it("reserves approximate diff height from stats in unified and split views", () => {
+    expect(estimatedPendingBodyHeight({ additions: 400, deletions: 50 }, "unified")).toBe(
+      12 + 451 * 16
+    );
+    expect(estimatedPendingBodyHeight({ additions: 400, deletions: 50 }, "split")).toBe(
+      12 + 401 * 17
+    );
   });
 });
 

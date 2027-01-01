@@ -386,4 +386,91 @@ describe("DiffViewer", () => {
     expect(within(dialog).getByText("+42")).toBeInTheDocument();
     expect(within(dialog).queryByText(/loaded\)/)).not.toBeInTheDocument();
   });
+
+  it("reserves estimated height for pending files with stats while keeping guarded large diffs compact", () => {
+    render(
+      <DiffViewer
+        error={null}
+        fileStates={[
+          {
+            changeKind: "added",
+            path: "src/medium.go",
+            stats: { additions: 400, deletions: 0 },
+            status: "pending"
+          },
+          {
+            changeKind: "added",
+            path: "src/huge.go",
+            stats: { additions: 5500, deletions: 0 },
+            status: "pending"
+          }
+        ]}
+        isError={false}
+        isLoading={false}
+      />
+    );
+
+    const mediumBody = document.getElementById(`${diffFileId("src/medium.go")}-body`);
+    const hugeBody = document.getElementById(`${diffFileId("src/huge.go")}-body`);
+    expect(mediumBody?.firstElementChild).toHaveStyle({ minHeight: `${12 + 401 * 16}px` });
+    expect(hugeBody?.firstElementChild).toHaveStyle({ minHeight: "80px" });
+  });
+
+  it("restores body scroll lock before jumping when selecting a file from the mobile picker", () => {
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: vi.fn().mockReturnValue({
+        addEventListener: vi.fn(),
+        matches: false,
+        removeEventListener: vi.fn()
+      }),
+      writable: true
+    });
+    vi.useFakeTimers();
+    const onFileNeeded = vi.fn();
+    let overflowAtScroll = "";
+    const originalScrollIntoView = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = vi.fn(() => {
+      overflowAtScroll = document.body.style.overflow;
+    });
+
+    try {
+      document.body.style.overflow = "";
+      render(
+        <DiffViewer
+          error={null}
+          fileStates={[
+            { path: "src/first.go", stats: { additions: 10, deletions: 0 }, status: "pending" },
+            { path: "src/target.go", stats: { additions: 200, deletions: 0 }, status: "pending" }
+          ]}
+          isError={false}
+          isLoading={false}
+          onFileNeeded={onFileNeeded}
+        />
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: /Open file picker/ }));
+      expect(document.body.style.overflow).toBe("hidden");
+
+      const dialog = screen.getByRole("dialog", { name: "Files changed" });
+      fireEvent.click(within(dialog).getByRole("button", { name: /target\.go/ }));
+
+      expect(document.body.style.overflow).toBe("");
+      expect(screen.queryByRole("dialog", { name: "Files changed" })).not.toBeInTheDocument();
+      expect(onFileNeeded).toHaveBeenCalledWith("src/target.go");
+
+      act(() => {
+        vi.advanceTimersByTime(0);
+      });
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({
+        behavior: "auto",
+        block: "start"
+      });
+      expect(overflowAtScroll).toBe("");
+    } finally {
+      Element.prototype.scrollIntoView = originalScrollIntoView;
+      document.body.style.overflow = "";
+      vi.useRealTimers();
+    }
+  });
 });

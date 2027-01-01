@@ -160,3 +160,33 @@ export function estimatedDiffBodyHeight(file: DiffFile, viewMode: ViewMode) {
   return Math.max(minDiffBodyPlaceholderHeight, height);
 }
 export const largeDiffLineLimit = 5000;
+export const minPendingDiffBodyHeight = 80;
+
+export interface PendingDiffStats {
+  additions: number;
+  binary?: boolean;
+  deletions: number;
+}
+
+// Reserves approximate vertical space for an unloaded per-file diff using the
+// server's diff-stats response so surrounding unloaded files don't collapse
+// into tiny stubs that crowd the preload margin and cause large layout shifts
+// above the viewport when jumping through a large changeset.
+export function estimatedPendingBodyHeight(
+  stats: PendingDiffStats | undefined,
+  viewMode: ViewMode
+): number {
+  if (!stats || stats.binary) {
+    return minPendingDiffBodyHeight;
+  }
+  const changedLines = stats.additions + stats.deletions;
+  if (changedLines <= 0 || changedLines > largeDiffLineLimit) {
+    return minPendingDiffBodyHeight;
+  }
+  const unified = viewMode === "unified";
+  const rowHeight = unified ? unifiedLineHeight : splitRowHeight;
+  const estimatedRows = unified
+    ? changedLines + 1
+    : Math.max(stats.additions, stats.deletions) + 1;
+  return Math.max(minPendingDiffBodyHeight, bodyPadding + estimatedRows * rowHeight);
+}

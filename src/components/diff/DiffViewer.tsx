@@ -167,6 +167,7 @@ export function DiffViewer({
     toggleCollapsed,
     toggleViewed,
     selectFile,
+    setListRef,
     setPanelRef
   } = useDiffViewportController({
     files,
@@ -323,7 +324,7 @@ export function DiffViewer({
                 viewedIds={viewedIds}
               />
             </aside>
-            <div className="grid min-w-0 grid-cols-1 gap-2.5 md:gap-3">
+            <div className="grid min-w-0 grid-cols-1 gap-2.5 md:gap-3" ref={setListRef}>
               {files.map((file) => (
                 <DiffFilePanel
                   collapsed={isCollapsed(file)}
