@@ -65,7 +65,7 @@ export function InlineAnnotationBanner({ annotation }: { annotation: CheckAnnota
   return (
     <div
       className={cn(
-        "mx-2 my-1.5 flex items-start gap-2 rounded-md border px-3 py-2 font-sans text-xs leading-5 sm:mx-4",
+        "mx-2 my-1.5 flex items-start gap-2 rounded-md border px-3 py-2 font-sans text-xs leading-5 whitespace-normal sm:mx-4",
         toneClass
       )}
     >
@@ -124,7 +124,7 @@ export function InlineCommentComposer({
 
   return (
     <form
-      className="mx-2 my-2 rounded-lg border border-sky-200 bg-white p-3 font-sans shadow-sm dark:border-sky-900/70 dark:bg-zinc-900 sm:mx-4"
+      className="mx-2 my-2 rounded-lg border border-sky-200 bg-white p-3 font-sans whitespace-normal shadow-sm dark:border-sky-900/70 dark:bg-zinc-900 sm:mx-4"
       onSubmit={(e) => void handleSubmit(e)}
     >
       <div className="mb-2 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-zinc-400">
@@ -256,7 +256,7 @@ export function InlineThreadCard({
 
   if (isResolved && !expanded) {
     return (
-      <div className="mx-2 my-1.5 flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50/90 px-3 py-1.5 font-sans text-xs text-slate-600 dark:border-zinc-800 dark:bg-zinc-950/80 dark:text-zinc-400 sm:mx-4">
+      <div className="mx-2 my-1.5 flex items-center justify-between gap-2 rounded-md border border-slate-200 bg-slate-50/90 px-3 py-1.5 font-sans text-xs whitespace-normal text-slate-600 dark:border-zinc-800 dark:bg-zinc-950/80 dark:text-zinc-400 sm:mx-4">
         <span className="truncate">
           Resolved{thread.resolvedByUsername ? ` by ${thread.resolvedByUsername}` : ""} ·{" "}
           {comments.length} {comments.length === 1 ? "comment" : "comments"}
@@ -287,7 +287,7 @@ export function InlineThreadCard({
   return (
     <div
       className={cn(
-        "mx-2 my-2 overflow-hidden rounded-lg border bg-white font-sans shadow-xs dark:bg-zinc-900 sm:mx-4",
+        "mx-2 my-2 overflow-hidden rounded-lg border bg-white font-sans whitespace-normal shadow-xs dark:bg-zinc-900 sm:mx-4",
         isResolved
           ? "border-slate-200 dark:border-zinc-800"
           : "border-amber-200/90 dark:border-amber-900/60"
@@ -349,7 +349,7 @@ export function InlineThreadCard({
           const author = comment.authorUsername || comment.authorSubjectId || "unknown";
           const relTime = comment.createdAt ? formatRelativeTime(comment.createdAt) : "";
           return (
-            <div className="px-3 py-2.5 text-sm" key={comment.id}>
+            <div className="min-w-0 px-3 py-2.5 text-sm" key={comment.id}>
               <div className="mb-1 flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400">
                 <AuthorLabel
                   className="font-semibold text-zinc-900 dark:text-zinc-100"
@@ -365,8 +365,12 @@ export function InlineThreadCard({
                 ) : null}
               </div>
               {comment.body ? (
-                <div className="text-sm leading-6 text-zinc-800 dark:text-zinc-200">
-                  <MarkdownViewer source={comment.body} variant="compact" />
+                <div className="min-w-0 text-sm leading-6 text-zinc-800 [overflow-wrap:anywhere] dark:text-zinc-200">
+                  <MarkdownViewer
+                    source={comment.body}
+                    variant="compact"
+                    wrapperClassName="min-w-0 [&_.prose>:first-child]:mt-0 [&_.prose>:last-child]:mb-0"
+                  />
                 </div>
               ) : null}
               {comment.suggestion ? (

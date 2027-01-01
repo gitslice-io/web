@@ -166,9 +166,8 @@ export function UnifiedDiff({
           ))}
         </div>
       ) : null}
-      <pre className="bg-white dark:bg-zinc-900">
-        <code className="block py-1.5">
-          {segments.map((segment) =>
+      <div className="bg-white py-1.5 font-mono dark:bg-zinc-900">
+        {segments.map((segment) =>
             segment.type === "gap" ? (
               <ExpandSeparator
                 gap={segment}
@@ -282,9 +281,8 @@ export function UnifiedDiff({
                 })}
               </Fragment>
             )
-          )}
-        </code>
-      </pre>
+        )}
+      </div>
     </div>
   );
 }

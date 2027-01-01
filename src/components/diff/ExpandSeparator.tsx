@@ -10,8 +10,8 @@ function expandButton(padding: string) {
 
 // A full-width separator standing in for a collapsed run of unchanged lines, with
 // controls to reveal a chunk from the top, the whole gap, or a chunk from the
-// bottom. Rendered with `flex` so it works inside both the unified <pre><code>
-// and the split <div> bodies.
+// bottom. Rendered with `flex` so it works inside both the unified and split
+// <div> bodies.
 export function ExpandSeparator({
   className,
   gap,

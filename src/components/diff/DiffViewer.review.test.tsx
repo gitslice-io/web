@@ -256,5 +256,64 @@ describe("reviewing a changeset's diff", () => {
       unmount();
     }
   });
+
+  it("renders unified inline review comments outside <pre><code> with normal wrapping", async () => {
+    const diff = [
+      "diff --git a/walk.go b/walk.go",
+      "--- a/walk.go",
+      "+++ b/walk.go",
+      "@@ -1 +1 @@",
+      "-old",
+      "+case \"build\":",
+      ""
+    ].join("\n");
+    const commentBody =
+      "[P1] Skipping every directory named build excludes this package from discovery on mobile screens.";
+    const threadsByPath = new Map([
+      [
+        "/walk.go",
+        [
+          {
+            id: "t1",
+            path: "/walk.go",
+            side: "new",
+            startLine: 1,
+            endLine: 1,
+            status: "open",
+            comments: [
+              {
+                id: "c1",
+                authorUsername: "antigravity-a2989bf",
+                body: commentBody,
+                createdAt: "2027-01-01T02:51:00Z"
+              }
+            ]
+          }
+        ]
+      ]
+    ]);
+
+    render(
+      <DiffViewer
+        diffResponse={{ changedPaths: ["walk.go"], diff }}
+        error={null}
+        isError={false}
+        isLoading={false}
+        review={{ canComment: true, threadsByPath }}
+        viewMode="unified"
+      />
+    );
+
+    const bodyEl = await screen.findByText(commentBody);
+    // Regression guard: UnifiedDiff previously wrapped inline thread cards inside
+    // <pre><code>, causing comment prose to inherit `white-space: pre` and clip.
+    expect(bodyEl.closest("pre")).toBeNull();
+    expect(bodyEl.closest("code")).toBeNull();
+
+    const card = bodyEl.closest(".rounded-lg");
+    expect(card).toHaveClass("whitespace-normal");
+    expect(bodyEl.closest(".min-w-0")).not.toHaveClass("p-4");
+  });
 });
+
 
