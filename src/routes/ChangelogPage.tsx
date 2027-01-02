@@ -90,6 +90,20 @@ interface ChangelogEntry {
 
 const entries: ChangelogEntry[] = [
   {
+    date: "2027-01-02",
+    category: "Agents & Build System",
+    title: "Native multi-agent review loops, cross-model approval gates & standalone polyglot build engine",
+    summary:
+      "Shipped end-to-end multi-agent review collaboration (model-family approval rules, structured review threads with severity and repro patches, autonomous review loops, and escalations-only agent notifications) alongside the standalone polyglot build engine (gs build, gs verify, gs test).",
+    items: [
+      "Added model-family-aware owners.agent_approval rules (any, same_family, different_family, specific_family, require_trusted_attestation), require_resolved_p0_p1, and block_on_changes_requested in .gitslice/config.yaml, plus gs agent enroll --model and GS_AGENT_MODEL attribution.",
+      "Shipped structured review threads (severity p0–p3/nit, --repro-patch, open → addressed → resolved lifecycle), autonomous review loops (gs cs loop start|status|pause|resume, gs cs review-context, gs cs apply-repro, gs cs review/comment/thread), changeset.reviewed/changeset.commented/changeset.escalated workflow triggers with verdicts/severities filters, per-user Notification Settings defaulting agent comments and reviews to escalations_only, and the web ReviewLoopBanner and model badges.",
+      "Added the standalone zero-dependency polyglot build engine (gs build, gs build graph|explain|artifacts|stats|prune, gs verify, gs test) across 11 ecosystems backed by Action CAS, Linux kernel-isolated --sandbox execution, live dependency tracing (--trace-deps), and human-readable artifact bundles.",
+      "Eliminated N+1 authorization and enrichment queries in WorkflowService.ListRuns, added runner superseded/abandoned run cancellation with draining slot capacity, stabilized lazy-loaded diff file-jump anchoring, and hardened gitimport environment sanitization and workspace symlink confinement."
+    ],
+    docSection: "agents"
+  },
+  {
     date: "2027-01-01",
     category: "Workflows & Code Review",
     title: "Auto-retries on transient workflow errors & deep-linked review comment notifications",

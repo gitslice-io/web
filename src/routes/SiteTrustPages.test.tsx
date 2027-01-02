@@ -47,6 +47,7 @@ describe("Institutional trust & legal pages", () => {
     render(<SecurityPage />);
     expect(screen.getByRole("heading", { level: 1, name: "Security at Gitslice" })).toBeInTheDocument();
     expect(screen.getByText(/protect_agent_harness: true/)).toBeInTheDocument();
+    expect(screen.getByText(/owners\.agent_approval/)).toBeInTheDocument();
     expect(screen.getByText(/gs cs approve-ci/)).toBeInTheDocument();
     expect(screen.getByText(/gs cs allow-secrets/)).toBeInTheDocument();
     expect(screen.getByText(/--from-changeset/)).toBeInTheDocument();
@@ -101,6 +102,11 @@ describe("Institutional trust & legal pages", () => {
     expect(screen.getByRole("heading", { level: 1, name: "What we've shipped" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "CLI Releases" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "gs v0.4.41" })).toHaveAttribute("href", "/releases/tag/v0.4.41");
+    expect(
+      screen.getByText(
+        "Native multi-agent review loops, cross-model approval gates & standalone polyglot build engine"
+      )
+    ).toBeInTheDocument();
     expect(
       screen.getByText(
         "Auto-retries on transient workflow errors & deep-linked review comment notifications"

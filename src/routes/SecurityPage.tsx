@@ -19,7 +19,7 @@ const securityControls: Array<{ title: string; body: string }> = [
   },
   {
     title: "Server-enforced admission & harness protection",
-    body: "Every landing is admitted by the server against unified .gitslice/config.yaml path owners, required CI checks, and human-only approval rules. Changes under .gitslice/ — and agent guides like AGENTS.md or CLAUDE.md when protect_agent_harness: true is enabled — always require account owner or admin approval."
+    body: "Every landing is admitted by the server against unified .gitslice/config.yaml path owners, required CI checks, human-only approval rules, and optional cross-model agent approval gates (owners.agent_approval with different_family / require_trusted_attestation, require_resolved_p0_p1, and block_on_changes_requested). Changes under .gitslice/ — and agent guides like AGENTS.md or CLAUDE.md when protect_agent_harness: true is enabled — always require account owner or admin approval."
   },
   {
     title: "Contributor, preview & agent isolation",
@@ -42,7 +42,7 @@ export function SecurityPage() {
         description="How Gitslice protects your source code, encrypted folder secrets, CI runners, and agent workflows — and how to report a vulnerability."
         eyebrow="Trust & Security"
         title="Security at Gitslice"
-        updated="2026-12-31"
+        updated="2027-01-02"
       />
 
       <section className="border-b border-slate-200/80 py-8 dark:border-zinc-800/80">

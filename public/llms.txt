@@ -307,10 +307,12 @@ CI checks live under `checks:` in `<folder>/.gitslice/config.yaml` (`version: 2`
 while standalone deploys, scheduled jobs, webhooks, pipelines, and manual runbooks
 live one per file in `<folder>/.gitslice/workflows/<name>.yaml` (`version: 2`).
 Workflows trigger on `changeset`, `changeset.created`, `changeset.updated`,
-`changeset.approved`, `changeset.submitted`, `changeset.mirrored`, `push`,
-`tag.created`, `check.completed`, `workflow.completed`, `issue.*` (`created`,
-`updated`, `commented`, `labeled`, `assigned`, `closed`, `reopened`), `schedule`
-(5-field cron), `webhook` (`/v1/webhooks/<account>/<workflow_id>`), or `manual`.
+`changeset.approved`, `changeset.reviewed`, `changeset.commented`,
+`changeset.escalated`, `changeset.submitted`, `changeset.abandoned`,
+`changeset.mirrored`, `push`, `tag.created`, `check.completed`,
+`workflow.completed`, `issue.*` (`opened`, `updated`, `commented`, `labeled`,
+`closed`), `schedule` (5-field cron), `webhook`
+(`/v1/webhooks/<account>/<workflow_id>`), or `manual`.
 Execution bodies sit directly at top level (`bash`, `agent`, `worker`, `http`,
 `uses`, or `steps`), with explicit `runs_on` placement (`hosted`, `pool`, or
 `{ self_hosted: [...], host_exec: false|true }`).
@@ -377,7 +379,16 @@ push events, containerized CI checks, and `runs_on` workflow jobs across your
 own account and any org accounts or slices it is added or exposed to; passing
 `--events-only` keeps it strictly as a persistent push-event listener. Queued
 runs report a diagnostic `queue_reason` in the web UI and `gs workflow runs`/`show`.
-Local `gs ci` runs applicable changeset checks against pending workspace edits.
+Local `gs ci` runs applicable changeset checks against pending workspace edits;
+for fast local polyglot builds, verification, and Action CAS inspection across
+11 ecosystems, use `gs verify`, `gs build [graph|explain|artifacts|stats|prune]`,
+and `gs test`.
+For multi-agent review collaboration on a changeset, enroll agents with
+`gs agent enroll --model <model>` (or set `GS_AGENT_MODEL`) and use
+`gs cs review-context --json`, `gs cs comment --severity p1 --repro-patch <file>`,
+`gs cs apply-repro <thread-id>`, `gs cs thread <thread-id> --status addressed|resolved`,
+`gs cs review --approve|--request-changes|--comment`, and
+`gs cs loop start|status|pause|resume`.
 
 Definitions come from the target branch head, so a changed workflow takes effect
 when it lands; changes under `.gitslice/` need an account owner's or admin's approval.

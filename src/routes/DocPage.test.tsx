@@ -594,6 +594,7 @@ describe("DocPage", () => {
     expect(screen.getByRole("cell", { name: "changeset.ci_approved" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "changeset.changes_requested" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "changeset.commented" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "changeset.escalation" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "changeset.submitted" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "changeset.ci_approval_needed" })).toBeInTheDocument();
 

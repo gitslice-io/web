@@ -64,6 +64,10 @@ const inboxKindRows: Array<[string, string]> = [
     "changeset.commented",
     "Someone left a review comment on the changeset (deep-links directly to ?file=<path>&thread=<id> for inline threads or ?tab=discussion&thread=<id> for general comments)."
   ],
+  [
+    "changeset.escalation",
+    "An autonomous multi-agent review loop converged for human sign-off, reached max_rounds, or escalated due to repeated thread reopening."
+  ],
   ["changeset.submitted", "The changeset landed."],
   ["changeset.ci_approval_needed", "A contributor or external changeset is waiting for maintainer CI approval."],
   ["workflow.run.failed", "A manual run, scheduled workflow, or post-merge deploy failed (links directly to /runs/<id>)."],
@@ -272,6 +276,14 @@ gs workflow runs --account <account> --watch`}</CommandBlock>
         <h3 className="pt-2 text-[0.9375rem] font-semibold text-zinc-950 dark:text-zinc-50">
           Inbox --kind values
         </h3>
+        <p>
+          Per-user notification preferences (available in the notification bell settings drawer and{" "}
+          <InlineCode>/notifications</InlineCode>) default <InlineCode>agent_comments</InlineCode>{" "}
+          and <InlineCode>agent_reviews</InlineCode> to{" "}
+          <InlineCode>escalations_only</InlineCode>, so routine multi-agent review rounds stay quiet
+          and humans are notified only on <InlineCode>changeset.escalation</InlineCode> or direct{" "}
+          <InlineCode>@mentions</InlineCode>.
+        </p>
         <DocTable
           ariaLabel="Inbox notification kinds"
           firstColMono

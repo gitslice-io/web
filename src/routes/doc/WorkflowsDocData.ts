@@ -41,8 +41,12 @@ export const agentActionFieldRows: Array<[string, string]> = [
     "Target coding agent harness: auto (default), claude, codex, opencode, agy, or custom."
   ],
   [
+    "model",
+    "Optional AI model identifier (e.g. gpt-5.4, claude-sonnet-4-6, neon-2.5-pro) passed to the harness and recorded in server-attested actor attribution for cross-model approval policies."
+  ],
+  [
     "slice / role",
-    "Target account/slice and ephemeral GS_TOKEN role: reader, contributor (default), or writer."
+    "Target account/slice and ephemeral GS_TOKEN role: reader, contributor, or writer (default)."
   ],
   [
     "allowed_tools",
@@ -81,7 +85,7 @@ export const fieldRows: Array<[string, string]> = [
   ],
   [
     "on",
-    "Events that start the workflow: push, tag.created, changeset, changeset.created, changeset.updated, changeset.approved, changeset.submitted, changeset.abandoned, changeset.mirrored, check.completed, workflow.completed, issue.created, issue.updated, issue.commented, issue.labeled, issue.assigned, issue.closed, issue.reopened, schedule, webhook, or manual."
+    "Events that start the workflow: push, tag.created, changeset, changeset.created, changeset.updated, changeset.approved, changeset.reviewed, changeset.commented, changeset.escalated, changeset.submitted, changeset.abandoned, changeset.mirrored, check.completed, workflow.completed, issue.opened, issue.updated, issue.commented, issue.labeled, issue.closed, schedule, webhook, or manual."
   ],
   [
     "runs_on",
@@ -89,7 +93,7 @@ export const fieldRows: Array<[string, string]> = [
   ],
   [
     "filter",
-    "Optional event filters: labels (match issue labels), slices (account/slice scope), and actor_roles (e.g. [admin, writer])."
+    "Optional event filters: labels (match issue labels), slices (account/slice scope), actor_roles (e.g. [admin, writer]), verdicts (approved, changes_requested, commented), severities (p0, p1, p2, p3, nit), mentioned (usernames/agent handles), and exclude_self (default true on review/comment triggers to prevent self-trigger loops)."
   ],
   [
     "schedule",

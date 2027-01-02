@@ -217,14 +217,22 @@ gs runner install --account <account> --label ci --name agent-ci`}</CommandBlock
             in the web UI) to authorize secrets for a specific revision—code review approval does
             not implicitly unlock CI secrets. Sensitive CI edits require an account admin or owner.
           </BulletPoint>
-          <BulletPoint label="Human approval & harness protection gates:">
+          <BulletPoint label="Human approval, cross-model review & harness protection gates:">
             Require at least one human review before landing with{" "}
             <InlineCode>gs slice update acme/payments --required-human-approvals 1</InlineCode>{" "}
             (or scope eligible reviewers to an account group with{" "}
             <InlineCode>--approvers @acme/reviewers</InlineCode>). In{" "}
             <InlineCode>.gitslice/config.yaml</InlineCode> under <InlineCode>owners:</InlineCode>,
             set <InlineCode>require_human_review_for_agents: true</InlineCode> to require a human
-            reviewer whenever an agent authors or co-authors a change, and{" "}
+            reviewer whenever an agent authors or co-authors a change, configure{" "}
+            <InlineCode>agent_approval</InlineCode> (with{" "}
+            <InlineCode>model_policy: different_family</InlineCode> or{" "}
+            <InlineCode>specific_family</InlineCode>, optional{" "}
+            <InlineCode>require_trusted_attestation: true</InlineCode>,{" "}
+            <InlineCode>require_resolved_p0_p1: true</InlineCode>, and{" "}
+            <InlineCode>block_on_changes_requested: true</InlineCode>) for cross-model agent review
+            gates using <InlineCode>gs agent enroll --model</InlineCode> or{" "}
+            <InlineCode>GS_AGENT_MODEL</InlineCode>, and enable{" "}
             <InlineCode>protect_agent_harness: true</InlineCode> to require owner/admin approval for
             edits to <InlineCode>AGENTS.md</InlineCode>, <InlineCode>CLAUDE.md</InlineCode>, and
             harness skill/config files.
@@ -380,6 +388,18 @@ gs workspace agent-setup --harness all`}</CommandBlock>
             <InlineCode>owners:</InlineCode> in <InlineCode>.gitslice/config.yaml</InlineCode>{" "}
             while letting routine agent changesets pass CI and land end-to-end.
           </BulletPoint>
+          <BulletPoint label="Autonomous multi-agent review loops:">
+            Pair builder and reviewer agents directly on changesets with{" "}
+            <InlineCode>gs cs loop start|status|pause|resume</InlineCode>,{" "}
+            <InlineCode>gs cs review-context --json</InlineCode>, structured severity/repro threads
+            (<InlineCode>gs cs comment --severity p1 --repro-patch repro.diff</InlineCode>,{" "}
+            <InlineCode>gs cs apply-repro</InlineCode>,{" "}
+            <InlineCode>gs cs thread --status addressed|resolved</InlineCode>), and{" "}
+            <InlineCode>gs cs review --approve|--request-changes</InlineCode>. Agent notifications
+            default to <InlineCode>escalations_only</InlineCode>, alerting humans only on loop
+            convergence, <InlineCode>max_rounds</InlineCode>, disagreement, or direct{" "}
+            <InlineCode>@mentions</InlineCode>.
+          </BulletPoint>
           <BulletPoint label="Frontmatter metadata search:">
             Query structured Markdown YAML frontmatter alongside code with{" "}
             <InlineCode>gs search &quot;fm:status=blocked fm:owner=growth-agent&quot;</InlineCode>.
@@ -396,7 +416,7 @@ gs diff
 # Search structured Markdown frontmatter
 gs search "fm:status=blocked fm:owner=ops-agent"
 
-# Pause an agent automation by setting enabled: false in .gitslice/config.yaml`}</CommandBlock>
+# Pause an agent workflow by setting enabled: false in .gitslice/workflows/<name>.yaml`}</CommandBlock>
       </DocSectionCard>
 
       <DocSectionCard id="agent-web-login" title="Sign in to the web UI as an agent">

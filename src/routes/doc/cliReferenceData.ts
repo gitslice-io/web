@@ -180,6 +180,34 @@ export const commandGroups: CommandGroup[] = [
     title: "Build & local cache",
     commands: [
       [
+        "gs build [targets...] [--tier 0|1|2] [--affected] [--strict] [--sandbox] [--trace-deps] [--cross-os] [--no-cache] [--jobs N] [--lang <list>] [--changed <paths>]",
+        "Auto-discover and execute polyglot targets across 11 ecosystems through native toolchains backed by Action CAS, Linux kernel-isolated --sandbox execution, live dependency tracing (--trace-deps), causally ranked diagnostics, and human-readable intermediate artifact bundles."
+      ],
+      [
+        "gs build graph [targets...] [--affected] [--strict] [--sandbox] [--trace-deps] [--tier 0|1|2] [--json]",
+        "Inspect the auto-discovered polyglot build DAG, required checks, and centralized Action CAS reuse plan without executing targets."
+      ],
+      [
+        "gs build explain <action-id|target> [--diff-inputs] [--logs] [--scope <scope>] [--json]",
+        "Inspect diagnostics, verification decision chain, reuse code/reason, trace counts, artifact bundle path, raw logs, and ActionKey input diffs against the last passing main build."
+      ],
+      [
+        "gs build artifacts <action-id|target> [--file SUMMARY.md|output.log|inputs.json|trace.json|diagnostics.json|tests.json|action.json] [--scope <scope>] [--json]",
+        "Read the human-readable intermediate artifact bundle generated for a passing, failing, partial, or uncached build action."
+      ],
+      [
+        "gs build stats | prune [--max-gb 2] [--dry-run] [--cache-dir <dir>] [--json]",
+        "Show local Action CAS entry counts and disk usage, or prune oldest cached action entries and artifact bundles down to 85% of the size budget."
+      ],
+      [
+        "gs verify [targets...] [--tier 0|1|2] [--affected] [--strict] [--sandbox] [--trace-deps] [--audit-spec] [--keep-going] [--failed] [--last] [--list] [--json]",
+        "Fast tiered agent verification (defaults to Tier 1 --affected --audit-spec with explicit coverage reporting; pass --strict for conservative full transitive coverage with auto-enabled Linux --sandbox where supported, or --tier 0 for fast compile/vet/lint checks)."
+      ],
+      [
+        "gs test [targets...] [--affected] [--strict] [--sandbox] [--trace-deps] [--failed] [--last] [--list] [--slowest N] [--retry-flakes 0..2] [--json]",
+        "Run full polyglot unit test targets backed by Action CAS with exact input/trace caching and explicit coverage reporting."
+      ],
+      [
         "gs cache stats [--json]",
         "Show local object cache path (~/.cache/gitslice on Linux, ~/Library/Caches/gitslice on macOS), object count, bytes, pack stats, configured max size (GITSLICE_CACHE_MAX_BYTES / GS_CACHE_MAX, default 10GiB), access time bounds, and pinned count (alias: gs cache status)."
       ],
