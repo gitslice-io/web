@@ -60,6 +60,24 @@ export function NotificationKindIcon({
           <path d="M6.25 8.25l1.35 1.35 2.65-2.85" />
         </svg>
       );
+    case "escalation":
+      return (
+        <svg
+          aria-hidden="true"
+          className={className}
+          data-notification-icon="escalation"
+          fill="none"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          viewBox="0 0 16 16"
+        >
+          <path d="M8 2.25 14 13H2L8 2.25Z" />
+          <path d="M8 6.25v3" />
+          <circle cx="8" cy="11.25" fill="currentColor" r="0.6" stroke="none" />
+        </svg>
+      );
     default:
       return null;
   }

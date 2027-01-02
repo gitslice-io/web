@@ -1,9 +1,20 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import type { ListNotificationsResponse } from "../api/types";
+import type { ListNotificationsResponse, NotificationSettings } from "../api/types";
 import type { ApiClient } from "../api/useApi";
 
 export const notificationsKeyPrefix = ["notifications"] as const;
+export const notificationSettingsKey = ["notifications", "settings"] as const;
+
+export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
+  escalations: true,
+  agentComments: "escalations_only",
+  agentReviews: "escalations_only",
+  humanComments: "all",
+  humanReviews: "all",
+  workflowFailures: "all",
+  changesetSubmitted: true
+};
 
 export const notificationsKey = (
   unreadOnly = false,
@@ -45,6 +56,22 @@ export function notificationsQuery(
         includeActionItems,
         limit
       });
+    },
+    retry: false,
+    staleTime: 60_000
+  });
+}
+
+export function notificationSettingsQuery(
+  api: Partial<Pick<ApiClient, "getNotificationSettings">>
+) {
+  return queryOptions({
+    queryKey: notificationSettingsKey,
+    queryFn: async (): Promise<NotificationSettings> => {
+      if (typeof api.getNotificationSettings !== "function") {
+        return DEFAULT_NOTIFICATION_SETTINGS;
+      }
+      return api.getNotificationSettings({});
     },
     retry: false,
     staleTime: 60_000

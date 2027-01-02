@@ -138,6 +138,30 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
             "type": "boolean",
             "defaultValue": "false",
             "description": "When true, edits to agent harness guides, skill directories, and .gitslice/ config files require at least one human owner approval (never agent self-approval)."
+          },
+          {
+            "key": "agent_approval",
+            "type": "AgentApprovalPolicy",
+            "description": "Folder-wide agent approval policy (distinct non-author agent approvals, optionally constrained by model family).",
+            "refObjectId": "config-agentapprovalpolicy"
+          },
+          {
+            "key": "require_agent_approvals",
+            "type": "integer",
+            "defaultValue": "0",
+            "description": "Concise shorthand for agent_approval: { require: N, model_policy: any }."
+          },
+          {
+            "key": "require_resolved_p0_p1",
+            "type": "boolean",
+            "defaultValue": "false",
+            "description": "When true, open P0/P1 review threads block changeset submission."
+          },
+          {
+            "key": "block_on_changes_requested",
+            "type": "boolean",
+            "defaultValue": "false",
+            "description": "When true, any active changes_requested formal review on the current patchset blocks submission."
           }
         ]
       },
@@ -621,6 +645,67 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
             "type": "boolean",
             "defaultValue": "false",
             "description": "When true, agent-authored changesets matching this rule require at least one human approval from the rule's owners."
+          },
+          {
+            "key": "agent_approval",
+            "type": "AgentApprovalPolicy",
+            "description": "Optional per-path agent approval policy (distinct non-author agent approvals).",
+            "refObjectId": "config-agentapprovalpolicy"
+          },
+          {
+            "key": "require_agent_approvals",
+            "type": "integer",
+            "defaultValue": "0",
+            "description": "Concise shorthand for agent_approval: { require: N, model_policy: any }."
+          },
+          {
+            "key": "require_resolved_p0_p1",
+            "type": "boolean",
+            "defaultValue": "false",
+            "description": "When true, open P0/P1 review threads block submission of changesets matching this rule."
+          },
+          {
+            "key": "block_on_changes_requested",
+            "type": "boolean",
+            "defaultValue": "false",
+            "description": "When true, any active changes_requested formal review blocks submission of changesets matching this rule."
+          }
+        ]
+      },
+      {
+        "id": "config-agentapprovalpolicy",
+        "path": "owners.agent_approval",
+        "messageName": "AgentApprovalPolicy",
+        "description": "Requires distinct non-author agent approvals, optionally constrained by canonical model family (e.g., openai, anthropic, google).",
+        "fields": [
+          {
+            "key": "require",
+            "type": "integer",
+            "defaultValue": "0",
+            "description": "Minimum number of distinct non-author agent approvals required before submit (must be >= 0)."
+          },
+          {
+            "key": "model_policy",
+            "type": "string",
+            "defaultValue": "any",
+            "allowedValues": [
+              "any",
+              "same_family",
+              "different_family",
+              "specific_family"
+            ],
+            "description": "Model-family matching rule relative to the changeset author(s): \"any\", \"same_family\", \"different_family\", or \"specific_family\"."
+          },
+          {
+            "key": "model_families",
+            "type": "string[]",
+            "description": "Canonical model families allowed or required (for example, \"openai\", \"anthropic\", \"google\"). Required when model_policy is \"specific_family\"."
+          },
+          {
+            "key": "require_trusted_attestation",
+            "type": "boolean",
+            "defaultValue": "false",
+            "description": "When true, only approvals with server-attested model identity (workflow-minted key or admin-enrolled agent default_model) count."
           }
         ]
       },
@@ -972,6 +1057,39 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
               "reader"
             ],
             "description": "Match events triggered by actors holding one of these roles (admin, writer, contributor, reader)."
+          },
+          {
+            "key": "verdicts",
+            "type": "string[]",
+            "allowedValues": [
+              "approved",
+              "changes_requested",
+              "commented"
+            ],
+            "description": "Match only formal review events with one of these verdicts (\"approved\", \"changes_requested\", or \"commented\")."
+          },
+          {
+            "key": "severities",
+            "type": "string[]",
+            "allowedValues": [
+              "p0",
+              "p1",
+              "p2",
+              "p3",
+              "nit"
+            ],
+            "description": "Match only review comment events tagged with one of these severities (\"p0\", \"p1\", \"p2\", \"p3\", or \"nit\")."
+          },
+          {
+            "key": "mentioned",
+            "type": "string[]",
+            "description": "Match only review/comment events that @mention one of these usernames or agent handles."
+          },
+          {
+            "key": "exclude_self",
+            "type": "boolean",
+            "defaultValue": "true",
+            "description": "When true (default for review/comment triggers), ignore events authored by this workflow's own agent identity to prevent self-trigger loops."
           }
         ]
       },
@@ -1404,6 +1522,24 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
             "type": "CompletionTrigger",
             "description": "Observational trigger fired on final logical settlement of matching workflows.",
             "refObjectId": "workflows-completiontrigger"
+          },
+          {
+            "key": "changeset_reviewed",
+            "type": "EventTrigger",
+            "description": "Fires when a formal review verdict (approved, changes_requested, or commented) is submitted on a changeset.",
+            "refObjectId": "workflows-eventtrigger"
+          },
+          {
+            "key": "changeset_commented",
+            "type": "EventTrigger",
+            "description": "Fires when an inline or general review comment thread is created or replied to on a changeset.",
+            "refObjectId": "workflows-eventtrigger"
+          },
+          {
+            "key": "changeset_escalated",
+            "type": "EventTrigger",
+            "description": "Fires when an autonomous review loop escalates or converges for human attention.",
+            "refObjectId": "workflows-eventtrigger"
           }
         ]
       },
@@ -1433,6 +1569,39 @@ export const generatedConfigFiles: ReadonlyArray<GeneratedConfigFile> = [
               "reader"
             ],
             "description": "Match events triggered by actors holding one of these roles (admin, writer, contributor, reader)."
+          },
+          {
+            "key": "verdicts",
+            "type": "string[]",
+            "allowedValues": [
+              "approved",
+              "changes_requested",
+              "commented"
+            ],
+            "description": "Match only formal review events with one of these verdicts (\"approved\", \"changes_requested\", or \"commented\")."
+          },
+          {
+            "key": "severities",
+            "type": "string[]",
+            "allowedValues": [
+              "p0",
+              "p1",
+              "p2",
+              "p3",
+              "nit"
+            ],
+            "description": "Match only review comment events tagged with one of these severities (\"p0\", \"p1\", \"p2\", \"p3\", or \"nit\")."
+          },
+          {
+            "key": "mentioned",
+            "type": "string[]",
+            "description": "Match only review/comment events that @mention one of these usernames or agent handles."
+          },
+          {
+            "key": "exclude_self",
+            "type": "boolean",
+            "defaultValue": "true",
+            "description": "When true (default for review/comment triggers), ignore events authored by this workflow's own agent identity to prevent self-trigger loops."
           }
         ]
       },

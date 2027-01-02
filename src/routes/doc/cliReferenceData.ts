@@ -260,6 +260,30 @@ export const commandGroups: CommandGroup[] = [
         "Remove the attached coding-agent conversation from a revision (defaults to the current revision)."
       ],
       ["gs cs approve | abandon | handoff", "Approve a revision, abandon a draft, or hand off authorship."],
+      [
+        "gs cs review [changeset] (--approve | --request-changes | --comment) [-m BODY | --body-file FILE]",
+        "Submit a structured review verdict on the current patchset."
+      ],
+      [
+        "gs cs comment [changeset] [-m BODY] [--file PATH --line N] [--severity p0|p1|p2|p3|nit] [--repro-patch FILE]",
+        "Open an inline or general review thread with optional severity classification and unified diff repro patch."
+      ],
+      [
+        "gs cs thread [changeset] <thread-id> [--status open|addressed|resolved] [--patchset ID] [--reply TEXT]",
+        "Update a review thread lifecycle status (open → addressed → resolved) or post a reply."
+      ],
+      [
+        "gs cs review-context [changeset] [--from PATCHSET]",
+        "Fetch compact structured review context (open/addressed threads, resolved summaries, loop state, interdiff baseline)."
+      ],
+      [
+        "gs cs apply-repro [changeset] <thread-id> [--dry-run]",
+        "Apply a reviewer's attached repro patch from a review thread to the current workspace."
+      ],
+      [
+        "gs cs loop start|status|pause|resume [changeset] [--max-rounds 5] [--severity-gate p1] [--add-rounds 3]",
+        "Start, inspect, pause, or resume an autonomous multi-agent review loop with bounded rounds and escalation guardrails."
+      ],
       ["gs cs collaborators [list|add|rm]", "Inspect or manage collaborators on an open changeset."],
       [
         "gs stack | gs deps",
@@ -442,8 +466,8 @@ export const commandGroups: CommandGroup[] = [
     title: "Agents & MCP",
     commands: [
       [
-        "gs agent enroll --account <acct> --name <name> [--display-name <text>] [--role contributor|reader|writer|admin] [--slice <account/slice>]... [--write-path <glob>]... [--max-changesets <n>] [--expires 720h]",
-        "Primary account-owned agent onboarding: enrolls an agent directly inside your account (no separate <agent>/home account or /claims step), optionally grants slice memberships, and mints a scoped capability API key once."
+        "gs agent enroll --account <acct> --name <name> [--display-name <text>] [--model <model>] [--role contributor|reader|writer|admin] [--slice <account/slice>]... [--write-path <glob>]... [--max-changesets <n>] [--expires 720h]",
+        "Primary account-owned agent onboarding: enrolls an agent directly inside your account (no separate <agent>/home account or /claims step), optionally binds a default AI model for cross-model approval policies, grants slice memberships, and mints a scoped capability API key once."
       ],
       [
         "gs mcp [--slice <account>/<slice>]",

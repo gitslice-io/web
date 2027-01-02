@@ -186,9 +186,17 @@ export function NotificationPopoverPanel({
           ) : null}
         </div>
 
-        <div className="shrink-0 border-t border-slate-200/80 bg-slate-50/90 px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/60">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-200/80 bg-slate-50/90 px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/60">
           <Link
-            className="flex items-center justify-between text-xs font-medium text-sky-700 transition hover:text-sky-800 dark:text-sky-400 dark:hover:text-sky-300"
+            className="text-xs font-medium text-slate-600 transition hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
+            onClick={onClose}
+            search={{ settings: "1" } as never}
+            to={"/notifications" as never}
+          >
+            Settings
+          </Link>
+          <Link
+            className="flex items-center gap-1 text-xs font-medium text-sky-700 transition hover:text-sky-800 dark:text-sky-400 dark:hover:text-sky-300"
             onClick={onClose}
             to={"/notifications" as never}
           >

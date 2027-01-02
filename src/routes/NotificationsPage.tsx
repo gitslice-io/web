@@ -1,12 +1,16 @@
 import { MirrorAlerts } from "../components/notification-center/MirrorAlerts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useApi } from "../api/useApi";
 import { useAppAuth } from "../auth/AppAuthProvider";
 import { useWatchScope } from "../components/LiveEventsProvider";
 import { NotificationKindIcon } from "../components/notification-center/NotificationKindIcon";
+import {
+  formatAgentNotificationSummary,
+  NotificationSettingsDrawer
+} from "../components/notification-center/NotificationSettingsDrawer";
 import {
   extractRunIdFromHref,
   notificationKindMeta,
@@ -22,6 +26,7 @@ import { formatFullTime, formatRelativeTime } from "../lib/time";
 import {
   notificationsKey,
   notificationsKeyPrefix,
+  notificationSettingsQuery,
   notificationsQuery
 } from "../queries/notifications";
 
@@ -30,14 +35,29 @@ export function NotificationsPage() {
   const queryClient = useQueryClient();
   const { isLoaded, isSignedIn } = useAppAuth();
   const [unreadOnly, setUnreadOnly] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const enabled = Boolean(isLoaded && isSignedIn);
   useWatchScope({ includeInbox: true, enabled });
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("settings") === "1") {
+        setSettingsOpen(true);
+      }
+    }
+  }, []);
 
   const query = useQuery({
     ...notificationsQuery(api, { unreadOnly, includeActionItems: true, limit: 100 }),
     enabled,
     placeholderData: () =>
       !unreadOnly ? queryClient.getQueryData(notificationsKey(false, true, 25)) : undefined
+  });
+
+  const settingsQuery = useQuery({
+    ...notificationSettingsQuery(api),
+    enabled
   });
 
   const markReadMutation = useMutation({
@@ -58,12 +78,21 @@ export function NotificationsPage() {
   const notifications = query.data?.notifications ?? [];
   const unreadCount = query.data?.unreadCount ?? 0;
   const mutationError = markReadMutation.error ?? markAllReadMutation.error;
+  const agentSummary = formatAgentNotificationSummary(settingsQuery.data);
 
   return (
     <section className="mx-auto w-full max-w-5xl">
       <PageHeader
         primaryAction={
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              className="inline-flex items-center gap-1.5 rounded-md border border-violet-200 bg-violet-50/70 px-2.5 py-1 text-xs font-medium text-violet-900 transition hover:bg-violet-100/80 dark:border-violet-900/60 dark:bg-violet-950/35 dark:text-violet-200 dark:hover:bg-violet-950/60"
+              onClick={() => setSettingsOpen(true)}
+              type="button"
+            >
+              <span>{agentSummary}</span>
+              <span className="text-[11px] opacity-75">· Settings</span>
+            </button>
             <div
               className="inline-flex rounded-md border border-slate-200 bg-white p-0.5 text-xs dark:border-zinc-800 dark:bg-zinc-900"
               role="group"
@@ -112,6 +141,11 @@ export function NotificationsPage() {
             Notifications
           </h1>
         }
+      />
+
+      <NotificationSettingsDrawer
+        onClose={() => setSettingsOpen(false)}
+        open={settingsOpen}
       />
 
       <div className="mt-2 grid gap-6">

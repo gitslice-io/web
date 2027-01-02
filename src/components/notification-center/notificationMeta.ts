@@ -8,6 +8,7 @@ export type NotificationKindIconName =
   | "ci-review"
   | "comment"
   | "changes-requested"
+  | "escalation"
   | "default";
 
 export interface NotificationKindMeta {
@@ -20,6 +21,15 @@ export interface NotificationKindMeta {
 
 export function notificationKindMeta(kind?: string): NotificationKindMeta {
   switch (kind) {
+    case "changeset.escalation":
+      return {
+        label: "Escalation",
+        icon: "escalation",
+        dotClass: "bg-violet-500",
+        badgeClass:
+          "border-violet-200 bg-violet-50 text-violet-900 dark:border-violet-900/60 dark:bg-violet-950/40 dark:text-violet-200",
+        unreadRowClass: "border-l-violet-500 bg-violet-50/45 dark:bg-violet-950/25"
+      };
     case "automation.run.failed":
       return {
         label: "Run failed",
