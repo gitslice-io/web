@@ -2,9 +2,50 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import type { CheckAnnotation, ReviewThread } from "../../api/types";
 import { AuthorLabel } from "../AccountAvatar";
+import { ActorModelBadge } from "../changesets/ChangesetMetaLine";
 import { MarkdownViewer } from "../source/MarkdownViewer";
 import { cn } from "../../lib/cn";
 import { formatFullTime, formatRelativeTime } from "../../lib/time";
+
+export type ReviewThreadStatusValue = "open" | "addressed" | "resolved";
+
+export function severityBadgeMeta(severity?: string): { label: string; className: string } | null {
+  const s = (severity ?? "").trim().toLowerCase();
+  switch (s) {
+    case "p0":
+      return {
+        label: "P0",
+        className:
+          "border border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200"
+      };
+    case "p1":
+      return {
+        label: "P1",
+        className:
+          "border border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
+      };
+    case "p2":
+      return {
+        label: "P2",
+        className:
+          "border border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-200"
+      };
+    case "p3":
+      return {
+        label: "P3",
+        className:
+          "border border-slate-200 bg-slate-100 text-slate-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"
+      };
+    case "nit":
+      return {
+        label: "Nit",
+        className:
+          "border border-slate-200 bg-slate-50 text-slate-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400"
+      };
+    default:
+      return null;
+  }
+}
 
 export interface DiffReviewProps {
   annotationsByPath?: ReadonlyMap<string, readonly CheckAnnotation[]>;
@@ -19,7 +60,7 @@ export interface DiffReviewProps {
     suggestion?: string;
   }) => Promise<void>;
   onReplyThread?: (input: { body: string; suggestion?: string; threadId: string }) => Promise<void>;
-  onSetThreadStatus?: (input: { status: "open" | "resolved"; threadId: string }) => Promise<void>;
+  onSetThreadStatus?: (input: { status: ReviewThreadStatusValue; threadId: string }) => Promise<void>;
   threadsByPath?: ReadonlyMap<string, readonly ReviewThread[]>;
 }
 
@@ -208,15 +249,18 @@ export function InlineThreadCard({
   canComment?: boolean;
   highlighted?: boolean;
   onReply?: (input: { body: string; suggestion?: string; threadId: string }) => Promise<void>;
-  onSetStatus?: (input: { status: "open" | "resolved"; threadId: string }) => Promise<void>;
+  onSetStatus?: (input: { status: ReviewThreadStatusValue; threadId: string }) => Promise<void>;
   thread: ReviewThread;
 }) {
   const isResolved = thread.status === "resolved";
+  const isAddressed = thread.status === "addressed";
+  const severityMeta = severityBadgeMeta(thread.severity);
   const [expanded, setExpanded] = useState(!isResolved || highlighted);
   const [replyOpen, setReplyOpen] = useState(false);
   const [replyBody, setReplyBody] = useState("");
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copiedRepro, setCopiedRepro] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -245,13 +289,13 @@ export function InlineThreadCard({
     }
   };
 
-  const handleToggleResolve = async () => {
+  const handleChangeStatus = async (nextStatus: ReviewThreadStatusValue) => {
     if (!onSetStatus || !threadId) return;
     setBusy(true);
     setError("");
     try {
-      await onSetStatus({ threadId, status: isResolved ? "open" : "resolved" });
-      if (!isResolved) {
+      await onSetStatus({ threadId, status: nextStatus });
+      if (nextStatus === "resolved") {
         setExpanded(false);
       }
     } catch (err) {
@@ -269,6 +313,14 @@ export function InlineThreadCard({
     });
   };
 
+  const handleCopyRepro = () => {
+    if (!thread.reproPatch) return;
+    void navigator.clipboard?.writeText(thread.reproPatch).then(() => {
+      setCopiedRepro(true);
+      window.setTimeout(() => setCopiedRepro(false), 1800);
+    });
+  };
+
   if (isResolved && !expanded) {
     return (
       <div
@@ -276,9 +328,16 @@ export function InlineThreadCard({
         data-review-thread-id={threadId || undefined}
         id={elementId}
       >
-        <span className="truncate">
-          Resolved{thread.resolvedByUsername ? ` by ${thread.resolvedByUsername}` : ""} ·{" "}
-          {comments.length} {comments.length === 1 ? "comment" : "comments"}
+        <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
+          {severityMeta ? (
+            <span className={cn("rounded px-1.5 py-px text-[10px] font-semibold", severityMeta.className)}>
+              {severityMeta.label}
+            </span>
+          ) : null}
+          <span className="truncate">
+            Resolved{thread.resolvedByUsername ? ` by ${thread.resolvedByUsername}` : ""} ·{" "}
+            {comments.length} {comments.length === 1 ? "comment" : "comments"}
+          </span>
         </span>
         <div className="flex shrink-0 items-center gap-2">
           <button
@@ -292,7 +351,7 @@ export function InlineThreadCard({
             <button
               className="font-medium text-slate-600 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
               disabled={busy}
-              onClick={() => void handleToggleResolve()}
+              onClick={() => void handleChangeStatus("open")}
               type="button"
             >
               Reopen
@@ -311,18 +370,25 @@ export function InlineThreadCard({
           ? "border-sky-400 ring-2 ring-sky-500/35 dark:border-sky-500 dark:ring-sky-400/35"
           : isResolved
             ? "border-slate-200 dark:border-zinc-800"
-            : "border-amber-200/90 dark:border-amber-900/60"
+            : isAddressed
+              ? "border-sky-200/90 dark:border-sky-900/60"
+              : "border-amber-200/90 dark:border-amber-900/60"
       )}
       data-highlighted={highlighted ? "true" : undefined}
       data-review-thread-id={threadId || undefined}
       id={elementId}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-3 py-1.5 text-xs dark:border-zinc-800 dark:bg-zinc-950/70">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {thread.startLine ? (
             <span className="rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-[11px] text-slate-700 dark:bg-zinc-800 dark:text-zinc-300">
               L{thread.startLine}
               {thread.endLine && thread.endLine !== thread.startLine ? `–${thread.endLine}` : ""}
+            </span>
+          ) : null}
+          {severityMeta ? (
+            <span className={cn("rounded px-1.5 py-0.5 text-[10px] font-semibold", severityMeta.className)}>
+              {severityMeta.label}
             </span>
           ) : null}
           <span
@@ -330,13 +396,25 @@ export function InlineThreadCard({
               "rounded-full px-2 py-0.5 text-[10px] font-semibold",
               isResolved
                 ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
-                : "bg-amber-50 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200"
+                : isAddressed
+                  ? "bg-sky-50 text-sky-800 dark:bg-sky-950/50 dark:text-sky-200"
+                  : "bg-amber-50 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200"
             )}
+            title={
+              isAddressed && thread.addressedInPatchsetId
+                ? `Addressed in patchset ${thread.addressedInPatchsetId}`
+                : undefined
+            }
           >
-            {isResolved ? "Resolved" : "Open"}
+            {isResolved ? "Resolved" : isAddressed ? "Addressed" : "Open"}
           </span>
+          {(thread.reopenCount ?? 0) > 0 ? (
+            <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-800 dark:bg-rose-950/50 dark:text-rose-200">
+              Reopened ×{thread.reopenCount}
+            </span>
+          ) : null}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {!isResolved ? (
             <button
               className="text-[11px] font-medium text-slate-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-100"
@@ -355,11 +433,21 @@ export function InlineThreadCard({
               Hide
             </button>
           )}
+          {canComment && onSetStatus && !isResolved && !isAddressed ? (
+            <button
+              className="rounded border border-sky-200 bg-sky-50/80 px-2 py-0.5 text-[11px] font-medium text-sky-900 hover:bg-sky-100 dark:border-sky-900/60 dark:bg-sky-950/40 dark:text-sky-200 dark:hover:bg-sky-950/70"
+              disabled={busy}
+              onClick={() => void handleChangeStatus("addressed")}
+              type="button"
+            >
+              Mark addressed
+            </button>
+          ) : null}
           {canComment && onSetStatus ? (
             <button
               className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
               disabled={busy}
-              onClick={() => void handleToggleResolve()}
+              onClick={() => void handleChangeStatus(isResolved ? "open" : "resolved")}
               type="button"
             >
               {isResolved ? "Reopen" : "Resolve"}
@@ -374,11 +462,12 @@ export function InlineThreadCard({
           const relTime = comment.createdAt ? formatRelativeTime(comment.createdAt) : "";
           return (
             <div className="min-w-0 px-3 py-2.5 text-sm" key={comment.id}>
-              <div className="mb-1 flex items-center gap-2 text-xs text-slate-500 dark:text-zinc-400">
+              <div className="mb-1 flex flex-wrap items-center gap-1.5 text-xs text-slate-500 dark:text-zinc-400">
                 <AuthorLabel
                   className="font-semibold text-zinc-900 dark:text-zinc-100"
                   name={author}
                 />
+                <ActorModelBadge attribution={comment.attribution} />
                 {relTime ? (
                   <time
                     dateTime={comment.createdAt}
@@ -411,6 +500,35 @@ export function InlineThreadCard({
           );
         })}
       </div>
+
+      {thread.reproPatch ? (
+        <details className="border-t border-slate-100 bg-slate-50/60 px-3 py-2 text-xs dark:border-zinc-800 dark:bg-zinc-950/60">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-medium text-slate-700 dark:text-zinc-300 [&::-webkit-details-marker]:hidden">
+            <span>Repro patch attached</span>
+            <span className="flex items-center gap-2">
+              {threadId ? (
+                <code className="hidden rounded bg-slate-200/70 px-1.5 py-0.5 font-mono text-[10px] text-slate-700 sm:inline dark:bg-zinc-800 dark:text-zinc-300">
+                  gs cs apply-repro {threadId}
+                </code>
+              ) : null}
+              <button
+                className="rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleCopyRepro();
+                }}
+                type="button"
+              >
+                {copiedRepro ? "Copied" : "Copy patch"}
+              </button>
+            </span>
+          </summary>
+          <pre className="mt-2 max-h-64 overflow-auto rounded-md border border-slate-200 bg-white p-2 font-mono text-[11px] leading-5 text-zinc-800 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
+            <code>{thread.reproPatch}</code>
+          </pre>
+        </details>
+      ) : null}
 
       {error ? (
         <p className="px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300">{error}</p>

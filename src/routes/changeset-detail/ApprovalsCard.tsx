@@ -2,7 +2,10 @@ import { Timestamp } from "../../components/Timestamp";
 import { stripPathPrefix } from "../../components/diff/diffViewShared";
 import { cn } from "../../lib/cn";
 import type { ApprovalSummary } from "./approvalSummary";
-import { formatActorAttribution } from "../../components/changesets/ChangesetMetaLine";
+import {
+  ActorModelBadge,
+  formatActorAttribution
+} from "../../components/changesets/ChangesetMetaLine";
 
 export { ApprovalStatusBadge } from "./ApprovalStatusBadge";
 
@@ -80,6 +83,13 @@ export function ApprovalsCard({
           {summary.requirements.map((req, index) => {
             const met = Boolean(req.satisfied);
             const detailText = req.detail ? stripPathPrefix(req.detail, pathPrefix) : "";
+            const isZeroGate =
+              req.kind === "resolved_p0_p1" || req.kind === "changes_requested";
+            const countText = isZeroGate
+              ? met
+                ? "Clear"
+                : `${req.current ?? 0} blocking`
+              : `${req.current ?? 0}/${req.required ?? 0}`;
             return (
               <li
                 className={cn(
@@ -133,7 +143,7 @@ export function ApprovalsCard({
                       : "text-amber-800 dark:text-amber-200"
                   )}
                 >
-                  {req.current ?? 0}/{req.required ?? 0}
+                  {countText}
                 </span>
               </li>
             );
@@ -162,6 +172,7 @@ export function ApprovalsCard({
                 key={`${app.subjectId ?? name}-${app.patchsetId ?? ""}`}
               >
                 <span>{name}</span>
+                <ActorModelBadge attribution={app.attribution} />
                 {app.createdAt ? (
                   <span className="font-normal text-slate-400 dark:text-zinc-500">
                     · <Timestamp relative value={app.createdAt} />

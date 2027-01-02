@@ -2,11 +2,14 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import type { ChangesetReview, ReviewThread } from "../../api/types";
 import { AuthorLabel } from "../../components/AccountAvatar";
+import { ActorModelBadge } from "../../components/changesets/ChangesetMetaLine";
 import { useWatchScope } from "../../components/LiveEventsProvider";
 import {
   formatThreadForAgent,
   InlineThreadCard,
-  reviewThreadElementId
+  reviewThreadElementId,
+  severityBadgeMeta,
+  type ReviewThreadStatusValue
 } from "../../components/diff/InlineReviewWidgets";
 import { diffFileId } from "../../components/diff/parseDiff";
 import { MarkdownViewer } from "../../components/source/MarkdownViewer";
@@ -33,7 +36,7 @@ export function ReviewDiscussionPanel({
   onCreateGeneralThread(body: string): Promise<void>;
   onJumpToFile?(path: string, threadId?: string): void;
   onReplyThread(input: { body: string; suggestion?: string; threadId: string }): Promise<void>;
-  onSetThreadStatus(input: { status: "open" | "resolved"; threadId: string }): Promise<void>;
+  onSetThreadStatus(input: { status: ReviewThreadStatusValue; threadId: string }): Promise<void>;
   pathPrefix?: string;
   reviews: readonly ChangesetReview[];
   threads: readonly ReviewThread[];
@@ -279,6 +282,7 @@ export function ReviewDiscussionPanel({
                     >
                       {isCR ? "Requested changes" : isApp ? "Approved" : "Commented"}
                     </span>
+                    <ActorModelBadge attribution={rev.attribution} />
                     {rev.createdAt ? (
                       <time
                         className="text-slate-500 dark:text-zinc-400"
@@ -309,6 +313,7 @@ export function ReviewDiscussionPanel({
               {openInlineThreads.map((th) => {
                 const displayPath = stripPrefix(th.path ?? "");
                 const firstBody = th.comments?.[0]?.body ?? "";
+                const sevMeta = severityBadgeMeta(th.severity);
                 return (
                   <button
                     className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-amber-200/90 bg-amber-50/70 px-2.5 py-1 text-left text-xs text-amber-950 transition hover:bg-amber-100/70 dark:border-amber-900/60 dark:bg-amber-950/35 dark:text-amber-100 dark:hover:bg-amber-950/60"
@@ -325,6 +330,11 @@ export function ReviewDiscussionPanel({
                     title={firstBody}
                     type="button"
                   >
+                    {sevMeta ? (
+                      <span className={cn("rounded px-1 py-px text-[10px] font-semibold", sevMeta.className)}>
+                        {sevMeta.label}
+                      </span>
+                    ) : null}
                     <span className="font-mono font-medium">
                       {displayPath}:{th.startLine || 1}
                     </span>

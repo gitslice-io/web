@@ -162,16 +162,68 @@ export function useChangesetReviewState({
   );
 
   const handleSetThreadStatus = useCallback(
-    async (input: { status: "open" | "resolved"; threadId: string }) => {
+    async (input: { status: "open" | "addressed" | "resolved"; threadId: string }) => {
       await api.setReviewThreadStatus({
         changesetId: canonicalChangesetId,
         threadId: input.threadId,
-        status: input.status
+        status: input.status,
+        ...(input.status === "addressed" && currentPatchsetId
+          ? { addressedInPatchsetId: currentPatchsetId }
+          : {})
       });
       await invalidateReviewState();
     },
-    [api, canonicalChangesetId, invalidateReviewState]
+    [api, canonicalChangesetId, currentPatchsetId, invalidateReviewState]
   );
+
+  const startReviewLoopMutation = useMutation({
+    mutationFn: async (input?: { maxRounds?: number; severityGate?: string }) => {
+      if (typeof api.startReviewLoop !== "function") {
+        throw new Error("Review loops are not supported by this server.");
+      }
+      return api.startReviewLoop({
+        changesetId: canonicalChangesetId,
+        maxRounds: input?.maxRounds ?? 5,
+        severityGate: input?.severityGate ?? "p1"
+      });
+    },
+    onSuccess: invalidateReviewState
+  });
+
+  const pauseReviewLoopMutation = useMutation({
+    mutationFn: async (reason?: string) => {
+      if (typeof api.pauseReviewLoop !== "function") {
+        throw new Error("Review loops are not supported by this server.");
+      }
+      return api.pauseReviewLoop({
+        changesetId: canonicalChangesetId,
+        reason: reason ?? "human_takeover"
+      });
+    },
+    onSuccess: invalidateReviewState
+  });
+
+  const resumeReviewLoopMutation = useMutation({
+    mutationFn: async (addRounds?: number) => {
+      if (typeof api.resumeReviewLoop !== "function") {
+        throw new Error("Review loops are not supported by this server.");
+      }
+      return api.resumeReviewLoop({
+        changesetId: canonicalChangesetId,
+        addRounds: addRounds ?? 3
+      });
+    },
+    onSuccess: invalidateReviewState
+  });
+
+  const loopBusy =
+    startReviewLoopMutation.isPending ||
+    pauseReviewLoopMutation.isPending ||
+    resumeReviewLoopMutation.isPending;
+  const loopError =
+    startReviewLoopMutation.error ??
+    pauseReviewLoopMutation.error ??
+    resumeReviewLoopMutation.error;
 
   return {
     annotationsByPath,
@@ -181,8 +233,13 @@ export function useChangesetReviewState({
     handleCreateReviewThread,
     handleReplyReviewThread,
     handleSetThreadStatus,
+    loopBusy,
+    loopError,
+    pauseReviewLoop: pauseReviewLoopMutation.mutateAsync,
+    resumeReviewLoop: resumeReviewLoopMutation.mutateAsync,
     reviewPending: submitReviewMutation.isPending,
     reviewThreads,
+    startReviewLoop: startReviewLoopMutation.mutateAsync,
     submitReview: submitReviewMutation.mutateAsync,
     threadsByPath
   };

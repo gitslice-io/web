@@ -107,11 +107,36 @@ export function FolderPolicyDrawer({
                   {formatDepotPath(policy.ownerConfigPath)}
                 </p>
               ) : null}
+              {(policy?.ownerAgentApproval?.require ?? 0) > 0 ||
+              policy?.ownerRequireResolvedP0P1 ||
+              policy?.ownerBlockOnChangesRequested ? (
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {(policy?.ownerAgentApproval?.require ?? 0) > 0 ? (
+                    <span className="inline-flex items-center rounded border border-violet-200 bg-violet-50 px-2 py-0.5 text-[11px] font-medium text-violet-900 dark:border-violet-900/60 dark:bg-violet-950/40 dark:text-violet-200">
+                      {formatAgentApprovalPolicyBadge(policy?.ownerAgentApproval)}
+                    </span>
+                  ) : null}
+                  {policy?.ownerRequireResolvedP0P1 ? (
+                    <span className="inline-flex items-center rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                      Require resolved P0/P1
+                    </span>
+                  ) : null}
+                  {policy?.ownerBlockOnChangesRequested ? (
+                    <span className="inline-flex items-center rounded border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-medium text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200">
+                      Block on changes requested
+                    </span>
+                  ) : null}
+                </div>
+              ) : null}
               {ownerRules.length === 0 ? (
-                <p className="text-xs text-slate-500 dark:text-zinc-400">
-                  No owner rules apply. Add <code>owners:</code> in <code>.gitslice/config.yaml</code> to
-                  require owner or human approvals.
-                </p>
+                (policy?.ownerAgentApproval?.require ?? 0) > 0 ||
+                policy?.ownerRequireResolvedP0P1 ||
+                policy?.ownerBlockOnChangesRequested ? null : (
+                  <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    No owner rules apply. Add <code>owners:</code> in <code>.gitslice/config.yaml</code> to
+                    require owner, human, or agent approvals.
+                  </p>
+                )
               ) : (
                 <ul className="divide-y divide-slate-200 overflow-hidden rounded-md border border-slate-200 dark:divide-zinc-800 dark:border-zinc-800">
                   {ownerRules.map((rule, idx) => (
@@ -261,6 +286,25 @@ export function FolderPolicyDrawer({
   );
 }
 
+function formatAgentApprovalPolicyBadge(
+  policy?: FolderOwnerRule["agentApproval"]
+): string {
+  const req = policy?.require ?? 0;
+  if (req <= 0) return "";
+  const base = `${req} agent approval${req === 1 ? "" : "s"}`;
+  const mode = (policy?.modelPolicy || "").trim();
+  let detail = "";
+  if (mode === "different_family") {
+    detail = "different model family";
+  } else if (mode === "same_family") {
+    detail = "same model family";
+  } else if (mode === "specific_family" && (policy?.modelFamilies?.length ?? 0) > 0) {
+    detail = (policy?.modelFamilies ?? []).join(" / ");
+  }
+  const attested = policy?.requireTrustedAttestation ? ", attested" : "";
+  return detail ? `${base} (${detail}${attested})` : `${base}${attested ? " (attested)" : ""}`;
+}
+
 function OwnerRuleRow({ rule }: { rule: FolderOwnerRule }) {
   const parts: string[] = [];
   if ((rule.require ?? 0) > 0) {
@@ -269,6 +313,17 @@ function OwnerRuleRow({ rule }: { rule: FolderOwnerRule }) {
   if ((rule.requireHuman ?? 0) > 0) {
     parts.push(`${rule.requireHuman} human`);
   }
+  const agentBadge = formatAgentApprovalPolicyBadge(rule.agentApproval);
+  if (agentBadge) {
+    parts.push(agentBadge);
+  }
+  if (rule.requireResolvedP0P1) {
+    parts.push("resolved P0/P1");
+  }
+  if (rule.blockOnChangesRequested) {
+    parts.push("block on changes requested");
+  }
+  const owners = rule.owners ?? [];
   return (
     <li className="px-3 py-2.5 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -281,9 +336,11 @@ function OwnerRuleRow({ rule }: { rule: FolderOwnerRule }) {
           </span>
         ) : null}
       </div>
-      <p className="mt-1 break-all text-slate-600 dark:text-zinc-400">
-        Owners: <span className="font-mono">{(rule.owners ?? []).join(", ")}</span>
-      </p>
+      {owners.length > 0 ? (
+        <p className="mt-1 break-all text-slate-600 dark:text-zinc-400">
+          Owners: <span className="font-mono">{owners.join(", ")}</span>
+        </p>
+      ) : null}
     </li>
   );
 }

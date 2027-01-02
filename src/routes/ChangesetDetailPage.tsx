@@ -42,6 +42,7 @@ import {
   type ChecksSummary
 } from "./changeset-detail/ReadinessStrip";
 import { ReviewDiscussionPanel } from "./changeset-detail/ReviewDiscussionPanel";
+import { ReviewLoopBanner } from "./changeset-detail/ReviewLoopBanner";
 import { StackStrip } from "./changeset-detail/StackStrip";
 import { deriveChangesetViewModel } from "./changeset-detail/changesetViewModel";
 import {
@@ -481,6 +482,21 @@ export function ChangesetDetailPage() {
           }
           terminal={viewModel.terminal}
         />
+
+        {!viewModel.terminal &&
+        (changeset.reviewLoop ||
+          (Boolean(isSignedIn) && typeof api.startReviewLoop === "function")) ? (
+          <ReviewLoopBanner
+            busy={reviewState.loopBusy}
+            canControl={Boolean(isSignedIn)}
+            error={reviewState.loopError}
+            loop={changeset.reviewLoop}
+            onPause={() => void reviewState.pauseReviewLoop("human_takeover")}
+            onResume={(addRounds) => void reviewState.resumeReviewLoop(addRounds)}
+            onStart={() => void reviewState.startReviewLoop({ maxRounds: 5, severityGate: "p1" })}
+            waitingOn={changeset.waitingOn}
+          />
+        ) : null}
 
         {/* 2-Tab Review Switcher + inline Version comparison toolbar */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-slate-200 dark:border-zinc-800">

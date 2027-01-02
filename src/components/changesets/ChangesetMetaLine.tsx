@@ -19,8 +19,40 @@ export function effectiveChangesetAttribution(changeset: Changeset): ActorAttrib
     ...base,
     daemonId: base.daemonId || psAttr.daemonId,
     daemonName: base.daemonName || psAttr.daemonName,
-    conversationId: base.conversationId || psAttr.conversationId
+    conversationId: base.conversationId || psAttr.conversationId,
+    model: base.model || psAttr.model,
+    modelFamily: base.modelFamily || psAttr.modelFamily,
+    modelAttested: base.modelAttested || psAttr.modelAttested
   };
+}
+
+export function ActorModelBadge({
+  attribution,
+  className = ""
+}: {
+  attribution?: ActorAttribution;
+  className?: string;
+}) {
+  const model = (attribution?.model || "").trim();
+  const family = (attribution?.modelFamily || "").trim();
+  if (!model && !family) {
+    return null;
+  }
+  const label = model || family;
+  const title = attribution?.modelAttested
+    ? `Attested model: ${model || family}${family && model ? ` (${family})` : ""}`
+    : `Declared model: ${model || family}${family && model ? ` (${family})` : ""}`;
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded border border-violet-200/80 bg-violet-50/70 px-1.5 py-px font-mono text-[10px] font-medium text-violet-900 dark:border-violet-900/60 dark:bg-violet-950/40 dark:text-violet-200 ${className}`.trim()}
+      title={title}
+    >
+      {attribution?.modelAttested ? (
+        <span aria-hidden="true" className="inline-block size-1.5 rounded-full bg-violet-500" />
+      ) : null}
+      <span>{label}</span>
+    </span>
+  );
 }
 
 export function formatActorAttribution(
@@ -77,7 +109,8 @@ export function ChangesetMetaLine({ changeset }: { changeset: Changeset }) {
   );
   const daemon = (attr?.daemonName || attr?.daemonId || "").trim();
   const conversationId = (attr?.conversationId || "").trim();
-  const hasDetails = showController || Boolean(daemon) || Boolean(conversationId);
+  const hasModel = Boolean((attr?.model || attr?.modelFamily || "").trim());
+  const hasDetails = showController || Boolean(daemon) || Boolean(conversationId) || hasModel;
 
   if (!hasDetails) {
     return (
@@ -98,6 +131,7 @@ export function ChangesetMetaLine({ changeset }: { changeset: Changeset }) {
         className="font-medium text-slate-700 transition hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-zinc-50"
         name={acting}
       />
+      <ActorModelBadge attribution={attr} />
       {showController ? (
         <>
           {" "}
